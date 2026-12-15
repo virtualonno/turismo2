@@ -2,50 +2,50 @@
 # whether the assembler follows each divide by a variable with its zero and overflow checks (without
 # them it is given -0), and whether it is given -P. A part is the programs' own code, a library (every
 # module its member list names) or one module of a library, which then departs from its library.
-part	compiler	options	assembler	divide checks	-P
-programs	CC1PSX.EXE 2.8.1 SN32 BUILD 4.0.0010	-O2 -G0 -mgas -msplit-addresses -fsigned-char -mhard-float	gnu-as-2.9.1 (unreleased)	no	yes
-module LIBAPI:PAD	gcc-2.7.2-sony-lib-4x (unreleased)	-O2 -G0 -fsigned-char -mmips-as	unix-mips-as-reorder (unreleased)	yes	yes
-module LIBCARD:INIT	gcc-2.7.2-sony-lib-4x (unreleased)	-O2 -G0 -fsigned-char -mmips-as	unix-mips-as-reorder (unreleased)	yes	yes
-module LIBCD:EVENT	gcc-2.7.2-sony-lib-4x (unreleased)	-O2 -G0 -fsigned-char -mmips-as	unix-mips-as-reorder (unreleased)	yes	yes
-module LIBETC:INTR	gcc-2.7.2-sony-lib-4x (unreleased)	-O2 -G0 -fsigned-char -mmips-as	unix-mips-as-reorder (unreleased)	yes	yes
-module LIBETC:INTR_DMA	gcc-2.7.2-sony-lib-4x (unreleased)	-O2 -G0 -fsigned-char -mmips-as	unix-mips-as-reorder (unreleased)	yes	yes
-module LIBETC:INTR_VB	gcc-2.7.2-sony-lib-4x (unreleased)	-O2 -G0 -fsigned-char -mmips-as	unix-mips-as-reorder (unreleased)	yes	yes
-module LIBETC:VSYNC	gcc-2.7.2-sony-lib-4x (unreleased)	-O2 -G0 -fsigned-char -mmips-as	unix-mips-as-reorder (unreleased)	yes	yes
-module LIBPRESS:LIBPRESS	gcc-2.7.2-sony-lib-4x (unreleased)	-O2 -G0 -fsigned-char -mmips-as	unix-mips-as-reorder (unreleased)	yes	yes
-module LIBCD:BIOS_1	gcc-2.7.2-sony-lib-4x (unreleased)	-O2 -G0 -fsigned-char -mmips-as -mhard-float	unix-mips-as-reorder (unreleased)	yes	yes
-module LIBCD:BIOS_2	gcc-2.7.2-sony-lib-4x (unreleased)	-O2 -G0 -fsigned-char -mmips-as -mhard-float	unix-mips-as-reorder (unreleased)	yes	yes
-module LIBCD:S_014	gcc-2.7.2-sony-lib-4x (unreleased)	-O2 -G0 -fsigned-char -mmips-as -mhard-float	unix-mips-as-reorder (unreleased)	yes	yes
-module LIBCD:S_015	gcc-2.7.2-sony-lib-4x (unreleased)	-O2 -G0 -fsigned-char -mmips-as -mhard-float	unix-mips-as-reorder (unreleased)	yes	yes
-module LIBCD:S_016	gcc-2.7.2-sony-lib-4x (unreleased)	-O2 -G0 -fsigned-char -mmips-as -mhard-float	unix-mips-as-reorder (unreleased)	yes	yes
-module LIBPAD:PDDIRINI	gcc-2.7.2-sony-lib-4x (unreleased)	-O2 -G0 -fsigned-char -mmips-as -mhard-float	unix-mips-as-reorder (unreleased)	yes	yes
-module LIBPAD:PDMAIINI	gcc-2.7.2-sony-lib-4x (unreleased)	-O2 -G0 -fsigned-char -mmips-as -mhard-float	unix-mips-as-reorder (unreleased)	yes	yes
-module LIBPAD:PDENT2	gcc-2.7.2-sony-lib-4x (unreleased)	-O2 -G0 -fsigned-char -mmips-as -mhard-float	unix-mips-as-reorder (unreleased)	yes	yes
-module LIBPAD:PDENT4	gcc-2.7.2-sony-lib-4x (unreleased)	-O2 -G0 -fsigned-char -mmips-as -mhard-float	unix-mips-as-reorder (unreleased)	yes	yes
-module LIBPAD:PDCMD1	gcc-2.7.2-sony-lib-4x (unreleased)	-O2 -G0 -fsigned-char -mmips-as -mhard-float	unix-mips-as-reorder (unreleased)	yes	yes
-module LIBPAD:PDCMD2	gcc-2.7.2-sony-lib-4x (unreleased)	-O2 -G0 -fsigned-char -mmips-as -mhard-float	unix-mips-as-reorder (unreleased)	yes	yes
-module LIBPAD:PDRESRES	gcc-2.7.2-sony-lib-4x (unreleased)	-O2 -G0 -fsigned-char -mmips-as -mhard-float	unix-mips-as-reorder (unreleased)	yes	yes
-module LIBPAD:PDDIRRES	gcc-2.7.2-sony-lib-4x (unreleased)	-O2 -G0 -fsigned-char -mmips-as -mhard-float	unix-mips-as-reorder (unreleased)	yes	yes
-module LIBCARD:CARD	CC1PSX.EXE 2.8.1 SN32 BUILD 4.0.0010	-O2 -G0 -mmips-as	unix-mips-as-ecoff-v1 (unreleased)	yes	yes
-unit src/RESIDENT/crt_init.c	CC1PSX.EXE 2.95.2 19991024 BUILD 4.0.0030	-O2 -G0 -mgas -msplit-addresses -fsigned-char -mhard-float	gnu-as-2.9.1 (unreleased)	no	yes
-unit src/RESIDENT/crt_cmp.c	CC1PSX.EXE 2.95.2 19991024 BUILD 4.0.0030	-O2 -G0 -mgas -msplit-addresses -fsigned-char -mhard-float	gnu-as-2.9.1 (unreleased)	no	yes
-unit src/RESIDENT/crt_sprt.c	CC1PSX.EXE 2.95.2 19991024 BUILD 4.0.0030	-O2 -G0 -mgas -msplit-addresses -fsigned-char -mhard-float	gnu-as-2.9.1 (unreleased)	no	yes
-unit src/RESIDENT/crt_ncpy.c	CC1PSX.EXE 2.95.2 19991024 BUILD 4.0.0030	-O2 -G0 -mgas -msplit-addresses -fsigned-char -mhard-float	gnu-as-2.9.1 (unreleased)	no	yes
-unit src/RESIDENT/crt_len.c	CC1PSX.EXE 2.95.2 19991024 BUILD 4.0.0030	-O2 -G0 -mgas -msplit-addresses -fsigned-char -mhard-float	gnu-as-2.9.1 (unreleased)	no	yes
-unit src/RESIDENT/crt_mcpy.c	CC1PSX.EXE 2.95.2 19991024 BUILD 4.0.0030	-O2 -G0 -mgas -msplit-addresses -fsigned-char -mhard-float	gnu-as-2.9.1 (unreleased)	no	yes
-unit src/RESIDENT/crt_cat.c	CC1PSX.EXE 2.95.2 19991024 BUILD 4.0.0030	-O2 -G0 -mgas -msplit-addresses -fsigned-char -mhard-float	gnu-as-2.9.1 (unreleased)	no	yes
-unit src/RESIDENT/crt_ncmp.c	CC1PSX.EXE 2.95.2 19991024 BUILD 4.0.0030	-O2 -G0 -mgas -msplit-addresses -fsigned-char -mhard-float	gnu-as-2.9.1 (unreleased)	no	yes
-unit src/RESIDENT/hp_alloc.c	CC1PSX.EXE 2.95.2 19991024 BUILD 4.0.0030	-O2 -G0 -mgas -msplit-addresses -fsigned-char -mhard-float	gnu-as-2.9.1 (unreleased)	no	yes
-unit src/RESIDENT/crt_abs.c	CC1PSX.EXE 2.95.2 19991024 BUILD 4.0.0030	-O2 -G0 -mgas -msplit-addresses -fsigned-char -mhard-float	gnu-as-2.9.1 (unreleased)	no	yes
-unit src/RESIDENT/crt_mcmp.c	CC1PSX.EXE 2.95.2 19991024 BUILD 4.0.0030	-O2 -G0 -mgas -msplit-addresses -fsigned-char -mhard-float	gnu-as-2.9.1 (unreleased)	no	yes
-unit src/RESIDENT/crt_fmt.c	CC1PSX.EXE 2.95.2 19991024 BUILD 4.0.0030	-O2 -G0 -mgas -msplit-addresses -fsigned-char -mhard-float	gnu-as-2.9.1 (unreleased)	no	yes
-unit src/RESIDENT/hp_init.c	CC1PSX.EXE 2.95.2 19991024 BUILD 4.0.0030	-O2 -G0 -mgas -msplit-addresses -fsigned-char -mhard-float	gnu-as-2.9.1 (unreleased)	no	yes
-unit src/RESIDENT/hp_free.c	CC1PSX.EXE 2.95.2 19991024 BUILD 4.0.0030	-O2 -G0 -mgas -msplit-addresses -fsigned-char -mhard-float	gnu-as-2.9.1 (unreleased)	no	yes
-unit src/RESIDENT/crt_vspr.c	CC1PSX.EXE 2.95.2 19991024 BUILD 4.0.0030	-O2 -G0 -mgas -msplit-addresses -fsigned-char -mhard-float	gnu-as-2.9.1 (unreleased)	no	yes
-unit src/RESIDENT/hp_split.c	CC1PSX.EXE 2.95.2 19991024 BUILD 4.0.0030	-O2 -G0 -mgas -msplit-addresses -fsigned-char -mhard-float	gnu-as-2.9.1 (unreleased)	no	yes
-unit src/RESIDENT/hp_merge.c	CC1PSX.EXE 2.95.2 19991024 BUILD 4.0.0030	-O2 -G0 -mgas -msplit-addresses -fsigned-char -mhard-float	gnu-as-2.9.1 (unreleased)	no	yes
-unit src/RESIDENT/runtime_dtors.c	CC1PSX.EXE 2.8.1 SN32 BUILD 4.0.0010	-O2 -G0 -mgas -msplit-addresses -fsigned-char -mhard-float -fexceptions	gnu-as-2.9.1 (unreleased)	yes	yes
-unit src/RESIDENT/runtime_ctors.c	CC1PSX.EXE 2.8.1 SN32 BUILD 4.0.0010	-O2 -G0 -mgas -msplit-addresses -fsigned-char -mhard-float -fexceptions	gnu-as-2.9.1 (unreleased)	yes	yes
-unit src/RESIDENT/rtti_cast.cpp	CC1PSX.EXE 2.8.1 SN32 BUILD 4.0.0010	-O2 -G0 -mgas -msplit-addresses -fsigned-char -mhard-float -fexceptions	gnu-as-2.9.1 (unreleased)	yes	yes
-unit src/RESIDENT/builtin_delete.c	CC1PSX.EXE 2.8.1 SN32 BUILD 4.0.0010	-O2 -G0 -mgas -msplit-addresses -fsigned-char -mhard-float -fexceptions	gnu-as-2.9.1 (unreleased)	yes	yes
-unit src/RESIDENT/libgcc_division.c	CC1PSX.EXE 2.8.1 SN32 BUILD 4.0.0010	-O2 -G0 -mgas -msplit-addresses -fsigned-char -mhard-float -fexceptions	gnu-as-2.9.1 (unreleased)	yes	yes
-unit src/RESIDENT/libgcc_clz.c	CC1PSX.EXE 2.8.1 SN32 BUILD 4.0.0010	-O2 -G0 -mgas -msplit-addresses -fsigned-char -mhard-float -fexceptions	gnu-as-2.9.1 (unreleased)	yes	yes
+part	compiler	options	assembler	divide checks	-P	c++ options
+programs	CC1PSX.EXE 2.8.1 SN32 BUILD 4.0.0010	-O2 -G0 -mgas -msplit-addresses -fsigned-char -mhard-float	gnu-as-2.9.1 (unreleased)	no	yes	-O2 -G0 -mgas -msplit-addresses -fsigned-char -mhard-float -frtti -fno-exceptions -fvtable-thunks
+module LIBAPI:PAD	gcc-2.7.2-sony-lib-4x (unreleased)	-O2 -G0 -fsigned-char -mmips-as	unix-mips-as-reorder (unreleased)	yes	yes	-
+module LIBCARD:INIT	gcc-2.7.2-sony-lib-4x (unreleased)	-O2 -G0 -fsigned-char -mmips-as	unix-mips-as-reorder (unreleased)	yes	yes	-
+module LIBCD:EVENT	gcc-2.7.2-sony-lib-4x (unreleased)	-O2 -G0 -fsigned-char -mmips-as	unix-mips-as-reorder (unreleased)	yes	yes	-
+module LIBETC:INTR	gcc-2.7.2-sony-lib-4x (unreleased)	-O2 -G0 -fsigned-char -mmips-as	unix-mips-as-reorder (unreleased)	yes	yes	-
+module LIBETC:INTR_DMA	gcc-2.7.2-sony-lib-4x (unreleased)	-O2 -G0 -fsigned-char -mmips-as	unix-mips-as-reorder (unreleased)	yes	yes	-
+module LIBETC:INTR_VB	gcc-2.7.2-sony-lib-4x (unreleased)	-O2 -G0 -fsigned-char -mmips-as	unix-mips-as-reorder (unreleased)	yes	yes	-
+module LIBETC:VSYNC	gcc-2.7.2-sony-lib-4x (unreleased)	-O2 -G0 -fsigned-char -mmips-as	unix-mips-as-reorder (unreleased)	yes	yes	-
+module LIBPRESS:LIBPRESS	gcc-2.7.2-sony-lib-4x (unreleased)	-O2 -G0 -fsigned-char -mmips-as	unix-mips-as-reorder (unreleased)	yes	yes	-
+module LIBCD:BIOS_1	gcc-2.7.2-sony-lib-4x (unreleased)	-O2 -G0 -fsigned-char -mmips-as -mhard-float	unix-mips-as-reorder (unreleased)	yes	yes	-
+module LIBCD:BIOS_2	gcc-2.7.2-sony-lib-4x (unreleased)	-O2 -G0 -fsigned-char -mmips-as -mhard-float	unix-mips-as-reorder (unreleased)	yes	yes	-
+module LIBCD:S_014	gcc-2.7.2-sony-lib-4x (unreleased)	-O2 -G0 -fsigned-char -mmips-as -mhard-float	unix-mips-as-reorder (unreleased)	yes	yes	-
+module LIBCD:S_015	gcc-2.7.2-sony-lib-4x (unreleased)	-O2 -G0 -fsigned-char -mmips-as -mhard-float	unix-mips-as-reorder (unreleased)	yes	yes	-
+module LIBCD:S_016	gcc-2.7.2-sony-lib-4x (unreleased)	-O2 -G0 -fsigned-char -mmips-as -mhard-float	unix-mips-as-reorder (unreleased)	yes	yes	-
+module LIBPAD:PDDIRINI	gcc-2.7.2-sony-lib-4x (unreleased)	-O2 -G0 -fsigned-char -mmips-as -mhard-float	unix-mips-as-reorder (unreleased)	yes	yes	-
+module LIBPAD:PDMAIINI	gcc-2.7.2-sony-lib-4x (unreleased)	-O2 -G0 -fsigned-char -mmips-as -mhard-float	unix-mips-as-reorder (unreleased)	yes	yes	-
+module LIBPAD:PDENT2	gcc-2.7.2-sony-lib-4x (unreleased)	-O2 -G0 -fsigned-char -mmips-as -mhard-float	unix-mips-as-reorder (unreleased)	yes	yes	-
+module LIBPAD:PDENT4	gcc-2.7.2-sony-lib-4x (unreleased)	-O2 -G0 -fsigned-char -mmips-as -mhard-float	unix-mips-as-reorder (unreleased)	yes	yes	-
+module LIBPAD:PDCMD1	gcc-2.7.2-sony-lib-4x (unreleased)	-O2 -G0 -fsigned-char -mmips-as -mhard-float	unix-mips-as-reorder (unreleased)	yes	yes	-
+module LIBPAD:PDCMD2	gcc-2.7.2-sony-lib-4x (unreleased)	-O2 -G0 -fsigned-char -mmips-as -mhard-float	unix-mips-as-reorder (unreleased)	yes	yes	-
+module LIBPAD:PDRESRES	gcc-2.7.2-sony-lib-4x (unreleased)	-O2 -G0 -fsigned-char -mmips-as -mhard-float	unix-mips-as-reorder (unreleased)	yes	yes	-
+module LIBPAD:PDDIRRES	gcc-2.7.2-sony-lib-4x (unreleased)	-O2 -G0 -fsigned-char -mmips-as -mhard-float	unix-mips-as-reorder (unreleased)	yes	yes	-
+module LIBCARD:CARD	CC1PSX.EXE 2.8.1 SN32 BUILD 4.0.0010	-O2 -G0 -mmips-as	unix-mips-as-ecoff-v1 (unreleased)	yes	yes	-
+unit src/RESIDENT/crt_init.c	CC1PSX.EXE 2.95.2 19991024 BUILD 4.0.0030	-O2 -G0 -mgas -msplit-addresses -fsigned-char -mhard-float	gnu-as-2.9.1 (unreleased)	no	yes	-
+unit src/RESIDENT/crt_cmp.c	CC1PSX.EXE 2.95.2 19991024 BUILD 4.0.0030	-O2 -G0 -mgas -msplit-addresses -fsigned-char -mhard-float	gnu-as-2.9.1 (unreleased)	no	yes	-
+unit src/RESIDENT/crt_sprt.c	CC1PSX.EXE 2.95.2 19991024 BUILD 4.0.0030	-O2 -G0 -mgas -msplit-addresses -fsigned-char -mhard-float	gnu-as-2.9.1 (unreleased)	no	yes	-
+unit src/RESIDENT/crt_ncpy.c	CC1PSX.EXE 2.95.2 19991024 BUILD 4.0.0030	-O2 -G0 -mgas -msplit-addresses -fsigned-char -mhard-float	gnu-as-2.9.1 (unreleased)	no	yes	-
+unit src/RESIDENT/crt_len.c	CC1PSX.EXE 2.95.2 19991024 BUILD 4.0.0030	-O2 -G0 -mgas -msplit-addresses -fsigned-char -mhard-float	gnu-as-2.9.1 (unreleased)	no	yes	-
+unit src/RESIDENT/crt_mcpy.c	CC1PSX.EXE 2.95.2 19991024 BUILD 4.0.0030	-O2 -G0 -mgas -msplit-addresses -fsigned-char -mhard-float	gnu-as-2.9.1 (unreleased)	no	yes	-
+unit src/RESIDENT/crt_cat.c	CC1PSX.EXE 2.95.2 19991024 BUILD 4.0.0030	-O2 -G0 -mgas -msplit-addresses -fsigned-char -mhard-float	gnu-as-2.9.1 (unreleased)	no	yes	-
+unit src/RESIDENT/crt_ncmp.c	CC1PSX.EXE 2.95.2 19991024 BUILD 4.0.0030	-O2 -G0 -mgas -msplit-addresses -fsigned-char -mhard-float	gnu-as-2.9.1 (unreleased)	no	yes	-
+unit src/RESIDENT/hp_alloc.c	CC1PSX.EXE 2.95.2 19991024 BUILD 4.0.0030	-O2 -G0 -mgas -msplit-addresses -fsigned-char -mhard-float	gnu-as-2.9.1 (unreleased)	no	yes	-
+unit src/RESIDENT/crt_abs.c	CC1PSX.EXE 2.95.2 19991024 BUILD 4.0.0030	-O2 -G0 -mgas -msplit-addresses -fsigned-char -mhard-float	gnu-as-2.9.1 (unreleased)	no	yes	-
+unit src/RESIDENT/crt_mcmp.c	CC1PSX.EXE 2.95.2 19991024 BUILD 4.0.0030	-O2 -G0 -mgas -msplit-addresses -fsigned-char -mhard-float	gnu-as-2.9.1 (unreleased)	no	yes	-
+unit src/RESIDENT/crt_fmt.c	CC1PSX.EXE 2.95.2 19991024 BUILD 4.0.0030	-O2 -G0 -mgas -msplit-addresses -fsigned-char -mhard-float	gnu-as-2.9.1 (unreleased)	no	yes	-
+unit src/RESIDENT/hp_init.c	CC1PSX.EXE 2.95.2 19991024 BUILD 4.0.0030	-O2 -G0 -mgas -msplit-addresses -fsigned-char -mhard-float	gnu-as-2.9.1 (unreleased)	no	yes	-
+unit src/RESIDENT/hp_free.c	CC1PSX.EXE 2.95.2 19991024 BUILD 4.0.0030	-O2 -G0 -mgas -msplit-addresses -fsigned-char -mhard-float	gnu-as-2.9.1 (unreleased)	no	yes	-
+unit src/RESIDENT/crt_vspr.c	CC1PSX.EXE 2.95.2 19991024 BUILD 4.0.0030	-O2 -G0 -mgas -msplit-addresses -fsigned-char -mhard-float	gnu-as-2.9.1 (unreleased)	no	yes	-
+unit src/RESIDENT/hp_split.c	CC1PSX.EXE 2.95.2 19991024 BUILD 4.0.0030	-O2 -G0 -mgas -msplit-addresses -fsigned-char -mhard-float	gnu-as-2.9.1 (unreleased)	no	yes	-
+unit src/RESIDENT/hp_merge.c	CC1PSX.EXE 2.95.2 19991024 BUILD 4.0.0030	-O2 -G0 -mgas -msplit-addresses -fsigned-char -mhard-float	gnu-as-2.9.1 (unreleased)	no	yes	-
+unit src/RESIDENT/runtime_dtors.c	CC1PSX.EXE 2.8.1 SN32 BUILD 4.0.0010	-O2 -G0 -mgas -msplit-addresses -fsigned-char -mhard-float -fexceptions	gnu-as-2.9.1 (unreleased)	yes	yes	-O2 -G0 -mgas -msplit-addresses -fsigned-char -mhard-float -frtti -fexceptions
+unit src/RESIDENT/runtime_ctors.c	CC1PSX.EXE 2.8.1 SN32 BUILD 4.0.0010	-O2 -G0 -mgas -msplit-addresses -fsigned-char -mhard-float -fexceptions	gnu-as-2.9.1 (unreleased)	yes	yes	-O2 -G0 -mgas -msplit-addresses -fsigned-char -mhard-float -frtti -fexceptions
+unit src/RESIDENT/rtti_cast.cpp	CC1PSX.EXE 2.8.1 SN32 BUILD 4.0.0010	-O2 -G0 -mgas -msplit-addresses -fsigned-char -mhard-float -fexceptions	gnu-as-2.9.1 (unreleased)	yes	yes	-O2 -G0 -mgas -msplit-addresses -fsigned-char -mhard-float -frtti -fexceptions
+unit src/RESIDENT/builtin_delete.c	CC1PSX.EXE 2.8.1 SN32 BUILD 4.0.0010	-O2 -G0 -mgas -msplit-addresses -fsigned-char -mhard-float -fexceptions	gnu-as-2.9.1 (unreleased)	yes	yes	-O2 -G0 -mgas -msplit-addresses -fsigned-char -mhard-float -frtti -fexceptions
+unit src/RESIDENT/libgcc_division.c	CC1PSX.EXE 2.8.1 SN32 BUILD 4.0.0010	-O2 -G0 -mgas -msplit-addresses -fsigned-char -mhard-float -fexceptions	gnu-as-2.9.1 (unreleased)	yes	yes	-O2 -G0 -mgas -msplit-addresses -fsigned-char -mhard-float -frtti -fexceptions
+unit src/RESIDENT/libgcc_clz.c	CC1PSX.EXE 2.8.1 SN32 BUILD 4.0.0010	-O2 -G0 -mgas -msplit-addresses -fsigned-char -mhard-float -fexceptions	gnu-as-2.9.1 (unreleased)	yes	yes	-O2 -G0 -mgas -msplit-addresses -fsigned-char -mhard-float -frtti -fexceptions

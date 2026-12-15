@@ -221,7 +221,7 @@ OUTPUT_FORMAT("ecoff-littlemips", "ecoff-bigmips",
 ENTRY(start)
 SECTIONS
 {
-  . = 0x80010000;
+  . = 0x8005d600;
   .text : {
      _ftext = . ;
     *(.init)
@@ -278,7 +278,7 @@ OUTPUT_FORMAT("ecoff-littlemips", "ecoff-bigmips",
 ENTRY(start)
 SECTIONS
 {
-  . = 0x80010000;
+  . = 0x8005d5c0;
   .text : {
      _ftext = . ;
     *(.init)
@@ -335,7 +335,7 @@ OUTPUT_FORMAT("ecoff-littlemips", "ecoff-bigmips",
 ENTRY(start)
 SECTIONS
 {
-  . = 0x80010000;
+  . = 0x8005d4d0;
   .text : {
      _ftext = . ;
     *(.init)
@@ -392,7 +392,7 @@ OUTPUT_FORMAT("ecoff-littlemips", "ecoff-bigmips",
 ENTRY(start)
 SECTIONS
 {
-  . = 0x80010000;
+  . = 0x8005d210;
   .text : {
      _ftext = . ;
     *(.init)
@@ -449,7 +449,7 @@ OUTPUT_FORMAT("ecoff-littlemips", "ecoff-bigmips",
 ENTRY(start)
 SECTIONS
 {
-  . = 0x80010000;
+  . = 0x8005d640;
   .text : {
      _ftext = . ;
     *(.init)
@@ -506,7 +506,7 @@ OUTPUT_FORMAT("ecoff-littlemips", "ecoff-bigmips",
 ENTRY(start)
 SECTIONS
 {
-  . = 0x80010000;
+  . = 0x8005d640;
   .text : {
      _ftext = . ;
     *(.init)
@@ -1821,8 +1821,9 @@ T_LINK="$TOOL_LINK_2"
 T_LINK_OS="$TOOLOS_LINK_2"
 
 eval "PRIMARY_KIT=\${PSYQ_4_4:-}"
+eval "INCLUDE_KIT=\${PSYQ_4_6:-}"
 SDK_INC=""
-for _root in "$PRIMARY_KIT" ${PSYQ_ROOTS:-}; do
+for _root in "$INCLUDE_KIT" "$PRIMARY_KIT" ${PSYQ_ROOTS:-}; do
     [ -n "$_root" ] && [ -d "$_root" ] || continue
     _root=$(resolve_physical_dir "$_root" 2>/dev/null) || continue
     for _sub in "PSX/INCLUDE" "psx/include" "INCLUDE" "include"; do
@@ -1834,7 +1835,7 @@ for _root in "$PRIMARY_KIT" ${PSYQ_ROOTS:-}; do
         fi
     done
 done
-[ -n "$SDK_INC" ] || { echo "error: PSX/INCLUDE not found under $PRIMARY_KIT_VAR" >&2; exit 1; }
+[ -n "$SDK_INC" ] || { echo "error: PSX/INCLUDE not found under PSYQ_4_6 or $PRIMARY_KIT_VAR" >&2; exit 1; }
 
 HDR_ERR=0
 while read -r _hsha _hrel; do
@@ -2068,10 +2069,10 @@ pack_lib_fast() {
     done < "$_spec"
 }
 
-# Convert PSYLINK CPE to PS-X EXE (1-pass pure POSIX awk)
+# Convert PSYLINK CPE to PS-X EXE or headerless raw overlay (1-pass pure POSIX awk)
 cpe_to_exe_fast() {
-    _cpe="$1" _exe="$2" _marker="$3"
-    LC_ALL=C od -An -tx1 -v "$_cpe" | LC_ALL=C awk -v marker="$_marker" '
+    _cpe="$1" _exe="$2" _marker="$3" _fmt="${4:-psx-exe}"
+    LC_ALL=C od -An -tx1 -v "$_cpe" | LC_ALL=C awk -v marker="$_marker" -v fmt="$_fmt" '
     BEGIN {
         hex = "0123456789ABCDEF"
         for (i=0; i<16; i++) h[substr(hex, i+1, 1)] = i
@@ -2110,13 +2111,17 @@ cpe_to_exe_fast() {
             else if (t == 8) p += 1
             else exit 1
         }
-        sz = int((high - low + 2047) / 2048) * 2048
-        for (i=0; i<2048; i++) hdr[i] = 0
-        m = "PS-X EXE"
-        for (i=1; i<=length(m); i++) hdr[i-1] = index(ascii, substr(m,i,1)) + 31
-        put32(hdr, 16, pc); put32(hdr, 24, low); put32(hdr, 28, sz); put32(hdr, 48, 2149580784)
-        for (i=1; i<=length(marker); i++) hdr[76 + i - 1] = index(ascii, substr(marker,i,1)) + 31
-        for (i=0; i<2048; i++) printf "%c", hdr[i]
+        if (fmt == "raw") {
+            sz = (high > low) ? (high - low) : 0
+        } else {
+            sz = int((high - low + 2047) / 2048) * 2048
+            for (i=0; i<2048; i++) hdr[i] = 0
+            m = "PS-X EXE"
+            for (i=1; i<=length(m); i++) hdr[i-1] = index(ascii, substr(m,i,1)) + 31
+            put32(hdr, 16, pc); put32(hdr, 24, low); put32(hdr, 28, sz); put32(hdr, 48, 2149580784)
+            for (i=1; i<=length(marker); i++) hdr[76 + i - 1] = index(ascii, substr(marker,i,1)) + 31
+            for (i=0; i<2048; i++) printf "%c", hdr[i]
+        }
         for (i=1; i<=nl; i++) {
             off = la[i] - low; src = lf[i]; len = ll[i]
             for (k=0; k<len; k++) img[off + k] = b[src + k]
@@ -2130,7 +2135,7 @@ cpe_to_exe_fast() {
 # Inspect the header and section table only; copy payloads as binary ranges.
 ecoff_to_exe() (
     set -e
-    _input="$1" _output="$2" _region="$3"
+    _input="$1" _output="$2" _region="$3" _fmt="${4:-psx-exe}"
     _plan="${_output}.sections"
     _bytes=$(LC_ALL=C wc -c < "$_input" | tr -d ' \t\r\n')
     _count=$(LC_ALL=C od -An -tu1 -N4 "$_input" |
@@ -2142,7 +2147,7 @@ ecoff_to_exe() (
     _limit=$((76 + 40 * _count))
     [ "$_bytes" -ge "$_limit" ] || exit 1
     LC_ALL=C od -An -v -tu1 -N"$_limit" "$_input" |
-        LC_ALL=C awk -v bytes="$_bytes" -v limit="$_limit" '
+        LC_ALL=C awk -v bytes="$_bytes" -v limit="$_limit" -v fmt="$_fmt" '
         function u16(p) { return big ? 256*b[p] + b[p+1] : b[p] + 256*b[p+1] }
         function u32(p) { return big ? 65536*u16(p) + u16(p+2) : u16(p) + 65536*u16(p+2) }
         { for (i=1; i<=NF; i++) b[n++] = $i }
@@ -2152,36 +2157,60 @@ ecoff_to_exe() (
             if (n != limit || (magic != 354 && magic != 358 && magic != 322) ||
                 u16(16) != 56 || int(u16(18)/2)%2 != 1 ||
                 76 + 40*u16(2) != limit) exit 1
-            base = u32(40); high = 0
+            base = u32(40); high = 0; d_addr = 0
             for (p=76; p<limit; p+=40) {
                 addr = u32(p+12); size = u32(p+16); off = u32(p+20); f = u32(p+36)
                 if (!size || int(f/128)%2 || int(f/1024)%2) continue
                 if (addr < base || addr+size > 4294967296 || off < limit ||
                     off+size > bytes) exit 1
+                secname = ""
+                for (k=0; k<8 && b[p+k] != 0; k++) secname = secname sprintf("%c", b[p+k])
+                sub(/[0-9]+$/, "", secname)
+                if (secname == ".data" || secname == ".lit8" || secname == ".lit4" || secname == ".sdata") {
+                    if (d_addr == 0 || addr < d_addr) d_addr = addr
+                }
                 start = addr-base; end = start+size
                 if (end > high) high = end
                 printf "%.0f %.0f %.0f\n", start, off, size
             }
-            padded = int((high+2047)/2048)*2048
-            if (padded > 16777216 || base+padded > 4294967296) exit 1
-            printf "H %.0f %.0f %.0f %.0f\n", u32(36), u32(72), base, padded
+            if (fmt == "raw") {
+                if (high > 16777216 || base+high > 4294967296) exit 1
+                printf "H %.0f %.0f %.0f %.0f %.0f %.0f\n", u32(36), u32(72), base, high, high, d_addr
+            } else {
+                padded = int((high+2047)/2048)*2048
+                if (padded > 16777216 || base+padded > 4294967296) exit 1
+                printf "H %.0f %.0f %.0f %.0f %.0f %.0f\n", u32(36), u32(72), base, padded, high, d_addr
+            }
         }' > "$_plan" || exit 1
     _meta=$(sed -n 's/^H //p' "$_plan")
     [ -n "$_meta" ] || exit 1
     # Decimal metadata is produced above, not obtained from an input string.
     set -- $_meta
-    _body="$4" _markersz=$(printf '%s' "$_region" | LC_ALL=C wc -c | tr -d ' \t\r\n')
-    [ "$_markersz" -lt 1972 ] || exit 1
-    LC_ALL=C awk -v pc="$1" -v gp="$2" -v base="$3" -v size="$4" '
-        function le(v) {
-            printf "%c%c%c%c", v%256, int(v/256)%256, int(v/65536)%256, int(v/16777216)%256
-        }
-        BEGIN {
-            printf "PS-X EXE"; le(0); le(0); le(pc); le(gp); le(base); le(size)
-            for (i=32; i<76; i++) printf "%c", 0
-        }' > "$_output" || exit 1
-    printf '%s' "$_region" >> "$_output" || exit 1
-    dd if=/dev/zero bs=1 count=$((1972 - _markersz)) 2>/dev/null >> "$_output" || exit 1
+    _body="$4"
+    if [ "$_fmt" = "raw" ]; then
+        _hdr=0
+        : > "$_output"
+    else
+        _hdr=2048
+        _markersz=$(printf '%s' "$_region" | LC_ALL=C wc -c | tr -d ' \t\r\n')
+        [ "$_markersz" -lt 1972 ] || exit 1
+        LC_ALL=C awk -v pc="$1" -v base="$3" -v size="$4" -v high="$5" -v daddr="$6" '
+            function le(v) {
+                printf "%c%c%c%c", v%256, int(v/256)%256, int(v/65536)%256, int(v/16777216)%256
+            }
+            BEGIN {
+                if (daddr > 0 && base + high >= daddr) {
+                    doff = 2048 + (daddr - base)
+                    dsize = (base + high) - daddr
+                } else {
+                    daddr = 0; doff = 0; dsize = 0
+                }
+                printf "PS-X EXE"; le(2048); le(doff); le(pc); le(0); le(base); le(size); le(daddr); le(dsize)
+                for (i=40; i<76; i++) printf "%c", 0
+            }' > "$_output" || exit 1
+        printf '%s' "$_region" >> "$_output" || exit 1
+        dd if=/dev/zero bs=1 count=$((1972 - _markersz)) 2>/dev/null >> "$_output" || exit 1
+    fi
 
     sed '/^H /d' "$_plan" | LC_ALL=C sort -n > "${_plan}.sorted" || exit 1
     # GNU dd can use byte counts with large I/O; the stock POSIX fallback has
@@ -2206,9 +2235,11 @@ ecoff_to_exe() (
         _pos=$((_start + _size))
     done < "${_plan}.sorted"
     _gap=$((_body - _pos))
-    dd if=/dev/zero bs=2048 count=$((_gap / 2048)) 2>/dev/null >> "$_output" || exit 1
-    dd if=/dev/zero bs=1 count=$((_gap % 2048)) 2>/dev/null >> "$_output" || exit 1
-    [ "$(LC_ALL=C wc -c < "$_output" | tr -d ' \t\r\n')" -eq $((2048 + _body)) ] || exit 1
+    if [ "$_gap" -ne 0 ]; then
+        dd if=/dev/zero bs=2048 count=$((_gap / 2048)) 2>/dev/null >> "$_output" || exit 1
+        dd if=/dev/zero bs=1 count=$((_gap % 2048)) 2>/dev/null >> "$_output" || exit 1
+    fi
+    [ "$(LC_ALL=C wc -c < "$_output" | tr -d ' \t\r\n')" -eq $((_hdr + _body)) ] || exit 1
     rm -f "$_plan" "${_plan}.sorted"
 )
 
@@ -2281,14 +2312,20 @@ emit_asset_inc() {
 }
 
 materialize_assets() {
-    _prog="$1" _exe="$2"
+    _prog="$1" _exe="$2" _fmt="${3:-psx-exe}" _load="${4:-}"
     [ -f "$CONFIG_DIR/assets.tsv" ] || return 0
-    _taddr=$(read_u32_le "$_exe" 24)
+    if [ "$_fmt" = "raw" ]; then
+        _hdr=0
+        _taddr=$(hex_to_dec "$_load")
+    else
+        _hdr=2048
+        _taddr=$(read_u32_le "$_exe" 24)
+    fi
     awk -F '\t' -v p="$_prog" '!/^#/ && $1!="include" && NF>=10 && $4==p { print $1 "\t" $5 "\t" $6 "\t" $8 "\t" $10 }' "$CONFIG_DIR/assets.tsv" > "$BUILD_DIR/tmp/assets.list"
     while IFS="$(printf '\t')" read -r _inc _addr _sz _asha _layout; do
         [ -n "$_inc" ] || continue
         _dec=$(hex_to_dec "$_addr")
-        _off=$((2048 + _dec - _taddr))
+        _off=$((_hdr + _dec - _taddr))
         mkdir -p "$BUILD_DIR/gen/$(dirname "$_inc")"
         _raw="$BUILD_DIR/tmp/asset.bin"
         extract_slice "$_exe" "$_off" "$_sz" "$_raw"
@@ -2648,6 +2685,7 @@ build_program() {
     shift 9
     _marker="$1"
     _bname="${2:--}" _blink="${3:-$T_LINK}" _blinkos="${4:-$T_LINK_OS}" _bcorder="${5:-$COMMONS_ORDER}" _bbwalk="${6:-$PSYLINK_BUCKET_WALK}" _outsub="${7:-}" _ldef="${8:--}"
+    _fmt="${9:-psx-exe}" _load="${10:-}"
 
     if [ -n "$WANT_BUILDS" ]; then
         _want_ok=0
@@ -2676,7 +2714,7 @@ build_program() {
         _exe_in=$(find_orig_exe "$_evar" "$_exename" "$_eself" "$_wantsha")
     fi
     if [ "$_use_assets" = "1" ]; then
-        materialize_assets "$_prog" "$_exe_in"
+        materialize_assets "$_prog" "$_exe_in" "${_fmt:-psx-exe}" "${_load:-}"
     fi
 
     _hinc="$(host_path "$ROOT/$_hdrsin")"
@@ -2739,7 +2777,7 @@ build_program() {
             exit 1
         fi
     )
-    if ! ecoff_to_exe "$_ldir/out.ecoff" "$_ldir/out.psx" "$_marker"; then
+    if ! ecoff_to_exe "$_ldir/out.ecoff" "$_ldir/out.psx" "$_marker" "${_fmt:-psx-exe}"; then
         echo "error: $_prog ($_exename): invalid linked ECOFF" >&2
         exit 1
     fi
@@ -2754,53 +2792,53 @@ build_program() {
 }
 
 VERIFIED=0
-build_program 'RESIDENT' 'SCUS_944.88' 'RESIDENT_EXE' "${RESIDENT_EXE:-}" 'config/gt2/RESIDENT.LNK' 'src' 'include' 'VERSION_US VERSION_WEST DISC_SIM' '4dd40d01a3e83967e2d4301106890eb314d72027802bee077bbbc246f152e331' 'Sony Computer Entertainment Inc. for North America area' '-' "$T_LINK" "$T_LINK_OS" '' '0' '' '-'
-build_program 'RESIDENT_US_ARCADE' 'SCUS_944.55' 'RESIDENT_US_ARCADE_EXE' "${RESIDENT_US_ARCADE_EXE:-}" 'config/gt2/RESIDENT.LNK' 'src' 'include' 'VERSION_US VERSION_WEST DISC_ARCADE' '43ebc26665d088ad87af1aea67c7f359a6c0a9ed9809d1f143e268b350ad69cc' 'Sony Computer Entertainment Inc. for North America area' '-' "$T_LINK" "$T_LINK_OS" '' '0' '' '-'
-build_program 'RESIDENT_JP_SIM' 'SCPS_101.17' 'RESIDENT_JP_SIM_EXE' "${RESIDENT_JP_SIM_EXE:-}" 'config/gt2/RESIDENT.LNK' 'src' 'include' 'VERSION_JP DISC_SIM' 'c4657d2b983b5b6a968f4e8ed33d71699bdb9d37c97594f6ef4f53f6153e6fbb' 'Sony Computer Entertainment Inc. for Japan area' '-' "$T_LINK" "$T_LINK_OS" '' '0' '' '-'
-build_program 'RESIDENT_JP_ARCADE' 'SCPS_101.16' 'RESIDENT_JP_ARCADE_EXE' "${RESIDENT_JP_ARCADE_EXE:-}" 'config/gt2/RESIDENT.LNK' 'src' 'include' 'VERSION_JP DISC_ARCADE' 'f28da23040dd77b1f53f2190b2fa9f23654628668f51eca54f53a011b5313ac4' 'Sony Computer Entertainment Inc. for Japan area' '-' "$T_LINK" "$T_LINK_OS" '' '0' '' '-'
-build_program 'RESIDENT_EU_SIM' 'SCES_123.80' 'RESIDENT_EU_SIM_EXE' "${RESIDENT_EU_SIM_EXE:-}" 'config/gt2/RESIDENT.LNK' 'src' 'include' 'VERSION_EU VERSION_WEST REGION_PAL DISC_SIM' 'd7ec68071a1dcb1a5607a4788ae593a3d78881f4822adda39079a231a50eac7b' 'Sony Computer Entertainment Inc. for Europe area' '-' "$T_LINK" "$T_LINK_OS" '' '0' '' '-'
-build_program 'RESIDENT_EU_ARCADE' 'SCES_023.80' 'RESIDENT_EU_ARCADE_EXE' "${RESIDENT_EU_ARCADE_EXE:-}" 'config/gt2/RESIDENT.LNK' 'src' 'include' 'VERSION_EU VERSION_WEST REGION_PAL DISC_ARCADE' '4dcb921dfcc485e2e0fcb2e7393411fb102887f8b752a83e6948bc094f66d978' 'Sony Computer Entertainment Inc. for Europe area' '-' "$T_LINK" "$T_LINK_OS" '' '0' '' '-'
-build_program 'OVL0_RACE' 'OVL0_RACE.bin' 'OVL0_RACE_EXE' "${OVL0_RACE_EXE:-}" 'config/gt2/OVL0_RACE.LNK' 'src' 'include' 'VERSION_US VERSION_WEST DISC_SIM' 'f1b05700bdc13ee2af125ad9bd9cea834f59d098661b45a7cb80de2213b0fd5c' '' '-' "$T_LINK" "$T_LINK_OS" '' '0' 'usa-sim' '-'
-build_program 'OVL0_RACE_US_ARCADE' 'OVL0_RACE.bin' 'OVL0_RACE_US_ARCADE_EXE' "${OVL0_RACE_US_ARCADE_EXE:-}" 'config/gt2/OVL0_RACE.LNK' 'src' 'include' 'VERSION_US VERSION_WEST DISC_ARCADE' '40d362aebfd22e7799c71cb7bf985b2c8e77e62584b02e7b65a4d8f7e2cd0352' '' '-' "$T_LINK" "$T_LINK_OS" '' '0' 'usa-arcade' '-'
-build_program 'OVL0_RACE_JP_SIM' 'OVL0_RACE.bin' 'OVL0_RACE_JP_SIM_EXE' "${OVL0_RACE_JP_SIM_EXE:-}" 'config/gt2/OVL0_RACE.LNK' 'src' 'include' 'VERSION_JP DISC_SIM' '79bce831ff73a0cce4c8a7b689423ada50a304e75ed7c94235466c37833c87fd' '' '-' "$T_LINK" "$T_LINK_OS" '' '0' 'japan-sim' '-'
-build_program 'OVL0_RACE_JP_ARCADE' 'OVL0_RACE.bin' 'OVL0_RACE_JP_ARCADE_EXE' "${OVL0_RACE_JP_ARCADE_EXE:-}" 'config/gt2/OVL0_RACE.LNK' 'src' 'include' 'VERSION_JP DISC_ARCADE' 'd55895e2c444eeb1e20ca9bba1597051e5a520ec8df6e1bb275330b814e3c570' '' '-' "$T_LINK" "$T_LINK_OS" '' '0' 'japan-arcade' '-'
-build_program 'OVL0_RACE_EU_SIM' 'OVL0_RACE.bin' 'OVL0_RACE_EU_SIM_EXE' "${OVL0_RACE_EU_SIM_EXE:-}" 'config/gt2/OVL0_RACE.LNK' 'src' 'include' 'VERSION_EU VERSION_WEST REGION_PAL DISC_SIM' '81ffa6ad3454297fddb4920f47757b956c480ffd95f6e6b80b175501cde3a98e' '' '-' "$T_LINK" "$T_LINK_OS" '' '0' 'europe-sim' '-'
-build_program 'OVL0_RACE_EU_ARCADE' 'OVL0_RACE.bin' 'OVL0_RACE_EU_ARCADE_EXE' "${OVL0_RACE_EU_ARCADE_EXE:-}" 'config/gt2/OVL0_RACE.LNK' 'src' 'include' 'VERSION_EU VERSION_WEST REGION_PAL DISC_ARCADE' 'a2c0df684233e7096243c57eb7072fe8fc9ca4f537ae1bc4e932f8fa556d98d1' '' '-' "$T_LINK" "$T_LINK_OS" '' '0' 'europe-arcade' '-'
-build_program 'OVL1_TITLE' 'OVL1_TITLE.bin' 'OVL1_TITLE_EXE' "${OVL1_TITLE_EXE:-}" 'config/gt2/OVL1_TITLE.LNK' 'src' 'include' 'VERSION_US VERSION_WEST DISC_SIM' '45e8c55933f42abb9c4371e0268b1b6488f310e543a34e095f16c77182e7537c' '' '-' "$T_LINK" "$T_LINK_OS" '' '0' 'usa-sim' '-'
-build_program 'OVL1_TITLE_US_ARCADE' 'OVL1_TITLE.bin' 'OVL1_TITLE_US_ARCADE_EXE' "${OVL1_TITLE_US_ARCADE_EXE:-}" 'config/gt2/OVL1_TITLE.LNK' 'src' 'include' 'VERSION_US VERSION_WEST DISC_ARCADE' 'd3e42d3cf491085fee743b0e41ff0b32e77a93437f146da91cf98bbe57736df2' '' '-' "$T_LINK" "$T_LINK_OS" '' '0' 'usa-arcade' '-'
-build_program 'OVL1_TITLE_JP_SIM' 'OVL1_TITLE.bin' 'OVL1_TITLE_JP_SIM_EXE' "${OVL1_TITLE_JP_SIM_EXE:-}" 'config/gt2/OVL1_TITLE.LNK' 'src' 'include' 'VERSION_JP DISC_SIM' 'bc378f0eaa1ee8aa455329f032d308a84172c66dd19c6796357013e87ac908b9' '' '-' "$T_LINK" "$T_LINK_OS" '' '0' 'japan-sim' '-'
-build_program 'OVL1_TITLE_JP_ARCADE' 'OVL1_TITLE.bin' 'OVL1_TITLE_JP_ARCADE_EXE' "${OVL1_TITLE_JP_ARCADE_EXE:-}" 'config/gt2/OVL1_TITLE.LNK' 'src' 'include' 'VERSION_JP DISC_ARCADE' '0928b2a24d801c764657dfc35efcf15ff34788e0c9a160a0f36065b404797e99' '' '-' "$T_LINK" "$T_LINK_OS" '' '0' 'japan-arcade' '-'
-build_program 'OVL1_TITLE_EU_SIM' 'OVL1_TITLE.bin' 'OVL1_TITLE_EU_SIM_EXE' "${OVL1_TITLE_EU_SIM_EXE:-}" 'config/gt2/OVL1_TITLE.LNK' 'src' 'include' 'VERSION_EU VERSION_WEST REGION_PAL DISC_SIM' '72115c717cdca8912d3737ca910353c1cbe42ee727b50be160fbb1d67e75eeec' '' '-' "$T_LINK" "$T_LINK_OS" '' '0' 'europe-sim' '-'
-build_program 'OVL1_TITLE_EU_ARCADE' 'OVL1_TITLE.bin' 'OVL1_TITLE_EU_ARCADE_EXE' "${OVL1_TITLE_EU_ARCADE_EXE:-}" 'config/gt2/OVL1_TITLE.LNK' 'src' 'include' 'VERSION_EU VERSION_WEST REGION_PAL DISC_ARCADE' '258a3d63b04a8182a9b0d82d23ba7817ffd5dc7c107f04e35163fa1623db896d' '' '-' "$T_LINK" "$T_LINK_OS" '' '0' 'europe-arcade' '-'
-build_program 'OVL2_ARCADE' 'OVL2_ARCADE.bin' 'OVL2_ARCADE_EXE' "${OVL2_ARCADE_EXE:-}" 'config/gt2/OVL2_ARCADE.LNK' 'src' 'include' 'VERSION_US VERSION_WEST DISC_SIM' '12293f9deb0c0a3a3c0124d181ff5ac452722788cbc3f49f6cc908b1eb41cd81' '' '-' "$T_LINK" "$T_LINK_OS" '' '0' 'usa-sim' '-'
-build_program 'OVL2_ARCADE_US_ARCADE' 'OVL2_ARCADE.bin' 'OVL2_ARCADE_US_ARCADE_EXE' "${OVL2_ARCADE_US_ARCADE_EXE:-}" 'config/gt2/OVL2_ARCADE.LNK' 'src' 'include' 'VERSION_US VERSION_WEST DISC_ARCADE' '3caea68c541f010c54e5374b63017eb4695eb72e9dc861a34f346129fb24d5f1' '' '-' "$T_LINK" "$T_LINK_OS" '' '0' 'usa-arcade' '-'
-build_program 'OVL2_ARCADE_JP_SIM' 'OVL2_ARCADE.bin' 'OVL2_ARCADE_JP_SIM_EXE' "${OVL2_ARCADE_JP_SIM_EXE:-}" 'config/gt2/OVL2_ARCADE.LNK' 'src' 'include' 'VERSION_JP DISC_SIM' 'ab9175aa1b08ddeda49c1f3a29db21fc25995d5b1cdbc13542aead48be85654c' '' '-' "$T_LINK" "$T_LINK_OS" '' '0' 'japan-sim' '-'
-build_program 'OVL2_ARCADE_JP_ARCADE' 'OVL2_ARCADE.bin' 'OVL2_ARCADE_JP_ARCADE_EXE' "${OVL2_ARCADE_JP_ARCADE_EXE:-}" 'config/gt2/OVL2_ARCADE.LNK' 'src' 'include' 'VERSION_JP DISC_ARCADE' '81dc0ca81b838f147c22a1be46445259590efd6f1f58df189ce212d33608ce00' '' '-' "$T_LINK" "$T_LINK_OS" '' '0' 'japan-arcade' '-'
-build_program 'OVL2_ARCADE_EU_SIM' 'OVL2_ARCADE.bin' 'OVL2_ARCADE_EU_SIM_EXE' "${OVL2_ARCADE_EU_SIM_EXE:-}" 'config/gt2/OVL2_ARCADE.LNK' 'src' 'include' 'VERSION_EU VERSION_WEST REGION_PAL DISC_SIM' '224eab9c032d9c680b02de42e35457eb758cd3cbf50c1eb441d9e97370e31b25' '' '-' "$T_LINK" "$T_LINK_OS" '' '0' 'europe-sim' '-'
-build_program 'OVL2_ARCADE_EU_ARCADE' 'OVL2_ARCADE.bin' 'OVL2_ARCADE_EU_ARCADE_EXE' "${OVL2_ARCADE_EU_ARCADE_EXE:-}" 'config/gt2/OVL2_ARCADE.LNK' 'src' 'include' 'VERSION_EU VERSION_WEST REGION_PAL DISC_ARCADE' '218d8253d0db6f02c824a642ecf912f815e2aeae7661320b6690fce17d99bac1' '' '-' "$T_LINK" "$T_LINK_OS" '' '0' 'europe-arcade' '-'
-build_program 'OVL3_CARPREP' 'OVL3_CARPREP.bin' 'OVL3_CARPREP_EXE' "${OVL3_CARPREP_EXE:-}" 'config/gt2/OVL3_CARPREP.LNK' 'src' 'include' 'VERSION_US VERSION_WEST DISC_SIM' 'ae698801fa94b4143df6cc0dc8aa8e6ae15581314aa29c0ca9e6988e1c118eb0' '' '-' "$T_LINK" "$T_LINK_OS" '' '0' 'usa-sim' '-'
-build_program 'OVL3_CARPREP_US_ARCADE' 'OVL3_CARPREP.bin' 'OVL3_CARPREP_US_ARCADE_EXE' "${OVL3_CARPREP_US_ARCADE_EXE:-}" 'config/gt2/OVL3_CARPREP.LNK' 'src' 'include' 'VERSION_US VERSION_WEST DISC_ARCADE' '31ad32c84c53d326aa383d4c1dd39b24abff6591ba472c8bc662d972cb23a68e' '' '-' "$T_LINK" "$T_LINK_OS" '' '0' 'usa-arcade' '-'
-build_program 'OVL3_CARPREP_JP_SIM' 'OVL3_CARPREP.bin' 'OVL3_CARPREP_JP_SIM_EXE' "${OVL3_CARPREP_JP_SIM_EXE:-}" 'config/gt2/OVL3_CARPREP.LNK' 'src' 'include' 'VERSION_JP DISC_SIM' 'e9bbebaa13de0cd11c3ed54fd6adbb4ac6ebb690adb991d4d8ffb5cd27b9dfd7' '' '-' "$T_LINK" "$T_LINK_OS" '' '0' 'japan-sim' '-'
-build_program 'OVL3_CARPREP_JP_ARCADE' 'OVL3_CARPREP.bin' 'OVL3_CARPREP_JP_ARCADE_EXE' "${OVL3_CARPREP_JP_ARCADE_EXE:-}" 'config/gt2/OVL3_CARPREP.LNK' 'src' 'include' 'VERSION_JP DISC_ARCADE' '1c2b55a71db770e0a8daa7e679bc86a9db3a6f67ecf3e02931513ae46ece57a4' '' '-' "$T_LINK" "$T_LINK_OS" '' '0' 'japan-arcade' '-'
-build_program 'OVL3_CARPREP_EU' 'OVL3_CARPREP.bin' 'OVL3_CARPREP_EU_EXE' "${OVL3_CARPREP_EU_EXE:-}" 'config/gt2/OVL3_CARPREP.LNK' 'src' 'include' 'VERSION_EU VERSION_WEST REGION_PAL DISC_SIM' 'e2299b93cb4372539a094c3b04caa28672d156e6f7564bd1cf3ffd465115dbda' '' '-' "$T_LINK" "$T_LINK_OS" '' '0' 'europe-sim' '-'
-build_program 'OVL4_GTMENU' 'OVL4_GTMENU.bin' 'OVL4_GTMENU_EXE' "${OVL4_GTMENU_EXE:-}" 'config/gt2/OVL4_GTMENU.LNK' 'src' 'include' 'VERSION_US VERSION_WEST DISC_SIM' 'c635f0c5a284ca5eb1a31d96aa0cf9d349fb2fb36e1ea2866fe9dbe35071af51' '' '-' "$T_LINK" "$T_LINK_OS" '' '0' 'usa-sim' '-'
-build_program 'OVL4_GTMENU_US_ARCADE' 'OVL4_GTMENU.bin' 'OVL4_GTMENU_US_ARCADE_EXE' "${OVL4_GTMENU_US_ARCADE_EXE:-}" 'config/gt2/OVL4_GTMENU.LNK' 'src' 'include' 'VERSION_US VERSION_WEST DISC_ARCADE' '8d9ab0a9ffcf484090362ee9cb27d1d04193298e6c730cd2d5273588d0e6715c' '' '-' "$T_LINK" "$T_LINK_OS" '' '0' 'usa-arcade' '-'
-build_program 'OVL4_GTMENU_JP_SIM' 'OVL4_GTMENU.bin' 'OVL4_GTMENU_JP_SIM_EXE' "${OVL4_GTMENU_JP_SIM_EXE:-}" 'config/gt2/OVL4_GTMENU.LNK' 'src' 'include' 'VERSION_JP DISC_SIM' 'b4324dbc567f1a128de5dd8c88f5437f765ec4c5d7d1b9ef39656c056022f865' '' '-' "$T_LINK" "$T_LINK_OS" '' '0' 'japan-sim' '-'
-build_program 'OVL4_GTMENU_JP_ARCADE' 'OVL4_GTMENU.bin' 'OVL4_GTMENU_JP_ARCADE_EXE' "${OVL4_GTMENU_JP_ARCADE_EXE:-}" 'config/gt2/OVL4_GTMENU.LNK' 'src' 'include' 'VERSION_JP DISC_ARCADE' '244720552007d9929cf629389ecad892e038f4e217ee954e7b0c84c13e9df4ac' '' '-' "$T_LINK" "$T_LINK_OS" '' '0' 'japan-arcade' '-'
-build_program 'OVL4_GTMENU_EU_SIM' 'OVL4_GTMENU.bin' 'OVL4_GTMENU_EU_SIM_EXE' "${OVL4_GTMENU_EU_SIM_EXE:-}" 'config/gt2/OVL4_GTMENU.LNK' 'src' 'include' 'VERSION_EU VERSION_WEST REGION_PAL DISC_SIM' 'eca4f857d9b257e130a0e901701373abd4c6b4dce17327e01806c0efcd6a26c9' '' '-' "$T_LINK" "$T_LINK_OS" '' '0' 'europe-sim' '-'
-build_program 'OVL4_GTMENU_EU_ARCADE' 'OVL4_GTMENU.bin' 'OVL4_GTMENU_EU_ARCADE_EXE' "${OVL4_GTMENU_EU_ARCADE_EXE:-}" 'config/gt2/OVL4_GTMENU.LNK' 'src' 'include' 'VERSION_EU VERSION_WEST REGION_PAL DISC_ARCADE' 'cf90979a988b60a9ae826aed42637f21529d18ed7e056dd4dbb108e4b2f725cb' '' '-' "$T_LINK" "$T_LINK_OS" '' '0' 'europe-arcade' '-'
-build_program 'OVL5_MOVIE' 'OVL5_MOVIE.bin' 'OVL5_MOVIE_EXE' "${OVL5_MOVIE_EXE:-}" 'config/gt2/OVL5_MOVIE.LNK' 'src' 'include' 'VERSION_US VERSION_WEST DISC_SIM' '872ae0a8b27f7bee1a5ec5474c2ab9bfd1be08cfc69ecd4d944d2db5dd2e7743' '' '-' "$T_LINK" "$T_LINK_OS" '' '0' 'usa-sim' '-'
-build_program 'OVL5_MOVIE_US_ARCADE' 'OVL5_MOVIE.bin' 'OVL5_MOVIE_US_ARCADE_EXE' "${OVL5_MOVIE_US_ARCADE_EXE:-}" 'config/gt2/OVL5_MOVIE.LNK' 'src' 'include' 'VERSION_US VERSION_WEST DISC_ARCADE' 'bb37fa7dde6ff3a420e6fe6bf7c7730d3149f00b0fd2c1fa0e8499ae5e28749e' '' '-' "$T_LINK" "$T_LINK_OS" '' '0' 'usa-arcade' '-'
-build_program 'OVL5_MOVIE_JP_SIM' 'OVL5_MOVIE.bin' 'OVL5_MOVIE_JP_SIM_EXE' "${OVL5_MOVIE_JP_SIM_EXE:-}" 'config/gt2/OVL5_MOVIE.LNK' 'src' 'include' 'VERSION_JP DISC_SIM' 'f2f2deb359fdcc29ce3579ee4560ed3eda615ae2e17742bc1eff886d63527702' '' '-' "$T_LINK" "$T_LINK_OS" '' '0' 'japan-sim' '-'
-build_program 'OVL5_MOVIE_JP_ARCADE' 'OVL5_MOVIE.bin' 'OVL5_MOVIE_JP_ARCADE_EXE' "${OVL5_MOVIE_JP_ARCADE_EXE:-}" 'config/gt2/OVL5_MOVIE.LNK' 'src' 'include' 'VERSION_JP DISC_ARCADE' '8b1d01ba51ebcf606bb78692a087502563ace4ef7138548ef77f4e820897c3c7' '' '-' "$T_LINK" "$T_LINK_OS" '' '0' 'japan-arcade' '-'
-build_program 'OVL5_MOVIE_EU_SIM' 'OVL5_MOVIE.bin' 'OVL5_MOVIE_EU_SIM_EXE' "${OVL5_MOVIE_EU_SIM_EXE:-}" 'config/gt2/OVL5_MOVIE.LNK' 'src' 'include' 'VERSION_EU VERSION_WEST REGION_PAL DISC_SIM' '207da2d779adeb0d3b5eded78c1df74cf331c322873cbb2446ae9930847668d4' '' '-' "$T_LINK" "$T_LINK_OS" '' '0' 'europe-sim' '-'
-build_program 'OVL5_MOVIE_EU_ARCADE' 'OVL5_MOVIE.bin' 'OVL5_MOVIE_EU_ARCADE_EXE' "${OVL5_MOVIE_EU_ARCADE_EXE:-}" 'config/gt2/OVL5_MOVIE.LNK' 'src' 'include' 'VERSION_EU VERSION_WEST REGION_PAL DISC_ARCADE' '3e0bc54ecca997d8e0e5034e61960a2885a64592742d05f394fb5d419f9bb142' '' '-' "$T_LINK" "$T_LINK_OS" '' '0' 'europe-arcade' '-'
-build_program 'BOOT' 'BOOT.bin' 'BOOT_EXE' "${BOOT_EXE:-}" 'config/gt2/BOOT.LNK' 'src' 'include' 'VERSION_US VERSION_WEST DISC_SIM' '675e86dc1faa7dadaf04e0297bd0d6996e787556ed443d3c97272f27499a9a08' '' '-' "$T_LINK" "$T_LINK_OS" '' '0' 'usa-sim' '-'
-build_program 'BOOT_US_ARCADE' 'BOOT.bin' 'BOOT_US_ARCADE_EXE' "${BOOT_US_ARCADE_EXE:-}" 'config/gt2/BOOT.LNK' 'src' 'include' 'VERSION_US VERSION_WEST DISC_ARCADE' '5692c19b43bf1faf5f816c7c2e487a42cfd47a19421df8e7fbb2854ad9978306' '' '-' "$T_LINK" "$T_LINK_OS" '' '0' 'usa-arcade' '-'
-build_program 'BOOT_JP_SIM' 'BOOT.bin' 'BOOT_JP_SIM_EXE' "${BOOT_JP_SIM_EXE:-}" 'config/gt2/BOOT.LNK' 'src' 'include' 'VERSION_JP DISC_SIM' 'b8272c97f4d5a40ebf143fdb24c2b7db427a5c3a86bf5205a570d844adb6fafe' '' '-' "$T_LINK" "$T_LINK_OS" '' '0' 'japan-sim' '-'
-build_program 'BOOT_JP_ARCADE' 'BOOT.bin' 'BOOT_JP_ARCADE_EXE' "${BOOT_JP_ARCADE_EXE:-}" 'config/gt2/BOOT.LNK' 'src' 'include' 'VERSION_JP DISC_ARCADE' '86b1c1bc7bfd643cc6874d90199737366d41a3cf5ea5df7f08d9d6919beb3b91' '' '-' "$T_LINK" "$T_LINK_OS" '' '0' 'japan-arcade' '-'
-build_program 'BOOT_EU_SIM' 'BOOT.bin' 'BOOT_EU_SIM_EXE' "${BOOT_EU_SIM_EXE:-}" 'config/gt2/BOOT.LNK' 'src' 'include' 'VERSION_EU VERSION_WEST REGION_PAL DISC_SIM' '6e70de984e284c23b93e719377263a7fda87bb4484b505325dd26ced0b06a80a' '' '-' "$T_LINK" "$T_LINK_OS" '' '0' 'europe-sim' '-'
-build_program 'BOOT_EU_ARCADE' 'BOOT.bin' 'BOOT_EU_ARCADE_EXE' "${BOOT_EU_ARCADE_EXE:-}" 'config/gt2/BOOT.LNK' 'src' 'include' 'VERSION_EU VERSION_WEST REGION_PAL DISC_ARCADE' 'd159b99bdd10915d15f2393596aea9f328a7151c6b2e0deea1b1c10a6aaf07a2' '' '-' "$T_LINK" "$T_LINK_OS" '' '0' 'europe-arcade' '-'
+build_program 'RESIDENT' 'SCUS_944.88' 'RESIDENT_EXE' "${RESIDENT_EXE:-}" 'config/gt2/RESIDENT.LNK' 'src' 'include' 'VERSION_US VERSION_WEST DISC_SIM' '4dd40d01a3e83967e2d4301106890eb314d72027802bee077bbbc246f152e331' 'Sony Computer Entertainment Inc. for North America area' '-' "$T_LINK" "$T_LINK_OS" '' '0' '' '-' 'psx-exe' ''
+build_program 'RESIDENT_US_ARCADE' 'SCUS_944.55' 'RESIDENT_US_ARCADE_EXE' "${RESIDENT_US_ARCADE_EXE:-}" 'config/gt2/RESIDENT.LNK' 'src' 'include' 'VERSION_US VERSION_WEST DISC_ARCADE' '43ebc26665d088ad87af1aea67c7f359a6c0a9ed9809d1f143e268b350ad69cc' 'Sony Computer Entertainment Inc. for North America area' '-' "$T_LINK" "$T_LINK_OS" '' '0' '' '-' 'psx-exe' ''
+build_program 'RESIDENT_JP_SIM' 'SCPS_101.17' 'RESIDENT_JP_SIM_EXE' "${RESIDENT_JP_SIM_EXE:-}" 'config/gt2/RESIDENT.LNK' 'src' 'include' 'VERSION_JP DISC_SIM' 'c4657d2b983b5b6a968f4e8ed33d71699bdb9d37c97594f6ef4f53f6153e6fbb' 'Sony Computer Entertainment Inc. for Japan area' '-' "$T_LINK" "$T_LINK_OS" '' '0' '' '-' 'psx-exe' ''
+build_program 'RESIDENT_JP_ARCADE' 'SCPS_101.16' 'RESIDENT_JP_ARCADE_EXE' "${RESIDENT_JP_ARCADE_EXE:-}" 'config/gt2/RESIDENT.LNK' 'src' 'include' 'VERSION_JP DISC_ARCADE' 'f28da23040dd77b1f53f2190b2fa9f23654628668f51eca54f53a011b5313ac4' 'Sony Computer Entertainment Inc. for Japan area' '-' "$T_LINK" "$T_LINK_OS" '' '0' '' '-' 'psx-exe' ''
+build_program 'RESIDENT_EU_SIM' 'SCES_123.80' 'RESIDENT_EU_SIM_EXE' "${RESIDENT_EU_SIM_EXE:-}" 'config/gt2/RESIDENT.LNK' 'src' 'include' 'VERSION_EU VERSION_WEST REGION_PAL DISC_SIM' 'd7ec68071a1dcb1a5607a4788ae593a3d78881f4822adda39079a231a50eac7b' 'Sony Computer Entertainment Inc. for Europe area' '-' "$T_LINK" "$T_LINK_OS" '' '0' '' '-' 'psx-exe' ''
+build_program 'RESIDENT_EU_ARCADE' 'SCES_023.80' 'RESIDENT_EU_ARCADE_EXE' "${RESIDENT_EU_ARCADE_EXE:-}" 'config/gt2/RESIDENT.LNK' 'src' 'include' 'VERSION_EU VERSION_WEST REGION_PAL DISC_ARCADE' '4dcb921dfcc485e2e0fcb2e7393411fb102887f8b752a83e6948bc094f66d978' 'Sony Computer Entertainment Inc. for Europe area' '-' "$T_LINK" "$T_LINK_OS" '' '0' '' '-' 'psx-exe' ''
+build_program 'OVL0_RACE' 'OVL0_RACE.bin' 'OVL0_RACE_EXE' "${OVL0_RACE_EXE:-}" 'config/gt2/OVL0_RACE.LNK' 'src' 'include' 'VERSION_US VERSION_WEST DISC_SIM' 'f1b05700bdc13ee2af125ad9bd9cea834f59d098661b45a7cb80de2213b0fd5c' '' '-' "$T_LINK" "$T_LINK_OS" '' '0' 'usa-sim' '-' 'raw' '0x80010000'
+build_program 'OVL0_RACE_US_ARCADE' 'OVL0_RACE.bin' 'OVL0_RACE_US_ARCADE_EXE' "${OVL0_RACE_US_ARCADE_EXE:-}" 'config/gt2/OVL0_RACE.LNK' 'src' 'include' 'VERSION_US VERSION_WEST DISC_ARCADE' '40d362aebfd22e7799c71cb7bf985b2c8e77e62584b02e7b65a4d8f7e2cd0352' '' '-' "$T_LINK" "$T_LINK_OS" '' '0' 'usa-arcade' '-' 'raw' '0x80010000'
+build_program 'OVL0_RACE_JP_SIM' 'OVL0_RACE.bin' 'OVL0_RACE_JP_SIM_EXE' "${OVL0_RACE_JP_SIM_EXE:-}" 'config/gt2/OVL0_RACE.LNK' 'src' 'include' 'VERSION_JP DISC_SIM' '79bce831ff73a0cce4c8a7b689423ada50a304e75ed7c94235466c37833c87fd' '' '-' "$T_LINK" "$T_LINK_OS" '' '0' 'japan-sim' '-' 'raw' '0x80010000'
+build_program 'OVL0_RACE_JP_ARCADE' 'OVL0_RACE.bin' 'OVL0_RACE_JP_ARCADE_EXE' "${OVL0_RACE_JP_ARCADE_EXE:-}" 'config/gt2/OVL0_RACE.LNK' 'src' 'include' 'VERSION_JP DISC_ARCADE' 'd55895e2c444eeb1e20ca9bba1597051e5a520ec8df6e1bb275330b814e3c570' '' '-' "$T_LINK" "$T_LINK_OS" '' '0' 'japan-arcade' '-' 'raw' '0x80010000'
+build_program 'OVL0_RACE_EU_SIM' 'OVL0_RACE.bin' 'OVL0_RACE_EU_SIM_EXE' "${OVL0_RACE_EU_SIM_EXE:-}" 'config/gt2/OVL0_RACE.LNK' 'src' 'include' 'VERSION_EU VERSION_WEST REGION_PAL DISC_SIM' '81ffa6ad3454297fddb4920f47757b956c480ffd95f6e6b80b175501cde3a98e' '' '-' "$T_LINK" "$T_LINK_OS" '' '0' 'europe-sim' '-' 'raw' '0x80010000'
+build_program 'OVL0_RACE_EU_ARCADE' 'OVL0_RACE.bin' 'OVL0_RACE_EU_ARCADE_EXE' "${OVL0_RACE_EU_ARCADE_EXE:-}" 'config/gt2/OVL0_RACE.LNK' 'src' 'include' 'VERSION_EU VERSION_WEST REGION_PAL DISC_ARCADE' 'a2c0df684233e7096243c57eb7072fe8fc9ca4f537ae1bc4e932f8fa556d98d1' '' '-' "$T_LINK" "$T_LINK_OS" '' '0' 'europe-arcade' '-' 'raw' '0x80010000'
+build_program 'OVL1_TITLE' 'OVL1_TITLE.bin' 'OVL1_TITLE_EXE' "${OVL1_TITLE_EXE:-}" 'config/gt2/OVL1_TITLE.LNK' 'src' 'include' 'VERSION_US VERSION_WEST DISC_SIM' '45e8c55933f42abb9c4371e0268b1b6488f310e543a34e095f16c77182e7537c' '' '-' "$T_LINK" "$T_LINK_OS" '' '0' 'usa-sim' '-' 'raw' '0x80010000'
+build_program 'OVL1_TITLE_US_ARCADE' 'OVL1_TITLE.bin' 'OVL1_TITLE_US_ARCADE_EXE' "${OVL1_TITLE_US_ARCADE_EXE:-}" 'config/gt2/OVL1_TITLE.LNK' 'src' 'include' 'VERSION_US VERSION_WEST DISC_ARCADE' 'd3e42d3cf491085fee743b0e41ff0b32e77a93437f146da91cf98bbe57736df2' '' '-' "$T_LINK" "$T_LINK_OS" '' '0' 'usa-arcade' '-' 'raw' '0x80010000'
+build_program 'OVL1_TITLE_JP_SIM' 'OVL1_TITLE.bin' 'OVL1_TITLE_JP_SIM_EXE' "${OVL1_TITLE_JP_SIM_EXE:-}" 'config/gt2/OVL1_TITLE.LNK' 'src' 'include' 'VERSION_JP DISC_SIM' 'bc378f0eaa1ee8aa455329f032d308a84172c66dd19c6796357013e87ac908b9' '' '-' "$T_LINK" "$T_LINK_OS" '' '0' 'japan-sim' '-' 'raw' '0x80010000'
+build_program 'OVL1_TITLE_JP_ARCADE' 'OVL1_TITLE.bin' 'OVL1_TITLE_JP_ARCADE_EXE' "${OVL1_TITLE_JP_ARCADE_EXE:-}" 'config/gt2/OVL1_TITLE.LNK' 'src' 'include' 'VERSION_JP DISC_ARCADE' '0928b2a24d801c764657dfc35efcf15ff34788e0c9a160a0f36065b404797e99' '' '-' "$T_LINK" "$T_LINK_OS" '' '0' 'japan-arcade' '-' 'raw' '0x80010000'
+build_program 'OVL1_TITLE_EU_SIM' 'OVL1_TITLE.bin' 'OVL1_TITLE_EU_SIM_EXE' "${OVL1_TITLE_EU_SIM_EXE:-}" 'config/gt2/OVL1_TITLE.LNK' 'src' 'include' 'VERSION_EU VERSION_WEST REGION_PAL DISC_SIM' '72115c717cdca8912d3737ca910353c1cbe42ee727b50be160fbb1d67e75eeec' '' '-' "$T_LINK" "$T_LINK_OS" '' '0' 'europe-sim' '-' 'raw' '0x80010000'
+build_program 'OVL1_TITLE_EU_ARCADE' 'OVL1_TITLE.bin' 'OVL1_TITLE_EU_ARCADE_EXE' "${OVL1_TITLE_EU_ARCADE_EXE:-}" 'config/gt2/OVL1_TITLE.LNK' 'src' 'include' 'VERSION_EU VERSION_WEST REGION_PAL DISC_ARCADE' '258a3d63b04a8182a9b0d82d23ba7817ffd5dc7c107f04e35163fa1623db896d' '' '-' "$T_LINK" "$T_LINK_OS" '' '0' 'europe-arcade' '-' 'raw' '0x80010000'
+build_program 'OVL2_ARCADE' 'OVL2_ARCADE.bin' 'OVL2_ARCADE_EXE' "${OVL2_ARCADE_EXE:-}" 'config/gt2/OVL2_ARCADE.LNK' 'src' 'include' 'VERSION_US VERSION_WEST DISC_SIM' '12293f9deb0c0a3a3c0124d181ff5ac452722788cbc3f49f6cc908b1eb41cd81' '' '-' "$T_LINK" "$T_LINK_OS" '' '0' 'usa-sim' '-' 'raw' '0x80010000'
+build_program 'OVL2_ARCADE_US_ARCADE' 'OVL2_ARCADE.bin' 'OVL2_ARCADE_US_ARCADE_EXE' "${OVL2_ARCADE_US_ARCADE_EXE:-}" 'config/gt2/OVL2_ARCADE.LNK' 'src' 'include' 'VERSION_US VERSION_WEST DISC_ARCADE' '3caea68c541f010c54e5374b63017eb4695eb72e9dc861a34f346129fb24d5f1' '' '-' "$T_LINK" "$T_LINK_OS" '' '0' 'usa-arcade' '-' 'raw' '0x80010000'
+build_program 'OVL2_ARCADE_JP_SIM' 'OVL2_ARCADE.bin' 'OVL2_ARCADE_JP_SIM_EXE' "${OVL2_ARCADE_JP_SIM_EXE:-}" 'config/gt2/OVL2_ARCADE.LNK' 'src' 'include' 'VERSION_JP DISC_SIM' 'ab9175aa1b08ddeda49c1f3a29db21fc25995d5b1cdbc13542aead48be85654c' '' '-' "$T_LINK" "$T_LINK_OS" '' '0' 'japan-sim' '-' 'raw' '0x80010000'
+build_program 'OVL2_ARCADE_JP_ARCADE' 'OVL2_ARCADE.bin' 'OVL2_ARCADE_JP_ARCADE_EXE' "${OVL2_ARCADE_JP_ARCADE_EXE:-}" 'config/gt2/OVL2_ARCADE.LNK' 'src' 'include' 'VERSION_JP DISC_ARCADE' '81dc0ca81b838f147c22a1be46445259590efd6f1f58df189ce212d33608ce00' '' '-' "$T_LINK" "$T_LINK_OS" '' '0' 'japan-arcade' '-' 'raw' '0x80010000'
+build_program 'OVL2_ARCADE_EU_SIM' 'OVL2_ARCADE.bin' 'OVL2_ARCADE_EU_SIM_EXE' "${OVL2_ARCADE_EU_SIM_EXE:-}" 'config/gt2/OVL2_ARCADE.LNK' 'src' 'include' 'VERSION_EU VERSION_WEST REGION_PAL DISC_SIM' '224eab9c032d9c680b02de42e35457eb758cd3cbf50c1eb441d9e97370e31b25' '' '-' "$T_LINK" "$T_LINK_OS" '' '0' 'europe-sim' '-' 'raw' '0x80010000'
+build_program 'OVL2_ARCADE_EU_ARCADE' 'OVL2_ARCADE.bin' 'OVL2_ARCADE_EU_ARCADE_EXE' "${OVL2_ARCADE_EU_ARCADE_EXE:-}" 'config/gt2/OVL2_ARCADE.LNK' 'src' 'include' 'VERSION_EU VERSION_WEST REGION_PAL DISC_ARCADE' '218d8253d0db6f02c824a642ecf912f815e2aeae7661320b6690fce17d99bac1' '' '-' "$T_LINK" "$T_LINK_OS" '' '0' 'europe-arcade' '-' 'raw' '0x80010000'
+build_program 'OVL3_CARPREP' 'OVL3_CARPREP.bin' 'OVL3_CARPREP_EXE' "${OVL3_CARPREP_EXE:-}" 'config/gt2/OVL3_CARPREP.LNK' 'src' 'include' 'VERSION_US VERSION_WEST DISC_SIM' 'ae698801fa94b4143df6cc0dc8aa8e6ae15581314aa29c0ca9e6988e1c118eb0' '' '-' "$T_LINK" "$T_LINK_OS" '' '0' 'usa-sim' '-' 'raw' '0x80010000'
+build_program 'OVL3_CARPREP_US_ARCADE' 'OVL3_CARPREP.bin' 'OVL3_CARPREP_US_ARCADE_EXE' "${OVL3_CARPREP_US_ARCADE_EXE:-}" 'config/gt2/OVL3_CARPREP.LNK' 'src' 'include' 'VERSION_US VERSION_WEST DISC_ARCADE' '31ad32c84c53d326aa383d4c1dd39b24abff6591ba472c8bc662d972cb23a68e' '' '-' "$T_LINK" "$T_LINK_OS" '' '0' 'usa-arcade' '-' 'raw' '0x80010000'
+build_program 'OVL3_CARPREP_JP_SIM' 'OVL3_CARPREP.bin' 'OVL3_CARPREP_JP_SIM_EXE' "${OVL3_CARPREP_JP_SIM_EXE:-}" 'config/gt2/OVL3_CARPREP.LNK' 'src' 'include' 'VERSION_JP DISC_SIM' 'e9bbebaa13de0cd11c3ed54fd6adbb4ac6ebb690adb991d4d8ffb5cd27b9dfd7' '' '-' "$T_LINK" "$T_LINK_OS" '' '0' 'japan-sim' '-' 'raw' '0x80010000'
+build_program 'OVL3_CARPREP_JP_ARCADE' 'OVL3_CARPREP.bin' 'OVL3_CARPREP_JP_ARCADE_EXE' "${OVL3_CARPREP_JP_ARCADE_EXE:-}" 'config/gt2/OVL3_CARPREP.LNK' 'src' 'include' 'VERSION_JP DISC_ARCADE' '1c2b55a71db770e0a8daa7e679bc86a9db3a6f67ecf3e02931513ae46ece57a4' '' '-' "$T_LINK" "$T_LINK_OS" '' '0' 'japan-arcade' '-' 'raw' '0x80010000'
+build_program 'OVL3_CARPREP_EU' 'OVL3_CARPREP.bin' 'OVL3_CARPREP_EU_EXE' "${OVL3_CARPREP_EU_EXE:-}" 'config/gt2/OVL3_CARPREP.LNK' 'src' 'include' 'VERSION_EU VERSION_WEST REGION_PAL DISC_SIM' 'e2299b93cb4372539a094c3b04caa28672d156e6f7564bd1cf3ffd465115dbda' '' '-' "$T_LINK" "$T_LINK_OS" '' '0' 'europe-sim' '-' 'raw' '0x80010000'
+build_program 'OVL4_GTMENU' 'OVL4_GTMENU.bin' 'OVL4_GTMENU_EXE' "${OVL4_GTMENU_EXE:-}" 'config/gt2/OVL4_GTMENU.LNK' 'src' 'include' 'VERSION_US VERSION_WEST DISC_SIM' 'c635f0c5a284ca5eb1a31d96aa0cf9d349fb2fb36e1ea2866fe9dbe35071af51' '' '-' "$T_LINK" "$T_LINK_OS" '' '0' 'usa-sim' '-' 'raw' '0x80010000'
+build_program 'OVL4_GTMENU_US_ARCADE' 'OVL4_GTMENU.bin' 'OVL4_GTMENU_US_ARCADE_EXE' "${OVL4_GTMENU_US_ARCADE_EXE:-}" 'config/gt2/OVL4_GTMENU.LNK' 'src' 'include' 'VERSION_US VERSION_WEST DISC_ARCADE' '8d9ab0a9ffcf484090362ee9cb27d1d04193298e6c730cd2d5273588d0e6715c' '' '-' "$T_LINK" "$T_LINK_OS" '' '0' 'usa-arcade' '-' 'raw' '0x80010000'
+build_program 'OVL4_GTMENU_JP_SIM' 'OVL4_GTMENU.bin' 'OVL4_GTMENU_JP_SIM_EXE' "${OVL4_GTMENU_JP_SIM_EXE:-}" 'config/gt2/OVL4_GTMENU.LNK' 'src' 'include' 'VERSION_JP DISC_SIM' 'b4324dbc567f1a128de5dd8c88f5437f765ec4c5d7d1b9ef39656c056022f865' '' '-' "$T_LINK" "$T_LINK_OS" '' '0' 'japan-sim' '-' 'raw' '0x80010000'
+build_program 'OVL4_GTMENU_JP_ARCADE' 'OVL4_GTMENU.bin' 'OVL4_GTMENU_JP_ARCADE_EXE' "${OVL4_GTMENU_JP_ARCADE_EXE:-}" 'config/gt2/OVL4_GTMENU.LNK' 'src' 'include' 'VERSION_JP DISC_ARCADE' '244720552007d9929cf629389ecad892e038f4e217ee954e7b0c84c13e9df4ac' '' '-' "$T_LINK" "$T_LINK_OS" '' '0' 'japan-arcade' '-' 'raw' '0x80010000'
+build_program 'OVL4_GTMENU_EU_SIM' 'OVL4_GTMENU.bin' 'OVL4_GTMENU_EU_SIM_EXE' "${OVL4_GTMENU_EU_SIM_EXE:-}" 'config/gt2/OVL4_GTMENU.LNK' 'src' 'include' 'VERSION_EU VERSION_WEST REGION_PAL DISC_SIM' 'eca4f857d9b257e130a0e901701373abd4c6b4dce17327e01806c0efcd6a26c9' '' '-' "$T_LINK" "$T_LINK_OS" '' '0' 'europe-sim' '-' 'raw' '0x80010000'
+build_program 'OVL4_GTMENU_EU_ARCADE' 'OVL4_GTMENU.bin' 'OVL4_GTMENU_EU_ARCADE_EXE' "${OVL4_GTMENU_EU_ARCADE_EXE:-}" 'config/gt2/OVL4_GTMENU.LNK' 'src' 'include' 'VERSION_EU VERSION_WEST REGION_PAL DISC_ARCADE' 'cf90979a988b60a9ae826aed42637f21529d18ed7e056dd4dbb108e4b2f725cb' '' '-' "$T_LINK" "$T_LINK_OS" '' '0' 'europe-arcade' '-' 'raw' '0x80010000'
+build_program 'OVL5_MOVIE' 'OVL5_MOVIE.bin' 'OVL5_MOVIE_EXE' "${OVL5_MOVIE_EXE:-}" 'config/gt2/OVL5_MOVIE.LNK' 'src' 'include' 'VERSION_US VERSION_WEST DISC_SIM' '872ae0a8b27f7bee1a5ec5474c2ab9bfd1be08cfc69ecd4d944d2db5dd2e7743' '' '-' "$T_LINK" "$T_LINK_OS" '' '0' 'usa-sim' '-' 'raw' '0x80010000'
+build_program 'OVL5_MOVIE_US_ARCADE' 'OVL5_MOVIE.bin' 'OVL5_MOVIE_US_ARCADE_EXE' "${OVL5_MOVIE_US_ARCADE_EXE:-}" 'config/gt2/OVL5_MOVIE.LNK' 'src' 'include' 'VERSION_US VERSION_WEST DISC_ARCADE' 'bb37fa7dde6ff3a420e6fe6bf7c7730d3149f00b0fd2c1fa0e8499ae5e28749e' '' '-' "$T_LINK" "$T_LINK_OS" '' '0' 'usa-arcade' '-' 'raw' '0x80010000'
+build_program 'OVL5_MOVIE_JP_SIM' 'OVL5_MOVIE.bin' 'OVL5_MOVIE_JP_SIM_EXE' "${OVL5_MOVIE_JP_SIM_EXE:-}" 'config/gt2/OVL5_MOVIE.LNK' 'src' 'include' 'VERSION_JP DISC_SIM' 'f2f2deb359fdcc29ce3579ee4560ed3eda615ae2e17742bc1eff886d63527702' '' '-' "$T_LINK" "$T_LINK_OS" '' '0' 'japan-sim' '-' 'raw' '0x80010000'
+build_program 'OVL5_MOVIE_JP_ARCADE' 'OVL5_MOVIE.bin' 'OVL5_MOVIE_JP_ARCADE_EXE' "${OVL5_MOVIE_JP_ARCADE_EXE:-}" 'config/gt2/OVL5_MOVIE.LNK' 'src' 'include' 'VERSION_JP DISC_ARCADE' '8b1d01ba51ebcf606bb78692a087502563ace4ef7138548ef77f4e820897c3c7' '' '-' "$T_LINK" "$T_LINK_OS" '' '0' 'japan-arcade' '-' 'raw' '0x80010000'
+build_program 'OVL5_MOVIE_EU_SIM' 'OVL5_MOVIE.bin' 'OVL5_MOVIE_EU_SIM_EXE' "${OVL5_MOVIE_EU_SIM_EXE:-}" 'config/gt2/OVL5_MOVIE.LNK' 'src' 'include' 'VERSION_EU VERSION_WEST REGION_PAL DISC_SIM' '207da2d779adeb0d3b5eded78c1df74cf331c322873cbb2446ae9930847668d4' '' '-' "$T_LINK" "$T_LINK_OS" '' '0' 'europe-sim' '-' 'raw' '0x80010000'
+build_program 'OVL5_MOVIE_EU_ARCADE' 'OVL5_MOVIE.bin' 'OVL5_MOVIE_EU_ARCADE_EXE' "${OVL5_MOVIE_EU_ARCADE_EXE:-}" 'config/gt2/OVL5_MOVIE.LNK' 'src' 'include' 'VERSION_EU VERSION_WEST REGION_PAL DISC_ARCADE' '3e0bc54ecca997d8e0e5034e61960a2885a64592742d05f394fb5d419f9bb142' '' '-' "$T_LINK" "$T_LINK_OS" '' '0' 'europe-arcade' '-' 'raw' '0x80010000'
+build_program 'BOOT' 'BOOT.bin' 'BOOT_EXE' "${BOOT_EXE:-}" 'config/gt2/BOOT.LNK' 'src' 'include' 'VERSION_US VERSION_WEST DISC_SIM' '675e86dc1faa7dadaf04e0297bd0d6996e787556ed443d3c97272f27499a9a08' '' '-' "$T_LINK" "$T_LINK_OS" '' '0' 'usa-sim' '-' 'raw' '0x80010000'
+build_program 'BOOT_US_ARCADE' 'BOOT.bin' 'BOOT_US_ARCADE_EXE' "${BOOT_US_ARCADE_EXE:-}" 'config/gt2/BOOT.LNK' 'src' 'include' 'VERSION_US VERSION_WEST DISC_ARCADE' '5692c19b43bf1faf5f816c7c2e487a42cfd47a19421df8e7fbb2854ad9978306' '' '-' "$T_LINK" "$T_LINK_OS" '' '0' 'usa-arcade' '-' 'raw' '0x80010000'
+build_program 'BOOT_JP_SIM' 'BOOT.bin' 'BOOT_JP_SIM_EXE' "${BOOT_JP_SIM_EXE:-}" 'config/gt2/BOOT.LNK' 'src' 'include' 'VERSION_JP DISC_SIM' 'b8272c97f4d5a40ebf143fdb24c2b7db427a5c3a86bf5205a570d844adb6fafe' '' '-' "$T_LINK" "$T_LINK_OS" '' '0' 'japan-sim' '-' 'raw' '0x80010000'
+build_program 'BOOT_JP_ARCADE' 'BOOT.bin' 'BOOT_JP_ARCADE_EXE' "${BOOT_JP_ARCADE_EXE:-}" 'config/gt2/BOOT.LNK' 'src' 'include' 'VERSION_JP DISC_ARCADE' '86b1c1bc7bfd643cc6874d90199737366d41a3cf5ea5df7f08d9d6919beb3b91' '' '-' "$T_LINK" "$T_LINK_OS" '' '0' 'japan-arcade' '-' 'raw' '0x80010000'
+build_program 'BOOT_EU_SIM' 'BOOT.bin' 'BOOT_EU_SIM_EXE' "${BOOT_EU_SIM_EXE:-}" 'config/gt2/BOOT.LNK' 'src' 'include' 'VERSION_EU VERSION_WEST REGION_PAL DISC_SIM' '6e70de984e284c23b93e719377263a7fda87bb4484b505325dd26ced0b06a80a' '' '-' "$T_LINK" "$T_LINK_OS" '' '0' 'europe-sim' '-' 'raw' '0x80010000'
+build_program 'BOOT_EU_ARCADE' 'BOOT.bin' 'BOOT_EU_ARCADE_EXE' "${BOOT_EU_ARCADE_EXE:-}" 'config/gt2/BOOT.LNK' 'src' 'include' 'VERSION_EU VERSION_WEST REGION_PAL DISC_ARCADE' 'd159b99bdd10915d15f2393596aea9f328a7151c6b2e0deea1b1c10a6aaf07a2' '' '-' "$T_LINK" "$T_LINK_OS" '' '0' 'europe-arcade' '-' 'raw' '0x80010000'
 
 if [ "$VERIFIED" -eq 0 ]; then
     echo "error: no matching program selected ($WANT_BUILDS)" >&2
