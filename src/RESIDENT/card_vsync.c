@@ -17,15 +17,17 @@ __asm__(".text\n"
         "card_manager_vsync_update:\n"
         "\tlui $4, %hi(g_card_manager_state)\n"
         "\taddiu $4, $4, %lo(g_card_manager_state)\n");
-static void card_manager_vsync_update(struct InputState *mc)
+static void card_manager_vsync_update(struct CardManagerState *mc)
     __asm__(".L_card_manager_vsync_update_body");
-static inline unsigned char *card_slot_entry(struct InputSlot *slot, int index)
+static inline unsigned char *card_slot_entry(struct CardSlotState *slot, int index)
 {
     return slot->entries[index];
 }
-static void card_manager_vsync_update(struct InputState *mc)
+/* VSync state machine polling both PS1 memory-card ports, driving async BIOS
+ * sector reads/writes, directory scans, and XOR checksum verification. */
+static void card_manager_vsync_update(struct CardManagerState *mc)
 {
-    struct InputSlot *slot;
+    struct CardSlotState *slot;
     int port;
     int busy;
     int *arg0;

@@ -6,16 +6,8 @@
 #include "title_hooks.h"
 #include "title_menu_display.h"
 #include "title_row_context.h"
+#include "title_row_state.h"
 
-struct TitleRowState {
-    char pad0[4];
-    short x;
-    short y;
-    char pad8[4];
-    char *entry;
-    short timer;
-    short pad12;
-};
 
 typedef struct {
     int pad[2];

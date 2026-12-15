@@ -4,6 +4,8 @@
 #include <memory.h>
 #include <strings.h>
 #include "menu_name.h"
+#include "packed_table_directory.h"
+#include "car.h"
 
 
 static const char s_license_test_prefix_lis[] = "LIS";
@@ -32,20 +34,7 @@ static int gtmenu_prefix_index(const char *name)
     return result;
 }
 
-struct StrideTable {
-    char *base;
-    unsigned short stride;
-};
 
-struct TableDirectory {
-    char header[6];
-    unsigned short selector;
-    struct StrideTable tables[1];
-};
-
-#include "packed_table_directory.h"
-
-#include "car.h"
 
 extern struct PackedTableDirectory *g_license_test_table_directory;
 extern struct TableDirectory *override_table_directory;

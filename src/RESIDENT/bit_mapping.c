@@ -1,6 +1,7 @@
 #include "bit_mapping.h"
 #include "runtime_hooks.h"
 #include <memory.h>
+#include "level_mapping.h"
 struct PadRepeat { char delay, limit; };
 static struct PadRepeat s_default_pad_repeat = { 30, 37 };
 
@@ -94,7 +95,6 @@ unsigned pad_map_button_bits(unsigned bits, const struct BitMapping *map, int co
     return result;
 }
 
-struct LevelMapping { unsigned short level; unsigned char index, bit; };
 unsigned pad_map_level_thresholds(const unsigned short *levels, const struct LevelMapping *map, int count)
 {
     unsigned result = 0;

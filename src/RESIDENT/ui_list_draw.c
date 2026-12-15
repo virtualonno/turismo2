@@ -43,6 +43,8 @@ struct UiListEvent {
 void menu_draw_fading_vertical_arrow(void *unused, void *ot, int x, int y, int w, int h, int t);
 unsigned long *gpu_alloc_draw_mode(unsigned long *ot, int mode);
 
+/* Renders a visible window of vertically scrolling UI rows with interpolated
+ * scroll offset, animated cursor highlight box, and top/bottom scroll arrows. */
 void draw_ui_list(struct UiList *list, unsigned long *ot)
 {
     struct UiListEvent row_event;

@@ -1,7 +1,7 @@
 #ifndef TITLE_BAR_STYLE_H
 #define TITLE_BAR_STYLE_H
 
-extern const char title_number_format[];
+extern const char g_title_bar_number_format[];
 extern unsigned char g_title_bar_base_color[4];
 extern unsigned char g_title_marker_base_color[4];
 extern unsigned char g_title_bar_background_color[4];

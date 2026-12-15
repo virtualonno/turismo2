@@ -3,6 +3,7 @@
 #include "gt2_text_layout.h"
 #include "gt2_race_config.h"
 #include "arcade_racing_menu.h"
+#include "psx_scratchpad.h"
 
 extern "C" unsigned char g_arcade_racing_prim_buffer[];
 extern "C" unsigned char g_arcade_table_dir_buffer[];
@@ -91,7 +92,7 @@ struct ShadowViewLayout {
 extern "C" void arcade_render_car_shadow(ArcadeRacingView *view_arg, ArcadeRacingModel *model_arg)
 {
     struct ShadowModelLayout *model = (struct ShadowModelLayout *)model_arg;
-    struct ShadowScratch *spad = (struct ShadowScratch *)0x1f800000;
+    struct ShadowScratch *spad = PSX_SCRATCH(struct ShadowScratch);
     short mat[12];
     unsigned char *data;
     struct ShadowHeader *hdr;
@@ -455,6 +456,8 @@ struct RacingTitle {
     }
 };
 
+/* Renders the arcade race-mode selection screen with gradient backdrop panels,
+ * localized car labels, dual 3D turntable car models, and projected ground shadows. */
 void ArcadeRacingMenu::on_draw()
 {
     RacingText text;

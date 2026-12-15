@@ -44,7 +44,7 @@ RaceTextBox g_race_results_text_box = {
     { GT2_RACE_TIMING(0xc0140, 0xa0140), GT2_RACE_TIMING(0x500030, 0x420030), GT2_RACE_TIMING(0x3002003c, 0x30020032), 200 },
     &g_race_font_large, 0xc0c0c0, 0xd7d7d7
 };
-struct RaceSettingsPanel g_race_results_main_panel = { { 0x3400a0, GT2_RACE_TIMING(12, 10), 0x2000000, 0, 0xbcbcbc, 0 }, 0, 0 };
+struct RaceResultsPanel g_race_results_main_panel = { { 0x3400a0, GT2_RACE_TIMING(12, 10), 0x2000000, 0, 0xbcbcbc, 0 }, 0, 0 };
 
 RaceNumberStyle g_race_results_medium_number_style = { 0x646464, 0, 7, 6, 130, -2, &g_race_font_medium };
 RaceNumberStyle g_race_results_panel_number_style = { 0, 0, 7, 6, 130, -2, &g_race_font_medium };
@@ -54,19 +54,19 @@ RacePageLabel g_race_results_shared_panel_label = {
     0x29c7c66, 0x10101, RACE_TEXT(0x2b3, 0x2b9, 0x2a2), 0x737373, g_license_empty_prefix, 0x2165266, 4, GT2_RACE_TIMING(0xc0070, 0xa0070)
 };
 short g_race_results_shared_panel_timing[2] = { GT2_RACE_TIMING(12, 10), 0 };
-struct RaceSettingsPanel g_race_results_shared_panel = { { 0x100078, GT2_RACE_TIMING(12, 10), 0x2000000, 0, 0xbcbcbc, 0 }, 0, 0 };
+struct RaceResultsPanel g_race_results_shared_panel = { { 0x100078, GT2_RACE_TIMING(12, 10), 0x2000000, 0, 0xbcbcbc, 0 }, 0, 0 };
 
 RacePageLabel g_race_results_second_panel_label = {
     0x29c7c66, 0x10101, RACE_TEXT(0x2a1, 0x2a5, 0x28e), 0x737373, g_license_empty_prefix, 0x2165266, 4, GT2_RACE_TIMING(0xc0070, 0xa0070)
 };
 short g_race_results_second_panel_timing[2] = { GT2_RACE_TIMING(12, 10), 0 };
-struct RaceSettingsPanel g_race_results_second_panel = { { 0x100078, GT2_RACE_TIMING(12, 10), 0x2000000, 0, 0xbcbcbc, 0 }, 0, 0 };
+struct RaceResultsPanel g_race_results_second_panel = { { 0x100078, GT2_RACE_TIMING(12, 10), 0x2000000, 0, 0xbcbcbc, 0 }, 0, 0 };
 
 RacePageLabel g_race_results_third_panel_label = {
     0x29c7c66, 0x10101, RACE_TEXT(0x2c0, 0x2c6, 0x2af), 0x737373, g_license_empty_prefix, 0x2165266, 4, GT2_RACE_TIMING(0xc0070, 0xa0070)
 };
 short g_race_results_third_panel_timing[2] = { GT2_RACE_TIMING(8, 6), 0 };
-struct RaceSettingsPanel g_race_results_third_panel = { { 0x10008c, GT2_RACE_TIMING(8, 6), 0x2000000, 0, 0xbcbcbc, 0 }, 0, 0 };
+struct RaceResultsPanel g_race_results_third_panel = { { 0x10008c, GT2_RACE_TIMING(8, 6), 0x2000000, 0, 0xbcbcbc, 0 }, 0, 0 };
 
 short g_race_results_third_panel_timing_steps[6] = GT2_RESULT_THIRD_PANEL_STEPS;
 unsigned int g_race_detailed_results_page_state[13] = { 0x40028, 5, 0x100080, 0xa060004, 0x14000b0, GT2_RACE_TIMING(0x8d0008, 0x8d0006) };

@@ -8,12 +8,9 @@ int g_race_record_next_page RACE_BSS = 0;
 extern unsigned char g_arcade_tt_choice_4_enabled;
 extern int isScreenTransitionMode3FlagSet(void);
 
-unsigned int race_message_page_a_init(unsigned int arg1, unsigned int arg2, unsigned int arg3, unsigned int arg4)
+unsigned int race_message_page_a_init(void)
 {
-    unsigned int var1;
-
-    var1 = startScreenTransitionMode0(arg1, arg2, arg3, arg4);
-    return var1;
+    return startScreenTransitionMode0();
 }
 
 int race_message_page_a_update(int active)
@@ -34,22 +31,14 @@ int race_message_page_a_update(int active)
     return action;
 }
 
-unsigned int race_message_page_a_draw(struct RaceLateHookContext *arg1, unsigned int arg2, unsigned int arg3, unsigned int arg4)
+unsigned int race_message_page_a_draw(struct RaceLateHookContext *ctx)
 {
-    unsigned int var1;
-    unsigned int var2;
-
-    var1 = arg1->field_08 + 16;
-    var2 = drawScreenTransitionLabelsAndItems(var1, arg2, arg3, arg4);
-    return var2;
+    return drawScreenTransitionLabelsAndItems((void *)(ctx->field_08 + 16));
 }
 
-unsigned int race_message_page_b_init(unsigned int arg1, unsigned int arg2, unsigned int arg3, unsigned int arg4)
+unsigned int race_message_page_b_init(void)
 {
-    unsigned int var1;
-
-    var1 = startScreenTransitionMode0Alternate(arg1, arg2, arg3, arg4);
-    return var1;
+    return startScreenTransitionMode0Alternate();
 }
 
 int race_message_page_b_update(int active)
@@ -70,22 +59,14 @@ int race_message_page_b_update(int active)
     return action;
 }
 
-unsigned int race_message_page_b_draw(struct RaceLateHookContext *arg1, unsigned int arg2, unsigned int arg3, unsigned int arg4)
+unsigned int race_message_page_b_draw(struct RaceLateHookContext *ctx)
 {
-    unsigned int var1;
-    unsigned int var2;
-
-    var1 = arg1->field_08 + 16;
-    var2 = drawScreenTransitionLabelsAndItems(var1, arg2, arg3, arg4);
-    return var2;
+    return drawScreenTransitionLabelsAndItems((void *)(ctx->field_08 + 16));
 }
 
-unsigned int race_message_page_c_init(unsigned int arg1, unsigned int arg2, unsigned int arg3, unsigned int arg4)
+unsigned int race_message_page_c_init(void)
 {
-    unsigned int var1;
-
-    var1 = startScreenTransitionMode3(arg1, arg2, arg3, arg4);
-    return var1;
+    return startScreenTransitionMode3();
 }
 
 int race_transition_message_page_update(int active)
@@ -114,19 +95,14 @@ int race_transition_message_page_update(int active)
     return action;
 }
 
-unsigned int race_transition_message_page_draw(struct RaceLateHookContext *arg1, unsigned int arg2, unsigned int arg3, unsigned int arg4)
+unsigned int race_transition_message_page_draw(struct RaceLateHookContext *ctx)
 {
-    unsigned int var1;
-    unsigned int var2;
-
-    var1 = arg1->field_08 + 16;
-    var2 = drawScreenTransitionLabelsAndItems(var1, arg2, arg3, arg4);
-    return var2;
+    return drawScreenTransitionLabelsAndItems((void *)(ctx->field_08 + 16));
 }
 
-unsigned int race_shared_record_page_init(unsigned int arg1, unsigned int arg2, unsigned int arg3, unsigned int arg4)
+unsigned int race_shared_record_page_init(void)
 {
-    return startScreenTransitionMode4WithBuffer(0, arg2, arg3, arg4);
+    return startScreenTransitionMode4WithBuffer(0);
 }
 
 int race_shared_record_page_update(int active)
@@ -156,14 +132,9 @@ int race_shared_record_page_update(int active)
 
 extern short g_race_results_third_panel_timing[], g_race_results_third_panel_timing_steps[];
 
-unsigned int race_shared_record_page_draw(struct RaceLateHookContext *arg1, unsigned int arg2, unsigned int arg3, unsigned int arg4)
+unsigned int race_shared_record_page_draw(struct RaceLateHookContext *ctx)
 {
-    unsigned int var1;
-    unsigned int var2;
-
-    var1 = arg1->field_08 + 16;
-    var2 = drawScreenTransitionLabelsAndItems(var1, arg2, arg3, arg4);
-    return var2;
+    return drawScreenTransitionLabelsAndItems((void *)(ctx->field_08 + 16));
 }
 
 unsigned int race_init_message_buffer(unsigned int arg1)

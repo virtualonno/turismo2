@@ -637,7 +637,7 @@ static inline void set_active(struct ArcadeEntry *entry, int mode, int active, u
 static int arcade_init_entry_table(struct ArcadeEntry *entry, int mode)
 {
     int count = 0;
-    unsigned char *flags = arcade_state()->pad_09 + (184 - 9);
+    unsigned char *flags = arcade_state()->career;
     for (;;) {
         if (!entry->present)
             return count;

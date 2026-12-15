@@ -20,7 +20,7 @@
 #include "race_progress.h"
 #include <memory.h>
 
-struct RaceFlagState {
+struct RaceSingleGearDriveState {
     char pad[1546];
     short value;
     char pad2[13];
@@ -212,8 +212,11 @@ struct PlaceCar {
 };
 
 struct RaceEntries {
-    unsigned char pad_00[32];
-    unsigned short field_20;
+    unsigned char reserved_before_replay_flag[28];
+    unsigned char replay_flag;
+    unsigned char reserved_after_replay_flag;
+    unsigned short countdown_total;
+    unsigned short countdown_frames;
 };
 
 extern short gt_sin_tbl[];
@@ -256,7 +259,9 @@ int eval_engine_curve_clamped(void *, int);
 void race_car_reset_tire_state(void *arg1);
 void race_car_reset_rotation_history(struct RaceCarMotion *car);
 void race_car_reset_motion_state(void *arg1);
-void race_build_transmission_data(void *arg1, void *arg2, void *arg3, int arg4);
+struct DriveSpec;
+struct Transmission;
+void race_build_transmission_data(struct DriveSpec *spec, struct Transmission *gears, EngineCurve *eng, int build_flags);
 unsigned int race_car_check_finish_condition(RaceCarStateView *arg1);
 unsigned int race_select_available_course_line(unsigned int mode);
 int race_interpolate_course_line_position(int line_idx, int start, int dist, int *out_x, int *out_y);

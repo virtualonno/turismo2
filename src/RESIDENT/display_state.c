@@ -10,6 +10,7 @@
 #include "gpu_ports.h"
 #include "resident_hooks.h"
 #include "runtime_hooks.h"
+#include "card_dir_entry.h"
 
 struct DisplayState g_display_vsync_state;
 void *DMACallback(int dma, void (*func)(void));
@@ -217,18 +218,10 @@ void card_set_save_title(unsigned int buffer, unsigned int text)
 
 unsigned char *card_find_dir_entry(int port, const char *name)
 {
-    struct InputState *mc = &g_card_manager_state;
+    struct CardManagerState *mc = &g_card_manager_state;
     return card_find_directory_entry(&mc->slots[port], name);
 }
 
-struct CardDirEntry {
-    unsigned int size;
-    unsigned char block;
-    unsigned char sectorFlag;
-    unsigned char type;
-    signed char nextBlockIndex;
-    char name[24];
-};
 
 static char card_pending_file_name[24];
 extern int card_create_file_step(int, int *, int *);
@@ -237,8 +230,8 @@ int cardHandleSectorTransferResult(int result, int *sector, int *buffer);
 unsigned int card_begin_file_creation(int port, void *name, unsigned int size)
 {
     struct CardOpState *op;
-    struct InputState *mc;
-    struct InputSlot *slot;
+    struct CardManagerState *mc;
+    struct CardSlotState *slot;
     int saved = irq_critical_lock(0);
     int result = 5;
     int blocks;
@@ -254,7 +247,7 @@ unsigned int card_begin_file_creation(int port, void *name, unsigned int size)
         if (card_find_directory_entry(slot, name)) goto done;
         blocks = (size + 8191) >> 13;
         result = 9;
-        if (slot->pad572[30] < blocks) goto done;
+        if (slot->free_block_count < blocks) goto done;
         strcpy(card_pending_file_name, name);
         op = &g_card_op_state;
         op->slot = slot;
@@ -283,7 +276,7 @@ static int card_create_file_step_body(struct CardOpState *op, int error, int *se
     __asm__(".L_card_create_file_step_body_body");
 static int card_create_file_step_body(struct CardOpState *op, int error, int *sector, int *data)
 {
-    struct InputSlot *slot = op->slot;
+    struct CardSlotState *slot = op->slot;
     struct CardDirEntry *entry;
     int step, limit;
     signed char *flags;
@@ -299,7 +292,7 @@ static int card_create_file_step_body(struct CardOpState *op, int error, int *se
             step = op->step;
         }
         limit = 15;
-        flags = (signed char *)&slot->pad572[step];
+        flags = (signed char *)&slot->block_state[step];
         while (step != limit) {
             unsigned char *dir = slot->entries[step];
             int flag = *flags;
@@ -324,8 +317,8 @@ static int card_create_file_step_body(struct CardOpState *op, int error, int *se
 unsigned int card_begin_file_transfer(int command, int port, void *name, void *buffer, int offset, int size, void *transferMap)
 {
     struct CardOpState *op;
-    struct InputState *mc;
-    struct InputSlot *slot;
+    struct CardManagerState *mc;
+    struct CardSlotState *slot;
     struct CardDirEntry *entry;
     int saved = irq_critical_lock(0);
     int result = 5;

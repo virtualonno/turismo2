@@ -4,6 +4,7 @@
 #include "panel_sprite.h"
 #include "game_state.h"
 #include "gtmenu_actions.h"
+#include "cursor_image.h"
 
 struct GtMenuPanel {
     signed char active;
@@ -513,6 +514,8 @@ static void gtmenu_start_blocked_cursor_bounce(MenuCursor *cursor, int dir)
 
 extern int PlayMenuSound(int);
 
+/* Updates Q8 fixed-point cursor glide physics, directional target lookup across
+ * panel widgets, blocked-edge bounce animations, and confirm/cancel actions. */
 void gtmenu_update_cursor(MenuCursor *cursor, unsigned char *menu, int allow)
 {
     int *input = (int *)(menu + 376);
@@ -666,10 +669,6 @@ void gtmenu_set_cursor_target(MenuCursor *cursor, short *target)
     cursor->frame = 0;
 }
 
-struct CursorImage {
-    unsigned uv, size;
-    unsigned short page;
-};
 
 extern struct CursorImage g_gtmenu_cursor_images[2];
 extern struct PanelSprite *ot_alloc_sprite(void *, unsigned);

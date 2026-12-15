@@ -98,6 +98,7 @@ extern "C" void GTMenuBuildCarPartsCache(Parts *parts, int name)
     CarRecord car;
     int row, i, slot;
 
+    /* Populate the 18-category part cache indexed by upgrade grade. */
     initialize_car_record_from_id(name, (unsigned int)&car);
 
     row = car.fields[7];
@@ -553,7 +554,7 @@ extern "C" void GTMenuBuildGEventSessionConfig(char *name, int mode)
     unsigned char *partsBase = &g_race_block_base;
     parts = (void *)((unsigned long)(partsBase + 0x10bd8) & ~3);
     GTMenuResetCarPartsCache(parts);
-    GTMenuBuildCarPartsCache((Parts *)parts, car->field_0);
+    GTMenuBuildCarPartsCache((Parts *)parts, car->garage_id);
     GTMenuLoadInstalledPartSlots((CarPartState *)parts, &car->rec);
 }
 
@@ -690,7 +691,7 @@ extern "C" void GTMenuBuildEventSessionConfig(unsigned int arg1, int mode, int f
     GTMenuResetCarPartsCache(parts);
     if (!mode) {
         CarPrepEntrySource *car = (CarPrepEntrySource *)(garage + (index * 164 + 4));
-        GTMenuBuildCarPartsCache((Parts *)parts, car->field_0);
+        GTMenuBuildCarPartsCache((Parts *)parts, car->garage_id);
         GTMenuLoadInstalledPartSlots((CarPartState *)parts, &car->rec);
     }
 }

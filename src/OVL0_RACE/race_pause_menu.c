@@ -77,7 +77,7 @@ char g_race_champion_reward_text[] = "Check your GOODIES";
 char g_race_champion_disc_text[] = "in the ARCADE MODE DISC.";
 #endif
 char *race_pause_option_labels[2] = { race_pause_resume_label, race_pause_quit_label };
-extern int drawSpacedTextCentered();
+extern int drawSpacedTextCentered(void *, const char *, int, int, int);
 extern void DrawRoundedEndBox(unsigned long *, struct RaceChoiceRect *, int);
 extern unsigned long *gpu_alloc_draw_mode(unsigned long *ot, int mode);
 

@@ -19,10 +19,10 @@ struct ReplayDirectory;
 
 extern int g_crt_saved_sp;
 
-unsigned int CopyCardEntryName();
-void SetReplayEntryDisplayText();
-unsigned int pack_race_replay();
-unsigned int pack_single_car_replay();
+unsigned int CopyCardEntryName(char *dst, const char *src);
+void SetReplayEntryDisplayText(void *entry_info, const char *text);
+unsigned int pack_race_replay(unsigned int dst);
+unsigned int pack_single_car_replay(unsigned int dst);
 int card_start_game_save_creation(void *arg0, int arg1);
 unsigned int card_start_block_write(void *unused, int port, void *buffer);
 #endif

@@ -6,6 +6,7 @@
 #include <string.h>
 #include "gt_menu.h"
 #include "gt_loading_menu.h"
+#include "cursor_image.h"
 
 /* The temporary packed tables and the drawing buffers share the arena. */
 char g_gtmenu_shared_arena[0x2c4c0] = { 0 };
@@ -400,6 +401,8 @@ extern unsigned int GTMenuGetWheelFilenameKey(char *);
 extern unsigned int GetCarPartOwnershipStatus(unsigned int, int);
 #define MENU_TRANSITION_FRAMES GT2_REPLAY_TIMER_TICKS
 
+/* Dispatches GT Mode UI panel actions (car purchases, part installs, garage
+ * switches, race eligibility checks, and wheel selection) with menu SFX feedback. */
 unsigned int gtmenu_handle_panel_action(unsigned char *menu, unsigned int *box, int direction)
 {
     RowCar *entry;
@@ -806,10 +809,6 @@ void GTLoadingMenu::on_draw()
     gpu_alloc_draw_mode(m_ot_layer.ot, 64);
 }
 
-struct CursorImage {
-    unsigned uv, size;
-    unsigned short page;
-};
 
 struct CursorImage g_gtmenu_cursor_images[2] = {
     { 0x26250080, 0x00200018, 0x00000009 },

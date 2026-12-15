@@ -78,47 +78,48 @@ static int race_try_recalculate_gear_ratios(void *arg1)
 extern int resolve_drivetrain_settings(unsigned char *, unsigned char *, unsigned char *, short *, short *);
 extern short calculate_tire_dimensions_q12(unsigned char *, int, short *, short *, short *);
 
-void race_build_transmission_data(void *arg1, void *arg2, void *arg3, int arg4)
+struct DriveSpec {
+    char pad[24];
+    short ratios[8];
+    short final_drive;
+    unsigned char count;
+    unsigned char field_2b;
+    char pad2[5];
+    unsigned char limit;
+    char pad3[2];
+    unsigned char rpm[16];
+    char pad4[25];
+    unsigned char idle;
+    char pad5[6];
+    unsigned char inertia[2];
+    char pad6[37];
+    unsigned char torque;
+    char pad7[246];
+    unsigned char shaft[2];
+    char differential[2];
+    unsigned char preload[2];
+    unsigned char accel[2];
+    unsigned char decel[2];
+};
+
+struct Transmission {
+    unsigned char mode, pad, count, axle;
+    short amount, limit, field_8;
+    unsigned char differential[2];
+    int preload[2], accel[2], decel[2];
+    unsigned short idle, redline;
+    short shift[6];
+    int ratio[8], wheel_ratio[8];
+    short radius[2], inverse[2], width[2], sidewall[2];
+    short torque, peak;
+    int scale[2], inertia[2], inverse_total, field_9c;
+    short wheel_inertia[2];
+};
+
+/* Decodes drivetrain layout and differential codes, computes per-gear wheel
+ * ratios and rotational inertias, and derives automatic upshift RPM points. */
+void race_build_transmission_data(struct DriveSpec *spec, struct Transmission *gears, EngineCurve *eng, int build_flags)
 {
-    struct DriveSpec {
-        char pad[24];
-        short ratios[8];
-        short final_drive;
-        unsigned char count;
-        unsigned char field_2b;
-        char pad2[5];
-        unsigned char limit;
-        char pad3[2];
-        unsigned char rpm[16];
-        char pad4[25];
-        unsigned char idle;
-        char pad5[6];
-        unsigned char inertia[2];
-        char pad6[37];
-        unsigned char torque;
-        char pad7[246];
-        unsigned char shaft[2];
-        char differential[2];
-        unsigned char preload[2];
-        unsigned char accel[2];
-        unsigned char decel[2];
-    };
-    struct Transmission {
-        unsigned char mode, pad, count, axle;
-        short amount, limit, field_8;
-        unsigned char differential[2];
-        int preload[2], accel[2], decel[2];
-        unsigned short idle, redline;
-        short shift[6];
-        int ratio[8], wheel_ratio[8];
-        short radius[2], inverse[2], width[2], sidewall[2];
-        short torque, peak;
-        int scale[2], inertia[2], inverse_total, field_9c;
-        short wheel_inertia[2];
-    };
-#define spec ((struct DriveSpec *)arg1)
-#define gears ((struct Transmission *)arg2)
-#define eng ((EngineCurve *)arg3)
     int inertia[2], total[2];
     int i, j, peak;
 
@@ -207,7 +208,7 @@ void race_build_transmission_data(void *arg1, void *arg2, void *arg3, int arg4)
         }
     }
 
-    ((int (*)(void *, int))race_try_recalculate_gear_ratios)(spec, arg4);
+    ((int (*)(void *, int))race_try_recalculate_gear_ratios)(spec, build_flags);
     {
         int count;
         gears->count = spec->count;
@@ -298,9 +299,6 @@ void race_build_transmission_data(void *arg1, void *arg2, void *arg3, int arg4)
                 gears->shift[i - 1] = gears->idle + 500;
         }
     }
-#undef eng
-#undef gears
-#undef spec
 }
 
 void race_store_car_motion_record(void *arg1, void *arg2)

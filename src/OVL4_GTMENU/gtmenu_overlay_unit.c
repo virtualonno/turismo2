@@ -1,4 +1,4 @@
-int gpu_upload_tim_block_to_rect();
+int gpu_upload_tim_block_to_rect(unsigned int, void *, ...);
 
 unsigned int GTMenuUploadTexturePage(unsigned int tim_address, unsigned int arg2, unsigned int arg3, unsigned int arg4)
 {

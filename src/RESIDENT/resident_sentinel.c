@@ -11,6 +11,7 @@
 #include "resident_hooks.h"
 #include "transition_texture.h"
 #include "event_panel.h"
+#include "transition_triple.h"
 
 struct CardMenuChoiceListConfig {
     void *font;
@@ -433,11 +434,13 @@ unsigned int mc_menu_handle_slot_selection(int phase)
     return next;
 }
 
+/* Inspects the chosen memory-card slot for save/replay presence and free block
+ * capacity, branching to format, overwrite, error, or proceed transitions. */
 unsigned int card_menu_check_slot(int phase)
 {
     extern const unsigned char g_empty_menu_text[];
     struct CardData { unsigned char pad[670], count; };
-    extern struct InputState g_card_manager_state;
+    extern struct CardManagerState g_card_manager_state;
     extern unsigned int card_has_save_block(void *, int);
     extern unsigned int GetGameSaveBlockCount(void);
     extern unsigned int card_has_replay_file(void *, int);
@@ -879,7 +882,6 @@ unsigned int card_menu_enter_state(int index)
     return state->handler(0, 0);
 }
 
-struct TransitionTriple { unsigned int words[3]; };
 struct TransitionSetup {
     ScreenTransitionState *state;
     unsigned int field_0x4, field_0x8;
@@ -920,14 +922,14 @@ void prepare_race_replay_card_entry(void)
     struct RaceReplayMetadataSource *hdr = (struct RaceReplayMetadataSource *)(state + 0xbf7c);
     struct ReplayCardEntryMetadata *dst = (struct ReplayCardEntryMetadata *)(base + 0x1ec4);
 
-    *(unsigned int *)(base + 0xa6a4) = pack_race_replay(base + 0x26a4);
-    CopyCardEntryName(dst, s_defaultReplayEntryName);
+    *(unsigned int *)(base + 0xa6a4) = pack_race_replay((unsigned int)(base + 0x26a4));
+    CopyCardEntryName((char *)dst, s_defaultReplayEntryName);
     dst->field_40 = hdr->field_09;
     dst->field_41 = hdr->field_0a;
     dst->field_42 = 0;
     dst->field_44 = hdr->field_40;
     dst->field_48 = hdr->field_5c;
-    SetReplayEntryDisplayText(dst, &hdr->field_ec);
+    SetReplayEntryDisplayText(dst, (const char *)&hdr->field_ec);
 }
 
 void prepare_single_car_replay_card_entry(void)
@@ -937,14 +939,14 @@ void prepare_single_car_replay_card_entry(void)
     struct RaceReplayMetadataSource *hdr = (struct RaceReplayMetadataSource *)(state + 0xbf7c);
     struct ReplayCardEntryMetadata *dst = (struct ReplayCardEntryMetadata *)(base + 0x1ec4);
 
-    *(unsigned int *)(base + 0xa6a4) = pack_single_car_replay(base + 0x26a4);
-    CopyCardEntryName(dst, s_defaultReplayEntryName);
+    *(unsigned int *)(base + 0xa6a4) = pack_single_car_replay((unsigned int)(base + 0x26a4));
+    CopyCardEntryName((char *)dst, s_defaultReplayEntryName);
     dst->field_40 = hdr->field_09;
     dst->field_41 = hdr->field_0a;
     dst->field_42 = 1;
     dst->field_44 = hdr->field_40;
     dst->field_48 = hdr->field_5c;
-    SetReplayEntryDisplayText(dst, &hdr->field_ec);
+    SetReplayEntryDisplayText(dst, (const char *)&hdr->field_ec);
 }
 
 void card_menu_init_controls(void)

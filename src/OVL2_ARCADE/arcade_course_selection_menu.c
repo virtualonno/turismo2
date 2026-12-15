@@ -137,7 +137,7 @@ static void arcade_draw_course_selection_item(void *arg1, int selected)
         arcade_draw_list_image((void *)list, draw, x, y + 130, level);
 }
 
-int find_course_index();
+int find_course_index(unsigned int, ...);
 
 static void arcade_show_course_record_views(unsigned int arg1, unsigned int arg2, unsigned int arg3, unsigned int arg4)
 {
@@ -194,6 +194,8 @@ void arcade_course_selection_init(unsigned int arg1)
     *(short *)&g_arcade_course_movie_delay_timer = -1;
 }
 
+/* Updates arcade course carousel navigation, background movie preview commands,
+ * and lap-record panel refreshes when the highlighted track changes. */
 unsigned int arcade_course_selection_update(char *menu)
 {
     extern int g_arcade_post_course_selection_entry[];
@@ -413,7 +415,7 @@ void arcade_course_confirm_delay_draw_noop(void)
 extern unsigned int g_arcade_record_menu_config[];
 extern int g_arcade_title_ctx_ptr;
 extern int g_title_ctx_ptr;
-unsigned int arcade_get_work_buffer();
+unsigned int arcade_get_work_buffer(void);
 
 void arcade_record_menu_init_hook(void)
 {
@@ -437,7 +439,7 @@ unsigned int arcade_record_menu_update_hook(unsigned int arg1, unsigned int arg2
 
     if (arg2 == 0)
         p = 0;
-    switch (arcade_record_menu_update(p, arg2, arg3, arg4)) {
+    switch (((int (*)(unsigned int, unsigned int, unsigned int, unsigned int))arcade_record_menu_update)(p, arg2, arg3, arg4)) {
     case 0:
         break;
     case 3:

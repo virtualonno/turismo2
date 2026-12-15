@@ -400,6 +400,8 @@ struct DriveCar {
 extern char g_race_car_resource_table[];
 struct RaceCarMotion;
 
+/* Distributes engine torque across front and rear axles by drivetrain layout,
+ * applying center-differential transfer limits and updating wheel angular speeds. */
 void race_update_axle_drive_torques_and_speeds(struct DriveCar *cars, int count)
 {
     int i;

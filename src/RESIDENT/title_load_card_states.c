@@ -406,7 +406,7 @@ int title_load_error_prompt(int phase, unsigned int *draw)
         label->mode = 1;
         label->draw = draw;
         label->color = 0x6f6f6f;
-        if (!g_game_state.pad_00)
+        if (!g_game_state.language_id)
             title_draw_texture_glyph_text(draw, (const unsigned char *)state->error_text, 176, 234, 1, 0x747474);
         else
             drawSpacedTextCentered(label, state->error_text, 176, 250, 1);

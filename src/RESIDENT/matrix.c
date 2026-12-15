@@ -74,7 +74,7 @@ int model_lod_find_threshold_index(struct ModelLodThresholdTable *table, unsigne
     }
 }
 
-unsigned int dma_wait_gpu();
+unsigned int dma_wait_gpu(void);
 
 void gpu_dma_sync(void)
 {
@@ -125,7 +125,7 @@ MATRIX *matrix_postmultiply_transform(MATRIX *m, MATRIX *rhs)
     return m;
 }
 
-long *TransformLongVector3x3Add();
+long *TransformLongVector3x3Add(long *, MATRIX *, long *, long *);
 
 MATRIX *matrix_translate_local(MATRIX *m, long *local_translation)
 {

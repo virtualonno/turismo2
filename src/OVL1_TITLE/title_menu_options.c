@@ -3,6 +3,8 @@
 #include "gt2_timing.h"
 #include "title_fade.h"
 #include "title_setup.h"
+#include "title_page_data.h"
+#include "vector_copy.h"
 
 extern void *g_title_transition_mode1_state;
 extern void *g_title_transition_mode2_state;
@@ -29,8 +31,6 @@ void title_submenu_list_draw(TitleHolder *h)
     draw_ui_list(g_title_hook_menu_list, body + 16);
 }
 
-#include "title_page_data.h"
-#include "vector_copy.h"
 extern Vec3 g_title_font_2, g_title_font_1;
 extern char g_title_font_3[];
 struct TextureState;
@@ -49,7 +49,7 @@ void title_transition_mode1_enter(void)
     startScreenTransitionMode1();
 }
 
-extern int card_menu_update();
+extern int card_menu_update(void *, ...);
 extern void play_menu_sfx(int index);
 extern void push_page__8BaseMenuP12BaseMenuPage(void *menu, void *page);
 extern struct TitlePageData g_title_transition_mode1_next_page_data;
@@ -81,7 +81,7 @@ void title_transition_mode1_draw(TitleHolder *h)
     drawScreenTransitionLabelsAndItems(h->body + 16);
 }
 
-int card_menu_update();
+int card_menu_update(void *, ...);
 void play_menu_sfx(int index);
 extern void startScreenTransitionMode2(void);
 
@@ -106,7 +106,7 @@ unsigned int title_transition_mode2_update(unsigned int active, unsigned int arg
     if (active == 0) {
         inputAddress = 0;
     }
-    transitionResult = card_menu_update(inputAddress, arg2, arg3, arg4);
+    transitionResult = card_menu_update((void *)inputAddress, arg2, arg3, arg4);
     switch (transitionResult) {
     case 0:
         break;

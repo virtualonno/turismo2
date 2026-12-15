@@ -146,7 +146,7 @@ void glyph_rasterize_4bpp(struct TextureState *state, struct TextureGlyph *entry
 }
 
 struct CardOpState {
-    struct InputSlot *slot;
+    struct CardSlotState *slot;
     char pad4[20];
     short formatStep;
     char pad1a[20];
@@ -160,8 +160,8 @@ int card_begin_format(int port)
 {
     int savedIrqState = irq_critical_lock(0);
     int result = 5;
-    struct InputState *mc = &g_card_manager_state;
-    struct InputSlot *slot = &mc->slots[port];
+    struct CardManagerState *mc = &g_card_manager_state;
+    struct CardSlotState *slot = &mc->slots[port];
     unsigned char type = slot->type;
 
     if (type == 0 || type == 3) {
@@ -220,7 +220,7 @@ static int card_format_step(struct CardOpState *, int, int *, int *)
     __asm__(".L_card_format_slot_step_body");
 static int card_format_step(struct CardOpState *op, int error, int *sector, int *data)
 {
-    struct InputSlot *slot = op->slot;
+    struct CardSlotState *slot = op->slot;
     int step = op->formatStep;
 
     if (!error) {

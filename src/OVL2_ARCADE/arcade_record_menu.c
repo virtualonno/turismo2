@@ -7,10 +7,9 @@
 #include "menu_display.h"
 #include "race_key_text.h"
 #include "screen_transition.h"
+#include "race_block_base.h"
+#include "record_view_entry.h"
 
-struct RecordViewEntry {
-    unsigned int words[3];
-};
 
 typedef union {
     TitleMenuItem menu;
@@ -194,9 +193,6 @@ extern void menu_draw_transition_gauge(void *arg, unsigned long *draw, int x, in
 extern unsigned long *gpu_alloc_draw_mode(unsigned long *ot, int mode);
 extern void slot_menu_draw(void *, unsigned long *, KeyText *);
 
-struct ArcadeSettings {
-    unsigned char useSpacedText;
-};
 
 extern void menu_advance_gauge_transition(void *);
 extern int slot_menu_update(void *, unsigned int *);
@@ -260,7 +256,7 @@ void arcade_record_menu_draw(unsigned long *ot)
     promptText->orderingTable = ot;
     promptText->color = 0x25c5248;
     promptAlignment = 1;
-    if (!((struct ArcadeSettings *)&g_race_block_base)->useSpacedText) {
+    if (!((struct RaceBlockBase *)&g_race_block_base)->useSpacedText) {
         ArcadeDrawAlignedText(ot, (unsigned char *)screen->line0, 176, 198, promptAlignment, 0x606060);
         ArcadeDrawAlignedText(ot, (unsigned char *)screen->line1, 176, 234, promptAlignment, 0x606060);
     } else {
@@ -269,7 +265,7 @@ void arcade_record_menu_draw(unsigned long *ot)
     }
     gaugeTransitionLevel = menu_get_gauge_transition_level(screen->gauge);
     if (gaugeTransitionLevel) {
-        if (!((struct ArcadeSettings *)&g_race_block_base)->useSpacedText) {
+        if (!((struct RaceBlockBase *)&g_race_block_base)->useSpacedText) {
             ArcadeDrawAlignedText(ot, (unsigned char *)g_record_gauge_labels[screen->gaugeLabelIndex], 28, 102, 0, gaugeTransitionLevel | gaugeTransitionLevel << 8 | gaugeTransitionLevel << 16);
         } else {
             KeyText *gaugeLabelText = &text;

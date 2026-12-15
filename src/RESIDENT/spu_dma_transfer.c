@@ -3,6 +3,7 @@
  * address units, SPU_DELAY 0x1F801014 timing register, and optional flush block).
  */
 #include "gt2_config.h"
+#include "psx_hw.h"
 #include "spu_dma_transfer.h"
 
 void spu_start_dma_transfer(void *src, unsigned int spu_address, int size, int read_from_spu)
@@ -10,13 +11,13 @@ void spu_start_dma_transfer(void *src, unsigned int spu_address, int size, int r
     size = (size + 63) >> 6;
     if (!size) return;
     {
-        volatile unsigned *dma_registers = (volatile unsigned *)0x1f801080;
-        volatile unsigned short *spu_registers = (volatile unsigned short *)0x1f801c00;
+        volatile unsigned *dma_registers = PSX_DMA_WORDS;
+        volatile unsigned short *spu_registers = PSX_SPU_HALFWORDS;
         unsigned dma_block_control, spu_control, mode, spu_delay_control, dma_command;
         spu_address = (int)spu_address >> 3;
         dma_command = 0x1000201;
         {
-            volatile unsigned *spu_delay_register = (volatile unsigned *)0x1f801014;
+            volatile unsigned *spu_delay_register = PSX_SPU_DELAY;
             spu_control = spu_registers[213] & 0xffcf;
             mode = spu_control | 0x20;
             spu_delay_control = (*spu_delay_register & 0xf0ffffff) | 0x20000000;

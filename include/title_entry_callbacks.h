@@ -20,7 +20,7 @@ typedef struct TitleRecord {
 
 void title_record_set_callback(TitleRecord *rec, TitleCallback callback, void *context);
 void title_record_start_fade_in(TitleRecord *rec);
-int title_record_handle_input(TitleRecord *rec, char *pad, char *pad2, int flag);
+int title_record_handle_input(TitleRecord *rec, char *pad, char *secondary_input, int flag);
 void title_record_draw(short *rec, int ot);
 
 

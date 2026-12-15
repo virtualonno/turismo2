@@ -3,6 +3,7 @@
 #include <libgte.h>
 #include "camera_path.h"
 #include "race_track_nodes.h"
+#include "sound_driver.h"
 
 struct Vec3 { long x, y, z; };
 struct Plane { char pad[24]; struct Vec3 origin; SVECTOR normal; };
@@ -583,7 +584,6 @@ void race_query_track_surface(void *state, void *data)
     *query = track_query;
 }
 
-#include "sound_driver.h"
 
 typedef struct {
     unsigned char pad_0x0[4];

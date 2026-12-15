@@ -3,6 +3,7 @@
  * and session settings transition hooks.
  */
 #include "race_mid_internal.h"
+#include "arcade_tt_option_types.h"
 
 char g_arcade_tt_settings_opened RACE_BSS = 0;
 unsigned int g_arcade_tt_transition_handle RACE_BSS = 0;
@@ -267,7 +268,6 @@ static unsigned int arcade_tt_split_row_handler(unsigned int event, struct Input
     return result;
 }
 
-#include "arcade_tt_option_types.h"
 extern int g_arcade_tt_fade_base_color;
 extern char *g_arcade_tt_option_labels[];
 extern short g_arcade_tt_option_timer;
@@ -535,6 +535,8 @@ void drawSpacedTextRightAligned(void *, char *, int, int, int);
 void menu_draw_centered_transition_rect(void *, void *);
 int menu_get_gauge_transition_level(void *);
 
+/* Renders the time-trial split-sector table, top-speed readout, and course
+ * record comparison panels with interpolated fade-in brightness. */
 void arcade_tt_draw_split_results(unsigned int drawContext)
 {
     struct MenuSliderTextContext {
@@ -823,21 +825,21 @@ static unsigned int arcade_tt_option_handler(int event, ArcadeTimeTrialOptionArg
             p->color = menu_interpolate_color(&g_arcade_tt_fade_base_color, &gray, scale, 128);
             drawSpacedTextCentered(p, ((unsigned *)g_arcade_tt_option_labels)[index], x + 40, top + 20, 1);
             rect = (void *)menu_alloc_clip(list, color);
-            rect->field_0x0 = x + 2;
-            rect->field_0x2 = top + 2;
-            rect->field_0x4 = 77;
-            rect->field_0x6 = 21;
+            rect->x = x + 2;
+            rect->y = top + 2;
+            rect->w = 77;
+            rect->h = 21;
             poly = (void *)gpu_alloc_flat_polyline5(list, fill);
-            poly->field_0x4 = poly->field_0x10 = poly->field_0x14 = x;
-            poly->field_0x8 = poly->field_0xc = x + 80;
-            poly->field_0x6 = poly->field_0xa = poly->field_0x16 = top;
-            poly->field_0xe = poly->field_0x12 = top + 24;
+            poly->point1X = poly->point4X = poly->point5X = x;
+            poly->point2X = poly->point3X = x + 80;
+            poly->point1Y = poly->point2Y = poly->point5Y = top;
+            poly->point3Y = poly->point4Y = top + 24;
             gpu_alloc_draw_mode(list, 544);
             rect = (void *)menu_alloc_clip(list, 0x2000000);
-            rect->field_0x0 = x;
-            rect->field_0x2 = top;
-            rect->field_0x4 = 80;
-            rect->field_0x6 = 24;
+            rect->x = x;
+            rect->y = top;
+            rect->w = 80;
+            rect->h = 24;
             gpu_alloc_draw_mode(list, 512);
         }
         break;

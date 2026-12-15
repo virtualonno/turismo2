@@ -157,6 +157,8 @@ static void car_apply_low_speed_throttle_assist(unsigned int car_addr, CarThrott
         *(unsigned char *)launch_output_addr = 1;
 }
 
+/* Converts raw controller inputs into speed-limited steering, throttle, and
+ * brake commands using Q12 slip-angle bounds and rate-clamped engagement curves. */
 void car_process_control_input(struct CarControl *car, struct CarInput *input, unsigned char *out, int rate_idx)
 {
     struct CarConfig *config = &car->config;

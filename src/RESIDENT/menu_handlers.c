@@ -15,6 +15,9 @@
 #include "transition_texture.h"
 #include "event_panel.h"
 #include <string.h>
+#include "card_manager.h"
+#include <strings.h>
+#include "transition_triple.h"
 void play_menu_sfx(int index);
 void slot_menu_open(void *arg);
 int card_start_replay_directory_write(void *arg0, int arg1);
@@ -24,9 +27,7 @@ void level_meter_draw(void *, unsigned int *);
 #define MENU_TEXT_OFFSET GT2_MENU_TEXT_OFFSET
 struct SlotSet;
 void slot_menu_begin_close(struct SlotSet *);
-#include "card_manager.h"
 const unsigned char g_empty_menu_text[8] = { 0, 0, 0, 0, 0, 0, 0, 0 };
-struct TransitionTriple { unsigned int words[3]; };
 ScreenTransitionState *g_screen_transition_state __attribute__((section(".bss"))) = 0;
 struct TransitionTriple g_screen_transition_second_triple __attribute__((section(".bss"), aligned(8)));
 Vec3 g_screen_transition_third_vec __attribute__((section(".bss"), aligned(8)));
@@ -57,7 +58,6 @@ struct MenuGridBox g_menu_grid_box = {
     176, 280, 0, 2, 15, 0, 0x0078a0beU, &g_screen_transition_third_vec, 24, 2, -4, 6, 0, 0,
 };
 void InitializeReplayDirectory(void *arg1, int arg2);
-#include <strings.h>
 struct MenuDrawArgs { short *menu; char *draw; int field8; short x, y, width; };
 extern struct MenuDrawStyle g_mc_list_panel_draw_style;
 int replay_menu_row_callback(int phase, struct MenuDrawArgs *args, int index)
@@ -125,7 +125,7 @@ int handle_replay_block_count_selection(int phase)
     choice = selection;
     switch (phase) {
     case 0: {
-        int count = g_card_manager_state.slots[state->cardSlotIndex].pad572[30];
+        int count = g_card_manager_state.slots[state->cardSlotIndex].free_block_count;
         if (count < 3) {
             next = 9;
         } else {
@@ -319,6 +319,8 @@ extern int measureSpacedText(void *font, char *s, int spacing);
 extern void menu_draw_range_bar(void *, unsigned long *, int, int, int, int, int);
 extern int crt_sprintf_gtos_alias(char *, const char *, ...);
 
+/* Drives the resident memory-card replay save/overwrite/delete list workflow
+ * across open, pad input, free-sector checks, and confirmation draw phases. */
 unsigned int handle_replay_save_and_edit_list(int phase, unsigned long *ot)
 {
     enum {
@@ -548,7 +550,6 @@ done:
 
 extern void openTextEntryKeyboard(void *);
 extern void closeTextEntryKeyboard(void *);
-extern unsigned int CopyCardEntryName(void *, void *);
 extern unsigned int WriteReplayDirectoryEntry(void *, int, void *, void *, unsigned int, void *);
 extern unsigned int card_has_replay_file(void *unused, int arg1);
 

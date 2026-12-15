@@ -3,6 +3,10 @@
 
 #include "movie_loop.h"
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+
 void movie_player_init(MoviePlayer *m, int is24);
 void movie_player_shutdown(MoviePlayer *m);
 void movie_player_set_ring(MoviePlayer *m, int capacity, unsigned long **frames);
@@ -24,5 +28,9 @@ void movie_dct_out_trampoline(void);
 void movie_dct_out_cb(MoviePlayer *m);
 void movie_gpu_sync_trampoline(void);
 void movie_gpu_sync_cb(MoviePlayer *m);
+
+#ifdef __cplusplus
+}
+#endif
 
 #endif

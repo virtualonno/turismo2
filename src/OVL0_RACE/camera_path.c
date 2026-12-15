@@ -103,14 +103,14 @@ struct CameraSetup {
 };
 
 extern unsigned short g_race_start_countdown_frames;
-int normalize_scaled_vector();
-void matrix_to_rot();
+int normalize_scaled_vector(void *, void *, ...);
+void matrix_to_rot(void *, void *);
 static void camera_update_driving_view(struct CameraView *view);
 static void camera_apply_driving_view_mode(struct CameraView *view, int mode);
 static void camera_update_timed_car_sequence(struct CameraView *view);
 static void camera_update_replay_controls(struct CameraView *view);
 
-void projection_set_bounds();
+void projection_set_bounds(void *, int, int, int, int, int, ...);
 
 static void camera_set_viewport_projection(struct CameraView *view, int projection_distance, int center_x, int center_y)
 {
@@ -234,7 +234,7 @@ extern int g_camera_chase_y_offsets[];
 extern int g_camera_chase_z_offsets[];
 extern int g_camera_half_height_chase_y_offsets[];
 extern int g_camera_half_height_chase_z_offsets[];
-void matrix_rotate_local_euler();
+void matrix_rotate_local_euler(void *, int, int, int);
 
 static void camera_apply_driving_view_mode(struct CameraView *view, int mode)
 {
@@ -469,6 +469,8 @@ static __inline__ int is_replay_mode_wrap(int mode)
     return mode == 3;
 }
 
+/* Processes replay camera cycling, target-car switching, and trackside
+ * camera-event selection (tracking, fixed, preset, and auto-zoom paths). */
 static void camera_update_replay_controls(struct CameraView *view)
 {
     int car_count;
@@ -775,7 +777,7 @@ static unsigned int camera_apply_tracking_path_event(unsigned int view_ptr, unsi
     camera_set_viewport_projection(view, (((ev->fov1 - start_fov) * g_camera_event_frac_q12) >> 12) + start_fov, 0, 0);
 }
 
-extern void BuildRotationMatrixXYZ();
+extern void BuildRotationMatrixXYZ(void *, int, int, int);
 
 static unsigned int camera_apply_fixed_event(unsigned int view_ptr, unsigned int ev_ptr)
 {

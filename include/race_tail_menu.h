@@ -20,6 +20,7 @@ typedef struct TailMenu {
 } TailMenu;
 extern TailMenu *g_race_tail_menu;
 
+/* Returns the current race tail menu without changing its state. */
 static inline TailMenu *quick_menu(void)
 {
     return g_race_tail_menu;

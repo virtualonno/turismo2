@@ -10,7 +10,7 @@ typedef struct {
 } CarPrepEntryList;
 
 typedef struct {
-    int field_0, value;
+    int garage_id, value;
     CarRecord rec;
     int car_id;
 } CarPrepEntrySource;

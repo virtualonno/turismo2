@@ -1,4 +1,6 @@
 #include "psx_view_loop.h"
+#include <sys/types.h>
+#include <libapi.h>
 
 extern "C" unsigned long *g_prim_buf_ptr;
 extern "C" ViewRect g_draw_bounds;
@@ -56,8 +58,6 @@ void prim_buf_init(ViewPrimBuf *buf, void *mem, int size)
     g_prim_buf_ptr = (unsigned long *)buf->base;
 }
 
-#include <sys/types.h>
-#include <libapi.h>
 extern "C" {
 u_long *g_fontGlyphBase __attribute__((section(".bss")));
 }

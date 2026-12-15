@@ -1,5 +1,6 @@
 #include "engine_curve.h"
 #include "gtmenu_entries.h"
+#include "psx_scratchpad.h"
 #include <string.h>
 
 struct CarSettings { int words[33]; };
@@ -68,8 +69,8 @@ void gtmenu_build_category_name_order(struct MenuList *list, short *order)
 void gtmenu_init_car_entry(struct CarMenuEntry *entry, int id, int category, int value,
                    struct CarSettings *settings, int price, int powerFlag15, int powerFlag14, unsigned char *colors)
 {
-    struct EntrySpec *spec = (struct EntrySpec *)0x1f800000;
-    unsigned short *dyno = (unsigned short *)0x1f8001c0;
+    struct EntrySpec *spec = PSX_SCRATCH(struct EntrySpec);
+    unsigned short *dyno = PSX_SCRATCH_AT(unsigned short, 0x1c0);
     int p, w;
     int i;
     buildCarSettingsFromRecord(settings, spec);

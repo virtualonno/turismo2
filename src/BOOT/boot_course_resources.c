@@ -2,6 +2,7 @@
 #include <strings.h>
 #include "gt2_config.h"
 #include "gt2_volume_ids.h"
+#include "boot_entry.h"
 
 char *boot_find_char_before_nul(char *s, int c)
 {
@@ -12,12 +13,7 @@ char *boot_find_char_before_nul(char *s, int c)
     return s;
 }
 
-extern struct BootEntry {
-    unsigned int offset;
-    unsigned short index;
-    unsigned char flags;
-    char name[25];
-} g_boot_volume_work_entries[];
+extern struct BootEntry g_boot_volume_work_entries[];
 extern unsigned short g_course_map_base_file_index;
 extern unsigned short g_course_map_entry_count;
 extern unsigned int g_asset_file_codes[];

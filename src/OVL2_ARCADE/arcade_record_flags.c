@@ -75,7 +75,7 @@ typedef struct {
     unsigned short height;
 } ArcadeMovieSprite;
 extern int g_arcade_movie_sprite_enabled;
-int menu_alloc_textured_sprite();
+int menu_alloc_textured_sprite(void *, unsigned int);
 
 void arcade_draw_movie_sprite(unsigned int arg1, unsigned int arg2, unsigned short arg3, unsigned int baseY)
 {

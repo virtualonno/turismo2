@@ -28,7 +28,7 @@ typedef struct {
     unsigned char count;
     unsigned char pad_5b;
     CarPrepEntry entries[6];
-    unsigned char pad_53c[64];
+    char record_car_name[64];
     short field_57c;
     unsigned char pad_57e[2];
     unsigned char field_580;

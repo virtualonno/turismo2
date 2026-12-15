@@ -14,20 +14,20 @@ typedef struct {
     unsigned char pad_0x2[2];
     unsigned int entry;
     unsigned int colors;
-    unsigned int field_0xc;
-    unsigned int field_0x10;
-    unsigned int field_0x14;
-    unsigned int field_0x18;
-    unsigned int field_0x1c;
+    unsigned int colorSlot1;
+    unsigned int colorSlot2;
+    unsigned int colorSlot3;
+    unsigned int colorSlot4;
+    unsigned int colorSlot5;
 } RaceSplitTimeRow;
 
 typedef struct {
-    unsigned int field_0x0;
-    unsigned int field_0x4;
-    unsigned int field_0x8;
-    unsigned int field_0xc;
-    unsigned int field_0x10;
-    unsigned int field_0x14;
+    unsigned int colorSlot0;
+    unsigned int colorSlot1;
+    unsigned int colorSlot2;
+    unsigned int colorSlot3;
+    unsigned int colorSlot4;
+    unsigned int colorSlot5;
 } RaceSplitRowColors;
 
 typedef struct {

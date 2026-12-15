@@ -1,6 +1,11 @@
-#include "cd_stream.h"
 #ifndef MOVIE_LOOP_H
 #define MOVIE_LOOP_H
+
+#include "cd_stream.h"
+
+#ifdef __cplusplus
+extern "C" {
+#endif
 
 typedef struct MovieRing {
     int flags;
@@ -75,5 +80,9 @@ void mdec_slice_stop(MdecSlice *m);
 void mdec_decode_bitstream(unsigned short *in_hdr, unsigned short *out);
 
 void movie_loop_hook_noop(void);
+
+#ifdef __cplusplus
+}
+#endif
 
 #endif

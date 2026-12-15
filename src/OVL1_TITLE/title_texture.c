@@ -8,7 +8,7 @@
 static void TitleResetTextureGlyphCache(void)
 {
     struct TextureState *state = g_title_overlay_head.work.textures;
-    if (!g_game_state.pad_00)
+    if (!g_game_state.language_id)
         resetTextureGlyphCache(state);
 }
 
@@ -17,7 +17,7 @@ void texture_loader_rasterize_glyph_codes(struct TextureState *state, const unsi
 static void TitleRasterizeGlyphCodes(const unsigned char *entries)
 {
     struct TextureState *state = g_title_overlay_head.work.textures;
-    if (!g_game_state.pad_00)
+    if (!g_game_state.language_id)
         texture_loader_rasterize_glyph_codes(state, entries);
 }
 
@@ -34,7 +34,7 @@ void TitleDrawTextureGlyphText(unsigned int *ot, const unsigned char *text, int 
     const unsigned char *p;
     int width = 0;
 
-    if (g_game_state.pad_00)
+    if (g_game_state.language_id)
         return;
     if (centered) {
         const unsigned char *scan;
@@ -65,7 +65,7 @@ void TitleDrawTextureGlyphText(unsigned int *ot, const unsigned char *text, int 
 
 void TitlePrepareChoicePromptGlyphs(void)
 {
-    if (!g_game_state.pad_00) {
+    if (!g_game_state.language_id) {
         TitleResetTextureGlyphCache();
         TitleRasterizeGlyphCodes(g_title_choice_prompt);
     }

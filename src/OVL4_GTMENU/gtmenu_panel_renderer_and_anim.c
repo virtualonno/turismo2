@@ -30,6 +30,8 @@ unsigned int GTMenuCheckPanelCursorEligibility(void *arg1)
     return result;
 }
 
+/* Evaluates event, license, and shop visibility bitflags against garage state,
+ * installed upgrades, and completed license groups to gate GT Mode menu items. */
 unsigned int GTMenu_IsPanelItemEligible(unsigned int arg1, unsigned int arg2, int *arg3)
 {
     struct EventState {
@@ -207,6 +209,8 @@ char *g_gtmenu_car_spec_panel_labels[5] = {
     (void *)&g_gtmenu_car_spec_label_4,
 };
 extern unsigned char g_arcade_course_rank_flags[];
+/* Populates dynamic GT Mode panel widgets per frame: credits, power/weight
+ * limits, license trophies, completion percentage, and dealer/event text rows. */
 void GTMenuDrawDynamicPanelContent(char *scene, char *ot, int phase, void *back, void *layer)
 {
     typedef struct { unsigned char bytes[GT2_GTMENU_RECORD_BYTES]; } Record;
@@ -1005,8 +1009,8 @@ static void GTMenuAdvancePanelAnimationAngle(unsigned int arg1, unsigned int arg
 
 void GTMenuStartFastPanelAnimation(GTMenuActionByteShortView *arg1)
 {
-    arg1->field_0x552 = 1;
-    arg1->field_0x554 = 64;
+    arg1->panel_animation_byte = 1;
+    arg1->panel_animation_value = 64;
 }
 
 extern unsigned char g_overlay_transition_state[32];
@@ -1031,7 +1035,7 @@ void GTMenuInitEventPanelState(unsigned char *menu, int *init, const GTMenuCarPr
     GTMenuLoadPanelResourceTables(init[1], 22720);
     GTMenuLoadRaceBlockTexturePage((void *)init[0]);
     GTMenuSetPanelResourceBuffers(init[2], init[0]);
-    GTMenuSwitchPanelEvent((unsigned int)menu, *(int *)(menu + 4), 0);
+    GTMenuSwitchPanelEvent((struct GtMenuEventPanel *)menu, *(int *)(menu + 4), 0);
     if (*(short *)(menu + 1360) >= 0)
         GTMenuQueueMusicChange(*(short *)(menu + 1360));
     *(int *)(menu + 8) = g_gtmenu_active_panel_ptr;
@@ -1073,18 +1077,17 @@ void GTMenuUpdatePanelAnimation(unsigned int arg1)
 
 extern int g_gtmenu_panel_entry_count, g_gtmenu_panel_flags;
 extern unsigned char g_gtmenu_action_record[], g_gtmenu_panel_music_selection;
-void GTMenuSwitchPanelEvent(unsigned int arg1, int index, unsigned int keep)
-{
+struct GtMenuEventPanel {
+    char active;
+    int index, previous, older, reserved[2];
+    unsigned int *result;
+    int event, unused, packet;
+    char data[1320];
+    short selection;
+};
 
-    struct Panel {
-        char active;
-        int index, previous, older, reserved[2];
-        unsigned int *result;
-        int event, unused, packet;
-        char data[1320];
-        short selection;
-    };
-#define panel ((struct Panel *)arg1)
+void GTMenuSwitchPanelEvent(struct GtMenuEventPanel *panel, int index, unsigned int keep)
+{
     int old = panel->index;
     unsigned int flags = g_gtmenu_panel_flags;
     int selection, valid;
@@ -1135,7 +1138,6 @@ void GTMenuSwitchPanelEvent(unsigned int arg1, int index, unsigned int keep)
         GTMenuQueueMusicChange(selection);
         panel->selection = selection;
     }
-#undef panel
 }
 
 unsigned int GTMenuFindEntryPanelCursorTarget(void *panel)

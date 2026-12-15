@@ -24,9 +24,9 @@ typedef struct {
 } CarPaletteState;
 typedef struct {
     unsigned char pad_0x0[1362];
-    unsigned char field_0x552;
+    unsigned char panel_animation_byte;
     unsigned char pad_0x553;
-    unsigned short field_0x554;
+    unsigned short panel_animation_value;
 } GTMenuActionByteShortView;
 typedef struct { int id, variant; int mods; char rest[117]; unsigned char type; char pad130[10]; int paint; char pad[8]; unsigned short flags; char tail[8]; unsigned short value; } RowCar;
 typedef struct { int count; RowCar cars[100]; int extra; short current; char tail[14]; } RowGarage;

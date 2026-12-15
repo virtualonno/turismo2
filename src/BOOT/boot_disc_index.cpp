@@ -1,12 +1,9 @@
 #include "gt2_config.h"
-
-extern "C" {
 #include "boot_iso_reader.h"
 #include "boot_iso_root_directory.h"
 #include "boot_iso_path.h"
 #include "boot_iso_current_directory.h"
 #include "boot_disc_index.h"
-}
 
 static struct IsoReader iso_reader;
 

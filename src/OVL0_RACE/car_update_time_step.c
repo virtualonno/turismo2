@@ -18,10 +18,11 @@
 #include "race_hooks.h"
 #include "race_progress.h"
 #include "sound_driver.h"
+#include "race_options.h"
 
 extern int race_simulation_step_q16, race_simulation_fps;
 struct CarStep {
-    char pad[0x6fc];
+    char reserved_before_finished[0x6fc];
     unsigned char finished;
     char reserved;
     short step;
@@ -62,7 +63,7 @@ static void car_finish_test_success(unsigned char *car)
 extern struct RaceEntries g_race_context;
 
 struct CourseTiming {
-    char pad[36];
+    char reserved_before_sector_count[36];
     unsigned int sector_count;
     char rest[0xb534 - 40];
 };
@@ -92,10 +93,7 @@ extern struct CarSetup g_race_options;
 void car_record_lap_time(CarLapTimingView *car, unsigned int index, int lap,
                   unsigned int time, unsigned int elapsed, unsigned short lap_count)
 {
-    struct RaceSetup {
-        unsigned char pad, lap_count, mode;
-    };
-    struct RaceSetup *setup = (struct RaceSetup *)&g_race_options;
+    struct RaceOptions *setup = (struct RaceOptions *)&g_race_options;
 
     if (setup->mode == 5 && setup->lap_count == lap) {
         car->test_result_code = 1;
@@ -144,19 +142,19 @@ static int car_count_wheels_on_invalid_surface(const unsigned char *car)
 static void car_get_wheel_course_position_range(unsigned char *car, int *out_min, int *out_max)
 {
     struct RaceEntriesBlock {
-        char pad[16];
+        char reserved_before_course_length[16];
         int *course_length;
         char rest[0xb534 - 20];
     };
     struct CarWheel {
-        char pad[36];
+        char reserved_before_x[36];
         short x;
         short y;
         short z;
         char rest[62];
     };
     struct CarPos {
-        char pad0[1120];
+        char reserved_before_wheels[1120];
         struct CarWheel wheels[4];
     };
     int block = 1;
@@ -191,14 +189,7 @@ extern unsigned char g_race_block_base;
 
 static void car_check_test_failure_and_stop_zone(unsigned char *car)
 {
-    struct RaceSetup {
-        unsigned char pad0[2];
-        unsigned char mode;
-        unsigned char pad3[33];
-        unsigned char target;
-        unsigned char length;
-    };
-    struct RaceSetup *setup;
+    struct RaceOptions *setup;
     int min_pos, max_pos;
     int speed;
 
@@ -218,7 +209,7 @@ static void car_check_test_failure_and_stop_zone(unsigned char *car)
         return;
     }
 
-    setup = (struct RaceSetup *)&g_race_options;
+    setup = (struct RaceOptions *)&g_race_options;
     if (setup->mode != 2)
         return;
 
@@ -375,27 +366,27 @@ extern unsigned char race_wheel_limit_percent[8];
 static void car_adjust_wheel_limits(unsigned char *car, int rate, int threshold)
 {
     struct Wheel {
-        char pad[42];
+        char reserved_before_factor[42];
         short factor;
-        char pad2[8];
+        char reserved_before_value[8];
         int value;
-        char pad3[12];
+        char reserved_before_level[12];
         short level;
-        char pad4[26];
+        char reserved_before_amount[26];
         short amount;
         char tail[6];
     };
     struct Params {
-        char pad[510];
+        char reserved_before_front[510];
         short front;
-        char pad2[214];
+        char reserved_before_rear[214];
         short rear;
-        char pad3[332];
+        char reserved_before_factors[332];
         int factors[2];
         short scales[2];
-        char pad4[44];
+        char reserved_before_index[44];
         unsigned char index;
-        char pad5[495];
+        char reserved_before_direction[495];
         int direction;
     } *p = (struct Params *)car;
     int limits[4];
@@ -465,9 +456,9 @@ static void car_adjust_wheel_limits(unsigned char *car, int rate, int threshold)
 extern int fixed_mul_q12_low32_trunc(int a, int b);
 
 struct CarTractionWheelView {
-    unsigned char pad_00[1128];
+    unsigned char reserved_before_contact_load[1128];
     int contact_load;
-    unsigned char pad_46c[56];
+    unsigned char reserved_before_slip[56];
     short slip;
 };
 
@@ -590,18 +581,20 @@ extern int fixed_mul_q12_floor64(int, int);
 extern int rotation_atan2_i32(int x, int y);
 extern int fixed_mul_q12_floor64_shift(int, int, int);
 
+/* Advances one simulation tick of aero loads, tire wear, slip angles, player
+ * or AI inputs, and scratchpad longitudinal wheel-slip preparation for all cars. */
 static void race_update_car_control_inputs(void *cars, int count)
 {
     struct Wheel {
         short angle;
-        char pad[20];
+        char reserved_before_correction[20];
         unsigned char correction;
         char gap[61];
         short brake;
         char tail[18];
     };
     struct Motion {
-        char pad[16];
+        char reserved_before_length[16];
         short length;
         char gap[11];
         unsigned char index;
@@ -649,12 +642,12 @@ static void race_update_car_control_inputs(void *cars, int count)
         unsigned short delay;
     };
     struct Entry {
-        char pad[44];
+        char reserved_before_motion[44];
         struct Motion motion;
         char rest[2836 - sizeof(struct Motion)];
     };
     struct Params {
-        char pad[24];
+        char reserved_before_rate[24];
         short rate, threshold, scale, limit;
         int gain;
     };
@@ -881,22 +874,22 @@ extern int fixed_mul_q16_low32_trunc(int a, int b);
 static void race_update_car_motion_and_orientation(void *cars, int count)
 {
     struct Motion {
-        char pad[1576];
+        char reserved_before_vx[1576];
         int vx, vz;
-        char pad2[20];
+        char reserved_before_pitch[20];
         short pitch, roll, yaw;
-        char pad3[30];
+        char reserved_before_axes[30];
         short axes[3][4];
-        char pad4[126];
+        char reserved_before_step[126];
         short step;
-        char pad5[58];
+        char reserved_before_yaw_error[58];
         short yaw_error, pitch_error;
-        char pad6[10];
+        char reserved_before_heading[10];
         short heading, yaw_rate, tilt, pitch_rate;
         short reserved, last;
     };
     struct Entry {
-        char pad[44];
+        char reserved_before_motion[44];
         struct Motion motion;
         char tail[2880 - 44 - sizeof(struct Motion)];
     };
@@ -991,7 +984,7 @@ static inline int race_current_mode(void)
 void race_simulation_step(void)
 {
     struct Car {
-        char pad[44];
+        char reserved_before_step[44];
         struct CarStep step;
         char rest[2880 - 44 - sizeof(struct CarStep)];
     };
@@ -1055,17 +1048,17 @@ static unsigned int race_sum_car_record_bytes(unsigned char *data)
 }
 
 struct RaceCarPlaybackData {
-    unsigned char pad_00[2];
+    unsigned char reserved_before_time_offset[2];
     unsigned char time_offset;
     signed char time_remainder;
-    unsigned char pad_04[4];
+    unsigned char reserved_before_motion_record[4];
     unsigned char motion_record[216];
 };
 
 struct RaceCarPlaybackSlot {
     unsigned char playback_mode;
     unsigned char playback_state;
-    unsigned char pad_02[4];
+    unsigned char reserved_before_input_history[4];
     unsigned char input_history[828];
 };
 
@@ -1113,21 +1106,21 @@ static void race_capture_motion_snapshot(unsigned int snapshot_address, unsigned
         int words[9];
     };
     struct Motion {
-        char pad[0x604];
+        char reserved_before_value[0x604];
         int value;
-        char pad608[0x3c];
+        char reserved_before_angles[0x3c];
         short angles[3];
-        char pad64a[0x12];
+        char reserved_before_first[0x12];
         struct Block first, second;
-        char pad6a4[0x50];
+        char reserved_before_x[0x50];
         short x, y;
     } *src = (struct Motion *)motion;
     struct Snapshot {
         struct Block first, second;
         int value;
-        int pad4c;
+        int reserved_before_angles;
         short angles[3];
-        short pad56;
+        short reserved_before_x;
         short x, y;
     } *dst = (struct Snapshot *)snapshot_address;
     int i;
@@ -1147,9 +1140,9 @@ static void race_restore_snapshot_transforms(unsigned int motion, unsigned int s
         int words[9];
     };
     struct Motion {
-        char pad[0x604];
+        char reserved_before_value[0x604];
         int value;
-        char pad608[0x54];
+        char reserved_before_first[0x54];
         struct Block first, second;
     } *dst = (struct Motion *)motion;
     struct Snapshot {
@@ -1167,7 +1160,7 @@ extern int fixed_mul_q12_trunc(int a, int b);
 static int race_blend_course_positions(short weight1, int pos1, short weight2, int pos2)
 {
     struct RaceEntriesBlock {
-        char pad[16];
+        char reserved_before_course_length[16];
         int *course_length;
         char rest[0xb534 - 20];
     };
@@ -1192,12 +1185,12 @@ static int race_blend_course_positions(short weight1, int pos1, short weight2, i
 int fixed_mul_q12_trunc(int a, int b);
 
 struct CarInterpolatedPoseView {
-    unsigned char pad_00[1540];
+    unsigned char reserved_before_course_distance[1540];
     int course_distance;
-    unsigned char pad_608[84];
+    unsigned char reserved_before_position_x[84];
     int position_x;
     int position_z;
-    unsigned char pad_664[4];
+    unsigned char reserved_before_forward_axis[4];
     short forward_axis[4];
     short side_axis[4];
     short up_axis[4];
@@ -1212,14 +1205,14 @@ struct CarInterpolatedPoseView {
 static void race_interpolate_recorded_car_pose(unsigned int index)
 {
     struct Sample {
-        int pos[3], pad[8], height, rest[6], distance, unk;
+        int pos[3], reserved_before_height[8], height, rest[6], distance, reserved_sample_tail;
         short angle[6];
     };
     struct Pair {
         struct Sample samples[2];
-        short current, pad[2], weight;
+        short current, reserved_before_weight[2], weight;
     };
-    struct Entry { char pad[44], motion[2836]; };
+    struct Entry { char reserved_before_motion[44], motion[2836]; };
     struct Header { char data[392]; };
     int block = 1;
     struct Entry *entries = (struct Entry *)&((struct Header *)&g_race_context)[block];
@@ -1251,7 +1244,7 @@ static void race_interpolate_recorded_car_pose(unsigned int index)
 static void race_advance_motion_snapshot(unsigned int index)
 {
     struct CarEntry {
-        char pad[44];
+        char reserved_before_motion[44];
         char motion[2880 - 44];
     };
     struct RecordPair {
@@ -1426,7 +1419,7 @@ static int race_get_car_playback_status(void)
 void race_update_car_record_snapshots(unsigned int car_address)
 {
     struct Record { unsigned short data[414]; };
-    struct Slot { unsigned char active, status; unsigned short index, pad; struct Record record; };
+    struct Slot { unsigned char active, status; unsigned short index, reserved_before_record; struct Record record; };
     struct Slot *recording_slot = race_get_session_progress_header();
     struct Slot *playback_slot = race_get_session_state();
     short *pair = race_get_timing_record_pair();
@@ -1560,21 +1553,21 @@ void race_update_car_collision_corners(void *cars_arg, int count)
         int front;
         int rear;
         short width;
-        char pad_a[1118 - 10];
+        char reserved_before_flag_45e[1118 - 10];
         unsigned char flag_45e;
-        char pad_45f[1608 - 1119];
+        char reserved_before_yaw[1608 - 1119];
         unsigned short yaw;
-        char pad_64a[1628 - 1610];
+        char reserved_before_pos[1628 - 1610];
         int pos[3];
-        char pad_668[1715 - 1640];
+        char reserved_before_current[1715 - 1640];
         unsigned char current;
         int points[2][4][2];
-        char pad_6f4[1929 - 1780];
+        char reserved_before_mode_789[1929 - 1780];
         unsigned char mode_789;
-        char pad_78a[2836 - 1930];
+        char reserved_after_mode_789[2836 - 1930];
     };
     struct CarEntry {
-        char pad[44];
+        char reserved_before_motion[44];
         struct CarMotion motion;
     };
     union CornerState {
@@ -1800,10 +1793,12 @@ void race_detect_car_pair_collisions(unsigned int cars, int count)
 extern short gt_cos_tbl[];
 extern int fixed_mul_q12_trunc_shift(int a, int b, int shift);
 
+/* Evaluates pairwise vehicle-to-vehicle contact tests from the pair hit-time
+ * matrix and accumulates Q12 linear and yaw collision impulses. */
 void race_resolve_car_collision_impulses(void *cars, int count)
 {
     struct Body {
-        char pad[1576];
+        char reserved_before_velocity[1576];
         int velocity[3];
         char gap[9];
         unsigned char flags;
@@ -1931,27 +1926,29 @@ void race_resolve_car_collision_impulses(void *cars, int count)
     }
 }
 
+/* Recomputes world-space bounding corners for cars flagged with active contact
+ * and records updated corner geometry in the double-buffered collision table. */
 void race_refresh_impacted_car_corners(void *cars, int count)
 {
     struct CarMotion {
         int front;
         int rear;
         short width;
-        char pad_a[1118 - 10];
+        char reserved_before_flag_45e[1118 - 10];
         unsigned char flag_45e;
-        char pad_45f[1608 - 1119];
+        char reserved_before_yaw[1608 - 1119];
         unsigned short yaw;
-        char pad_64a[1628 - 1610];
+        char reserved_before_pos[1628 - 1610];
         int pos[3];
-        char pad_668[1715 - 1640];
+        char reserved_before_current[1715 - 1640];
         unsigned char current;
         int points[2][4][2];
-        char pad_6f4[1929 - 1780];
+        char reserved_before_mode_789[1929 - 1780];
         unsigned char mode_789;
-        char pad_78a[2836 - 1930];
+        char reserved_after_mode_789[2836 - 1930];
     };
     struct CarEntry {
-        char pad[44];
+        char reserved_before_motion[44];
         struct CarMotion motion;
     };
     struct CornerState {
@@ -2054,25 +2051,27 @@ void race_refresh_impacted_car_corners(void *cars, int count)
 }
 
 extern int fixed_sum_products_q12_trunc64_shift(int, int, int, int, int);
+/* Solves pairwise planar penetration depths between non-ghost vehicles and
+ * accumulates inverse-mass-weighted Q12 positional separation vectors. */
 void race_compute_car_overlap_corrections(unsigned int cars, int count)
 {
     struct CarMotion {
         int front, rear;
         short width;
-        char pad_a[1118 - 10];
+        char reserved_before_flag_45e[1118 - 10];
         unsigned char flag_45e;
-        char pad_45f[1608 - 1119];
+        char reserved_before_yaw[1608 - 1119];
         unsigned short yaw;
-        char pad_64a[1628 - 1610];
+        char reserved_before_pos[1628 - 1610];
         int pos[3];
-        char pad_668[1912 - 1640];
+        char reserved_before_correction[1912 - 1640];
         int correction[2];
-        char pad_780[1929 - 1920];
+        char reserved_before_mode_789[1929 - 1920];
         unsigned char mode_789;
-        char pad_78a[2836 - 1930];
+        char reserved_after_mode_789[2836 - 1930];
     };
     struct CarEntry {
-        char pad[44];
+        char reserved_before_motion[44];
         struct CarMotion motion;
     };
     int i, j, k, m, n, corner, l;
@@ -2280,9 +2279,9 @@ unsigned int race_get_mode_rule_class(void)
 unsigned int car_get_mode_rule_class(void *motion)
 {
     struct Motion {
-        char pad[0x45d];
+        char reserved_before_control_mode[0x45d];
         signed char control_mode;
-        char pad2[0x786 - 0x45e];
+        char reserved_before_driving_mode[0x786 - 0x45e];
         unsigned char driving_mode;
     } *m = motion;
 
@@ -2296,9 +2295,9 @@ unsigned int car_get_mode_rule_class(void *motion)
 int car_is_eligible_for_mode_3_or_6(void *motion)
 {
     struct Motion {
-        char pad[0x45d];
+        char reserved_before_control_mode[0x45d];
         signed char control_mode;
-        char pad2[0x786 - 0x45e];
+        char reserved_before_driving_mode[0x786 - 0x45e];
         unsigned char driving_mode;
     } *m = motion;
     int result = 0;
@@ -2334,11 +2333,11 @@ void car_compute_world_corners(unsigned char *car)
     struct Corners {
         int front, rear;
         short width;
-        unsigned char pad[1608 - 10];
+        unsigned char reserved_before_angle[1608 - 10];
         unsigned short angle;
-        unsigned char pad2[1628 - 1610];
+        unsigned char reserved_before_x[1628 - 1610];
         int x, y;
-        unsigned char pad3[1715 - 1636];
+        unsigned char reserved_before_index[1715 - 1636];
         unsigned char index;
         int points[2][4][2];
     } *state = (struct Corners *)car;
@@ -2366,7 +2365,7 @@ void car_compute_world_corners(unsigned char *car)
 void car_copy_current_corners_to_previous(unsigned char *car)
 {
     struct Corners {
-        char pad[0x6b3];
+        char reserved_before_current[0x6b3];
         unsigned char current;
         struct {
             int x, z;
@@ -2386,7 +2385,7 @@ int car_probe_corner_wall_hits(unsigned char *car, int *out_hit_time, int *out_h
 {
     struct Corner { int x, z; };
     struct Car {
-        char pad[0x6b3];
+        char reserved_before_current[0x6b3];
         unsigned char current;
         struct Corner corners[2][4];
     };

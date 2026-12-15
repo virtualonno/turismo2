@@ -32,8 +32,8 @@ void update_input_slot_codes(short *slot_codes)
     int slot_index = 0;
     for (; ; ++slot_index) {
         int value;
-        struct InputSlot *slot;
-        struct InputState *state = &g_card_manager_state;
+        struct CardSlotState *slot;
+        struct CardManagerState *state = &g_card_manager_state;
         if (slot_index >= 2) return;
         value = *slot_codes;
         slot = &state->slots[slot_index];

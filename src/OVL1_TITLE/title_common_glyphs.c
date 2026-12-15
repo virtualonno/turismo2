@@ -11,7 +11,7 @@ extern void resetTextureGlyphCache(struct TextureState *state);
 void title_prepare_common_glyphs(void)
 {
     struct TextureState *texture = g_title_state->texture;
-    if (!g_game_state.pad_00) {
+    if (!g_game_state.language_id) {
         resetTextureGlyphCache(texture);
         texture_loader_rasterize_glyph_codes(texture, g_titleSaveSelectionActionLabels);
         texture_loader_rasterize_glyph_codes(texture, g_titleSaveSelectionStatusLabels + GT2_TITLE_SAVE_STATUS_OFFSET);

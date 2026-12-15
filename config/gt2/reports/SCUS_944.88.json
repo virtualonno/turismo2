@@ -29,7 +29,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 15636,
         "complete_data_percent": 100.0,
-        "complete_units": 44,
+        "complete_units": 57,
         "fuzzy_match_percent": 100.0,
         "matched_code": 301284,
         "matched_code_percent": 100.0,
@@ -40,7 +40,7 @@
         "total_code": 301284,
         "total_data": 15636,
         "total_functions": 728,
-        "total_units": 44
+        "total_units": 57
       },
       "name": "OVL0_RACE.bin"
     },
@@ -73,7 +73,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 183736,
         "complete_data_percent": 100.0,
-        "complete_units": 34,
+        "complete_units": 37,
         "fuzzy_match_percent": 100.0,
         "matched_code": 92044,
         "matched_code_percent": 100.0,
@@ -84,7 +84,7 @@
         "total_code": 92044,
         "total_data": 183736,
         "total_functions": 347,
-        "total_units": 34
+        "total_units": 37
       },
       "name": "OVL2_ARCADE.bin"
     },
@@ -117,7 +117,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 196880,
         "complete_data_percent": 100.0,
-        "complete_units": 19,
+        "complete_units": 23,
         "fuzzy_match_percent": 100.0,
         "matched_code": 76132,
         "matched_code_percent": 100.0,
@@ -128,7 +128,7 @@
         "total_code": 76132,
         "total_data": 196880,
         "total_functions": 314,
-        "total_units": 19
+        "total_units": 23
       },
       "name": "OVL4_GTMENU.bin"
     },
@@ -183,7 +183,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 275,
+        "complete_units": 295,
         "fuzzy_match_percent": 100.0,
         "matched_code": 659200,
         "matched_code_percent": 100.0,
@@ -194,7 +194,7 @@
         "total_code": 659200,
         "total_data": 0,
         "total_functions": 2602,
-        "total_units": 275
+        "total_units": 295
       },
       "name": "Game"
     },
@@ -248,7 +248,7 @@
     "complete_code_percent": 100.0,
     "complete_data": 827092,
     "complete_data_percent": 100.0,
-    "complete_units": 357,
+    "complete_units": 377,
     "fuzzy_match_percent": 100.0,
     "matched_code": 762540,
     "matched_code_percent": 100.0,
@@ -259,7 +259,7 @@
     "total_code": 762540,
     "total_data": 827092,
     "total_functions": 2824,
-    "total_units": 357
+    "total_units": 377
   },
   "units": [
     {
@@ -764,7 +764,7 @@
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "has_car_upgrade_entries_at_148c",
+          "name": "has_turbo_upgrade_entries",
           "size": 56
         },
         {
@@ -839,7 +839,7 @@
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "set_sound_mode",
+          "name": "play_menu_sfx",
           "size": 168
         },
         {
@@ -5212,7 +5212,7 @@
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/RESIDENT/vector_copy.c::drawFixedAdvanceGlyph",
+          "name": "src/RESIDENT/font_and_prim_render.c::drawFixedAdvanceGlyph",
           "size": 56
         },
         {
@@ -5252,12 +5252,12 @@
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/RESIDENT/vector_copy.c::font_texture_stream_callback",
+          "name": "src/RESIDENT/font_and_prim_render.c::font_texture_stream_callback",
           "size": 192
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/RESIDENT/vector_copy.c::resetFontTextureUpload",
+          "name": "src/RESIDENT/font_and_prim_render.c::resetFontTextureUpload",
           "size": 72
         },
         {
@@ -5337,9 +5337,9 @@
           "SCUS_944.88",
           "game"
         ],
-        "source_path": "src/RESIDENT/vector_copy.c"
+        "source_path": "src/RESIDENT/font_and_prim_render.c"
       },
-      "name": "SCUS_944.88/src/RESIDENT/vector_copy.c"
+      "name": "SCUS_944.88/src/RESIDENT/font_and_prim_render.c"
     },
     {
       "functions": [
@@ -12244,7 +12244,7 @@
       "functions": [
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL0_RACE/race_hooks.c::race_update_car_sound_for_view",
+          "name": "src/OVL0_RACE/race_hooks.c::race_render_car_lod_for_view",
           "size": 1360
         },
         {
@@ -12289,22 +12289,22 @@
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "race_sim_step_1p",
+          "name": "race_update_car_audio_1p",
           "size": 100
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "race_sim_step_2p",
+          "name": "race_update_car_audio_2p",
           "size": 108
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "race_sim_pause",
+          "name": "race_suspend_car_audio",
           "size": 128
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "race_sim_resume",
+          "name": "race_resume_car_audio",
           "size": 128
         },
         {
@@ -12324,7 +12324,7 @@
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "race_update_car_sounds",
+          "name": "race_render_cars_and_sprites",
           "size": 180
         },
         {
@@ -14065,17 +14065,17 @@
       "functions": [
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL0_RACE/race_car_simulation.c::race_car_finalize_speed_parameters",
+          "name": "src/OVL0_RACE/car_spec_and_init.c::race_car_finalize_speed_parameters",
           "size": 180
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL0_RACE/race_car_simulation.c::race_car_set_setup_options",
+          "name": "src/OVL0_RACE/car_spec_and_init.c::race_car_set_setup_options",
           "size": 8
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL0_RACE/race_car_simulation.c::race_car_get_grip_group",
+          "name": "src/OVL0_RACE/car_spec_and_init.c::race_car_get_grip_group",
           "size": 76
         },
         {
@@ -14085,27 +14085,27 @@
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL0_RACE/race_car_simulation.c::race_car_apply_control_parameter",
+          "name": "src/OVL0_RACE/car_spec_and_init.c::race_car_apply_control_parameter",
           "size": 48
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL0_RACE/race_car_simulation.c::race_fit_damper_curve",
+          "name": "src/OVL0_RACE/car_spec_and_init.c::race_fit_damper_curve",
           "size": 432
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL0_RACE/race_car_simulation.c::race_interpolate_spring_rate",
+          "name": "src/OVL0_RACE/car_spec_and_init.c::race_interpolate_spring_rate",
           "size": 68
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL0_RACE/race_car_simulation.c::race_init_axle_suspension_parameters",
+          "name": "src/OVL0_RACE/car_spec_and_init.c::race_init_axle_suspension_parameters",
           "size": 872
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL0_RACE/race_car_simulation.c::race_compute_suspension_travel_limits",
+          "name": "src/OVL0_RACE/car_spec_and_init.c::race_compute_suspension_travel_limits",
           "size": 324
         },
         {
@@ -14115,77 +14115,110 @@
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL0_RACE/race_car_simulation.c::race_build_tire_slip_grip_curves",
+          "name": "src/OVL0_RACE/car_spec_and_init.c::race_build_tire_slip_grip_curves",
           "size": 536
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL0_RACE/race_car_simulation.c::race_build_tire_grip_curve8",
+          "name": "src/OVL0_RACE/car_spec_and_init.c::race_build_tire_grip_curve8",
           "size": 160
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL0_RACE/race_car_simulation.c::race_build_tire_load_camber_curves",
+          "name": "src/OVL0_RACE/car_spec_and_init.c::race_build_tire_load_camber_curves",
           "size": 532
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL0_RACE/race_car_simulation.c::race_car_build_physics_from_spec",
+          "name": "src/OVL0_RACE/car_spec_and_init.c::race_car_build_physics_from_spec",
           "size": 4212
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL0_RACE/race_car_simulation.c::race_car_reset_tire_state",
+          "name": "race_car_reset_tire_state",
           "size": 144
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL0_RACE/race_car_simulation.c::race_car_reset_wheel_state",
+          "name": "src/OVL0_RACE/car_spec_and_init.c::race_car_reset_wheel_state",
           "size": 96
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL0_RACE/race_car_simulation.c::race_car_place_on_track",
+          "name": "src/OVL0_RACE/car_spec_and_init.c::race_car_place_on_track",
           "size": 824
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL0_RACE/race_car_simulation.c::race_car_reset_rotation_history",
+          "name": "race_car_reset_rotation_history",
           "size": 40
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL0_RACE/race_car_simulation.c::race_car_reset_motion_state",
+          "name": "race_car_reset_motion_state",
           "size": 688
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL0_RACE/race_car_simulation.c::race_car_set_starting_speed",
+          "name": "src/OVL0_RACE/car_spec_and_init.c::race_car_set_starting_speed",
           "size": 616
         },
         {
           "fuzzy_match_percent": 100.0,
           "name": "race_initialize_car",
           "size": 648
-        },
+        }
+      ],
+      "measures": {
+        "complete_code": 10672,
+        "complete_code_percent": 100.0,
+        "complete_data": 0,
+        "complete_data_percent": 100.0,
+        "complete_units": 1,
+        "fuzzy_match_percent": 100.0,
+        "matched_code": 10672,
+        "matched_code_percent": 100.0,
+        "matched_data": 0,
+        "matched_data_percent": 100.0,
+        "matched_functions": 21,
+        "matched_functions_percent": 100.0,
+        "total_code": 10672,
+        "total_data": 0,
+        "total_functions": 21,
+        "total_units": 1
+      },
+      "metadata": {
+        "complete": true,
+        "module_name": "OVL0_RACE.bin",
+        "origin": "compiled",
+        "progress_categories": [
+          "OVL0_RACE.bin",
+          "game"
+        ],
+        "source_path": "src/OVL0_RACE/car_spec_and_init.c"
+      },
+      "name": "OVL0_RACE.bin/src/OVL0_RACE/car_spec_and_init.c"
+    },
+    {
+      "functions": [
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL0_RACE/race_car_simulation.c::race_car_reset_proximity_state",
+          "name": "src/OVL0_RACE/car_proximity_and_wall_collision.c::race_car_reset_proximity_state",
           "size": 40
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL0_RACE/race_car_simulation.c::race_car_mark_proximity_zones",
+          "name": "src/OVL0_RACE/car_proximity_and_wall_collision.c::race_car_mark_proximity_zones",
           "size": 264
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL0_RACE/race_car_simulation.c::race_update_car_pair_proximity",
+          "name": "src/OVL0_RACE/car_proximity_and_wall_collision.c::race_update_car_pair_proximity",
           "size": 1528
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL0_RACE/race_car_simulation.c::car_update_wall_slide_speed",
+          "name": "src/OVL0_RACE/car_proximity_and_wall_collision.c::car_update_wall_slide_speed",
           "size": 312
         },
         {
@@ -14195,19 +14228,52 @@
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL0_RACE/race_car_simulation.c::car_resolve_wall_impact",
+          "name": "src/OVL0_RACE/car_proximity_and_wall_collision.c::car_resolve_wall_impact",
           "size": 636
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL0_RACE/race_car_simulation.c::race_update_car_wall_collisions",
+          "name": "src/OVL0_RACE/car_proximity_and_wall_collision.c::race_update_car_wall_collisions",
           "size": 352
         },
         {
           "fuzzy_match_percent": 100.0,
           "name": "race_update_car_collisions",
           "size": 520
-        },
+        }
+      ],
+      "measures": {
+        "complete_code": 4220,
+        "complete_code_percent": 100.0,
+        "complete_data": 0,
+        "complete_data_percent": 100.0,
+        "complete_units": 1,
+        "fuzzy_match_percent": 100.0,
+        "matched_code": 4220,
+        "matched_code_percent": 100.0,
+        "matched_data": 0,
+        "matched_data_percent": 100.0,
+        "matched_functions": 8,
+        "matched_functions_percent": 100.0,
+        "total_code": 4220,
+        "total_data": 0,
+        "total_functions": 8,
+        "total_units": 1
+      },
+      "metadata": {
+        "complete": true,
+        "module_name": "OVL0_RACE.bin",
+        "origin": "compiled",
+        "progress_categories": [
+          "OVL0_RACE.bin",
+          "game"
+        ],
+        "source_path": "src/OVL0_RACE/car_proximity_and_wall_collision.c"
+      },
+      "name": "OVL0_RACE.bin/src/OVL0_RACE/car_proximity_and_wall_collision.c"
+    },
+    {
+      "functions": [
         {
           "fuzzy_match_percent": 100.0,
           "name": "race_decode_differential_type_codes",
@@ -14220,12 +14286,12 @@
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL0_RACE/race_car_simulation.c::race_try_recalculate_gear_ratios",
+          "name": "src/OVL0_RACE/car_transmission_and_engine.c::race_try_recalculate_gear_ratios",
           "size": 132
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL0_RACE/race_car_simulation.c::race_build_transmission_data",
+          "name": "race_build_transmission_data",
           "size": 2360
         },
         {
@@ -14250,102 +14316,135 @@
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL0_RACE/race_car_simulation.c::race_car_check_finish_condition",
+          "name": "race_car_check_finish_condition",
           "size": 180
         },
         {
           "fuzzy_match_percent": 100.0,
           "name": "race_evaluate_car_timer_envelope",
           "size": 172
-        },
+        }
+      ],
+      "measures": {
+        "complete_code": 4588,
+        "complete_code_percent": 100.0,
+        "complete_data": 0,
+        "complete_data_percent": 100.0,
+        "complete_units": 1,
+        "fuzzy_match_percent": 100.0,
+        "matched_code": 4588,
+        "matched_code_percent": 100.0,
+        "matched_data": 0,
+        "matched_data_percent": 100.0,
+        "matched_functions": 10,
+        "matched_functions_percent": 100.0,
+        "total_code": 4588,
+        "total_data": 0,
+        "total_functions": 10,
+        "total_units": 1
+      },
+      "metadata": {
+        "complete": true,
+        "module_name": "OVL0_RACE.bin",
+        "origin": "compiled",
+        "progress_categories": [
+          "OVL0_RACE.bin",
+          "game"
+        ],
+        "source_path": "src/OVL0_RACE/car_transmission_and_engine.c"
+      },
+      "name": "OVL0_RACE.bin/src/OVL0_RACE/car_transmission_and_engine.c"
+    },
+    {
+      "functions": [
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL0_RACE/race_car_simulation.c::race_interpolate_scaled_range_q12",
+          "name": "src/OVL0_RACE/car_course_line_pit_and_ai.c::race_interpolate_scaled_range_q12",
           "size": 108
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL0_RACE/race_car_simulation.c::race_select_available_course_line",
+          "name": "race_select_available_course_line",
           "size": 104
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL0_RACE/race_car_simulation.c::car_compute_course_line_corner_speed",
+          "name": "src/OVL0_RACE/car_course_line_pit_and_ai.c::car_compute_course_line_corner_speed",
           "size": 544
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL0_RACE/race_car_simulation.c::car_update_course_line_point_state",
+          "name": "src/OVL0_RACE/car_course_line_pit_and_ai.c::car_update_course_line_point_state",
           "size": 224
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL0_RACE/race_car_simulation.c::race_find_course_line_segment_at_distance",
+          "name": "src/OVL0_RACE/car_course_line_pit_and_ai.c::race_find_course_line_segment_at_distance",
           "size": 288
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL0_RACE/race_car_simulation.c::race_interpolate_course_line_position",
+          "name": "race_interpolate_course_line_position",
           "size": 864
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL0_RACE/race_car_simulation.c::race_are_passing_lines_swapped",
+          "name": "src/OVL0_RACE/car_course_line_pit_and_ai.c::race_are_passing_lines_swapped",
           "size": 152
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL0_RACE/race_car_simulation.c::race_interpolate_pit_line_position",
+          "name": "src/OVL0_RACE/car_course_line_pit_and_ai.c::race_interpolate_pit_line_position",
           "size": 480
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL0_RACE/race_car_simulation.c::race_sync_car_course_line",
+          "name": "src/OVL0_RACE/car_course_line_pit_and_ai.c::race_sync_car_course_line",
           "size": 252
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL0_RACE/race_car_simulation.c::race_update_ai_braking_and_throttle_scale",
+          "name": "src/OVL0_RACE/car_course_line_pit_and_ai.c::race_update_ai_braking_and_throttle_scale",
           "size": 880
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL0_RACE/race_car_simulation.c::race_set_car_course_line",
+          "name": "race_set_car_course_line",
           "size": 32
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL0_RACE/race_car_simulation.c::race_select_passing_line_2",
+          "name": "src/OVL0_RACE/car_course_line_pit_and_ai.c::race_select_passing_line_2",
           "size": 60
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL0_RACE/race_car_simulation.c::race_select_passing_line_1",
+          "name": "src/OVL0_RACE/car_course_line_pit_and_ai.c::race_select_passing_line_1",
           "size": 60
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL0_RACE/race_car_simulation.c::race_select_left_passing_line",
+          "name": "src/OVL0_RACE/car_course_line_pit_and_ai.c::race_select_left_passing_line",
           "size": 76
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL0_RACE/race_car_simulation.c::race_select_right_passing_line",
+          "name": "src/OVL0_RACE/car_course_line_pit_and_ai.c::race_select_right_passing_line",
           "size": 76
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL0_RACE/race_car_simulation.c::race_select_return_to_default_line",
+          "name": "src/OVL0_RACE/car_course_line_pit_and_ai.c::race_select_return_to_default_line",
           "size": 52
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL0_RACE/race_car_simulation.c::race_select_pit_lane_line",
+          "name": "src/OVL0_RACE/car_course_line_pit_and_ai.c::race_select_pit_lane_line",
           "size": 56
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL0_RACE/race_car_simulation.c::race_select_pit_service_line",
+          "name": "src/OVL0_RACE/car_course_line_pit_and_ai.c::race_select_pit_service_line",
           "size": 56
         },
         {
@@ -14360,7 +14459,7 @@
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL0_RACE/race_car_simulation.c::race_is_rule_class_2_or_override",
+          "name": "src/OVL0_RACE/car_course_line_pit_and_ai.c::race_is_rule_class_2_or_override",
           "size": 60
         },
         {
@@ -14370,72 +14469,105 @@
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL0_RACE/race_car_simulation.c::race_update_pit_stop_state",
+          "name": "race_update_pit_stop_state",
           "size": 1608
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL0_RACE/race_car_simulation.c::race_ai_update_launch_controls",
+          "name": "src/OVL0_RACE/car_course_line_pit_and_ai.c::race_ai_update_launch_controls",
           "size": 308
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL0_RACE/race_car_simulation.c::race_ai_compute_speed_error_throttle",
+          "name": "src/OVL0_RACE/car_course_line_pit_and_ai.c::race_ai_compute_speed_error_throttle",
           "size": 116
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL0_RACE/race_car_simulation.c::race_ai_apply_target_speed",
+          "name": "src/OVL0_RACE/car_course_line_pit_and_ai.c::race_ai_apply_target_speed",
           "size": 164
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL0_RACE/race_car_simulation.c::race_ai_compute_lookahead_vector",
+          "name": "src/OVL0_RACE/car_course_line_pit_and_ai.c::race_ai_compute_lookahead_vector",
           "size": 300
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL0_RACE/race_car_simulation.c::race_ai_step_steering_toward_target",
+          "name": "src/OVL0_RACE/car_course_line_pit_and_ai.c::race_ai_step_steering_toward_target",
           "size": 116
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL0_RACE/race_car_simulation.c::race_ai_brake_to_stop",
+          "name": "src/OVL0_RACE/car_course_line_pit_and_ai.c::race_ai_brake_to_stop",
           "size": 272
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL0_RACE/race_car_simulation.c::race_ai_release_controls_at_rest",
+          "name": "src/OVL0_RACE/car_course_line_pit_and_ai.c::race_ai_release_controls_at_rest",
           "size": 76
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL0_RACE/race_car_simulation.c::race_ai_update_driving_controls",
+          "name": "src/OVL0_RACE/car_course_line_pit_and_ai.c::race_ai_update_driving_controls",
           "size": 3340
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "race_update_car_from_input",
+          "name": "race_update_ai_driver_controls",
           "size": 372
-        },
+        }
+      ],
+      "measures": {
+        "complete_code": 11840,
+        "complete_code_percent": 100.0,
+        "complete_data": 0,
+        "complete_data_percent": 100.0,
+        "complete_units": 1,
+        "fuzzy_match_percent": 100.0,
+        "matched_code": 11840,
+        "matched_code_percent": 100.0,
+        "matched_data": 0,
+        "matched_data_percent": 100.0,
+        "matched_functions": 32,
+        "matched_functions_percent": 100.0,
+        "total_code": 11840,
+        "total_data": 0,
+        "total_functions": 32,
+        "total_units": 1
+      },
+      "metadata": {
+        "complete": true,
+        "module_name": "OVL0_RACE.bin",
+        "origin": "compiled",
+        "progress_categories": [
+          "OVL0_RACE.bin",
+          "game"
+        ],
+        "source_path": "src/OVL0_RACE/car_course_line_pit_and_ai.c"
+      },
+      "name": "OVL0_RACE.bin/src/OVL0_RACE/car_course_line_pit_and_ai.c"
+    },
+    {
+      "functions": [
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL0_RACE/race_car_simulation.c::race_resolve_course_line_point_sector",
+          "name": "src/OVL0_RACE/course_line_surface_and_placement.c::race_resolve_course_line_point_sector",
           "size": 64
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL0_RACE/race_car_simulation.c::race_trace_course_line_segment_sector",
+          "name": "src/OVL0_RACE/course_line_surface_and_placement.c::race_trace_course_line_segment_sector",
           "size": 748
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL0_RACE/race_car_simulation.c::race_sample_course_line_surface",
+          "name": "src/OVL0_RACE/course_line_surface_and_placement.c::race_sample_course_line_surface",
           "size": 680
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL0_RACE/race_car_simulation.c::race_find_surface_from_course_line_sectors",
+          "name": "src/OVL0_RACE/course_line_surface_and_placement.c::race_find_surface_from_course_line_sectors",
           "size": 280
         },
         {
@@ -14445,14 +14577,47 @@
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL0_RACE/race_car_simulation.c::race_compute_car_placement_at_distance",
+          "name": "race_compute_car_placement_at_distance",
           "size": 620
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL0_RACE/race_car_simulation.c::race_initial_car_reverse_index",
+          "name": "race_initial_car_reverse_index",
           "size": 44
-        },
+        }
+      ],
+      "measures": {
+        "complete_code": 3108,
+        "complete_code_percent": 100.0,
+        "complete_data": 0,
+        "complete_data_percent": 100.0,
+        "complete_units": 1,
+        "fuzzy_match_percent": 100.0,
+        "matched_code": 3108,
+        "matched_code_percent": 100.0,
+        "matched_data": 0,
+        "matched_data_percent": 100.0,
+        "matched_functions": 7,
+        "matched_functions_percent": 100.0,
+        "total_code": 3108,
+        "total_data": 0,
+        "total_functions": 7,
+        "total_units": 1
+      },
+      "metadata": {
+        "complete": true,
+        "module_name": "OVL0_RACE.bin",
+        "origin": "compiled",
+        "progress_categories": [
+          "OVL0_RACE.bin",
+          "game"
+        ],
+        "source_path": "src/OVL0_RACE/course_line_surface_and_placement.c"
+      },
+      "name": "OVL0_RACE.bin/src/OVL0_RACE/course_line_surface_and_placement.c"
+    },
+    {
+      "functions": [
         {
           "fuzzy_match_percent": 100.0,
           "name": "race_drive_speed_difference_gain_q12",
@@ -14460,22 +14625,22 @@
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL0_RACE/race_car_simulation.c::race_engine_speed_from_driven_axles",
+          "name": "src/OVL0_RACE/car_drivetrain_tires_and_sim_init.c::race_engine_speed_from_driven_axles",
           "size": 240
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL0_RACE/race_car_simulation.c::race_update_engine_rpm_clamped",
+          "name": "race_update_engine_rpm_clamped",
           "size": 84
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL0_RACE/race_car_simulation.c::race_update_single_gear_drive_state",
+          "name": "src/OVL0_RACE/car_drivetrain_tires_and_sim_init.c::race_update_single_gear_drive_state",
           "size": 32
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL0_RACE/race_car_simulation.c::race_car_compute_longitudinal_slip_ratios",
+          "name": "src/OVL0_RACE/car_drivetrain_tires_and_sim_init.c::race_car_compute_longitudinal_slip_ratios",
           "size": 744
         },
         {
@@ -14485,22 +14650,22 @@
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL0_RACE/race_car_simulation.c::race_evaluate_tire_slip_curves",
+          "name": "src/OVL0_RACE/car_drivetrain_tires_and_sim_init.c::race_evaluate_tire_slip_curves",
           "size": 332
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL0_RACE/race_car_simulation.c::race_apply_next_gear",
+          "name": "src/OVL0_RACE/car_drivetrain_tires_and_sim_init.c::race_apply_next_gear",
           "size": 120
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL0_RACE/race_car_simulation.c::race_update_engine_rpm_unclamped",
+          "name": "src/OVL0_RACE/car_drivetrain_tires_and_sim_init.c::race_update_engine_rpm_unclamped",
           "size": 48
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL0_RACE/race_car_simulation.c::race_select_forward_or_reverse_gear",
+          "name": "src/OVL0_RACE/car_drivetrain_tires_and_sim_init.c::race_select_forward_or_reverse_gear",
           "size": 136
         },
         {
@@ -14515,7 +14680,7 @@
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL0_RACE/race_car_simulation.c::race_evaluate_lateral_force_curve",
+          "name": "src/OVL0_RACE/car_drivetrain_tires_and_sim_init.c::race_evaluate_lateral_force_curve",
           "size": 124
         },
         {
@@ -14525,27 +14690,27 @@
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL0_RACE/race_car_simulation.c::race_find_peak_front_lateral_force_angle",
+          "name": "race_find_peak_front_lateral_force_angle",
           "size": 260
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL0_RACE/race_car_simulation.c::race_apply_extended_setup_preset",
+          "name": "src/OVL0_RACE/car_drivetrain_tires_and_sim_init.c::race_apply_extended_setup_preset",
           "size": 160
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL0_RACE/race_car_simulation.c::race_apply_setup_triplet_preset",
+          "name": "src/OVL0_RACE/car_drivetrain_tires_and_sim_init.c::race_apply_setup_triplet_preset",
           "size": 124
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL0_RACE/race_car_simulation.c::race_load_feedback_parameters",
+          "name": "src/OVL0_RACE/car_drivetrain_tires_and_sim_init.c::race_load_feedback_parameters",
           "size": 684
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL0_RACE/race_car_simulation.c::race_initialize_simulation_parameters",
+          "name": "src/OVL0_RACE/car_drivetrain_tires_and_sim_init.c::race_initialize_simulation_parameters",
           "size": 1736
         },
         {
@@ -14572,25 +14737,58 @@
           "fuzzy_match_percent": 100.0,
           "name": "race_compute_speed_from_velocity",
           "size": 92
-        },
+        }
+      ],
+      "measures": {
+        "complete_code": 12572,
+        "complete_code_percent": 100.0,
+        "complete_data": 0,
+        "complete_data_percent": 100.0,
+        "complete_units": 1,
+        "fuzzy_match_percent": 100.0,
+        "matched_code": 12572,
+        "matched_code_percent": 100.0,
+        "matched_data": 0,
+        "matched_data_percent": 100.0,
+        "matched_functions": 24,
+        "matched_functions_percent": 100.0,
+        "total_code": 12572,
+        "total_data": 0,
+        "total_functions": 24,
+        "total_units": 1
+      },
+      "metadata": {
+        "complete": true,
+        "module_name": "OVL0_RACE.bin",
+        "origin": "compiled",
+        "progress_categories": [
+          "OVL0_RACE.bin",
+          "game"
+        ],
+        "source_path": "src/OVL0_RACE/car_drivetrain_tires_and_sim_init.c"
+      },
+      "name": "OVL0_RACE.bin/src/OVL0_RACE/car_drivetrain_tires_and_sim_init.c"
+    },
+    {
+      "functions": [
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL0_RACE/race_car_simulation.c::race_reset_clock_and_sector_timing",
+          "name": "race_reset_clock_and_sector_timing",
           "size": 300
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL0_RACE/race_car_simulation.c::race_record_sector_crossing",
+          "name": "src/OVL0_RACE/race_clock_and_sector_timing.c::race_record_sector_crossing",
           "size": 492
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL0_RACE/race_car_simulation.c::race_process_car_lap_and_split_crossings",
+          "name": "src/OVL0_RACE/race_clock_and_sector_timing.c::race_process_car_lap_and_split_crossings",
           "size": 1840
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL0_RACE/race_car_simulation.c::race_update_car_track_progress",
+          "name": "src/OVL0_RACE/race_clock_and_sector_timing.c::race_update_car_track_progress",
           "size": 344
         },
         {
@@ -14615,26 +14813,26 @@
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL0_RACE/race_car_simulation.c::race_reset_car_timing_fields",
+          "name": "race_reset_car_timing_fields",
           "size": 24
         }
       ],
       "measures": {
-        "complete_code": 50664,
+        "complete_code": 3664,
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
         "complete_units": 1,
         "fuzzy_match_percent": 100.0,
-        "matched_code": 50664,
+        "matched_code": 3664,
         "matched_code_percent": 100.0,
         "matched_data": 0,
         "matched_data_percent": 100.0,
-        "matched_functions": 111,
+        "matched_functions": 9,
         "matched_functions_percent": 100.0,
-        "total_code": 50664,
+        "total_code": 3664,
         "total_data": 0,
-        "total_functions": 111,
+        "total_functions": 9,
         "total_units": 1
       },
       "metadata": {
@@ -14645,9 +14843,9 @@
           "OVL0_RACE.bin",
           "game"
         ],
-        "source_path": "src/OVL0_RACE/race_car_simulation.c"
+        "source_path": "src/OVL0_RACE/race_clock_and_sector_timing.c"
       },
-      "name": "OVL0_RACE.bin/src/OVL0_RACE/race_car_simulation.c"
+      "name": "OVL0_RACE.bin/src/OVL0_RACE/race_clock_and_sector_timing.c"
     },
     {
       "functions": [
@@ -14743,7 +14941,7 @@
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "race_sound_update",
+          "name": "race_simulation_step",
           "size": 808
         },
         {
@@ -14803,7 +15001,7 @@
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "race_sound_reset",
+          "name": "race_reset_recorded_car_playback",
           "size": 348
         },
         {
@@ -15550,7 +15748,7 @@
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL0_RACE/race_mid_hooks.c::race_draw_preview_model_part",
+          "name": "src/OVL0_RACE/race_request_and_result_widgets.c::race_draw_preview_model_part",
           "size": 556
         },
         {
@@ -15565,7 +15763,7 @@
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL0_RACE/race_mid_hooks.c::race_draw_tiled_strip",
+          "name": "src/OVL0_RACE/race_request_and_result_widgets.c::race_draw_tiled_strip",
           "size": 376
         },
         {
@@ -15637,10 +15835,43 @@
           "fuzzy_match_percent": 100.0,
           "name": "race_draw_double_byte_text",
           "size": 356
-        },
+        }
+      ],
+      "measures": {
+        "complete_code": 5628,
+        "complete_code_percent": 100.0,
+        "complete_data": 0,
+        "complete_data_percent": 100.0,
+        "complete_units": 1,
+        "fuzzy_match_percent": 100.0,
+        "matched_code": 5628,
+        "matched_code_percent": 100.0,
+        "matched_data": 0,
+        "matched_data_percent": 100.0,
+        "matched_functions": 21,
+        "matched_functions_percent": 100.0,
+        "total_code": 5628,
+        "total_data": 0,
+        "total_functions": 21,
+        "total_units": 1
+      },
+      "metadata": {
+        "complete": true,
+        "module_name": "OVL0_RACE.bin",
+        "origin": "compiled",
+        "progress_categories": [
+          "OVL0_RACE.bin",
+          "game"
+        ],
+        "source_path": "src/OVL0_RACE/race_request_and_result_widgets.c"
+      },
+      "name": "OVL0_RACE.bin/src/OVL0_RACE/race_request_and_result_widgets.c"
+    },
+    {
+      "functions": [
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL0_RACE/race_mid_hooks.c::arcade_result_choice_handler",
+          "name": "src/OVL0_RACE/arcade_result_page.c::arcade_result_choice_handler",
           "size": 596
         },
         {
@@ -15687,7 +15918,40 @@
           "fuzzy_match_percent": 100.0,
           "name": "arcade_result_draw_page",
           "size": 444
-        },
+        }
+      ],
+      "measures": {
+        "complete_code": 3332,
+        "complete_code_percent": 100.0,
+        "complete_data": 0,
+        "complete_data_percent": 100.0,
+        "complete_units": 1,
+        "fuzzy_match_percent": 100.0,
+        "matched_code": 3332,
+        "matched_code_percent": 100.0,
+        "matched_data": 0,
+        "matched_data_percent": 100.0,
+        "matched_functions": 10,
+        "matched_functions_percent": 100.0,
+        "total_code": 3332,
+        "total_data": 0,
+        "total_functions": 10,
+        "total_units": 1
+      },
+      "metadata": {
+        "complete": true,
+        "module_name": "OVL0_RACE.bin",
+        "origin": "compiled",
+        "progress_categories": [
+          "OVL0_RACE.bin",
+          "game"
+        ],
+        "source_path": "src/OVL0_RACE/arcade_result_page.c"
+      },
+      "name": "OVL0_RACE.bin/src/OVL0_RACE/arcade_result_page.c"
+    },
+    {
+      "functions": [
         {
           "fuzzy_match_percent": 100.0,
           "name": "arcade_tt_prepare",
@@ -15745,17 +16009,17 @@
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL0_RACE/race_mid_hooks.c::arcade_tt_split_row_handler",
+          "name": "src/OVL0_RACE/arcade_time_trial_pages.c::arcade_tt_split_row_handler",
           "size": 284
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL0_RACE/race_mid_hooks.c::arcade_tt_find_best_split_times",
+          "name": "src/OVL0_RACE/arcade_time_trial_pages.c::arcade_tt_find_best_split_times",
           "size": 288
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL0_RACE/race_mid_hooks.c::arcade_tt_set_split_row_colors",
+          "name": "src/OVL0_RACE/arcade_time_trial_pages.c::arcade_tt_set_split_row_colors",
           "size": 200
         },
         {
@@ -15775,12 +16039,12 @@
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL0_RACE/race_mid_hooks.c::arcade_tt_choice_handler",
+          "name": "src/OVL0_RACE/arcade_time_trial_pages.c::arcade_tt_choice_handler",
           "size": 732
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL0_RACE/race_mid_hooks.c::arcade_tt_option_handler",
+          "name": "src/OVL0_RACE/arcade_time_trial_pages.c::arcade_tt_option_handler",
           "size": 792
         },
         {
@@ -15797,10 +16061,43 @@
           "fuzzy_match_percent": 100.0,
           "name": "arcade_tt_draw_choice_page",
           "size": 352
-        },
+        }
+      ],
+      "measures": {
+        "complete_code": 8208,
+        "complete_code_percent": 100.0,
+        "complete_data": 0,
+        "complete_data_percent": 100.0,
+        "complete_units": 1,
+        "fuzzy_match_percent": 100.0,
+        "matched_code": 8208,
+        "matched_code_percent": 100.0,
+        "matched_data": 0,
+        "matched_data_percent": 100.0,
+        "matched_functions": 22,
+        "matched_functions_percent": 100.0,
+        "total_code": 8208,
+        "total_data": 0,
+        "total_functions": 22,
+        "total_units": 1
+      },
+      "metadata": {
+        "complete": true,
+        "module_name": "OVL0_RACE.bin",
+        "origin": "compiled",
+        "progress_categories": [
+          "OVL0_RACE.bin",
+          "game"
+        ],
+        "source_path": "src/OVL0_RACE/arcade_time_trial_pages.c"
+      },
+      "name": "OVL0_RACE.bin/src/OVL0_RACE/arcade_time_trial_pages.c"
+    },
+    {
+      "functions": [
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL0_RACE/race_mid_hooks.c::gtmenu_prefix_index",
+          "name": "src/OVL0_RACE/race_license_ui_and_result_transition.c::gtmenu_prefix_index",
           "size": 120
         },
         {
@@ -15835,7 +16132,7 @@
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL0_RACE/race_mid_hooks.c::race_draw_license_body_glyph",
+          "name": "src/OVL0_RACE/race_license_ui_and_result_transition.c::race_draw_license_body_glyph",
           "size": 120
         },
         {
@@ -15855,7 +16152,7 @@
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL0_RACE/race_mid_hooks.c::race_draw_license_target_time",
+          "name": "src/OVL0_RACE/race_license_ui_and_result_transition.c::race_draw_license_target_time",
           "size": 236
         },
         {
@@ -15870,66 +16167,66 @@
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL0_RACE/race_mid_hooks.c::race_license_group_all_passed",
+          "name": "src/OVL0_RACE/race_license_ui_and_result_transition.c::race_license_group_all_passed",
           "size": 104
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL0_RACE/race_mid_hooks.c::race_license_group_all_gold",
+          "name": "src/OVL0_RACE/race_license_ui_and_result_transition.c::race_license_group_all_gold",
           "size": 108
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL0_RACE/race_mid_hooks.c::race_update_license_test_rank",
+          "name": "src/OVL0_RACE/race_license_ui_and_result_transition.c::race_update_license_test_rank",
           "size": 388
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL0_RACE/race_mid_hooks.c::race_check_license_all_gold_prize",
+          "name": "src/OVL0_RACE/race_license_ui_and_result_transition.c::race_check_license_all_gold_prize",
           "size": 48
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "arcade_rally_prepare",
+          "name": "license_test_prepare",
           "size": 12
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL0_RACE/race_mid_hooks.c::race_load_license_prize_preview",
+          "name": "src/OVL0_RACE/race_license_ui_and_result_transition.c::race_load_license_prize_preview",
           "size": 348
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "arcade_rally_begin_result_transition",
+          "name": "license_test_begin_result_transition",
           "size": 104
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "arcade_rally_step_result_transition",
+          "name": "license_test_step_result_transition",
           "size": 532
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "arcade_rally_draw_result_transition",
+          "name": "license_test_draw_result_transition",
           "size": 8
         }
       ],
       "measures": {
-        "complete_code": 24328,
+        "complete_code": 7160,
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
         "complete_units": 1,
         "fuzzy_match_percent": 100.0,
-        "matched_code": 24328,
+        "matched_code": 7160,
         "matched_code_percent": 100.0,
         "matched_data": 0,
         "matched_data_percent": 100.0,
-        "matched_functions": 76,
+        "matched_functions": 23,
         "matched_functions_percent": 100.0,
-        "total_code": 24328,
+        "total_code": 7160,
         "total_data": 0,
-        "total_functions": 76,
+        "total_functions": 23,
         "total_units": 1
       },
       "metadata": {
@@ -15940,9 +16237,9 @@
           "OVL0_RACE.bin",
           "game"
         ],
-        "source_path": "src/OVL0_RACE/race_mid_hooks.c"
+        "source_path": "src/OVL0_RACE/race_license_ui_and_result_transition.c"
       },
-      "name": "OVL0_RACE.bin/src/OVL0_RACE/race_mid_hooks.c"
+      "name": "OVL0_RACE.bin/src/OVL0_RACE/race_license_ui_and_result_transition.c"
     },
     {
       "functions": [
@@ -15996,7 +16293,7 @@
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL0_RACE/race_late_hooks.c::race_get_license_test_archive_entry",
+          "name": "src/OVL0_RACE/race_license_pages.c::race_get_license_test_archive_entry",
           "size": 32
         },
         {
@@ -16031,7 +16328,7 @@
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL0_RACE/race_late_hooks.c::race_animate_license_prize_model",
+          "name": "src/OVL0_RACE/race_license_pages.c::race_animate_license_prize_model",
           "size": 136
         },
         {
@@ -16061,7 +16358,7 @@
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL0_RACE/race_late_hooks.c::race_draw_license_instruction_rule",
+          "name": "src/OVL0_RACE/race_license_pages.c::race_draw_license_instruction_rule",
           "size": 108
         },
         {
@@ -16071,17 +16368,17 @@
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL0_RACE/race_late_hooks.c::race_draw_license_record_row",
+          "name": "src/OVL0_RACE/race_license_pages.c::race_draw_license_record_row",
           "size": 636
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL0_RACE/race_late_hooks.c::race_draw_license_record_list",
+          "name": "src/OVL0_RACE/race_license_pages.c::race_draw_license_record_list",
           "size": 348
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL0_RACE/race_late_hooks.c::race_prepare_license_record_rows",
+          "name": "src/OVL0_RACE/race_license_pages.c::race_prepare_license_record_rows",
           "size": 312
         },
         {
@@ -16098,7 +16395,40 @@
           "fuzzy_match_percent": 100.0,
           "name": "race_draw_license_test_page",
           "size": 280
-        },
+        }
+      ],
+      "measures": {
+        "complete_code": 7520,
+        "complete_code_percent": 100.0,
+        "complete_data": 0,
+        "complete_data_percent": 100.0,
+        "complete_units": 1,
+        "fuzzy_match_percent": 100.0,
+        "matched_code": 7520,
+        "matched_code_percent": 100.0,
+        "matched_data": 0,
+        "matched_data_percent": 100.0,
+        "matched_functions": 22,
+        "matched_functions_percent": 100.0,
+        "total_code": 7520,
+        "total_data": 0,
+        "total_functions": 22,
+        "total_units": 1
+      },
+      "metadata": {
+        "complete": true,
+        "module_name": "OVL0_RACE.bin",
+        "origin": "compiled",
+        "progress_categories": [
+          "OVL0_RACE.bin",
+          "game"
+        ],
+        "source_path": "src/OVL0_RACE/race_license_pages.c"
+      },
+      "name": "OVL0_RACE.bin/src/OVL0_RACE/race_license_pages.c"
+    },
+    {
+      "functions": [
         {
           "fuzzy_match_percent": 100.0,
           "name": "race_message_page_a_init",
@@ -16178,35 +16508,68 @@
           "fuzzy_match_percent": 100.0,
           "name": "race_init_message_buffer_with_next_page",
           "size": 76
-        },
+        }
+      ],
+      "measures": {
+        "complete_code": 1040,
+        "complete_code_percent": 100.0,
+        "complete_data": 0,
+        "complete_data_percent": 100.0,
+        "complete_units": 1,
+        "fuzzy_match_percent": 100.0,
+        "matched_code": 1040,
+        "matched_code_percent": 100.0,
+        "matched_data": 0,
+        "matched_data_percent": 100.0,
+        "matched_functions": 16,
+        "matched_functions_percent": 100.0,
+        "total_code": 1040,
+        "total_data": 0,
+        "total_functions": 16,
+        "total_units": 1
+      },
+      "metadata": {
+        "complete": true,
+        "module_name": "OVL0_RACE.bin",
+        "origin": "compiled",
+        "progress_categories": [
+          "OVL0_RACE.bin",
+          "game"
+        ],
+        "source_path": "src/OVL0_RACE/race_message_pages.c"
+      },
+      "name": "OVL0_RACE.bin/src/OVL0_RACE/race_message_pages.c"
+    },
+    {
+      "functions": [
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL0_RACE/race_late_hooks.c::race_results_lap_list_callback",
+          "name": "src/OVL0_RACE/race_results_pages.c::race_results_lap_list_callback",
           "size": 1440
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL0_RACE/race_late_hooks.c::race_results_init_player_icon",
+          "name": "src/OVL0_RACE/race_results_pages.c::race_results_init_player_icon",
           "size": 120
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL0_RACE/race_late_hooks.c::race_results_init_view",
+          "name": "src/OVL0_RACE/race_results_pages.c::race_results_init_view",
           "size": 256
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL0_RACE/race_late_hooks.c::race_results_update_view",
+          "name": "src/OVL0_RACE/race_results_pages.c::race_results_update_view",
           "size": 60
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL0_RACE/race_late_hooks.c::race_results_has_record_choice",
+          "name": "src/OVL0_RACE/race_results_pages.c::race_results_has_record_choice",
           "size": 120
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL0_RACE/race_late_hooks.c::race_results_prepare_record_entry",
+          "name": "src/OVL0_RACE/race_results_pages.c::race_results_prepare_record_entry",
           "size": 284
         },
         {
@@ -16268,60 +16631,93 @@
           "fuzzy_match_percent": 100.0,
           "name": "race_compact_results_draw",
           "size": 512
-        },
+        }
+      ],
+      "measures": {
+        "complete_code": 8844,
+        "complete_code_percent": 100.0,
+        "complete_data": 0,
+        "complete_data_percent": 100.0,
+        "complete_units": 1,
+        "fuzzy_match_percent": 100.0,
+        "matched_code": 8844,
+        "matched_code_percent": 100.0,
+        "matched_data": 0,
+        "matched_data_percent": 100.0,
+        "matched_functions": 18,
+        "matched_functions_percent": 100.0,
+        "total_code": 8844,
+        "total_data": 0,
+        "total_functions": 18,
+        "total_units": 1
+      },
+      "metadata": {
+        "complete": true,
+        "module_name": "OVL0_RACE.bin",
+        "origin": "compiled",
+        "progress_categories": [
+          "OVL0_RACE.bin",
+          "game"
+        ],
+        "source_path": "src/OVL0_RACE/race_results_pages.c"
+      },
+      "name": "OVL0_RACE.bin/src/OVL0_RACE/race_results_pages.c"
+    },
+    {
+      "functions": [
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL0_RACE/race_late_hooks.c::race_settings_set_category_description",
+          "name": "src/OVL0_RACE/race_settings_and_setup_menus.c::race_settings_set_category_description",
           "size": 120
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL0_RACE/race_late_hooks.c::race_settings_set_item_description",
+          "name": "src/OVL0_RACE/race_settings_and_setup_menus.c::race_settings_set_item_description",
           "size": 120
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL0_RACE/race_late_hooks.c::race_forward_third_argument_first",
+          "name": "src/OVL0_RACE/race_settings_and_setup_menus.c::race_forward_third_argument_first",
           "size": 48
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL0_RACE/race_late_hooks.c::race_settings_count_rows",
+          "name": "src/OVL0_RACE/race_settings_and_setup_menus.c::race_settings_count_rows",
           "size": 52
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL0_RACE/race_late_hooks.c::race_settings_count_choices",
+          "name": "src/OVL0_RACE/race_settings_and_setup_menus.c::race_settings_count_choices",
           "size": 52
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL0_RACE/race_late_hooks.c::race_settings_draw_rows",
+          "name": "src/OVL0_RACE/race_settings_and_setup_menus.c::race_settings_draw_rows",
           "size": 756
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL0_RACE/race_late_hooks.c::race_settings_get_category_page",
+          "name": "src/OVL0_RACE/race_settings_and_setup_menus.c::race_settings_get_category_page",
           "size": 140
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL0_RACE/race_late_hooks.c::race_settings_get_category_count",
+          "name": "src/OVL0_RACE/race_settings_and_setup_menus.c::race_settings_get_category_count",
           "size": 68
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL0_RACE/race_late_hooks.c::race_settings_choice_list_callback",
+          "name": "src/OVL0_RACE/race_settings_and_setup_menus.c::race_settings_choice_list_callback",
           "size": 1840
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL0_RACE/race_late_hooks.c::race_settings_select_category",
+          "name": "src/OVL0_RACE/race_settings_and_setup_menus.c::race_settings_select_category",
           "size": 88
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL0_RACE/race_late_hooks.c::race_settings_select_row",
+          "name": "src/OVL0_RACE/race_settings_and_setup_menus.c::race_settings_select_row",
           "size": 76
         },
         {
@@ -16331,17 +16727,17 @@
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL0_RACE/race_late_hooks.c::race_settings_begin_open",
+          "name": "src/OVL0_RACE/race_settings_and_setup_menus.c::race_settings_begin_open",
           "size": 16
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL0_RACE/race_late_hooks.c::race_settings_begin_close",
+          "name": "src/OVL0_RACE/race_settings_and_setup_menus.c::race_settings_begin_close",
           "size": 32
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL0_RACE/race_late_hooks.c::race_settings_update_menu",
+          "name": "src/OVL0_RACE/race_settings_and_setup_menus.c::race_settings_update_menu",
           "size": 1540
         },
         {
@@ -16351,102 +16747,102 @@
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL0_RACE/race_late_hooks.c::race_setup_set_category_description",
+          "name": "src/OVL0_RACE/race_settings_and_setup_menus.c::race_setup_set_category_description",
           "size": 120
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL0_RACE/race_late_hooks.c::race_setup_set_item_description",
+          "name": "src/OVL0_RACE/race_settings_and_setup_menus.c::race_setup_set_item_description",
           "size": 120
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL0_RACE/race_late_hooks.c::race_setup_draw_slider_bar",
+          "name": "src/OVL0_RACE/race_settings_and_setup_menus.c::race_setup_draw_slider_bar",
           "size": 912
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL0_RACE/race_late_hooks.c::race_setup_format_value",
+          "name": "src/OVL0_RACE/race_settings_and_setup_menus.c::race_setup_format_value",
           "size": 300
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL0_RACE/race_late_hooks.c::race_setup_disable_slider",
+          "name": "src/OVL0_RACE/race_settings_and_setup_menus.c::race_setup_disable_slider",
           "size": 12
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL0_RACE/race_late_hooks.c::race_setup_init_slider",
+          "name": "src/OVL0_RACE/race_settings_and_setup_menus.c::race_setup_init_slider",
           "size": 60
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL0_RACE/race_late_hooks.c::race_setup_update_slider",
+          "name": "src/OVL0_RACE/race_settings_and_setup_menus.c::race_setup_update_slider",
           "size": 272
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL0_RACE/race_late_hooks.c::race_setup_draw_slider",
+          "name": "src/OVL0_RACE/race_settings_and_setup_menus.c::race_setup_draw_slider",
           "size": 924
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL0_RACE/race_late_hooks.c::race_setup_format_item_value",
+          "name": "src/OVL0_RACE/race_settings_and_setup_menus.c::race_setup_format_item_value",
           "size": 364
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL0_RACE/race_late_hooks.c::race_setup_draw_item_row",
+          "name": "src/OVL0_RACE/race_settings_and_setup_menus.c::race_setup_draw_item_row",
           "size": 1248
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL0_RACE/race_late_hooks.c::race_setup_count_category_items",
+          "name": "src/OVL0_RACE/race_settings_and_setup_menus.c::race_setup_count_category_items",
           "size": 56
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL0_RACE/race_late_hooks.c::race_setup_draw_category_items",
+          "name": "src/OVL0_RACE/race_settings_and_setup_menus.c::race_setup_draw_category_items",
           "size": 724
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL0_RACE/race_late_hooks.c::race_build_active_setup_pages",
+          "name": "src/OVL0_RACE/race_settings_and_setup_menus.c::race_build_active_setup_pages",
           "size": 572
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL0_RACE/race_late_hooks.c::race_handle_setup_slider_event",
+          "name": "src/OVL0_RACE/race_settings_and_setup_menus.c::race_handle_setup_slider_event",
           "size": 320
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL0_RACE/race_late_hooks.c::race_init_setup_menu",
+          "name": "src/OVL0_RACE/race_settings_and_setup_menus.c::race_init_setup_menu",
           "size": 320
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL0_RACE/race_late_hooks.c::race_open_setup_menu",
+          "name": "src/OVL0_RACE/race_settings_and_setup_menus.c::race_open_setup_menu",
           "size": 16
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL0_RACE/race_late_hooks.c::race_close_setup_menu",
+          "name": "src/OVL0_RACE/race_settings_and_setup_menus.c::race_close_setup_menu",
           "size": 32
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL0_RACE/race_late_hooks.c::race_select_setup_category",
+          "name": "src/OVL0_RACE/race_settings_and_setup_menus.c::race_select_setup_category",
           "size": 316
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL0_RACE/race_late_hooks.c::race_select_setup_item",
+          "name": "src/OVL0_RACE/race_settings_and_setup_menus.c::race_select_setup_item",
           "size": 88
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL0_RACE/race_late_hooks.c::race_update_setup_menu",
+          "name": "src/OVL0_RACE/race_settings_and_setup_menus.c::race_update_setup_menu",
           "size": 1660
         },
         {
@@ -16461,7 +16857,7 @@
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL0_RACE/race_late_hooks.c::race_commit_car_settings",
+          "name": "src/OVL0_RACE/race_settings_and_setup_menus.c::race_commit_car_settings",
           "size": 724
         },
         {
@@ -16496,52 +16892,85 @@
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL0_RACE/race_late_hooks.c::race_init_settings_preview_loader",
+          "name": "src/OVL0_RACE/race_settings_and_setup_menus.c::race_init_settings_preview_loader",
           "size": 44
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL0_RACE/race_late_hooks.c::race_queue_settings_previews",
+          "name": "src/OVL0_RACE/race_settings_and_setup_menus.c::race_queue_settings_previews",
           "size": 132
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL0_RACE/race_late_hooks.c::race_clear_settings_previews",
+          "name": "src/OVL0_RACE/race_settings_and_setup_menus.c::race_clear_settings_previews",
           "size": 36
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL0_RACE/race_late_hooks.c::race_step_settings_preview_loader",
+          "name": "src/OVL0_RACE/race_settings_and_setup_menus.c::race_step_settings_preview_loader",
           "size": 344
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL0_RACE/race_late_hooks.c::race_get_settings_preview_maxima",
+          "name": "src/OVL0_RACE/race_settings_and_setup_menus.c::race_get_settings_preview_maxima",
           "size": 188
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL0_RACE/race_late_hooks.c::race_settings_get_preview_primary_text",
+          "name": "src/OVL0_RACE/race_settings_and_setup_menus.c::race_settings_get_preview_primary_text",
           "size": 68
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL0_RACE/race_late_hooks.c::race_settings_get_preview_secondary_text",
+          "name": "src/OVL0_RACE/race_settings_and_setup_menus.c::race_settings_get_preview_secondary_text",
           "size": 68
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL0_RACE/race_late_hooks.c::race_settings_copy_preview_specs",
+          "name": "src/OVL0_RACE/race_settings_and_setup_menus.c::race_settings_copy_preview_specs",
           "size": 144
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL0_RACE/race_late_hooks.c::race_settings_get_preview_power_ps",
+          "name": "src/OVL0_RACE/race_settings_and_setup_menus.c::race_settings_get_preview_power_ps",
           "size": 72
-        },
+        }
+      ],
+      "measures": {
+        "complete_code": 21048,
+        "complete_code_percent": 100.0,
+        "complete_data": 0,
+        "complete_data_percent": 100.0,
+        "complete_units": 1,
+        "fuzzy_match_percent": 100.0,
+        "matched_code": 21048,
+        "matched_code_percent": 100.0,
+        "matched_data": 0,
+        "matched_data_percent": 100.0,
+        "matched_functions": 54,
+        "matched_functions_percent": 100.0,
+        "total_code": 21048,
+        "total_data": 0,
+        "total_functions": 54,
+        "total_units": 1
+      },
+      "metadata": {
+        "complete": true,
+        "module_name": "OVL0_RACE.bin",
+        "origin": "compiled",
+        "progress_categories": [
+          "OVL0_RACE.bin",
+          "game"
+        ],
+        "source_path": "src/OVL0_RACE/race_settings_and_setup_menus.c"
+      },
+      "name": "OVL0_RACE.bin/src/OVL0_RACE/race_settings_and_setup_menus.c"
+    },
+    {
+      "functions": [
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL0_RACE/race_late_hooks.c::race_result_menu_item_callback",
+          "name": "src/OVL0_RACE/race_post_race_retry_and_prize_pages.c::race_result_menu_item_callback",
           "size": 692
         },
         {
@@ -16566,7 +16995,7 @@
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL0_RACE/race_late_hooks.c::race_cycle_four_way_index",
+          "name": "src/OVL0_RACE/race_post_race_retry_and_prize_pages.c::race_cycle_four_way_index",
           "size": 44
         },
         {
@@ -16596,7 +17025,7 @@
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL0_RACE/race_late_hooks.c::race_draw_ranked_record_row",
+          "name": "src/OVL0_RACE/race_post_race_retry_and_prize_pages.c::race_draw_ranked_record_row",
           "size": 836
         },
         {
@@ -16616,7 +17045,7 @@
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL0_RACE/race_late_hooks.c::race_animate_rotating_view_intro",
+          "name": "src/OVL0_RACE/race_post_race_retry_and_prize_pages.c::race_animate_rotating_view_intro",
           "size": 136
         },
         {
@@ -16656,7 +17085,7 @@
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL0_RACE/race_late_hooks.c::race_vsync_random_below",
+          "name": "src/OVL0_RACE/race_post_race_retry_and_prize_pages.c::race_vsync_random_below",
           "size": 60
         },
         {
@@ -16676,21 +17105,21 @@
         }
       ],
       "measures": {
-        "complete_code": 48352,
+        "complete_code": 9900,
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
         "complete_units": 1,
         "fuzzy_match_percent": 100.0,
-        "matched_code": 48352,
+        "matched_code": 9900,
         "matched_code_percent": 100.0,
         "matched_data": 0,
         "matched_data_percent": 100.0,
-        "matched_functions": 137,
+        "matched_functions": 27,
         "matched_functions_percent": 100.0,
-        "total_code": 48352,
+        "total_code": 9900,
         "total_data": 0,
-        "total_functions": 137,
+        "total_functions": 27,
         "total_units": 1
       },
       "metadata": {
@@ -16701,9 +17130,9 @@
           "OVL0_RACE.bin",
           "game"
         ],
-        "source_path": "src/OVL0_RACE/race_late_hooks.c"
+        "source_path": "src/OVL0_RACE/race_post_race_retry_and_prize_pages.c"
       },
-      "name": "OVL0_RACE.bin/src/OVL0_RACE/race_late_hooks.c"
+      "name": "OVL0_RACE.bin/src/OVL0_RACE/race_post_race_retry_and_prize_pages.c"
     },
     {
       "functions": [
@@ -17264,7 +17693,7 @@
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "base_menu_sound_hook",
+          "name": "base_menu_stop_cd_stream",
           "size": 32
         },
         {
@@ -21227,7 +21656,7 @@
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "arcade_draw_flags",
+          "name": "arcade_step_movie_frame",
           "size": 72
         },
         {
@@ -21889,20 +22318,53 @@
           "fuzzy_match_percent": 100.0,
           "name": "arcade_draw_dirt_menu",
           "size": 44
-        },
+        }
+      ],
+      "measures": {
+        "complete_code": 3908,
+        "complete_code_percent": 100.0,
+        "complete_data": 0,
+        "complete_data_percent": 100.0,
+        "complete_units": 1,
+        "fuzzy_match_percent": 100.0,
+        "matched_code": 3908,
+        "matched_code_percent": 100.0,
+        "matched_data": 0,
+        "matched_data_percent": 100.0,
+        "matched_functions": 20,
+        "matched_functions_percent": 100.0,
+        "total_code": 3908,
+        "total_data": 0,
+        "total_functions": 20,
+        "total_units": 1
+      },
+      "metadata": {
+        "complete": true,
+        "module_name": "OVL2_ARCADE.bin",
+        "origin": "compiled",
+        "progress_categories": [
+          "OVL2_ARCADE.bin",
+          "game"
+        ],
+        "source_path": "src/OVL2_ARCADE/arcade_mode_and_class_menus.c"
+      },
+      "name": "OVL2_ARCADE.bin/src/OVL2_ARCADE/arcade_mode_and_class_menus.c"
+    },
+    {
+      "functions": [
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL2_ARCADE/arcade_hooks.c::arcade_init_car_preview_state",
+          "name": "src/OVL2_ARCADE/arcade_car_selection_menus.c::arcade_init_car_preview_state",
           "size": 156
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL2_ARCADE/arcade_hooks.c::arcade_advance_car_preview",
+          "name": "src/OVL2_ARCADE/arcade_car_selection_menus.c::arcade_advance_car_preview",
           "size": 60
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL2_ARCADE/arcade_hooks.c::arcade_draw_car_selection_item",
+          "name": "src/OVL2_ARCADE/arcade_car_selection_menus.c::arcade_draw_car_selection_item",
           "size": 664
         },
         {
@@ -21922,27 +22384,27 @@
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL2_ARCADE/arcade_hooks.c::arcade_draw_saved_car_list_row",
+          "name": "src/OVL2_ARCADE/arcade_car_selection_menus.c::arcade_draw_saved_car_list_row",
           "size": 752
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL2_ARCADE/arcade_hooks.c::arcade_handle_saved_car_list_row",
+          "name": "src/OVL2_ARCADE/arcade_car_selection_menus.c::arcade_handle_saved_car_list_row",
           "size": 392
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL2_ARCADE/arcade_hooks.c::arcade_handle_slot0_car_list_row",
+          "name": "src/OVL2_ARCADE/arcade_car_selection_menus.c::arcade_handle_slot0_car_list_row",
           "size": 96
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL2_ARCADE/arcade_hooks.c::arcade_handle_slot1_car_list_row",
+          "name": "src/OVL2_ARCADE/arcade_car_selection_menus.c::arcade_handle_slot1_car_list_row",
           "size": 96
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL2_ARCADE/arcade_hooks.c::arcade_draw_saved_car_selection_item",
+          "name": "src/OVL2_ARCADE/arcade_car_selection_menus.c::arcade_draw_saved_car_selection_item",
           "size": 376
         },
         {
@@ -21962,42 +22424,42 @@
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL2_ARCADE/arcade_hooks.c::arcade_reset_two_player_car_preview",
+          "name": "src/OVL2_ARCADE/arcade_car_selection_menus.c::arcade_reset_two_player_car_preview",
           "size": 152
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL2_ARCADE/arcade_hooks.c::arcade_draw_player_car_selection_item",
+          "name": "src/OVL2_ARCADE/arcade_car_selection_menus.c::arcade_draw_player_car_selection_item",
           "size": 784
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL2_ARCADE/arcade_hooks.c::arcade_draw_left_car_selection_item",
+          "name": "src/OVL2_ARCADE/arcade_car_selection_menus.c::arcade_draw_left_car_selection_item",
           "size": 52
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL2_ARCADE/arcade_hooks.c::arcade_draw_right_car_selection_item",
+          "name": "src/OVL2_ARCADE/arcade_car_selection_menus.c::arcade_draw_right_car_selection_item",
           "size": 52
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL2_ARCADE/arcade_hooks.c::arcade_handle_left_slot0_car_list_item",
+          "name": "src/OVL2_ARCADE/arcade_car_selection_menus.c::arcade_handle_left_slot0_car_list_item",
           "size": 96
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL2_ARCADE/arcade_hooks.c::arcade_handle_left_slot1_car_list_item",
+          "name": "src/OVL2_ARCADE/arcade_car_selection_menus.c::arcade_handle_left_slot1_car_list_item",
           "size": 96
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL2_ARCADE/arcade_hooks.c::arcade_handle_right_slot0_car_list_item",
+          "name": "src/OVL2_ARCADE/arcade_car_selection_menus.c::arcade_handle_right_slot0_car_list_item",
           "size": 96
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL2_ARCADE/arcade_hooks.c::arcade_handle_right_slot1_car_list_item",
+          "name": "src/OVL2_ARCADE/arcade_car_selection_menus.c::arcade_handle_right_slot1_car_list_item",
           "size": 96
         },
         {
@@ -22007,12 +22469,12 @@
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL2_ARCADE/arcade_hooks.c::arcade_update_player_car_selection",
+          "name": "src/OVL2_ARCADE/arcade_car_selection_menus.c::arcade_update_player_car_selection",
           "size": 4816
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL2_ARCADE/arcade_hooks.c::arcade_close_player_car_selection",
+          "name": "src/OVL2_ARCADE/arcade_car_selection_menus.c::arcade_close_player_car_selection",
           "size": 580
         },
         {
@@ -22024,30 +22486,63 @@
           "fuzzy_match_percent": 100.0,
           "name": "arcade_draw_two_player_car_selection",
           "size": 588
-        },
+        }
+      ],
+      "measures": {
+        "complete_code": 17284,
+        "complete_code_percent": 100.0,
+        "complete_data": 0,
+        "complete_data_percent": 100.0,
+        "complete_units": 1,
+        "fuzzy_match_percent": 100.0,
+        "matched_code": 17284,
+        "matched_code_percent": 100.0,
+        "matched_data": 0,
+        "matched_data_percent": 100.0,
+        "matched_functions": 27,
+        "matched_functions_percent": 100.0,
+        "total_code": 17284,
+        "total_data": 0,
+        "total_functions": 27,
+        "total_units": 1
+      },
+      "metadata": {
+        "complete": true,
+        "module_name": "OVL2_ARCADE.bin",
+        "origin": "compiled",
+        "progress_categories": [
+          "OVL2_ARCADE.bin",
+          "game"
+        ],
+        "source_path": "src/OVL2_ARCADE/arcade_car_selection_menus.c"
+      },
+      "name": "OVL2_ARCADE.bin/src/OVL2_ARCADE/arcade_car_selection_menus.c"
+    },
+    {
+      "functions": [
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL2_ARCADE/arcade_hooks.c::arcade_schedule_record_menu_selection_action",
+          "name": "src/OVL2_ARCADE/arcade_course_selection_menu.c::arcade_schedule_record_menu_selection_action",
           "size": 24
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL2_ARCADE/arcade_hooks.c::arcade_get_course_entry_tables",
+          "name": "src/OVL2_ARCADE/arcade_course_selection_menu.c::arcade_get_course_entry_tables",
           "size": 244
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL2_ARCADE/arcade_hooks.c::arcade_resolve_course_entry",
+          "name": "src/OVL2_ARCADE/arcade_course_selection_menu.c::arcade_resolve_course_entry",
           "size": 48
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL2_ARCADE/arcade_hooks.c::arcade_draw_course_selection_item",
+          "name": "src/OVL2_ARCADE/arcade_course_selection_menu.c::arcade_draw_course_selection_item",
           "size": 504
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL2_ARCADE/arcade_hooks.c::arcade_show_course_record_views",
+          "name": "src/OVL2_ARCADE/arcade_course_selection_menu.c::arcade_show_course_record_views",
           "size": 92
         },
         {
@@ -22094,10 +22589,43 @@
           "fuzzy_match_percent": 100.0,
           "name": "arcade_record_menu_draw_hook",
           "size": 36
-        },
+        }
+      ],
+      "measures": {
+        "complete_code": 3280,
+        "complete_code_percent": 100.0,
+        "complete_data": 0,
+        "complete_data_percent": 100.0,
+        "complete_units": 1,
+        "fuzzy_match_percent": 100.0,
+        "matched_code": 3280,
+        "matched_code_percent": 100.0,
+        "matched_data": 0,
+        "matched_data_percent": 100.0,
+        "matched_functions": 14,
+        "matched_functions_percent": 100.0,
+        "total_code": 3280,
+        "total_data": 0,
+        "total_functions": 14,
+        "total_units": 1
+      },
+      "metadata": {
+        "complete": true,
+        "module_name": "OVL2_ARCADE.bin",
+        "origin": "compiled",
+        "progress_categories": [
+          "OVL2_ARCADE.bin",
+          "game"
+        ],
+        "source_path": "src/OVL2_ARCADE/arcade_course_selection_menu.c"
+      },
+      "name": "OVL2_ARCADE.bin/src/OVL2_ARCADE/arcade_course_selection_menu.c"
+    },
+    {
+      "functions": [
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL2_ARCADE/arcade_hooks.c::arcade_is_fourth_level_available",
+          "name": "arcade_is_fourth_level_available",
           "size": 8
         },
         {
@@ -22107,22 +22635,22 @@
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL2_ARCADE/arcade_hooks.c::arcade_all_courses_meet_rank_requirement",
+          "name": "src/OVL2_ARCADE/arcade_record_and_text_menus.c::arcade_all_courses_meet_rank_requirement",
           "size": 112
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL2_ARCADE/arcade_hooks.c::arcade_is_second_record_option_enabled",
+          "name": "src/OVL2_ARCADE/arcade_record_and_text_menus.c::arcade_is_second_record_option_enabled",
           "size": 16
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL2_ARCADE/arcade_hooks.c::arcade_draw_course_record_row",
+          "name": "src/OVL2_ARCADE/arcade_record_and_text_menus.c::arcade_draw_course_record_row",
           "size": 1364
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL2_ARCADE/arcade_hooks.c::arcade_course_record_list_callback",
+          "name": "src/OVL2_ARCADE/arcade_record_and_text_menus.c::arcade_course_record_list_callback",
           "size": 224
         },
         {
@@ -22187,21 +22715,21 @@
         }
       ],
       "measures": {
-        "complete_code": 28744,
+        "complete_code": 4272,
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
         "complete_units": 1,
         "fuzzy_match_percent": 100.0,
-        "matched_code": 28744,
+        "matched_code": 4272,
         "matched_code_percent": 100.0,
         "matched_data": 0,
         "matched_data_percent": 100.0,
-        "matched_functions": 79,
+        "matched_functions": 18,
         "matched_functions_percent": 100.0,
-        "total_code": 28744,
+        "total_code": 4272,
         "total_data": 0,
-        "total_functions": 79,
+        "total_functions": 18,
         "total_units": 1
       },
       "metadata": {
@@ -22212,9 +22740,9 @@
           "OVL2_ARCADE.bin",
           "game"
         ],
-        "source_path": "src/OVL2_ARCADE/arcade_hooks.c"
+        "source_path": "src/OVL2_ARCADE/arcade_record_and_text_menus.c"
       },
-      "name": "OVL2_ARCADE.bin/src/OVL2_ARCADE/arcade_hooks.c"
+      "name": "OVL2_ARCADE.bin/src/OVL2_ARCADE/arcade_record_and_text_menus.c"
     },
     {
       "functions": [
@@ -22832,12 +23360,12 @@
       "functions": [
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL3_CARPREP/carprep_setup.c::carprep_load_part_tables",
+          "name": "src/OVL3_CARPREP/carprep_setup.c::load_car_parts_by_grade",
           "size": 6196
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL3_CARPREP/carprep_setup.c::carprep_load_record_parts",
+          "name": "src/OVL3_CARPREP/carprep_setup.c::load_car_record_grades",
           "size": 692
         },
         {
@@ -23538,32 +24066,32 @@
       "functions": [
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL4_GTMENU/gtmenu_hooks.c::GTMenuResetCarWork",
+          "name": "src/OVL4_GTMENU/gtmenu_garage_parts_and_shop.c::GTMenuResetCarWork",
           "size": 36
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL4_GTMENU/gtmenu_hooks.c::GTMenuLoadCarPartsByGrade",
+          "name": "src/OVL4_GTMENU/gtmenu_garage_parts_and_shop.c::load_car_parts_by_grade",
           "size": 6196
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL4_GTMENU/gtmenu_hooks.c::GTMenuLoadSetupAndPartGrades",
+          "name": "src/OVL4_GTMENU/gtmenu_garage_parts_and_shop.c::load_car_record_grades",
           "size": 692
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL4_GTMENU/gtmenu_hooks.c::GTMenuUpdateGarageSetupAndStats",
+          "name": "src/OVL4_GTMENU/gtmenu_garage_parts_and_shop.c::GTMenuUpdateGarageSetupAndStats",
           "size": 220
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL4_GTMENU/gtmenu_hooks.c::GTMenuApplySetting6AndCopySetup",
+          "name": "src/OVL4_GTMENU/gtmenu_garage_parts_and_shop.c::GTMenuApplySetting6AndCopySetup",
           "size": 128
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL4_GTMENU/gtmenu_hooks.c::GTMenuMapPartToSettingAndGrade",
+          "name": "src/OVL4_GTMENU/gtmenu_garage_parts_and_shop.c::GTMenuMapPartToSettingAndGrade",
           "size": 304
         },
         {
@@ -23583,12 +24111,12 @@
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL4_GTMENU/gtmenu_hooks.c::GTMenuDrawInstalledPartLabels",
+          "name": "GTMenuDrawInstalledPartLabels",
           "size": 208
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL4_GTMENU/gtmenu_hooks.c::GTMenuPopulateGarageCarWork",
+          "name": "src/OVL4_GTMENU/gtmenu_garage_parts_and_shop.c::GTMenuPopulateGarageCarWork",
           "size": 152
         },
         {
@@ -23608,7 +24136,7 @@
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL4_GTMENU/gtmenu_hooks.c::GTMenuCountSetting16Upgrades",
+          "name": "GTMenuCountSetting16Upgrades",
           "size": 36
         },
         {
@@ -23623,22 +24151,22 @@
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL4_GTMENU/gtmenu_hooks.c::GTMenu_IsCurrentCarTurbo",
+          "name": "GTMenu_IsCurrentCarTurbo",
           "size": 16
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL4_GTMENU/gtmenu_hooks.c::GTMenu_IsCurrentCarModified",
+          "name": "GTMenu_IsCurrentCarModified",
           "size": 16
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL4_GTMENU/gtmenu_hooks.c::GTMenu_MeetsStockSettingsRequirement",
+          "name": "GTMenu_MeetsStockSettingsRequirement",
           "size": 400
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL4_GTMENU/gtmenu_hooks.c::GTMenu_HasCarModificationSetting",
+          "name": "GTMenu_HasCarModificationSetting",
           "size": 132
         },
         {
@@ -23648,12 +24176,12 @@
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL4_GTMENU/gtmenu_hooks.c::GTMenu_BuildInitialCarPartFlags",
+          "name": "GTMenu_BuildInitialCarPartFlags",
           "size": 200
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL4_GTMENU/gtmenu_hooks.c::GTMenu_IsCarTable17ValueBelowThree",
+          "name": "GTMenu_IsCarTable17ValueBelowThree",
           "size": 48
         },
         {
@@ -23748,22 +24276,55 @@
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL4_GTMENU/gtmenu_hooks.c::GTMenuGetIndexedDisplayText",
+          "name": "GTMenuGetIndexedDisplayText",
           "size": 52
-        },
+        }
+      ],
+      "measures": {
+        "complete_code": 12264,
+        "complete_code_percent": 100.0,
+        "complete_data": 0,
+        "complete_data_percent": 100.0,
+        "complete_units": 1,
+        "fuzzy_match_percent": 100.0,
+        "matched_code": 12264,
+        "matched_code_percent": 100.0,
+        "matched_data": 0,
+        "matched_data_percent": 100.0,
+        "matched_functions": 43,
+        "matched_functions_percent": 100.0,
+        "total_code": 12264,
+        "total_data": 0,
+        "total_functions": 43,
+        "total_units": 1
+      },
+      "metadata": {
+        "complete": true,
+        "module_name": "OVL4_GTMENU.bin",
+        "origin": "compiled",
+        "progress_categories": [
+          "OVL4_GTMENU.bin",
+          "game"
+        ],
+        "source_path": "src/OVL4_GTMENU/gtmenu_garage_parts_and_shop.c"
+      },
+      "name": "OVL4_GTMENU.bin/src/OVL4_GTMENU/gtmenu_garage_parts_and_shop.c"
+    },
+    {
+      "functions": [
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL4_GTMENU/gtmenu_hooks.c::GTMenuHasPFLOrEPLEventPrefix",
+          "name": "src/OVL4_GTMENU/gtmenu_events_music_and_eligibility.c::GTMenuHasPFLOrEPLEventPrefix",
           "size": 144
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL4_GTMENU/gtmenu_hooks.c::GTMenuCheckPFLOrEPLPrerequisites",
+          "name": "src/OVL4_GTMENU/gtmenu_events_music_and_eligibility.c::GTMenuCheckPFLOrEPLPrerequisites",
           "size": 144
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL4_GTMENU/gtmenu_hooks.c::GTMenuCheckGTWPrerequisites",
+          "name": "src/OVL4_GTMENU/gtmenu_events_music_and_eligibility.c::GTMenuCheckGTWPrerequisites",
           "size": 144
         },
         {
@@ -23803,22 +24364,22 @@
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL4_GTMENU/gtmenu_hooks.c::GTMenuDecodeDecimalDigit",
+          "name": "src/OVL4_GTMENU/gtmenu_events_music_and_eligibility.c::GTMenuDecodeDecimalDigit",
           "size": 28
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL4_GTMENU/gtmenu_hooks.c::GTMenuCopyEventNameWithoutSuffix",
+          "name": "src/OVL4_GTMENU/gtmenu_events_music_and_eligibility.c::GTMenuCopyEventNameWithoutSuffix",
           "size": 96
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL4_GTMENU/gtmenu_hooks.c::GTMenuFormatNumberedEventName",
+          "name": "src/OVL4_GTMENU/gtmenu_events_music_and_eligibility.c::GTMenuFormatNumberedEventName",
           "size": 48
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL4_GTMENU/gtmenu_hooks.c::GTMenuParseEventCountSuffix",
+          "name": "src/OVL4_GTMENU/gtmenu_events_music_and_eligibility.c::GTMenuParseEventCountSuffix",
           "size": 132
         },
         {
@@ -23828,12 +24389,12 @@
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL4_GTMENU/gtmenu_hooks.c::GTMenuClearEventPrizes",
+          "name": "src/OVL4_GTMENU/gtmenu_events_music_and_eligibility.c::GTMenuClearEventPrizes",
           "size": 32
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL4_GTMENU/gtmenu_hooks.c::GTMenuFindPrizeEventPrefixIndex",
+          "name": "src/OVL4_GTMENU/gtmenu_events_music_and_eligibility.c::GTMenuFindPrizeEventPrefixIndex",
           "size": 120
         },
         {
@@ -23848,7 +24409,7 @@
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL4_GTMENU/gtmenu_hooks.c::GTMenuQueueMusicChange",
+          "name": "GTMenuQueueMusicChange",
           "size": 76
         },
         {
@@ -23868,27 +24429,27 @@
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL4_GTMENU/gtmenu_hooks.c::GTMenuFindLicenseGroupByPrefix",
+          "name": "src/OVL4_GTMENU/gtmenu_events_music_and_eligibility.c::GTMenuFindLicenseGroupByPrefix",
           "size": 120
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL4_GTMENU/gtmenu_hooks.c::GTMenuIsLicenseGroupComplete",
+          "name": "GTMenuIsLicenseGroupComplete",
           "size": 104
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL4_GTMENU/gtmenu_hooks.c::GTMenuGetHighestCompletedLicenseGroup",
+          "name": "GTMenuGetHighestCompletedLicenseGroup",
           "size": 136
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL4_GTMENU/gtmenu_hooks.c::GTMenuGetEventAllowedCarList",
+          "name": "src/OVL4_GTMENU/gtmenu_events_music_and_eligibility.c::GTMenuGetEventAllowedCarList",
           "size": 64
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL4_GTMENU/gtmenu_hooks.c::GTMenuLoadEventPrizesAndRequirements",
+          "name": "src/OVL4_GTMENU/gtmenu_events_music_and_eligibility.c::GTMenuLoadEventPrizesAndRequirements",
           "size": 488
         },
         {
@@ -23918,22 +24479,22 @@
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL4_GTMENU/gtmenu_hooks.c::GTMenuGetEventLicenseIndex",
+          "name": "GTMenuGetEventLicenseIndex",
           "size": 148
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL4_GTMENU/gtmenu_hooks.c::GTMenuGetEventPowerLimitByIndex",
+          "name": "GTMenuGetEventPowerLimitByIndex",
           "size": 36
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL4_GTMENU/gtmenu_hooks.c::GTMenuGetEventPrizeCredits",
+          "name": "GTMenuGetEventPrizeCredits",
           "size": 44
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL4_GTMENU/gtmenu_hooks.c::GTMenuGetEventCreditValue",
+          "name": "GTMenuGetEventCreditValue",
           "size": 36
         },
         {
@@ -23950,70 +24511,103 @@
           "fuzzy_match_percent": 100.0,
           "name": "GTMenuLookupValueByName",
           "size": 112
-        },
+        }
+      ],
+      "measures": {
+        "complete_code": 6260,
+        "complete_code_percent": 100.0,
+        "complete_data": 0,
+        "complete_data_percent": 100.0,
+        "complete_units": 1,
+        "fuzzy_match_percent": 100.0,
+        "matched_code": 6260,
+        "matched_code_percent": 100.0,
+        "matched_data": 0,
+        "matched_data_percent": 100.0,
+        "matched_functions": 40,
+        "matched_functions_percent": 100.0,
+        "total_code": 6260,
+        "total_data": 0,
+        "total_functions": 40,
+        "total_units": 1
+      },
+      "metadata": {
+        "complete": true,
+        "module_name": "OVL4_GTMENU.bin",
+        "origin": "compiled",
+        "progress_categories": [
+          "OVL4_GTMENU.bin",
+          "game"
+        ],
+        "source_path": "src/OVL4_GTMENU/gtmenu_events_music_and_eligibility.c"
+      },
+      "name": "OVL4_GTMENU.bin/src/OVL4_GTMENU/gtmenu_events_music_and_eligibility.c"
+    },
+    {
+      "functions": [
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL4_GTMENU/gtmenu_hooks.c::GTMenuGetRaceCount",
+          "name": "GTMenuGetRaceCount",
           "size": 16
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL4_GTMENU/gtmenu_hooks.c::GTMenuGetWinCount",
+          "name": "GTMenuGetWinCount",
           "size": 16
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL4_GTMENU/gtmenu_hooks.c::GTMenuGetWinPercentageHundredths",
+          "name": "GTMenuGetWinPercentageHundredths",
           "size": 116
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL4_GTMENU/gtmenu_hooks.c::GTMenuGetRaceStatRatioHundredths",
+          "name": "GTMenuGetRaceStatRatioHundredths",
           "size": 68
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL4_GTMENU/gtmenu_hooks.c::GTMenuGetCompletionPercentHundredths",
+          "name": "GTMenuGetCompletionPercentHundredths",
           "size": 192
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL4_GTMENU/gtmenu_hooks.c::GTMenuGetSavedSplitCredits",
+          "name": "GTMenuGetSavedSplitCredits",
           "size": 36
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL4_GTMENU/gtmenu_hooks.c::GTMenuGetGarageCarCount",
+          "name": "GTMenuGetGarageCarCount",
           "size": 16
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL4_GTMENU/gtmenu_hooks.c::GTMenuSumGarageCarCredits",
+          "name": "GTMenuSumGarageCarCredits",
           "size": 108
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL4_GTMENU/gtmenu_hooks.c::GTMenuFindMostPowerfulGarageCarIndex",
+          "name": "GTMenuFindMostPowerfulGarageCarIndex",
           "size": 96
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL4_GTMENU/gtmenu_hooks.c::GTMenuCountLicenseTestsByGrade",
+          "name": "GTMenuCountLicenseTestsByGrade",
           "size": 100
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL4_GTMENU/gtmenu_hooks.c::battle_compute_car_sort_key",
+          "name": "src/OVL4_GTMENU/gtmenu_stats_and_battle_loader.c::battle_compute_car_sort_key",
           "size": 68
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL4_GTMENU/gtmenu_hooks.c::battle_set_clamped_car_sort_key",
+          "name": "src/OVL4_GTMENU/gtmenu_stats_and_battle_loader.c::battle_set_clamped_car_sort_key",
           "size": 28
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL4_GTMENU/gtmenu_hooks.c::battle_pack_car_flags",
+          "name": "src/OVL4_GTMENU/gtmenu_stats_and_battle_loader.c::battle_pack_car_flags",
           "size": 44
         },
         {
@@ -24028,7 +24622,7 @@
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL4_GTMENU/gtmenu_hooks.c::battle_insert_slot_by_key",
+          "name": "src/OVL4_GTMENU/gtmenu_stats_and_battle_loader.c::battle_insert_slot_by_key",
           "size": 184
         },
         {
@@ -24040,7 +24634,40 @@
           "fuzzy_match_percent": 100.0,
           "name": "battle_step_finalize",
           "size": 520
-        },
+        }
+      ],
+      "measures": {
+        "complete_code": 2036,
+        "complete_code_percent": 100.0,
+        "complete_data": 0,
+        "complete_data_percent": 100.0,
+        "complete_units": 1,
+        "fuzzy_match_percent": 100.0,
+        "matched_code": 2036,
+        "matched_code_percent": 100.0,
+        "matched_data": 0,
+        "matched_data_percent": 100.0,
+        "matched_functions": 18,
+        "matched_functions_percent": 100.0,
+        "total_code": 2036,
+        "total_data": 0,
+        "total_functions": 18,
+        "total_units": 1
+      },
+      "metadata": {
+        "complete": true,
+        "module_name": "OVL4_GTMENU.bin",
+        "origin": "compiled",
+        "progress_categories": [
+          "OVL4_GTMENU.bin",
+          "game"
+        ],
+        "source_path": "src/OVL4_GTMENU/gtmenu_stats_and_battle_loader.c"
+      },
+      "name": "OVL4_GTMENU.bin/src/OVL4_GTMENU/gtmenu_stats_and_battle_loader.c"
+    },
+    {
+      "functions": [
         {
           "fuzzy_match_percent": 100.0,
           "name": "GTMenuGetPreviewCarVariantCode",
@@ -24048,12 +24675,12 @@
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL4_GTMENU/gtmenu_hooks.c::GTMenuCopyPreviewCarVariantText",
+          "name": "GTMenuCopyPreviewCarVariantText",
           "size": 88
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL4_GTMENU/gtmenu_hooks.c::GTMenuGetPreviewCarColorCount",
+          "name": "src/OVL4_GTMENU/gtmenu_car_preview.c::GTMenuGetPreviewCarColorCount",
           "size": 44
         },
         {
@@ -24063,7 +24690,7 @@
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL4_GTMENU/gtmenu_hooks.c::GTMenuApplyPreviewCarColor",
+          "name": "src/OVL4_GTMENU/gtmenu_car_preview.c::GTMenuApplyPreviewCarColor",
           "size": 108
         },
         {
@@ -24073,22 +24700,22 @@
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL4_GTMENU/gtmenu_hooks.c::gtmenu_draw_centered_car_preview_sprite",
+          "name": "gtmenu_draw_centered_car_preview_sprite",
           "size": 180
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL4_GTMENU/gtmenu_hooks.c::gtmenu_draw_car_color_swatches",
+          "name": "gtmenu_draw_car_color_swatches",
           "size": 412
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL4_GTMENU/gtmenu_hooks.c::gtmenu_render_car_preview",
+          "name": "gtmenu_render_car_preview",
           "size": 592
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL4_GTMENU/gtmenu_hooks.c::gtmenu_init_car_preview",
+          "name": "gtmenu_init_car_preview",
           "size": 112
         },
         {
@@ -24098,7 +24725,7 @@
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL4_GTMENU/gtmenu_hooks.c::gtmenu_ensure_current_garage_car_preview",
+          "name": "gtmenu_ensure_current_garage_car_preview",
           "size": 180
         },
         {
@@ -24108,22 +24735,22 @@
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL4_GTMENU/gtmenu_hooks.c::gtmenu_update_preview_wheels",
+          "name": "src/OVL4_GTMENU/gtmenu_car_preview.c::gtmenu_update_preview_wheels",
           "size": 176
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL4_GTMENU/gtmenu_hooks.c::gtmenu_build_stock_car_preview_info",
+          "name": "src/OVL4_GTMENU/gtmenu_car_preview.c::gtmenu_build_stock_car_preview_info",
           "size": 356
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL4_GTMENU/gtmenu_hooks.c::gtmenu_build_garage_car_preview_info",
+          "name": "src/OVL4_GTMENU/gtmenu_car_preview.c::gtmenu_build_garage_car_preview_info",
           "size": 428
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL4_GTMENU/gtmenu_hooks.c::gtmenu_get_preview_engine_text_first",
+          "name": "gtmenu_get_preview_engine_text_first",
           "size": 64
         },
         {
@@ -24133,12 +24760,12 @@
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL4_GTMENU/gtmenu_hooks.c::gtmenu_get_preview_engine_text_third",
+          "name": "gtmenu_get_preview_engine_text_third",
           "size": 64
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL4_GTMENU/gtmenu_hooks.c::gtmenu_get_preview_torque_rpm_text",
+          "name": "gtmenu_get_preview_torque_rpm_text",
           "size": 52
         },
         {
@@ -24155,7 +24782,40 @@
           "fuzzy_match_percent": 100.0,
           "name": "GTMenuStopUpdateCallback",
           "size": 68
-        },
+        }
+      ],
+      "measures": {
+        "complete_code": 4652,
+        "complete_code_percent": 100.0,
+        "complete_data": 0,
+        "complete_data_percent": 100.0,
+        "complete_units": 1,
+        "fuzzy_match_percent": 100.0,
+        "matched_code": 4652,
+        "matched_code_percent": 100.0,
+        "matched_data": 0,
+        "matched_data_percent": 100.0,
+        "matched_functions": 23,
+        "matched_functions_percent": 100.0,
+        "total_code": 4652,
+        "total_data": 0,
+        "total_functions": 23,
+        "total_units": 1
+      },
+      "metadata": {
+        "complete": true,
+        "module_name": "OVL4_GTMENU.bin",
+        "origin": "compiled",
+        "progress_categories": [
+          "OVL4_GTMENU.bin",
+          "game"
+        ],
+        "source_path": "src/OVL4_GTMENU/gtmenu_car_preview.c"
+      },
+      "name": "OVL4_GTMENU.bin/src/OVL4_GTMENU/gtmenu_car_preview.c"
+    },
+    {
+      "functions": [
         {
           "fuzzy_match_percent": 100.0,
           "name": "GTMenuCheckPanelCursorEligibility",
@@ -24168,7 +24828,7 @@
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL4_GTMENU/gtmenu_hooks.c::GTMenuDrawAlignedCarName",
+          "name": "src/OVL4_GTMENU/gtmenu_panel_renderer_and_anim.c::GTMenuDrawAlignedCarName",
           "size": 404
         },
         {
@@ -24183,7 +24843,7 @@
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL4_GTMENU/gtmenu_hooks.c::GTMenuAdvancePanelAnimationAngle",
+          "name": "src/OVL4_GTMENU/gtmenu_panel_renderer_and_anim.c::GTMenuAdvancePanelAnimationAngle",
           "size": 28
         },
         {
@@ -24198,7 +24858,7 @@
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL4_GTMENU/gtmenu_hooks.c::GTMenuDrawCurrentEventPanels",
+          "name": "GTMenuDrawCurrentEventPanels",
           "size": 80
         },
         {
@@ -24208,7 +24868,7 @@
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL4_GTMENU/gtmenu_hooks.c::GTMenuSwitchPanelEvent",
+          "name": "GTMenuSwitchPanelEvent",
           "size": 540
         },
         {
@@ -24218,7 +24878,7 @@
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL4_GTMENU/gtmenu_hooks.c::GTMenuFindItemPanelCursorTarget",
+          "name": "GTMenuFindItemPanelCursorTarget",
           "size": 108
         },
         {
@@ -24228,21 +24888,21 @@
         }
       ],
       "measures": {
-        "complete_code": 33220,
+        "complete_code": 8008,
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
         "complete_units": 1,
         "fuzzy_match_percent": 100.0,
-        "matched_code": 33220,
+        "matched_code": 8008,
         "matched_code_percent": 100.0,
         "matched_data": 0,
         "matched_data_percent": 100.0,
-        "matched_functions": 138,
+        "matched_functions": 14,
         "matched_functions_percent": 100.0,
-        "total_code": 33220,
+        "total_code": 8008,
         "total_data": 0,
-        "total_functions": 138,
+        "total_functions": 14,
         "total_units": 1
       },
       "metadata": {
@@ -24253,9 +24913,9 @@
           "OVL4_GTMENU.bin",
           "game"
         ],
-        "source_path": "src/OVL4_GTMENU/gtmenu_hooks.c"
+        "source_path": "src/OVL4_GTMENU/gtmenu_panel_renderer_and_anim.c"
       },
-      "name": "OVL4_GTMENU.bin/src/OVL4_GTMENU/gtmenu_hooks.c"
+      "name": "OVL4_GTMENU.bin/src/OVL4_GTMENU/gtmenu_panel_renderer_and_anim.c"
     },
     {
       "functions": [
@@ -24271,7 +24931,7 @@
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "gtmenu_get_record_car_id",
+          "name": "gtmenu_get_older_panel_target",
           "size": 12
         },
         {

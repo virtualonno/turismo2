@@ -5,7 +5,7 @@ struct RacePrizeState {
     short phase;
     signed char hold;
     signed char done;
-    char pad_4[4];
+    char rank_index_bytes[4];
     unsigned int number[2];
     int extra;
     int ready;

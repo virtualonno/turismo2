@@ -19,9 +19,17 @@ typedef struct {
     void *buffer;
 } ArcadePairState;
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+
 void arcade_upload_pending_pair_images(ArcadePairState *pair, int force);
 void arcade_reset_image_pair(ArcadePairState *pair);
 void arcade_request_pair_image(ArcadePairState *pair, int index, int key);
 void arcade_draw_pair_image(ArcadePairState *pair, void *draw, int key, int x, int y, int shade, int center, int scale);
+
+#ifdef __cplusplus
+}
+#endif
 
 #endif

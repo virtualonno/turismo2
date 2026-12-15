@@ -4,6 +4,13 @@
  */
 #include "race_block.h"
 #include "race_mid_internal.h"
+#include "race_game_state.h"
+#include "packed_table.h"
+#include <memory.h>
+#include "packed_table_directory.h"
+#include "car.h"
+#include <strings.h>
+#include "race_result_state.h"
 
 int g_license_prize_texture_buffer RACE_BSS = 0;
 
@@ -17,23 +24,8 @@ extern void startTextSlotFadeOut(void *arg);
 extern void showTextSlotImmediately(void *);
 typedef struct TailMenu TailMenu;
 
-#include "race_game_state.h"
-#include "packed_table.h"
-#include <memory.h>
-struct StrideTable {
-    char *base;
-    unsigned short stride;
-};
 
-struct TableDirectory {
-    char header[6];
-    unsigned short selector;
-    struct StrideTable tables[1];
-};
 
-#include "packed_table_directory.h"
-
-#include "car.h"
 
 extern struct PackedTableDirectory *g_license_test_table_directory;
 extern struct TableDirectory *override_table_directory;
@@ -50,7 +42,6 @@ void buildCarSettingsFromRecord(int *paint, unsigned char *dst);
 void copy_string_to_second_16byte_field(struct RaceSessionConfig *config, signed char *text);
 void set_session_course_by_name(struct RaceSessionConfig *config, signed char *text);
 
-#include <strings.h>
 
 extern const char *g_license_test_prefixes[6];
 extern int crt_strcmp(const char *, const char *);
@@ -219,12 +210,6 @@ extern int texture_loader_rasterize_glyph_codes(void *, const unsigned char *);
 
 void race_prepare_license_test_text(unsigned int group, int testIndex)
 {
-    struct Page {
-        char pad[1240];
-        unsigned char *main;
-        unsigned char *lines[8];
-        short count;
-    };
     struct Record {
         unsigned short main;
         short count;
@@ -236,20 +221,20 @@ void race_prepare_license_test_text(unsigned int group, int testIndex)
     char *font;
     int i;
     int count;
-    ((struct Page *)g_race_result_state)->main = textBank + ((struct Bank *)textBank)->records[group][testIndex].main;
+    ((struct RaceResultState *)g_race_result_state)->main = textBank + ((struct Bank *)textBank)->records[group][testIndex].main;
     count = ((struct Bank *)textBank)->records[group][testIndex].count;
-    ((struct Page *)g_race_result_state)->count = count;
+    ((struct RaceResultState *)g_race_result_state)->count = count;
     font = (char *)g_race_double_byte_font;
     if (!g_race_block_base) {
         *(void (**)())(font + 0x9824) = cache_texture_glyph_4bpp;
         resetTextureGlyphCache(font);
-        texture_loader_rasterize_glyph_codes(font, ((struct Page *)g_race_result_state)->main);
+        texture_loader_rasterize_glyph_codes(font, ((struct RaceResultState *)g_race_result_state)->main);
         i = 0;
         while (1) {
             unsigned char *line;
-            if (i >= ((struct Page *)g_race_result_state)->count) break;
+            if (i >= ((struct RaceResultState *)g_race_result_state)->count) break;
             line = textBank + ((struct Bank *)textBank)->records[group][testIndex].lines[i];
-            ((struct Page *)g_race_result_state)->lines[i] = line;
+            ((struct RaceResultState *)g_race_result_state)->label[i] = line;
             texture_loader_rasterize_glyph_codes(font, line);
             i++;
         }
@@ -260,9 +245,9 @@ void race_prepare_license_test_text(unsigned int group, int testIndex)
         int j = 0;
         while (1) {
             unsigned char *line;
-            if (j >= ((struct Page *)g_race_result_state)->count) break;
+            if (j >= ((struct RaceResultState *)g_race_result_state)->count) break;
             line = textBank + ((struct Bank *)textBank)->records[group][testIndex].lines[j];
-            ((struct Page *)g_race_result_state)->lines[j] = line;
+            ((struct RaceResultState *)g_race_result_state)->label[j] = line;
             j++;
         }
     }
@@ -384,7 +369,6 @@ int menu_draw_gradient_box(unsigned long *, void *, int);
 extern int g_license_instruction_rule_color;
 void race_draw_license_instruction_glyphs(void *draw, int left, int y, int shade)
 {
-    struct Lines { char pad[1244]; unsigned char *label[8]; short count; };
     unsigned int font = (unsigned int)g_race_double_byte_font;
     int i;
     int x = left;
@@ -393,7 +377,7 @@ void race_draw_license_instruction_glyphs(void *draw, int left, int y, int shade
         return;
     i = 0;
     for (;;) {
-        struct Lines *lines = (struct Lines *)g_race_result_state;
+        struct RaceResultState *lines = (struct RaceResultState *)g_race_result_state;
         unsigned char *p;
         short *rect;
         if (i >= lines->count)

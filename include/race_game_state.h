@@ -102,9 +102,9 @@ struct RaceGaragePage {
 };
 
 struct RaceGameState {
-    unsigned char pad_00;
+    unsigned char language_id;
     struct RaceSessionSeed seed;
-    unsigned char pad_09[0xaf];
+    unsigned char reserved_options_tail[0xaf];
     unsigned char career[0x3bbc];
     struct RaceGaragePage pages[2];
     unsigned char pad_bcc4[0x2b8];
@@ -112,8 +112,7 @@ struct RaceGameState {
     unsigned char pad_c508[0xc];
     struct RaceSeriesGrid grid;
     struct RaceRecordGroup records_1p;
-    short record_flag_2p;
-    unsigned char pad_10ac2[0x4516];
+    struct RaceRecordGroup records_2p;
     short player_car_dirt_q12;
     unsigned char carSettings;
 
@@ -121,7 +120,7 @@ struct RaceGameState {
     RaceSessionConfig *get_config() { return &config; }
     RaceEventState *get_event_state() { return &config.event; }
     short *get_record_flag_1p() { return &records_1p.record_flag; }
-    short *get_record_flag_2p() { return &record_flag_2p; }
+    short *get_record_flag_2p() { return &records_2p.record_flag; }
 #endif
 };
 

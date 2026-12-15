@@ -2,12 +2,11 @@
  * License-test pre-run briefing, demo/replay controls, and retry menu pages.
  */
 #include "race_late_internal.h"
+#include "race_result_state.h"
 
 void race_late_menu_noop(void)
 {
 }
-
-int get_license_test_volume_index();
 
 static unsigned int race_get_license_test_archive_entry(unsigned int arg1, int arg2, unsigned int arg3, unsigned int arg4)
 {
@@ -33,8 +32,8 @@ int race_license_test_load_update(void)
 #else
     extern void volume_read_entry_alt(int, void *);
 #endif
-    extern void copy_second_replay_slot_to_first_player_record();
-    extern int crt_memcpy();
+    extern void copy_second_replay_slot_to_first_player_record(void *);
+    extern int crt_memcpy(void *, const void *, unsigned int);
 
     char text[16];
     int result = 0;
@@ -208,27 +207,22 @@ extern int slot_menu_update(void *, TailPadInput *);
 
 int race_update_license_prize_page(int active)
 {
-    struct Page {
-        char pad[1672];
-        int active;
-        short timer;
-    };
     LateMenu *menu = late_menu();
     LatePageState *state = menu->state;
     TailPadInput *in = &menu->input;
     int pushed = 0;
     int phase, locked;
     char *page;
-    struct Page *p;
+    struct RaceResultState *p;
 
     updateTextSlotTimer((char *)g_race_result_state + 4);
     updateTextSlotTimer((char *)g_race_result_state + 48);
-    p = (struct Page *)g_race_result_state;
+    p = (struct RaceResultState *)g_race_result_state;
     if (p->active && p->timer >= 0) {
         if (++p->timer > RACE_FADE_FRAMES * 2) {
             if (p->timer > RACE_FADE_FRAMES * 12)
                 p->timer = RACE_FADE_FRAMES * 12;
-            race_animate_license_prize_model((unsigned int)g_race_result_state + 2004, ((struct Page *)g_race_result_state)->timer - RACE_FADE_FRAMES * 2);
+            race_animate_license_prize_model((unsigned int)g_race_result_state + 2004, ((struct RaceResultState *)g_race_result_state)->timer - RACE_FADE_FRAMES * 2);
         }
     }
     phase = state->countdown;
@@ -273,7 +267,7 @@ int race_update_license_prize_page(int active)
         if (((char *)g_race_result_state)[44])
             startTextSlotFadeOut((char *)g_race_result_state + 48);
         slot_menu_begin_close((char *)g_race_result_state + 88);
-        ((struct Page *)g_race_result_state)->timer = -1;
+        ((struct RaceResultState *)g_race_result_state)->timer = -1;
         push_page__9QuickMenuP12BaseMenuPage((TailMenu *)menu, page);
         pushed = 1;
         break;
@@ -282,17 +276,17 @@ int race_update_license_prize_page(int active)
 }
 
 extern void slot_menu_draw(void *, void *, KeyText *);
-extern void drawTextSlot();
+extern void drawTextSlot(void *, void *, int, int, void *);
 void race_draw_license_prize_page(TailPage *page)
 {
-    struct Page { char pad[1672]; int active; short timer; } *p;
+    struct RaceResultState *p;
     unsigned long *draw = page->draw;
     char *menu = (char *)g_race_tail_menu;
     KeyText *text = (KeyText *)(menu + 532);
     slot_menu_draw((char *)g_race_result_state + 88, draw, text);
     drawTextSlot((char *)g_race_result_state + 4, draw, 176, 200, text);
     drawTextSlot((char *)g_race_result_state + 48, draw, 176, 300, text);
-    p = (struct Page *)g_race_result_state;
+    p = (struct RaceResultState *)g_race_result_state;
     if (p->active && p->timer >= RACE_FADE_FRAMES * 2)
         race_draw_model_preview((char *)p + 1680, menu + 192, menu + 208, (char *)p + 2004, 1);
 }
@@ -358,6 +352,8 @@ extern void setMenuListCursor(void *, int);
 extern unsigned char g_license_notice_default_choice;
 extern RacePage g_license_action_transition_page[], g_license_test_load_page[], g_license_records_page[];
 
+/* Steps license-test briefing animations, cursor navigation across test slots,
+ * and modal confirmation prompts for launching, demos, or leaving the test. */
 int race_update_license_test_menu_page(int active)
 {
     extern RacePage g_race_shared_message_page;
@@ -535,13 +531,15 @@ static void race_draw_license_instruction_rule(void *draw, int y, int fade)
     line->h = 1;
 }
 
+/* Draws the license-test briefing header, target medal times, car preview
+ * specs, instruction text, and rank strip into the page ordering table. */
 void race_draw_license_test_menu_page(TailPage *page)
 {
     extern int g_license_header_rule_base_color, g_license_header_rule_color, g_license_instruction_color;
     extern char g_license_selection_header_text[];
     extern int menu_get_gauge_transition_level(void *);
-    extern int drawSpacedTextRightAligned();
-    extern void menu_draw_transition_gauge();
+    extern int drawSpacedTextRightAligned(void *, const char *, int, int, int);
+    extern void menu_draw_transition_gauge(void *, void *, int, int);
     extern void race_draw_license_title_glyphs(unsigned, unsigned, unsigned, unsigned);
     extern void race_draw_license_title_text(void *, int, int, int);
     extern void draw_ui_list(void *, unsigned long *);
@@ -668,8 +666,8 @@ void race_draw_license_test_menu_page(TailPage *page)
 
 extern int g_license_split_row_number_color, g_license_split_row_label_color;
 extern char g_race_empty_record_text[];
-extern int drawSpacedTextRightAligned();
-extern void DrawRoundedEndBox();
+extern int drawSpacedTextRightAligned(void *, const char *, int, int, int);
+extern void DrawRoundedEndBox(void *, void *, int);
 static void race_draw_license_record_row(void *draw, char *rows, char *label, int index, int originX, int originY, int fade)
 {
     extern Vec3 g_race_font_body;
@@ -722,14 +720,13 @@ static void race_draw_license_record_row(void *draw, char *rows, char *label, in
 
 static void race_draw_license_record_list(void *draw, int x, int y, int time)
 {
-    struct State { char pad[1340]; char rows[5][32]; short count, index; };
     struct Record { char pad[104]; char labels[5][12]; };
-    struct State *state = (struct State *)g_race_result_state;
+    struct RaceResultState *state = (struct RaceResultState *)g_race_result_state;
     unsigned char *base = &g_race_block_base;
     unsigned char *event = base + 0xbf7c;
     struct Record *record = (struct Record *)(base + (event[11] * 1640 + 5144)) + state->index;
     char *rows = state->rows[0];
-    int count = state->count;
+    int count = state->count_0x5dc;
     int i, fade, offset;
     enum { rowFadeFrames = GT2_REPLAY_TIMER_TICKS };
     for (i = 0; ; i++) {
@@ -752,7 +749,6 @@ static void race_prepare_license_record_rows(int group, int index)
 {
     struct Entry { int value; int rest[4]; };
     struct Record { int header; struct Entry entries[5]; char pad[60]; };
-    struct State { char pad[1340]; char rows[5][32]; short count; };
     unsigned colors[6];
     int i, j, count = 0;
     unsigned char *base = &g_race_block_base;
@@ -769,11 +765,11 @@ static void race_prepare_license_record_rows(int group, int index)
             break;
         entry = &record->entries[i];
         if (~entry->value) {
-            race_init_split_time_row(((struct State *)g_race_result_state)->rows[i], -1, (unsigned int)entry, colors);
+            race_init_split_time_row(((struct RaceResultState *)g_race_result_state)->rows[i], -1, (unsigned int)entry, colors);
             count++;
         }
     }
-    ((struct State *)g_race_result_state)->count = count;
+    ((struct RaceResultState *)g_race_result_state)->count_0x5dc = count;
 }
 
 extern void menu_advance_gauge_transition(void *);
@@ -873,7 +869,7 @@ void race_draw_license_test_page(TailPage *page)
 {
 
 extern int menu_get_gauge_transition_level(void *);
-extern void menu_draw_transition_gauge();
+extern void menu_draw_transition_gauge(void *, void *, int, int);
 extern void race_draw_license_title_glyphs(unsigned, unsigned, unsigned, unsigned);
 extern void race_draw_license_title_text(void *, int, int, int);
 extern void race_draw_license_test_number(unsigned long *, int, int, int, int, int, int);

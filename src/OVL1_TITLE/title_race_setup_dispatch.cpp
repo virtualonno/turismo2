@@ -251,6 +251,7 @@ extern "C" void title_run_main_menu(int arg1)
     char task[544];
     int result;
 
+    /* Run top-level BaseMenu loop and dispatch overlay switches into game modes. */
     title_initialize_textures_and_car_table();
     if (!((State *)&g_overlay_transition_state)->ready) {
         title_load_active_record();

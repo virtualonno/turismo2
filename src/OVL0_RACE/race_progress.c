@@ -195,6 +195,8 @@ extern int fixed_mul_q12_trunc(int a, int b);
 extern int fixed_mul_q12_floor64(int, int);
 extern unsigned int *get_course_entry(int);
 
+/* Combines wheel slip, damper velocity, surface roughness, and impact impulses
+ * in Q12 fixed point to drive controller vibration and tire dust intensity. */
 void race_update_car_feedback(struct RaceProgress *car)
 {
     int i;
@@ -282,32 +284,32 @@ void race_update_car_feedback(struct RaceProgress *car)
         level = fixed_mul_q12_trunc((gt_sin_tbl + 1024)[sample->angle & 0xfff], sample->planar_velocity_y) +
                 fixed_mul_q12_trunc(gt_sin_tbl[sample->angle & 0xfff], sample->f2c);
         if (w->surface != 1) {
-            level = g_race_feedback_table.f8c * level >> 12;
+            level = g_race_feedback_table.skid_velocity_scale * level >> 12;
             level = level * level >> 12;
-            if (level > g_race_feedback_table.f8d)
-                level = g_race_feedback_table.f8d;
+            if (level > g_race_feedback_table.skid_velocity_cap)
+                level = g_race_feedback_table.skid_velocity_cap;
             add = 0;
             if (slip > 0) {
                 if (sample->f2c < -2276 || sample->f2c > 2276) {
                     if (slip == 127) {
-                        add = g_race_feedback_table.f90;
+                        add = g_race_feedback_table.skid_slip_cap;
                     } else {
-                        add = slip * g_race_feedback_table.f8e / 100 + g_race_feedback_table.f91;
-                        if (add > g_race_feedback_table.f90)
-                            add = g_race_feedback_table.f90;
+                        add = slip * g_race_feedback_table.skid_drive_slip_slope / 100 + g_race_feedback_table.skid_slip_bias;
+                        if (add > g_race_feedback_table.skid_slip_cap)
+                            add = g_race_feedback_table.skid_slip_cap;
                     }
                 }
             } else {
-                add = -slip * g_race_feedback_table.f8f / 100 + g_race_feedback_table.f91;
-                if (add > g_race_feedback_table.f90)
-                    add = g_race_feedback_table.f90;
+                add = -slip * g_race_feedback_table.skid_brake_slip_slope / 100 + g_race_feedback_table.skid_slip_bias;
+                if (add > g_race_feedback_table.skid_slip_cap)
+                    add = g_race_feedback_table.skid_slip_cap;
             }
             level += add;
             if (offroad)
-                level += (w->speed_scale_q12 >> 4) * g_race_feedback_table.f94 / 100;
-            if (level > g_race_feedback_table.f92)
-                level = g_race_feedback_table.f92;
-            else if (level < g_race_feedback_table.f93)
+                level += (w->speed_scale_q12 >> 4) * g_race_feedback_table.skid_offroad_speed_slope / 100;
+            if (level > g_race_feedback_table.skid_total_cap)
+                level = g_race_feedback_table.skid_total_cap;
+            else if (level < g_race_feedback_table.skid_total_threshold)
                 level = 0;
             w->f1d = level;
             w->f1f = 0;
@@ -344,28 +346,28 @@ void race_update_car_feedback(struct RaceProgress *car)
             level = 2048 - level;
         if (level > 682)
             level = 682;
-        level = g_race_feedback_table.f98[offroad] * level / 16;
+        level = g_race_feedback_table.dust_slip_angle_scale[offroad] * level / 16;
         level = level * level >> 12;
-        if (level > g_race_feedback_table.f9a[offroad])
-            level = g_race_feedback_table.f9a[offroad];
+        if (level > g_race_feedback_table.dust_slip_angle_cap[offroad])
+            level = g_race_feedback_table.dust_slip_angle_cap[offroad];
         if (slip == 127) {
-            add = g_race_feedback_table.fa0[offroad];
+            add = g_race_feedback_table.dust_slip_cap[offroad];
         } else {
             if (slip > 0) {
-                add = slip * g_race_feedback_table.f9c[offroad] / 100 + g_race_feedback_table.fa2[offroad];
+                add = slip * g_race_feedback_table.dust_drive_slip_slope[offroad] / 100 + g_race_feedback_table.dust_slip_bias[offroad];
             } else {
-                add = -slip * g_race_feedback_table.f9e[offroad] / 100 + g_race_feedback_table.fa2[offroad];
+                add = -slip * g_race_feedback_table.dust_brake_slip_slope[offroad] / 100 + g_race_feedback_table.dust_slip_bias[offroad];
             }
-            if (add > g_race_feedback_table.fa0[offroad])
-                add = g_race_feedback_table.fa0[offroad];
+            if (add > g_race_feedback_table.dust_slip_cap[offroad])
+                add = g_race_feedback_table.dust_slip_cap[offroad];
         }
         level += add;
-        if (level > g_race_feedback_table.fa4[offroad])
-            level = g_race_feedback_table.fa4[offroad];
+        if (level > g_race_feedback_table.dust_total_cap[offroad])
+            level = g_race_feedback_table.dust_total_cap[offroad];
         if (offroad) {
-            add = (w->speed_scale_q12 >> 4) * g_race_feedback_table.faa / 100;
-            if (add > g_race_feedback_table.fab)
-                add = g_race_feedback_table.fab;
+            add = (w->speed_scale_q12 >> 4) * g_race_feedback_table.dust_offroad_speed_slope / 100;
+            if (add > g_race_feedback_table.dust_offroad_speed_cap)
+                add = g_race_feedback_table.dust_offroad_speed_cap;
             level += add;
             if (level > 255)
                 level = 255;
@@ -373,11 +375,11 @@ void race_update_car_feedback(struct RaceProgress *car)
             if (*(unsigned short *)(get_course_entry(((unsigned char *)entry)[0x5d2c]) + 2) & 4)
                 dust >>= 1;
         }
-        if (level < g_race_feedback_table.fa6[offroad])
+        if (level < g_race_feedback_table.dust_total_threshold[offroad])
             level = 0;
         if (level != 0) {
             int t = w->f1e + (DRIVE_SCRATCH->dt * w->speed_scale_q12 >> 16);
-            if (t >= g_race_feedback_table.fa8[offroad]) {
+            if (t >= g_race_feedback_table.dust_emission_interval[offroad]) {
                 w->f1e = 0;
             } else {
                 level = 0;

@@ -5,7 +5,7 @@
 
 struct TitleSelection { int kind; struct TitleCode code; struct TitleBytes info; };
 
-typedef struct { int held, pressed, field8, repeat; } TitleSlotButtons;
+typedef struct { int held, pressed, released, repeat; } TitleSlotButtons;
 
 
 struct TitleInput;

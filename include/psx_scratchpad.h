@@ -5,6 +5,7 @@
  * alternative views at the same address, not consecutive allocations. */
 #define PSX_SCRATCHPAD_BASE 0x1f800000UL
 #define PSX_SCRATCH(type) ((type *)PSX_SCRATCHPAD_BASE)
+#define PSX_SCRATCH_AT(type, offset) ((type *)(PSX_SCRATCHPAD_BASE + (offset)))
 
 struct DriveSlip {
     int input, drive, brake, result;

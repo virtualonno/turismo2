@@ -8,14 +8,14 @@
 #include "title_context.h"
 #include "gt2_config.h"
 #include "gt2_volume_ids.h"
-class BaseMenu;
+#include "base_menu.h"
+
 extern "C" {
 TitleOverlayHead g_title_overlay_head TITLE_BSS;
 unsigned char g_title_ctx_state[4] TITLE_BSS;
 BaseMenu *g_title_menu_ptr TITLE_BSS;
 unsigned char *g_title_font_end TITLE_BSS;
 }
-#include "base_menu.h"
 
 extern "C" unsigned char g_movie_pad_table[];
 extern "C" int arcade_load_asset_pack(unsigned int *, int);

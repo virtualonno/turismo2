@@ -12,8 +12,8 @@ extern RaceMenuLink g_race_result_menu_links[], g_race_retry_menu_links[];
 extern char g_race_result_menu_item_offsets[], g_race_retry_menu_item_offsets[];
 extern unsigned int g_race_result_menu_layout[], g_race_retry_menu_layout[];
 extern void showTextSlotImmediately(void *);
-extern void drawTextSlot();
-extern void menu_draw_transition_gauge();
+extern void drawTextSlot(void *, void *, int, int, void *);
+extern void menu_draw_transition_gauge(void *, void *, int, int);
 
 static int race_result_menu_item_callback(int action, void *arg, int index)
 {
@@ -242,6 +242,8 @@ static void race_cycle_four_way_index(void)
     base[0xb5] = index;
 }
 
+/* Advances the post-race options list, 3D preview turntable rotation, and
+ * replay/retry/exit page transitions once the entry countdown expires. */
 int race_update_result_menu_page(int active)
 {
     extern void startMenuListOpen(void *);
@@ -407,7 +409,7 @@ void race_draw_result_menu_page(TailPage *page)
 {
     extern void race_draw_centered_label_panel(void *, unsigned long *, int, int, int);
     extern void draw_ui_list(void *, unsigned long *);
-    extern void ot_layer_set_clip();
+    extern void ot_layer_set_clip(void *, void *);
     extern int g_race_result_color_black, g_race_result_color_brown;
     extern char *g_race_type_labels[];
     unsigned long *draw = page->draw;
@@ -454,12 +456,17 @@ void race_draw_result_menu_page(TailPage *page)
 
 /* The wide text bank has distinct resident linker bindings. */
 #if GT2_HAS_WIDE_MENU_TEXT
-#define g_race_retry_default_option_text g_race_us_arcade_retry_default_option_text
-#define g_race_retry_mode_7_label g_race_us_arcade_retry_mode_7_label
-#define g_race_retry_mode_8_label g_race_us_arcade_retry_mode_8_label
-#define g_race_retry_default_mode_label g_race_us_arcade_retry_default_mode_label
+#define RACE_RETRY_DEFAULT_OPTION_TEXT g_race_us_arcade_retry_default_option_text
+#define RACE_RETRY_MODE_7_LABEL g_race_us_arcade_retry_mode_7_label
+#define RACE_RETRY_MODE_8_LABEL g_race_us_arcade_retry_mode_8_label
+#define RACE_RETRY_DEFAULT_MODE_LABEL g_race_us_arcade_retry_default_mode_label
+#else
+#define RACE_RETRY_DEFAULT_OPTION_TEXT g_race_retry_default_option_text
+#define RACE_RETRY_MODE_7_LABEL g_race_retry_mode_7_label
+#define RACE_RETRY_MODE_8_LABEL g_race_retry_mode_8_label
+#define RACE_RETRY_DEFAULT_MODE_LABEL g_race_retry_default_mode_label
 #endif
-extern char g_race_retry_default_option_text[], g_race_retry_mode_7_label[], g_race_retry_mode_8_label[], g_race_retry_default_mode_label[];
+extern char RACE_RETRY_DEFAULT_OPTION_TEXT[], RACE_RETRY_MODE_7_LABEL[], RACE_RETRY_MODE_8_LABEL[], RACE_RETRY_DEFAULT_MODE_LABEL[];
 
 extern void startMenuListOpen(void *);
 extern void startMenuListClose(void *);
@@ -499,7 +506,7 @@ void race_init_retry_menu_page(int keep)
         options[36] = 1;
     }
     {
-        char *label = g_race_retry_default_option_text;
+        char *label = RACE_RETRY_DEFAULT_OPTION_TEXT;
         *(char **)(options + 8) = label;
         if (menu[576])
             *(char **)(options + 8) = label - GT2_RETRY_OPTION_DELTA;
@@ -525,9 +532,9 @@ void race_init_retry_menu_page(int keep)
     settings = &g_race_block_base;
     settings += 0xbf7c;
     switch (settings[10]) {
-    case 7: name = g_race_retry_mode_7_label; break;
-    case 8: name = g_race_retry_mode_8_label; break;
-    default: name = g_race_retry_default_mode_label; break;
+    case 7: name = RACE_RETRY_MODE_7_LABEL; break;
+    case 8: name = RACE_RETRY_MODE_8_LABEL; break;
+    default: name = RACE_RETRY_DEFAULT_MODE_LABEL; break;
     }
     ((void (*)())race_init_centered_label_panel)((char *)g_race_result_state + 1088, name, menu + 532);
     *(short *)((char *)g_race_result_state + 1112) = 0;
@@ -657,7 +664,7 @@ void race_draw_retry_menu_page(TailPage *page)
 {
     extern void race_draw_centered_label_panel(void *, unsigned long *, int, int, int);
     extern void draw_ui_list(void *, unsigned long *);
-    extern void ot_layer_set_clip();
+    extern void ot_layer_set_clip(void *, void *);
     unsigned long *draw = page->draw;
     TailMenu *menu = quick_menu();
     KeyText *text = &menu->text;
@@ -690,10 +697,10 @@ const char g_race_result_row_number_format[] = "%d.";
 extern const char g_race_page_empty_text[];
 extern const char g_race_gt_prize_key[];
 extern int g_race_hundredths_unit_text;
-extern void format_clamped_hundredths();
-extern int crt_strcat();
-extern int format_lap_record_time();
-extern int drawNumericTextRightAligned();
+extern void format_clamped_hundredths(char *, unsigned int);
+extern int crt_strcat(char *, const char *);
+extern int format_lap_record_time(char *, unsigned int);
+extern int drawNumericTextRightAligned(void *, const char *, int, int, int, int, int, int);
 
 static void race_draw_ranked_record_row(void *draw, int index, int row, int label, int x, int y, int fade, int alternate)
 {
@@ -915,7 +922,7 @@ extern int g_race_results_rank_colors[];
 
 void race_init_prize_result_state(int index, int id, int prize)
 {
-    *(short *)g_race_result_state->pad_4 = index;
+    *(short *)g_race_result_state->rank_index_bytes = index;
     g_race_result_state->number[0] = g_race_prize_tally_total - id;
     g_race_result_state->number[1] = id;
     g_race_result_state->extra = prize;
@@ -970,7 +977,7 @@ static unsigned race_vsync_random_below(unsigned n)
 void gt_init_post_race_prize_page(void)
 {
     extern void adjust_clamped_eight_digit_total(void *, int), race_init_prize_result_state(int, int, int);
-    extern int append_ranking_table();
+    extern int append_ranking_table(void *, void *);
     extern void volume_read_file(int, void *), volume_read_entry_alt(int, void *);
     extern void *gpu_upload_tim_block_to_rect(void *, void *);
     extern void gpu_dma_sync(void);
@@ -1139,6 +1146,8 @@ static inline void open_item(int flag)
     g_race_result_state->item1[125] = flag;
 }
 
+/* Orchestrates staged reveal frames for championship prize-money and bonus-car
+ * award panels, waiting on player confirmation before leaving the sequence. */
 int race_update_prize_results_page(int active)
 {
     TailMenu *menu = quick_menu();

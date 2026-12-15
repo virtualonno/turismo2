@@ -5,6 +5,7 @@
 #include "race_block.h"
 #include "psx_scratchpad.h"
 #include "ovl0_sim_internal.h"
+#include "race_options.h"
 
 int race_surface_resistance_scale_q12[8] = { 409, 4096, 2730, 6144, 6144, 6144, 2730, 4096 };
 struct FeedbackTable g_race_feedback_table = {
@@ -61,11 +62,11 @@ int race_drive_speed_difference_gain_q12(int difference)
 static int race_engine_speed_from_driven_axles(struct RaceCarMotion *car)
 {
     struct GearRatiosView {
-        char pad[0x370];
+        char reserved_before_drive_type[0x370];
         unsigned char drive_type;
-        char pad1[3];
+        char reserved_before_torque_split[3];
         short torque_split;
-        char pad2[0x2e];
+        char reserved_before_ratios[0x2e];
         int ratios[8];
     };
     int speed = 0;
@@ -105,7 +106,7 @@ void race_update_engine_rpm_clamped(struct RaceCarMotion *car)
     car->rpm = rpm;
 }
 
-static void race_update_single_gear_drive_state(struct RaceFlagState *state, int index)
+static void race_update_single_gear_drive_state(struct RaceSingleGearDriveState *state, int index)
 {
     if (state->value == 0)
         state->flag = 0;
@@ -116,14 +117,14 @@ static void race_update_single_gear_drive_state(struct RaceFlagState *state, int
 static void race_car_compute_longitudinal_slip_ratios(unsigned int car_address, int car_index)
 {
     struct Wheel {
-        char pad[24];
+        char reserved_before_speed[24];
         int speed;
-        char pad1[14];
+        char reserved_before_scale[14];
         short scale;
         int x, z;
-        char pad2[16];
+        char reserved_before_ratio[16];
         short ratio;
-        char pad3[34];
+        char reserved_after_ratio[34];
     };
     enum { slip_threshold = GT2_SLIP_THRESHOLD };
     unsigned int i;
@@ -218,28 +219,28 @@ loop:
 static void race_evaluate_tire_slip_curves(void *cars, int count)
 {
     struct TireAxle {
-        char pad0[44];
+        char reserved_before_curve1[44];
         char curve1[64];
         char curve2[108];
     };
     struct TireData {
-        char pad0[404];
+        char reserved_before_axles[404];
         struct TireAxle axles[2];
-        char pad344[1120 - 404 - 2 * 216];
+        char reserved_after_axles[1120 - 404 - 2 * 216];
     };
     struct TireWheel {
-        char pad0[58];
+        char reserved_before_slip_magnitude[58];
         short slip_magnitude;
-        char pad3c[10];
+        char reserved_before_slip_curve_output_2[10];
         short slip_curve_output_2;
-        char pad48[32];
+        char reserved_after_slip_curve_output_2[32];
     };
     struct TireCar {
         struct TireData data;
         struct TireWheel wheels[4];
     };
     struct TireEntry {
-        char pad0[44];
+        char reserved_before_car[44];
         struct TireCar car;
         char pad_end[2880 - 44 - 1120 - 4 * 104];
     };
@@ -327,47 +328,49 @@ static void race_select_forward_or_reverse_gear(struct RaceCarMotion *car, int i
     }
 }
 
+/* Integrates per-wheel tire temperature and wear across all active vehicles
+ * and evaluates the resulting Q12 longitudinal and lateral grip multipliers. */
 void race_update_tire_wear_and_grip(void *cars, int count)
 {
     struct TireParams {
-        char pad[144];
+        char reserved_before_load_curve[144];
         char load_curve[44];
         char angle_curve[28];
     };
     struct WearWheel {
-        char pad[8];
+        char reserved_before_load[8];
         int load;
-        char pad_c[8];
+        char reserved_before_surface[8];
         unsigned char surface;
-        char pad_15[31];
+        char reserved_before_grip[31];
         int grip;
         short factor;
-        char pad_3a[5];
+        char reserved_before_indicator[5];
         char indicator;
-        char pad_40[36];
+        char reserved_before_wear[36];
         int wear;
     };
     struct WearData {
-        char pad[404];
+        char reserved_before_tire[404];
         struct TireParams tire[2];
-        char pad_344[4];
+        char reserved_before_surface_factor[4];
         short surface_factor[16];
         short camber[2];
-        char pad_36c[244];
+        char reserved_after_camber[244];
     };
     struct WearCar {
         struct WearData data;
         struct WearWheel wheels[4];
-        char pad_600[70];
+        char reserved_before_angle[70];
         short angle;
-        char pad_648[174];
+        char reserved_before_previous_angle[174];
         short previous_angle;
-        char pad_6f8[149];
+        char reserved_before_flags[149];
         unsigned char flags;
-        char pad_78e[902];
+        char reserved_after_flags[902];
     };
     struct WearEntry {
-        char pad[44];
+        char reserved_before_car[44];
         struct WearCar car;
     };
     struct WearEntry *entries = cars;
@@ -455,20 +458,20 @@ void race_update_tire_wear_and_grip(void *cars, int count)
 void race_update_wheel_slip_angles_and_weights(void *cars, int count)
 {
     struct SlipWheel {
-        char pad0[44];
+        char reserved_before_vx[44];
         int vx;
         int vy;
-        char pad34[28];
+        char reserved_before_slip_angle[28];
         short slip_angle;
         short slip_weight;
-        char pad54[20];
+        char reserved_after_slip_weight[20];
     };
     struct SlipCar {
-        char pad0[1120];
+        char reserved_before_wheels[1120];
         struct SlipWheel wheels[4];
     };
     struct SlipEntry {
-        char pad0[44];
+        char reserved_before_car[44];
         struct SlipCar car;
         char pad_end[2880 - 44 - 1120 - 4 * 104];
     };
@@ -542,16 +545,16 @@ static int race_evaluate_lateral_force_curve(void *curve, int angle)
 extern int fixed_mul_q16_trunc(int, int);
 
 struct DriveWheel {
-    char pad0[8];
+    char reserved_before_load[8];
     int load;
     short angle;
-    char pad0e[6];
+    char reserved_before_surface[6];
     unsigned char surface;
-    char pad15[3];
+    char reserved_before_speed[3];
     int speed;
-    char pad1c[6];
+    char reserved_before_wear_active[6];
     unsigned char wear_active;
-    char pad23[7];
+    char reserved_before_scale[7];
     short scale;
     int previous_speed;
     int planar_velocity_y;
@@ -560,100 +563,100 @@ struct DriveWheel {
     short slip;
     short lateral_slip;
     unsigned char wear_delta;
-    char pad3f[7];
+    char reserved_before_limit[7];
     short limit;
-    char pad48[8];
+    char reserved_before_direction[8];
     short direction;
     short gain;
     int lateral;
     int drive;
     int brake;
     short input;
-    char pad62;
+    char reserved_before_flags;
     unsigned char flags;
     int wear;
 };
 
 struct DriveGears {
-    char pad0[2];
+    char reserved_before_count[2];
     unsigned char count;
-    char pad3[33];
+    char reserved_before_limit[33];
     unsigned short limit;
-    char pad26[118];
+    char reserved_before_engine_response[118];
     int engine_response;
 };
 
 struct DriveData {
-    char pad0[12];
+    char reserved_before_axle[12];
     short axle[2];
-    char pad10[8];
+    char reserved_before_track[8];
     short track[2];
-    char pad1c[12];
+    char reserved_before_mass[12];
     short mass, inverse_mass;
-    char pad2c[8];
+    char reserved_before_inverse_reference_grip[8];
     short inverse_reference_grip;
-    char pad36[50];
+    char reserved_before_inverse_inertia[50];
     int inverse_inertia;
-    char pad6c[16];
+    char reserved_before_engine[16];
     EngineCurve engine;
     char pad_engine[404 - 124 - sizeof(EngineCurve)];
     char curves[2][216];
-    char pad344[44];
+    char reserved_before_gears[44];
     struct DriveGears gears;
     short wheel_mass[2];
     int scales[2];
     int rear_scale;
-    char pad41c[20];
+    char reserved_before_base_load[20];
     int base_load[2];
-    char pad43c[12];
+    char reserved_before_lateral_wear[12];
     short lateral_wear[2], slip_wear[2];
-    char pad450[13];
+    char reserved_before_control_mode[13];
     signed char control_mode;
-    char pad45e[2];
+    char reserved_after_control_mode[2];
 };
 
 struct DriveBody {
     struct DriveData data;
     struct DriveWheel wheels[4];
-    char pad600[10];
+    char reserved_before_gain[10];
     short gain;
-    char pad60c[6];
+    char reserved_before_brake_pressure[6];
     short brake_pressure;
     short rear_input;
-    char pad616[2];
+    char reserved_before_gear[2];
     unsigned char gear, active;
-    char pad61a[2];
+    char reserved_before_timer[2];
     unsigned char timer;
-    char pad61d[7];
+    char reserved_before_engine_speed[7];
     int engine_speed;
     int velocity[3];
-    char pad634[22];
+    char reserved_before_lateral_load[22];
     short lateral_load;
     int yaw_rate;
-    short field_650, field_652;
-    char pad654[20];
+    short pitch_rate, roll_rate;
+    char reserved_before_forward[20];
     short forward[4], side[4];
-    char pad678[44];
+    char reserved_before_speed[44];
     int speed, acceleration;
     short rpm;
-    char pad6ae[3];
+    char reserved_before_suppress_lateral_motion[3];
     signed char suppress_lateral_motion;
-    char pad6b2[76];
+    char reserved_before_dt[76];
     short dt;
-    char pad700[8];
+    char reserved_before_throttle[8];
     short throttle;
-    char pad70a[14];
+    char reserved_before_countdown_active[14];
     unsigned char countdown_active;
-    char pad719;
+    char reserved_before_longitudinal_bias;
     short longitudinal_bias;
-    char pad71c[8];
+    char reserved_before_longitudinal_accel[8];
     int longitudinal_accel, lateral_accel;
     int longitudinal_force_adjustment, lateral_force_adjustment, force;
-    char pad738[64];
+    char reserved_before_impulse[64];
     int impulse[2];
-    char pad780[6];
+    char reserved_before_driving_mode[6];
     unsigned char driving_mode;
-    char pad787[5];
+    char reserved_before_status[5];
     union {
         unsigned int word;
         struct {
@@ -664,7 +667,7 @@ struct DriveBody {
 };
 
 struct DriveEntry {
-    char pad[44];
+    char reserved_before_body[44];
     struct DriveBody body;
     char tail[2880 - 44 - sizeof(struct DriveBody)];
 };
@@ -764,7 +767,7 @@ void race_update_drivetrains_and_tire_forces(void *cars, int count)
             DRIVE_SCRATCH->cars[i].target_speed = 0;
             DRIVE_SCRATCH->cars[i].previous_speed = 0;
             if (car->data.gears.count == 1) {
-                race_update_single_gear_drive_state((struct RaceFlagState *)car, i);
+                race_update_single_gear_drive_state((struct RaceSingleGearDriveState *)car, i);
             } else {
                 switch (car->active) {
                 case 0:
@@ -1163,8 +1166,8 @@ void race_update_drivetrains_and_tire_forces(void *cars, int count)
                 car->velocity[0] = 0;
                 car->velocity[1] = 0;
                 if (!car->status.parts.timer) {
-                    car->field_650 = 0;
-                    car->field_652 = 0;
+                    car->pitch_rate = 0;
+                    car->roll_rate = 0;
                     car->velocity[2] = 0;
                 }
                 continue;
@@ -1296,75 +1299,59 @@ int race_find_peak_front_lateral_force_angle(void *car_data)
 
 static void race_apply_extended_setup_preset(unsigned int preset)
 {
-    struct CarSetupExt {
-        unsigned char pad[29];
-        unsigned char wear_limit;
-        unsigned char max_grip_loss_percent;
-        unsigned char force_reduction_percent;
-        unsigned char initial_condition;
-        unsigned char reset_grip_loss_percent;
-        unsigned char wear_breakpoint;
-        unsigned char breakpoint_grip_loss_percent;
-    };
 
     switch (preset) {
     case 1:
-        ((struct CarSetupExt *)&g_race_options)->initial_condition = 2;
-        ((struct CarSetupExt *)&g_race_options)->wear_breakpoint = 16;
-        ((struct CarSetupExt *)&g_race_options)->wear_limit = 20;
-        ((struct CarSetupExt *)&g_race_options)->reset_grip_loss_percent = 10;
-        ((struct CarSetupExt *)&g_race_options)->force_reduction_percent = 13;
-        ((struct CarSetupExt *)&g_race_options)->breakpoint_grip_loss_percent = 15;
-        ((struct CarSetupExt *)&g_race_options)->max_grip_loss_percent = 25;
+        ((struct RaceOptions *)&g_race_options)->initial_condition = 2;
+        ((struct RaceOptions *)&g_race_options)->wear_breakpoint = 16;
+        ((struct RaceOptions *)&g_race_options)->wear_limit = 20;
+        ((struct RaceOptions *)&g_race_options)->reset_grip_loss_percent = 10;
+        ((struct RaceOptions *)&g_race_options)->force_reduction_percent = 13;
+        ((struct RaceOptions *)&g_race_options)->breakpoint_grip_loss_percent = 15;
+        ((struct RaceOptions *)&g_race_options)->max_grip_loss_percent = 25;
         break;
     case 2:
-        ((struct CarSetupExt *)&g_race_options)->initial_condition = 1;
-        ((struct CarSetupExt *)&g_race_options)->wear_breakpoint = 8;
-        ((struct CarSetupExt *)&g_race_options)->wear_limit = 10;
-        ((struct CarSetupExt *)&g_race_options)->reset_grip_loss_percent = 10;
-        ((struct CarSetupExt *)&g_race_options)->force_reduction_percent = 13;
-        ((struct CarSetupExt *)&g_race_options)->breakpoint_grip_loss_percent = 15;
-        ((struct CarSetupExt *)&g_race_options)->max_grip_loss_percent = 25;
+        ((struct RaceOptions *)&g_race_options)->initial_condition = 1;
+        ((struct RaceOptions *)&g_race_options)->wear_breakpoint = 8;
+        ((struct RaceOptions *)&g_race_options)->wear_limit = 10;
+        ((struct RaceOptions *)&g_race_options)->reset_grip_loss_percent = 10;
+        ((struct RaceOptions *)&g_race_options)->force_reduction_percent = 13;
+        ((struct RaceOptions *)&g_race_options)->breakpoint_grip_loss_percent = 15;
+        ((struct RaceOptions *)&g_race_options)->max_grip_loss_percent = 25;
         break;
     default:
-        ((struct CarSetupExt *)&g_race_options)->initial_condition = 0;
-        ((struct CarSetupExt *)&g_race_options)->wear_breakpoint = 0;
-        ((struct CarSetupExt *)&g_race_options)->wear_limit = 0;
-        ((struct CarSetupExt *)&g_race_options)->reset_grip_loss_percent = 0;
-        ((struct CarSetupExt *)&g_race_options)->force_reduction_percent = 100;
-        ((struct CarSetupExt *)&g_race_options)->breakpoint_grip_loss_percent = 0;
-        ((struct CarSetupExt *)&g_race_options)->max_grip_loss_percent = 0;
+        ((struct RaceOptions *)&g_race_options)->initial_condition = 0;
+        ((struct RaceOptions *)&g_race_options)->wear_breakpoint = 0;
+        ((struct RaceOptions *)&g_race_options)->wear_limit = 0;
+        ((struct RaceOptions *)&g_race_options)->reset_grip_loss_percent = 0;
+        ((struct RaceOptions *)&g_race_options)->force_reduction_percent = 100;
+        ((struct RaceOptions *)&g_race_options)->breakpoint_grip_loss_percent = 0;
+        ((struct RaceOptions *)&g_race_options)->max_grip_loss_percent = 0;
         break;
     }
 }
 
 static unsigned int race_apply_setup_triplet_preset(unsigned int preset)
 {
-    struct CarSetupFields {
-        unsigned char pad[26];
-        unsigned char max_catchup_percent;
-        unsigned char catchup_start_gap;
-        unsigned char catchup_full_gap_tens;
-    };
     unsigned int ret = 0;
 
     switch (preset) {
     case 1:
         ret = 1;
-        ((struct CarSetupFields *)&g_race_options)->max_catchup_percent = 15;
-        ((struct CarSetupFields *)&g_race_options)->catchup_start_gap = 20;
-        ((struct CarSetupFields *)&g_race_options)->catchup_full_gap_tens = 100;
+        ((struct RaceOptions *)&g_race_options)->max_catchup_percent = 15;
+        ((struct RaceOptions *)&g_race_options)->catchup_start_gap = 20;
+        ((struct RaceOptions *)&g_race_options)->catchup_full_gap_tens = 100;
         break;
     case 2:
         ret = 1;
-        ((struct CarSetupFields *)&g_race_options)->max_catchup_percent = 20;
-        ((struct CarSetupFields *)&g_race_options)->catchup_start_gap = 10;
-        ((struct CarSetupFields *)&g_race_options)->catchup_full_gap_tens = 20;
+        ((struct RaceOptions *)&g_race_options)->max_catchup_percent = 20;
+        ((struct RaceOptions *)&g_race_options)->catchup_start_gap = 10;
+        ((struct RaceOptions *)&g_race_options)->catchup_full_gap_tens = 20;
         break;
     default:
-        ((struct CarSetupFields *)&g_race_options)->max_catchup_percent = 0;
-        ((struct CarSetupFields *)&g_race_options)->catchup_start_gap = 0;
-        ((struct CarSetupFields *)&g_race_options)->catchup_full_gap_tens = 0;
+        ((struct RaceOptions *)&g_race_options)->max_catchup_percent = 0;
+        ((struct RaceOptions *)&g_race_options)->catchup_start_gap = 0;
+        ((struct RaceOptions *)&g_race_options)->catchup_full_gap_tens = 0;
         break;
     }
     return ret;
@@ -1380,7 +1367,7 @@ static void race_load_feedback_parameters(void)
     };
     struct CurveHeader {
         short count;
-        short pad;
+        short reserved_before_x;
         int *x;
         int *y;
     };
@@ -1393,14 +1380,14 @@ static void race_load_feedback_parameters(void)
         race_aero_force_base = 0;
     }
 
-    race_feedback_curve_point_count = g_race_feedback_table.f0b;
+    race_feedback_curve_point_count = g_race_feedback_table.feedback_curve_point_count;
     for (i = 0; i < race_feedback_curve_point_count; i++) {
-        race_feedback_speed_breakpoints[i] = g_race_feedback_table.f0c[i] * 2276;
+        race_feedback_speed_breakpoints[i] = g_race_feedback_table.feedback_speed_breakpoints_raw[i] * 2276;
         race_feedback_response_q12[i] = ((int)g_race_feedback_table.feedback_response_thousandths[i] << 12) / 1000;
     }
 
     for (i = 0; i < 8; i++) {
-        race_surface_wave_amplitude[i] = ((int)g_race_feedback_table.f1c[i] << 12) / 1000;
+        race_surface_wave_amplitude[i] = ((int)g_race_feedback_table.surface_wave_amplitude_mm[i] << 12) / 1000;
     }
 
     for (i = 0; i < 8; i++) {
@@ -1408,7 +1395,7 @@ static void race_load_feedback_parameters(void)
     }
 
     for (i = 0; i < 8; i++) {
-        race_surface_wave_frequency[i] = ((int)g_race_feedback_table.f2c[i] << 8) / 10;
+        race_surface_wave_frequency[i] = ((int)g_race_feedback_table.surface_wave_frequency_tenths[i] << 8) / 10;
     }
 
     for (i = 0; i < 8; i++) {
@@ -1428,21 +1415,13 @@ extern unsigned char g_race_render_options[];
 static void race_initialize_simulation_parameters(int unused)
 {
     struct TireParams {
-        short inverse_rate_q12, f02;
+        short inverse_rate_q12, base_slip_scale_q12;
         int speed_offset;
-        short f08, f0a, f0c, inverse_speed;
-        int f10, f14;
+        short low_slip_gain_q12, mid_slip_gain_q12, high_slip_gain_q12, inverse_speed;
+        int min_slip_threshold_q16, max_slip_threshold_q16;
         short limit_rate, limit_threshold, traction_scale, traction_threshold;
         int traction_gain;
         short front_grip_weight, setup_scale;
-    };
-    struct Setup {
-        unsigned char pad[12];
-        unsigned char scale[4], rate[4];
-        unsigned char pad14[9];
-        unsigned char wear_limit, max_grip_loss_percent, force_reduction_percent;
-        unsigned char initial_condition, reset_grip_loss_percent;
-        unsigned char wear_breakpoint, breakpoint_grip_loss_percent;
     };
     int i;
 
@@ -1458,15 +1437,15 @@ static void race_initialize_simulation_parameters(int unused)
         if (*(unsigned short *)(get_course_entry(g_race_render_options[0x5d2c]) + 8) & 4)
             index = 4;
         src = g_race_feedback_table.tires[index];
-        params->f08 = (src[3] << 12) / 100;
-        params->f10 = src[7] << 16;
-        params->f14 = src[8] << 16;
+        params->low_slip_gain_q12 = (src[3] << 12) / 100;
+        params->min_slip_threshold_q16 = src[7] << 16;
+        params->max_slip_threshold_q16 = src[8] << 16;
         params->inverse_speed = fixed_div_shift(4096, src[6] * 2276, 0);
         params->inverse_rate_q12 = 409600 / src[0];
-        params->f02 = (src[1] << 12) / 100;
+        params->base_slip_scale_q12 = (src[1] << 12) / 100;
         params->speed_offset = (src[2] - 100) * 1138;
-        params->f0a = (src[4] << 12) / 100;
-        params->f0c = (src[5] << 12) / 100;
+        params->mid_slip_gain_q12 = (src[4] << 12) / 100;
+        params->high_slip_gain_q12 = (src[5] << 12) / 100;
         params->front_grip_weight = (src[14] << 12) / 100;
         params->limit_rate = (src[9] << 12) / 100;
         params->limit_threshold = (src[10] << 12) / 100;
@@ -1477,12 +1456,12 @@ static void race_initialize_simulation_parameters(int unused)
 
     for (i = 0; ; i++) {
         struct TireParams *params;
-        struct Setup *setup;
+        struct RaceOptions *setup;
         int scale, rate;
         if (i >= 4)
             break;
         params = (struct TireParams *)&g_race_tire_slip_params[i];
-        setup = (struct Setup *)&g_race_options;
+        setup = (struct RaceOptions *)&g_race_options;
         scale = setup->scale[i];
         if (scale == 0)
             scale = 100;
@@ -1505,7 +1484,7 @@ static void race_initialize_simulation_parameters(int unused)
     race_tire_wear_breakpoint = 0;
     race_tire_breakpoint_grip_reduction_q12 = 0;
     {
-        struct Setup *setup = (struct Setup *)&g_race_options;
+        struct RaceOptions *setup = (struct RaceOptions *)&g_race_options;
         if (setup->wear_limit && !(*(unsigned short *)(get_course_entry(*(unsigned char *)&g_race_course_id) + 8) & 4) &&
             setup->wear_breakpoint < setup->wear_limit && setup->breakpoint_grip_loss_percent < setup->max_grip_loss_percent && setup->force_reduction_percent < setup->max_grip_loss_percent) {
             g_race_tire_wear_enabled = setup->wear_limit * 10000;
@@ -1591,7 +1570,7 @@ unsigned int race_initialize_simulation_session(void)
 void race_initialize_car_collision_state(void)
 {
     struct RaceCollisionInitView {
-        unsigned char pad0[0x188];
+        unsigned char reserved_before_car_records[0x188];
         unsigned char car_records[0x5d31 - 0x188];
         unsigned char car_count;
     };
@@ -1607,7 +1586,7 @@ void race_initialize_car_collision_state(void)
 void race_read_car_input_by_mode(void *controls, void *entry)
 {
     struct RaceCarInputArgs {
-        unsigned char pad[0x18];
+        unsigned char reserved_before_mode[0x18];
         short mode;
     };
     struct RaceCarInputState {

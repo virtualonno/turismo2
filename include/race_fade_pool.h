@@ -1,7 +1,7 @@
 #ifndef RACE_FADE_POOL_H
 #define RACE_FADE_POOL_H
 
-struct RaceFadeEntry {
+typedef struct RaceFadeEntry {
     short kind;
     short next;
     short pos;
@@ -11,7 +11,7 @@ struct RaceFadeEntry {
     short pad_0c[2];
     int value;
     int pad_14;
-};
+} RaceFadeEntry;
 
 struct RaceFadePool {
     int value_step;

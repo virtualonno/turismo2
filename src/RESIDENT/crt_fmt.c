@@ -232,6 +232,8 @@ static unsigned int parseFormatDecimal(void *formatCursor)
     return value;
 }
 
+/* Core printf-style formatter supporting width, precision, zero/left padding,
+ * and decimal, octal, hex, char, and string conversions through a char sink. */
 unsigned int formatToCallback(emit, fmt, args)
 int (*emit)(int);
 const char *fmt;

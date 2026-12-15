@@ -1,7 +1,7 @@
 #include "race_course_objects.h"
 #include "race_state_hooks.h"
+#include "offsets.h"
 
-struct Offsets { int base; int slots[8]; int a; int b; };
 
 struct RaceTransformOrigin { int pad[11]; int radius, x, y, z; };
 struct RaceTransformState {

@@ -20,17 +20,9 @@
 #include <sys/types.h>
 #include <libgte.h>
 #include <libgpu.h>
+#include "title_row_state.h"
 #define TITLE_FPS GT2_REFRESH_HZ
 
-struct TitleRowState {
-    char pad0[4];
-    short x;
-    short y;
-    char pad8[4];
-    char *entry;
-    short timer;
-    short pad12;
-};
 void *g_title_transition_mode1_state TITLE_BSS;
 void *g_title_transition_mode2_state TITLE_BSS;
 int g_title_third_hook_controls_state TITLE_BSS;
@@ -73,10 +65,10 @@ static unsigned int title_set_menu_handler(int index)
     return view->handler(0, 0);
 }
 
-TitleToggleA g_title_transition_gauge_template = {
+TitleFourColorToggle g_title_transition_gauge_template = {
     156, 16, GT2_GAUGE_FRAMES, 0, { 0x020a2278, 0x02000000, 0x02dedede, 0x02000000 }, 0, 0,
 };
-TitleToggleB g_title_transition_rect_template = {
+TitleTwoColorToggle g_title_transition_rect_template = {
     { 0x020e427e, 0x02151515 }, 176, 198, 352, 2, GT2_FADE_FRAMES, 0,
 };
 int g_title_slot_menu_config_0[12] = {
@@ -223,9 +215,9 @@ unsigned int title_update_menu_controls(unsigned int *input)
 dispatch:
     if (next != -1) {
         if (next == 22) {
-            TitleToggleA *gauge = &s->toggle_a;
+            TitleFourColorToggle *gauge = &s->toggle_a;
             if (gauge->mask >= 0) {
-                TitleToggleB *panel;
+                TitleTwoColorToggle *panel;
                 gauge->mask = ~gauge->cur;
                 panel = &s->toggle_b;
                 panel->mask = ~panel->cur;
@@ -277,7 +269,7 @@ void title_draw_menu_controls(void *p)
     }
     shade = menu_get_gauge_transition_level(&s->toggle_a);
     if (shade) {
-        TitleToggleB *panel = &s->toggle_b;
+        TitleTwoColorToggle *panel = &s->toggle_b;
         unsigned int shadeColor = menu_interpolate_color(&black, &color, shade, 128);
         TitleLabelText *label = &text;
         label->color = shadeColor;
@@ -329,7 +321,7 @@ static void title_load_selected_overlay_record(void)
 {
     struct TitleRecord records[8];
     load_overlay_with_callback(g_titleTextResource, records);
-    g_title_text_table = records[g_game_state.pad_00];
+    g_title_text_table = records[g_game_state.language_id];
 }
 
 void title_load_active_record(void)
@@ -395,7 +387,7 @@ void title_draw_animated_row(struct TitleRowState *row, void *draw, int arg)
     x = row->x;
     y = row->y;
     half = sprite->w >> 1;
-    switch (row->pad0[0] & 0x60) {
+    switch (row->flags & 0x60) {
     case 0x20: x += half; break;
     case 0x40: x -= half; break;
     }
@@ -405,10 +397,10 @@ void title_draw_animated_row(struct TitleRowState *row, void *draw, int arg)
             int shift, height, brightness;
             int elapsed = t + TITLE_FPS / 5 + 1;
             offset = sprite->w * elapsed / (TITLE_FPS / 5);
-            shift = *(short *)&row->pad0[2] * elapsed / (TITLE_FPS / 5);
+            shift = row->slide_offset * elapsed / (TITLE_FPS / 5);
             level = ((struct Sprite *)row->entry)->h >> 1;
             height = level - level * elapsed / (TITLE_FPS / 5);
-            brightness = (unsigned char)row->pad8[0];
+            brightness = row->brightness;
             level = (brightness + (-brightness) * elapsed / (TITLE_FPS / 5)) << 1;
             if (level > 192)
                 level = 192;
@@ -427,20 +419,20 @@ void title_draw_animated_row(struct TitleRowState *row, void *draw, int arg)
         }
         return;
     }
-    level = (unsigned char)row->pad8[0];
+    level = row->brightness;
     if (t < TITLE_FPS / 5) {
         int scaled;
         split = 1;
         scaled = level * t / (TITLE_FPS / 5);
-        offset = *(short *)&row->pad0[2] * (TITLE_FPS / 5 - t) / (TITLE_FPS / 5);
+        offset = row->slide_offset * (TITLE_FPS / 5 - t) / (TITLE_FPS / 5);
         t = level;
         level = scaled;
         fade = t - level;
     }
-    if (!(row->pad0[0] & 4))
+    if (!(row->flags & 4))
         split = 0;
-    product = level * row->pad12;
-    mode = (row->pad0[0] & 24) << 2;
+    product = level * row->brightness_scale;
+    mode = (row->flags & 24) << 2;
     level = product >> 7;
     if (split) {
         p = ot_alloc_sprite(draw, fade | (fade << 8) | (fade << 16) | 0x2000000);
@@ -453,13 +445,13 @@ void title_draw_animated_row(struct TitleRowState *row, void *draw, int arg)
         p->wh = *(unsigned int *)&sprite->w;
         gpu_alloc_draw_mode(draw, mode | sprite->page);
     }
-    if (row->pad0[0] & 2) {
+    if (row->flags & 2) {
         p = ot_alloc_sprite(draw, level | (level << 8) | (level << 16) | 0x2000000);
         p->xy = x - (sprite->w >> 1) + ((y - (sprite->h >> 1)) << 16);
         p->uv_clut = sprite->uv;
         p->wh = *(unsigned int *)&sprite->w;
         gpu_alloc_draw_mode(draw, mode | sprite->page);
-        if (row->pad0[0] & 1) {
+        if (row->flags & 1) {
             if (arg) {
                 p = ot_alloc_sprite(draw, 0x2000000);
                 p->xy = x - (sprite->w >> 1) + ((y - (sprite->h >> 1)) << 16);
@@ -487,7 +479,7 @@ void title_draw_animated_row(struct TitleRowState *row, void *draw, int arg)
 static void title_load_reset_slot_label_glyphs(void)
 {
     struct TextureState *state = g_title_overlay_head.work.textures;
-    if (!g_game_state.pad_00) {
+    if (!g_game_state.language_id) {
         resetTextureGlyphCache(state);
         texture_loader_rasterize_glyph_codes(state, g_arcade_record_gauge_label_0);
         texture_loader_rasterize_glyph_codes(state, g_arcade_record_gauge_label_0 + 17);
@@ -497,7 +489,7 @@ static void title_load_reset_slot_label_glyphs(void)
 void title_load_rasterize_text_glyphs(unsigned int entries)
 {
     struct TextureState *state = g_title_overlay_head.work.textures;
-    if (!g_game_state.pad_00)
+    if (!g_game_state.language_id)
         texture_loader_rasterize_glyph_codes(state, (const unsigned char *)entries);
 }
 
@@ -505,7 +497,7 @@ const int g_title_empty_prompt_text = 0;
 
 void title_load_refresh_prompt_glyphs(void)
 {
-    if (g_game_state.pad_00 == 0) {
+    if (g_game_state.language_id == 0) {
         title_load_reset_slot_label_glyphs();
         title_load_rasterize_text_glyphs(g_title_save_load_prompt_line1);
         title_load_rasterize_text_glyphs(g_title_save_load_prompt_line2);
@@ -517,7 +509,7 @@ void title_load_draw_glyph_text(unsigned int draw, unsigned char *text, int x, i
     struct TextureState *state = g_title_overlay_head.work.textures;
     unsigned char *p;
     int width = 0;
-    if (g_game_state.pad_00)
+    if (g_game_state.language_id)
         return;
     if (center) {
         unsigned char *scan;
@@ -685,7 +677,7 @@ void title_save_load_draw(unsigned int *state)
     applyFontStyle(&ctx->font, &g_title_font_1);
     switch (g_title_save_load_state) {
     case 3:
-        if (!g_game_state.pad_00) {
+        if (!g_game_state.language_id) {
             color = 0x26e5a50;
             title_load_draw_glyph_text(draw, (unsigned char *)g_title_save_load_prompt_line1, 176, 208, 1, color);
             title_load_draw_glyph_text(draw, (unsigned char *)g_title_save_load_prompt_line2, 176, 240, 1, color);
@@ -697,7 +689,7 @@ void title_save_load_draw(unsigned int *state)
         active = 1;
         break;
     case 5:
-        if (!g_game_state.pad_00) {
+        if (!g_game_state.language_id) {
             color = 0x26e5a50;
             title_load_draw_glyph_text(draw, (unsigned char *)g_title_save_load_prompt_line1, 176, 208, 1, color);
             title_load_draw_glyph_text(draw, (unsigned char *)g_title_save_load_prompt_line2, 176, 240, 1, color);
@@ -708,7 +700,7 @@ void title_save_load_draw(unsigned int *state)
         break;
     case 8:
         color = 0x20a50f0;
-        if (!g_game_state.pad_00) {
+        if (!g_game_state.language_id) {
             title_load_draw_glyph_text(draw, (unsigned char *)g_title_save_load_prompt_line1, 176, 208, 1, color);
             title_load_draw_glyph_text(draw, (unsigned char *)g_title_save_load_prompt_line2, 176, 240, 1, color);
         } else {
@@ -719,7 +711,7 @@ void title_save_load_draw(unsigned int *state)
         break;
     case 6:
         color = 0x20a50f0;
-        if (!g_game_state.pad_00) {
+        if (!g_game_state.language_id) {
             title_load_draw_glyph_text(draw, (unsigned char *)g_title_save_load_prompt_line1, 176, 208, 1, color);
             title_load_draw_glyph_text(draw, (unsigned char *)g_title_save_load_prompt_line2, 176, 240, 1, color);
         } else {
@@ -734,7 +726,7 @@ void title_save_load_draw(unsigned int *state)
         label = g_arcade_record_gauge_label_0;
         if (g_title_save_load_slot == 1)
             label += 17;
-        if (!g_game_state.pad_00)
+        if (!g_game_state.language_id)
             title_load_draw_glyph_text(draw, label, 176, 148, 1, color);
         else
             drawSpacedTextCentered(&text, (char *)label, 176, 180, 1);
@@ -918,7 +910,7 @@ void title_language_sprite_start(void)
 
     initMenuList(list, (MenuListCallback)title_language_sprite_item_event, 0);
     startMenuListOpen(list);
-    i = g_game_state.pad_00;
+    i = g_game_state.language_id;
     if (i < 0)
         i = 0;
     if (i >= 7)
@@ -1038,10 +1030,10 @@ unsigned int title_language_sprite_tick(unsigned int active, unsigned int unused
         play_menu_sfx(3);
         result = 1;
 #if !GT2_MAP_LANGUAGE_SELECTION
-        g_game_state.pad_00 = selection;
+        g_game_state.language_id = selection;
 #else
         index = g_title_language_id_by_selection[selection];
-        g_game_state.pad_00 = index;
+        g_game_state.language_id = index;
 #endif
         push_page__8BaseMenuP12BaseMenuPage((void *)g_title_menu_ptr, &g_title_wait_page);
         break;
@@ -1218,7 +1210,7 @@ int title_main_menu_row_event(int event, struct TitleRowItem *item, int index)
 #if !GT2_HAS_LOCALIZED_TITLE_FILES
     extern char g_title_menu_row_sprites[][12];
 #else
-    int mode = g_game_state.pad_00;
+    int mode = g_game_state.language_id;
 #endif
     int result = 0;
 
@@ -1251,7 +1243,7 @@ int title_main_menu_row_event(int event, struct TitleRowItem *item, int index)
             scale = product >> 9;
         else
             scale = product >> 7;
-        row->pad12 = scale;
+        row->brightness_scale = scale;
         {
             int x = item->x, y = item->y;
             row->x = x;

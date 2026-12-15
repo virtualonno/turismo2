@@ -23,6 +23,8 @@
 #include "display_state.h"
 #include "matrix.h"
 #include "resident_hooks.h"
+#include "psx_scratchpad.h"
+#include "gt2_volume_ids.h"
 
 extern MATRIX *matrix_postmultiply_transform(MATRIX *m, MATRIX *rhs);
 extern void SetupModelClipParameters(unsigned int context, unsigned int scale, unsigned int precision, unsigned int shift);
@@ -41,7 +43,7 @@ void render_transformed_vehicle_model(unsigned char *view, unsigned char *vehicl
         unsigned short clip_precision;
         unsigned short clip_scale;
     };
-    struct spad_copy *spad = (struct spad_copy *)0x1f800000;
+    struct spad_copy *spad = PSX_SCRATCH(struct spad_copy);
     struct model_hdr *model = (struct model_hdr *)vehicle_model_data[1];
 
     *spad = *(struct spad_copy *)(view + 8);
@@ -304,8 +306,6 @@ static void update_sound_and_sequences_vsync(void)
     seq_update();
 }
 
-#include "display_state.h"
-#include "gt2_volume_ids.h"
 unsigned g_overlay_archive_size;
 static char s_sound_vsync_hook[16];
 extern void vsync_list_add(void *, void *);

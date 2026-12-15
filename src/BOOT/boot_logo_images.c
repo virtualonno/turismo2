@@ -1,5 +1,6 @@
 #include "gt2_config.h"
 #include "boot_logo_images.h"
+#include "rect.h"
 
 #if GT2_LOCALE_EU
 static char boot_notice_eu[] = {
@@ -43,6 +44,6 @@ struct BootImage boot_images[] = {
     { 0, 0, 0, 0 }
 };
 
-struct Rect { short x, y, w, h; } boot_logo_framebuffer_rect = { 0, 0, 640, 512 };
+struct Rect boot_logo_framebuffer_rect = { 0, 0, 640, 512 };
 short boot_logo_clut_rect[4] = { 768, 511, 256, 1 };
 short boot_logo_texture_rect[4] = { 640, 0, 160, 511 };

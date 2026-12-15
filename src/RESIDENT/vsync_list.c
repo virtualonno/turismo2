@@ -1,5 +1,6 @@
 #include "vsync_list.h"
 #include "runtime_hooks.h"
+#include "display_state.h"
 
 struct VsyncHook {
     struct VsyncHook *prev;
@@ -8,9 +9,6 @@ struct VsyncHook {
     unsigned int priority;
 };
 
-struct VsyncList {
-    struct VsyncHook *head;
-};
 
 void vsync_list_add(struct VsyncList *list, struct VsyncHook *hook)
 {

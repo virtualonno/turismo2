@@ -12,6 +12,7 @@
 #include "title_entries.h"
 #include "title_slot.h"
 #include "title_texture.h"
+#include "pad_ports.h"
 
 
 struct TitleSelection g_title_player1_selection TITLE_BSS8;
@@ -169,13 +170,6 @@ int title_choice_menu_open(struct TitleChoiceMenu *menu)
     return 1;
 }
 
-struct PadVibSource;
-struct PadPortEntry {
-    unsigned char align_pending;
-    unsigned char act_count;
-    unsigned char act[6];
-};
-#include "pad_ports.h"
 extern struct PadPorts g_pad_ports_state;
 struct TitlePadState { unsigned int held, pressed, released, repeat; };
 struct TitlePlayer {
@@ -197,6 +191,8 @@ extern unsigned char g_title_second_range_limit_prompt[];
 void menu_advance_gauge_transition(void *);
 void play_menu_sfx(int index);
 
+/* Polls dual-analog deadzone and sensitivity calibration sliders on the title
+ * controller setup page, updating live axis ranges and bar transitions. */
 int title_choice_menu_handle_input(struct TitleChoiceMenu *menu, void *inputState)
 {
     struct TitleChoiceContext *ctx = (struct TitleChoiceContext *)g_title_menu_ptr;

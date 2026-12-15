@@ -196,6 +196,8 @@ struct ArcadeMenuContext {
     ArcadePairState preview[2];
 };
 
+/* Advances single-player arcade car selection: syncs async model/color loads,
+ * updates car-info displays, and handles transmission-choice confirmation. */
 unsigned int arcade_update_car_selection_menu(struct ArcadeMenuContext *ctx, unsigned int inputEnabled)
 {
     int first, second;
@@ -605,6 +607,8 @@ void arcade_init_saved_car_selection_menu(char *state, int resume)
     }
 }
 
+/* Drives memory-card garage car selection in arcade mode, refreshing car specs
+ * on cursor movement and queuing async preview textures for the chosen slot. */
 unsigned int arcade_update_saved_car_selection_menu(struct ArcadeMenuContext *ctx, unsigned int inputEnabled)
 {
     struct State { int pad[5], timer, delay, mode, refresh, wait; };
@@ -932,6 +936,8 @@ static int arcade_handle_right_slot1_car_list_item(int action, void *row, int in
     return arcade_handle_saved_car_list_row(action, row, index, (unsigned int)(base + 0x7c9c), (unsigned int)entry, id);
 }
 
+/* Initializes split-screen two-player car selection menus, independent left/right
+ * preview loaders, image-pair caches, and resume delays from the menu snapshot. */
 void arcade_init_two_player_car_selection(char *state, int resume)
 {
     struct Callback { int pad[2]; void (*fn)(unsigned int, unsigned int); char *state; };
@@ -1102,6 +1108,8 @@ void arcade_init_two_player_car_selection(char *state, int resume)
     }
 }
 
+/* Runs one player slot state machine during two-player car selection across
+ * class list, garage list, paint/transmission choice, and ready lock-in. */
 static unsigned int arcade_update_player_car_selection(struct ArcadeMenuContext *ctx, unsigned int inputEnabled, int i, ArcadePlayerChoice *player)
 {
     struct Widget { int pad[5], label, gap[2], text, rest[2]; };

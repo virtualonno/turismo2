@@ -15,7 +15,8 @@ struct RaceEntry {
     unsigned char flag;
     char pad[391];
     struct InputStream *stream;
-    char reserved[4];
+    signed char replay_record_index;
+    char reserved_after_replay_record[3];
     int value;
     char gap[2444 - 428];
     struct RaceViewState view_state;

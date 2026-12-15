@@ -21,8 +21,8 @@ static __inline__ struct RaceSettings *race_settings_1(unsigned char *base)
     return (struct RaceSettings *)base + 1;
 }
 
-void matrix_translate_local();
-void matrix_rotate_local_y();
+void matrix_translate_local(void *m, void *local_translation);
+void matrix_rotate_local_y(void *m, int angle);
 long *matrix_set_identity(long *m);
 
 #endif

@@ -1,21 +1,16 @@
 #include "menu_draw.h"
 #include "key_rect.h"
+#include "cd_stream_state.h"
 
 struct StreamDriver;
 extern struct StreamDriver g_cd_stream_state;
 extern unsigned int cd_stream_buffer_sector_callback(unsigned int arg1);
 void cd_stream_prepare_buffer_read(int file, int sector, int size, int flags)
 {
-    struct StreamRequest {
-        unsigned char pad[32], flag, mode;
-        int start, end;
-        unsigned int (*callback)(unsigned int);
-        int file, size;
-        short status;
-    } *req;
+    struct CdStreamState *req;
 
     flags = flags != 0;
-    req = (struct StreamRequest *)&g_cd_stream_state;
+    req = (struct CdStreamState *)&g_cd_stream_state;
 
     req->flag = flags;
     req->mode = 128;

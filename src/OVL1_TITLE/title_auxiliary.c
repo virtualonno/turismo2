@@ -1,11 +1,11 @@
 #include "title_context.h"
 #include "gt2_config.h"
 #include "gt2_timing.h"
+#include "title.h"
 void title_option_selection_draw(void)
 {
 }
 
-#include "title.h"
 
 extern void set_mode_flag__8BaseMenu(void *menu);
 

@@ -12,6 +12,7 @@
 #include "screen_transition.h"
 #include "title_card_prompts.h"
 #include "title_texture.h"
+#include "title_page_data.h"
 
 extern unsigned char *g_title_load_state_ptr;
 
@@ -160,7 +161,7 @@ unsigned int title_load_draw_menu(unsigned long *ot, unsigned int arg2, unsigned
     *(char *)&text->rest[1] = 1;
     text->color = 0x025c5248;
     align = 1;
-    if (!g_game_state.pad_00) {
+    if (!g_game_state.language_id) {
         title_draw_texture_glyph_text(ot, menu->first, 176, 198, align, 0x747474);
         title_draw_texture_glyph_text(ot, menu->second, 176, 234, align, 0x747474);
     } else {
@@ -169,14 +170,14 @@ unsigned int title_load_draw_menu(unsigned long *ot, unsigned int arg2, unsigned
     }
     level = menu_get_gauge_transition_level(&menu->style);
     if (level) {
-        if (!g_game_state.pad_00) {
-            title_draw_texture_glyph_text(ot, g_title_menu_gauge_labels[*(short *)&menu->reserved[8]], 28, 102, 0, level | (level << 8) | (level << 16));
+        if (!g_game_state.language_id) {
+            title_draw_texture_glyph_text(ot, g_title_menu_gauge_labels[menu->card_slot], 28, 102, 0, level | (level << 8) | (level << 16));
         } else {
             TitleText *label;
             unsigned int tint = menu_interpolate_color(&black, &color, level, 128);
             label = &storage;
             label->color = tint;
-            drawSpacedText(label, g_title_menu_gauge_labels[*(short *)&menu->reserved[8]], 28, 126, 1);
+            drawSpacedText(label, g_title_menu_gauge_labels[menu->card_slot], 28, 126, 1);
         }
         menu_draw_transition_gauge(&menu->style, ot, 24, 110);
         gpu_alloc_draw_mode(ot, 544);
@@ -244,13 +245,12 @@ signed char title_load_read_selected_file(signed char *buf)
 #if !GT2_HAS_LOCALIZED_TITLE_FILES
     volume_read_file_alt(GT2_VOL_TITLE_LOAD_IMAGE, buf);
 #else
-    int i = g_game_state.pad_00;
+    int i = g_game_state.language_id;
     volume_read_file_alt(g_title_load_file_indices[i], buf);
 #endif
     return buf[512];
 }
 
-#include "title_page_data.h"
 extern unsigned char g_arcade_record_gauge_label_0[];
 
 unsigned int g_title_menu_display_words[12] = {

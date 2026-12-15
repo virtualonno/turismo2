@@ -2,11 +2,8 @@
 #include "gt2_timing.h"
 #include "race_prize_state.h"
 #include "arcade_race_loop.h"
+#include "quick_menu_state.h"
 
-struct QuickMenuState {
-    unsigned char pad[20];
-    short countdown;
-};
 
 extern QuickMenu *g_race_tail_menu;
 extern BaseMenuPage g_race_champion_page;

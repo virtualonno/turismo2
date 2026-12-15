@@ -204,6 +204,8 @@ fixed:
     return width - kerningAdjustment;
 }
 
+/* Emits GPU textured-sprite primitives for one proportional or fixed-width
+ * glyph from the active font atlas, applying thickness and blend mode flags. */
 void drawFontGlyph(void *font, int c, int x, int y)
 {
     volatile struct GlyphText *text;
@@ -510,6 +512,8 @@ typedef struct {
 } ModelLineRenderContext;
 unsigned long *gpu_alloc_flat_line_vertices(unsigned long *ot, unsigned long rgb);
 
+/* Projects a 3D model segment through GTE, clips endpoints against the near
+ * plane and viewport bounds, and emits a flat-shaded GPU line primitive. */
 void drawClippedModelLine(ModelLineRenderContext *ctx, Vec3 *src, unsigned long rgb)
 {
     struct Vector { short x, y, z, pad; };

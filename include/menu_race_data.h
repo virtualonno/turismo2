@@ -4,39 +4,21 @@
 #include <sys/types.h>
 #include <libgte.h>
 #include <libgpu.h>
+#include "car_prep_entry.h"
+#include "carprep_setup.h"
+#include "packed_table_directory.h"
+#include "race.h"
 
 extern "C" void volume_read_file(int, void *);
 extern "C" void get_asset_pack_size(int);
 
-struct StrideTable {
-    char *base;
-    unsigned short stride;
-};
-
-struct TableDirectory {
-    char header[6];
-    unsigned short selector;
-    struct StrideTable tables[1];
-};
-
-struct PackedTableDirectory {
-    char header[6];
-    unsigned short selector;
-    char reserved[240];
-    struct StrideTable tables[1];
-};
-
 typedef struct {
     int car_id;
-    signed char pad_4;
+    signed char entry_flags;
     unsigned char color_id;
     unsigned short color_val;
     unsigned short model;
 } CarPick;
-
-#include "car_prep_entry.h"
-
-#include "carprep_setup.h"
 
 typedef struct {
     unsigned char pad[90];
@@ -51,8 +33,6 @@ typedef struct {
     unsigned char pad_00[0x14fda];
     unsigned char entry_records[6][448];
 } CarPrepGameState;
-
-#include "race.h"
 
 extern int table_directory_mode;
 extern struct TableDirectory *override_table_directory;
@@ -84,13 +64,14 @@ extern "C" int load_mode3_combined_table_directory(void *buffer, int size);
 extern "C" void copy_replay_data_to_second_slot(void *buffer);
 extern "C" void volume_read_file_alt(int, signed char *);
 
+/* Returns the selected 448-byte car preparation record in place. The caller must supply an index from 0 through 5. */
 static inline void *entry_data(CarPrepGameState *gs, int i)
 {
     return gs->entry_records[i];
 }
 
 typedef struct {
-    int field_0, value;
+    int garage_id, value;
     CarRecord rec;
     int car_id;
 } CarPrepEntrySource;

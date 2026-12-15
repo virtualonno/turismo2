@@ -2,6 +2,7 @@
 #include "crt_string.h"
 #include "gt2_config.h"
 #include "gt2_timing.h"
+#include "font_measure_ctx.h"
 struct SlotStyle {
     unsigned char speed;
     unsigned char unk1;
@@ -122,10 +123,6 @@ struct TextSlotMeasureItem {
     short length;
 };
 
-struct FontMeasureCtx {
-    char pad0[8];
-    unsigned char digit_width;
-};
 
 extern void applyFontStyle(void *, void *);
 extern int getGlyphAdvance(struct FontMeasureCtx *, int, int);
@@ -135,21 +132,22 @@ extern void drawSemiTransparentGradientRect(unsigned long *, void *);
 extern unsigned long *gpu_alloc_draw_mode(unsigned long *ot, int mode);
 extern void drawFontGlyph(void *font, int c, int x, int y);
 
-void drawTextSlot(void *item, unsigned long *ot, int x, int y, void *fontContext)
+struct DrawFont {
+    char pad[8];
+    unsigned char digit_width;
+    char pad9[3];
+    unsigned int :21;
+    unsigned int mode:2;
+    unsigned long *ot;
+    int color;
+    int unk;
+    unsigned char thick;
+};
+
+/* Draws an animated resident text slot with aligned bounds, wipe-in gradient
+ * intro, per-character RGB fade ramp, drop shadow, and optional backdrop clip. */
+void drawTextSlot(struct TextSlotMeasureItem *slot, unsigned long *ot, int x, int y, struct DrawFont *ctx)
 {
-    struct DrawFont {
-        char pad[8];
-        unsigned char digit_width;
-        char pad9[3];
-        unsigned int :21;
-        unsigned int mode:2;
-        unsigned long *ot;
-        int color;
-        int unk;
-        unsigned char thick;
-    };
-#define ctx ((struct DrawFont *)fontContext)
-#define slot ((struct TextSlotMeasureItem *)item)
     struct { short x, y, w, h; int left, right; } grad;
     int count;
     unsigned int flags;
@@ -167,10 +165,10 @@ void drawTextSlot(void *item, unsigned long *ot, int x, int y, void *fontContext
     applyFontStyle(ctx, slot->style.font_mode);
     switch (flags & 0x180) {
     case 0x100:
-        x -= measureTextSlotWidth(slot, fontContext);
+        x -= measureTextSlotWidth(slot, (struct FontMeasureCtx *)ctx);
         break;
     case 0x80:
-        x -= measureTextSlotWidth(slot, fontContext) >> 1;
+        x -= measureTextSlotWidth(slot, (struct FontMeasureCtx *)ctx) >> 1;
         break;
     }
     height = ctx->thick ? 2 : 1;
@@ -178,7 +176,7 @@ void drawTextSlot(void *item, unsigned long *ot, int x, int y, void *fontContext
         if (slot->timer < -1) {
             int end = DELAY + 1;
             t = end + slot->timer;
-            width = measureTextSlotWidth(slot, fontContext);
+            width = measureTextSlotWidth(slot, (struct FontMeasureCtx *)ctx);
             shadow = t;
             shadow = width * shadow / DELAY;
             span = slot->style.unk4 * t / DELAY;
@@ -270,7 +268,7 @@ setFade:
                 width = span;
             } else {
                 drawFontGlyph(ctx, ch & 255, x, y);
-                width = getGlyphAdvance(fontContext, ch, s[1]);
+                width = getGlyphAdvance((struct FontMeasureCtx *)ctx, ch, s[1]);
             }
             width += slot->style.spacing;
             if (shadow) {
@@ -302,8 +300,6 @@ setFade:
 #undef DELAY
 #undef START
 #undef END
-#undef ctx
-#undef slot
 }
 
 int measureTextSlotWidth(struct TextSlotMeasureItem *slot, struct FontMeasureCtx *ctx)
@@ -468,6 +464,8 @@ int getMenuListFadeLevel(struct MenuListFadeState *state)
     return (fadeFrame << 7) / state->fade_frames;
 }
 
+/* Steps menu-list scroll, blink, and reveal timers, dispatches directional
+ * wrap-around cursor moves, and returns confirm, cancel, or selection codes. */
 int handleMenuListInput(short *list, unsigned int *input)
 {
     struct UiAnimEvent ev;

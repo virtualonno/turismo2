@@ -8,6 +8,8 @@
 #include "runtime_hooks.h"
 #include "gpu_ports.h"
 #include "display_state.h"
+#include "clip_input.h"
+#include "clip_point.h"
 
 struct TimBlock {
     int size;
@@ -477,19 +479,6 @@ struct TimBlock *upload_tim_to_vram(struct TimHeader *tim, RECT *clut, RECT *ima
     return gpu_upload_tim_block_to_rect(tim_upload_clut_to_rect(tim, clut), image);
 }
 
-struct ClipInput {
-    SVECTOR pos;
-    int xy;
-    unsigned int color;
-};
-struct ClipPoint {
-    SVECTOR pos;
-    int xy;
-    union { unsigned int word; unsigned char rgb[4]; } color;
-    struct ClipPoint *prev, *next;
-    unsigned short flags;
-    short dist[5];
-};
 struct ClipBuffer {
     char pad[98];
     unsigned short near_z;

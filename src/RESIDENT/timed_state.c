@@ -1,13 +1,13 @@
 #include "menu_draw.h"
 #include "crt_string.h"
 #include "global_text.h"
-
-struct GlobalText g_global_text_table;
 #include "gt2_config.h"
 #include "gt2_timing.h"
 #include "timed_state.h"
 #include "key_box.h"
 #include "resident_hooks.h"
+
+struct GlobalText g_global_text_table;
 
 typedef struct { long vx, vy, vz; } Vec3;
 typedef struct {
@@ -241,7 +241,7 @@ void initMenuChoiceList(void *arg1, void *arg2)
     initMenuList(&entry->list, (int (*)(int, void *, int))drawKeyboardRow, (int)entry);
 }
 
-void startMenuListClose();
+void startMenuListClose(void *);
 
 typedef struct {
     short count, flags, rows, cursor, width, height, gap;

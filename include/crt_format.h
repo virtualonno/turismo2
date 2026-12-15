@@ -3,7 +3,7 @@
 
 extern unsigned heapTotalBytes;
 
-unsigned int formatToCallback();
+unsigned int formatToCallback(int (*emit)(int), const char *fmt, int *args);
 
 
 extern unsigned long long decimalDivisors64[19];

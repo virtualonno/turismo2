@@ -130,6 +130,8 @@ int crt_strcmp(const char *, const char *);
 unsigned int next_seeded_random(unsigned int *seed);
 int disp_wait_vsync(int frames);
 
+/* Selects a seeded randomized billboard/texture profile for eligible courses,
+ * reads the packed TIM set from volume storage, and uploads it to VRAM. */
 static void race_load_randomized_course_textures(char *state, int course_index)
 {
     struct RaceTextureProfileSettings *profile_settings;

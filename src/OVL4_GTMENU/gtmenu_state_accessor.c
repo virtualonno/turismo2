@@ -18,6 +18,7 @@
 #include <libgte.h>
 #include <libgpu.h>
 #include <memory.h>
+#include "packed_table_directory.h"
 
 short g_gtmenu_item_panel_list_state[26] = {
     1, 20, 9, 0, 416, 22, 2, 2568, 120, 120,
@@ -847,15 +848,6 @@ static int gtmenu_stream_panel_texture_data(unsigned char *dest, unsigned int po
 extern struct TableDirectory *g_car_data_table_directory;
 int table_directory_find_index_by_key(unsigned int, unsigned int, unsigned int);
 
-struct StrideTable {
-    char *base;
-    unsigned short stride;
-};
-struct TableDirectory {
-    char header[6];
-    unsigned short selector;
-    struct StrideTable tables[1];
-};
 extern struct TableDirectory *override_table_directory;
 signed char *call_skip_packed_entries(struct TableDirectory *group, int table, int row);
 unsigned int crt_strcmp(const char *, const char *);

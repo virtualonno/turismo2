@@ -2,7 +2,7 @@
 #include "pad_buttons.h"
 
 #include "level_range.h"
-struct LevelMapping { unsigned short level; unsigned char index, bit; };
+#include "level_mapping.h"
 struct LevelMapping pad_level_threshold_map[3] = {
     { 0x0080, 1, 9 },
     { 0x0080, 2, 10 },

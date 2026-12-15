@@ -7,6 +7,7 @@
 #include "race_key_text.h"
 #include "menu_handlers.h"
 #include "transition_texture.h"
+#include "race_block_base.h"
 
 extern char g_screen_transition_mode3_flag __attribute__((section(".bss")));
 
@@ -35,7 +36,6 @@ extern void menu_draw_transition_gauge(void *arg, unsigned long *draw, int x, in
 extern unsigned long *gpu_alloc_draw_mode(unsigned long *ot, int mode);
 extern void slot_menu_draw(struct SlotMenu *menu, unsigned long *ot, KeyText *keyText);
 
-struct TransitionSettings {unsigned char useKeyText;};
 void drawScreenTransitionLabelsAndItems(unsigned long* ot)
 {
     TransitionLabels *screen = (TransitionLabels *)g_screen_transition_state;
@@ -53,7 +53,7 @@ void drawScreenTransitionLabelsAndItems(unsigned long* ot)
     lineText->orderingTable = ot;
     lineText->color = 0x25c5248;
     align = 1;
-    if (!((struct TransitionSettings *)g_race_block_base)->useKeyText) {
+    if (!((struct RaceBlockBase *)g_race_block_base)->useSpacedText) {
         drawTransitionText(ot, (unsigned char *)screen->line0, 176, 198, align, 0x808080);
         drawTransitionText(ot, (unsigned char *)screen->line1, 176, 234, align, 0x808080);
     } else {
@@ -62,7 +62,7 @@ void drawScreenTransitionLabelsAndItems(unsigned long* ot)
     }
     gaugeIntensity = menu_get_gauge_transition_level(screen->gauge);
     if (gaugeIntensity) {
-        if (!((struct TransitionSettings *)g_race_block_base)->useKeyText) {
+        if (!((struct RaceBlockBase *)g_race_block_base)->useSpacedText) {
             drawTransitionText(ot, (unsigned char *)g_transitionGaugeLabelNames[screen->gaugeLabelIndex], 28, 102, 0, gaugeIntensity | gaugeIntensity << 8 | gaugeIntensity << 16);
         } else {
             KeyText *label = &text;

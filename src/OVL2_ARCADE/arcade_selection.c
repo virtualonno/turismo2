@@ -1,6 +1,8 @@
 #include "gt2_config.h"
 #include "gt2_timing.h"
 #include "arcade_selection.h"
+#include "fade_tri.h"
+#include "panel_band.h"
 
 struct SelectionPair { short row, column; };
 struct SelectionDraw;
@@ -85,6 +87,8 @@ typedef struct {
     unsigned int repeat_buttons;
 } ArcadeSelectionInput;
 
+/* Steps carousel fade-in and slide-axis interpolation for arcade icon grids,
+ * handling directional wrap-around, confirm, and cancel button edges. */
 int arcade_selection_update(struct ArcadeSelection *selection, ArcadeSelectionInput *input)
 {
     int result = -2;
@@ -229,8 +233,6 @@ int arcade_selection_get_alpha(struct ArcadeSelection *selection)
     return alpha;
 }
 
-struct PanelBand { short x, y, w, h; int left, right; };
-struct FadeTri { long tag; short x0, y0, x1, y1, x2, y2; };
 struct SelectionDraw {
     struct ArcadeSelection *selection;
     unsigned long *ot;

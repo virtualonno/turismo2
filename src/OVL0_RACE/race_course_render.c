@@ -2,6 +2,7 @@
 #include "race_entries.h"
 #include "race_prim.h"
 #include "race_state_hooks.h"
+#include "offsets.h"
 
 void matrix_set_translation_xyz(void *, int, int, int);
 
@@ -39,6 +40,8 @@ static inline void race_finish_tree_batch(volatile struct CourseRenderScratch *s
     __asm__ volatile ("ctc2 %0, $12" : : "r"(light_matrix_word4));
 }
 
+/* Builds each trackside object transform in scratchpad RAM, selects its LOD
+ * mesh by scaled squared distance, and submits clipped or unclipped geometry. */
 static void race_render_course_object_list(unsigned int view_context, unsigned int object_list)
 {
     struct CourseObjectLodEntry {
@@ -506,7 +509,6 @@ void race_render_visible_course_objects(unsigned int view_context, unsigned int 
     race_render_course_object_list(view_context, *(unsigned int *)(void *)(course_context + ((unsigned int)group_index << 2) + 280));
 }
 
-struct Offsets { int base; int slots[8]; int a; int b; };
 void race_relocate_course_offsets(struct Offsets *course_offsets, int load_base)
 {
     int slot_index = 0;
@@ -565,6 +567,8 @@ static void race_reset_gte_translation_and_far_color(void *render_scratch);
 static unsigned int race_classify_bbox_clip(struct RaceOffset *view_scratch, struct BBox *box);
 static unsigned int race_approx_offset_distance(const struct RaceOffset *view_offset, const int *position);
 
+/* Projects course point-light sprites through GTE RTPS, scales each glow quad
+ * by projected depth, and links translucent primitives into the ordering table. */
 static inline void render_lights_inline(unsigned char *part)
 {
     unsigned short light_count = *(unsigned short *)(part + 66);
@@ -751,6 +755,8 @@ static inline void render_lights_inline(unsigned char *part)
     }
 }
 
+/* Frustum-culls course track sectors via bounding boxes, switches GTE matrices
+ * per sector, and submits track meshes, tree billboards, and point lights. */
 unsigned int race_render_course_sectors(unsigned int view_context, unsigned int course_context, unsigned int use_alternate_geometry)
 {
     struct SectorNode sector_nodes[256];

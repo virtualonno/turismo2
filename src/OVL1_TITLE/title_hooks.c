@@ -10,6 +10,8 @@
 #include "title_setup.h"
 #include "title_menu_data.h"
 #include "title_menu_display.h"
+#include "vector_copy.h"
+#include "title_row_state.h"
 
 extern void set_mode_flag__8BaseMenu(void *menu);
 
@@ -76,15 +78,6 @@ void title_transition_mode1_next_exit_noop(void)
 {
 }
 
-struct TitleRowState {
-    char pad0[4];
-    short x;
-    short y;
-    char pad8[4];
-    char *entry;
-    short timer;
-    short pad12;
-};
 
 struct TitleRowState g_title_row_states[4] TITLE_BSS;
 static char s_title_hook_row_entries[4][12] = {
@@ -205,5 +198,4 @@ int title_update_hook_menu(int active)
     return result;
 }
 
-#include "vector_copy.h"
 Vec3 g_title_font_0;

@@ -7,6 +7,8 @@
 #include "arcade_car_info.h"
 #include "arcade_entry.h"
 #include "arcade_menu_support.h"
+#include "gradient_quad.h"
+#include "rect.h"
 
 void arcade_clear_state_halfword(unsigned int stateAddress)
 {
@@ -16,8 +18,8 @@ void arcade_clear_state_halfword(unsigned int stateAddress)
 extern unsigned char g_arcade_racing_prim_buffer[];
 extern unsigned int g_volume_base_lba;
 struct ArcadeLoader;
-int get_asset_pack_size();
-unsigned int volume_file_sector();
+int get_asset_pack_size(int);
+unsigned int volume_file_sector(int);
 
 int arcade_update_menu_asset_pack_read(short *state, char *owner)
 {
@@ -79,19 +81,6 @@ void arcade_draw_menu_page(const int ownerAddress, int pageAddress, int drawCont
         char pad[452];
         struct MenuSliderTextContext *text;
         struct Page *page;
-    };
-    struct Rect {
-        short x, y, w, h;
-    };
-    struct GradientQuad {
-        unsigned long color0;
-        short x0, y0;
-        unsigned long color1;
-        short x1, y1;
-        unsigned long color2;
-        short x2, y2;
-        unsigned long color3;
-        short x3, y3;
     };
     struct Owner *const self = (struct Owner *)ownerAddress;
     struct Page *page = (struct Page *)pageAddress;
@@ -173,7 +162,7 @@ void arcade_menu_draw_movie_sprite(int unusedReceiver, int arg2, int arg3, int a
 }
 
 extern int __vt_10ArcadeMenu;
-int __23psxViewLoopDoubleBuffer();
+int __23psxViewLoopDoubleBuffer(void *);
 
 void *arcade_construct_menu(void *menu)
 {

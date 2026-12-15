@@ -3,6 +3,7 @@
 #include "arcade_ring.h"
 #include "boot_volume_key.h"
 #include "cd_stream.h"
+#include "rect.h"
 
 struct ArcadeEntryView {
     char pad0[4];
@@ -15,7 +16,9 @@ struct ArcadeEntryView {
     char pad15;
     char loading;
     char loaded;
-    char pad18[12];
+    char reserved_before_wheel_file[2];
+    int wheel_volume_file_index;
+    char reserved_after_wheel_file[6];
     char unk1E;
     char unk1F;
     char wheel_data_available;
@@ -127,9 +130,9 @@ int arcade_poll_menu_loader_completion(char *loader)
     return result;
 }
 
-int transfer_texture_page_clut_bank();
-int place_tim_on_texture_page();
-int blend_masked_clut_256();
+int transfer_texture_page_clut_bank(unsigned int, unsigned int, unsigned int);
+int place_tim_on_texture_page(unsigned int, unsigned int, unsigned int);
+int blend_masked_clut_256(void *, void *, unsigned int, unsigned int);
 
 extern void cd_stream_reset(void);
 extern int cd_stream_get_status(void);
@@ -332,14 +335,14 @@ static int arcade_apply_car_variant_palette(struct ArcadeCarPaletteState *state,
         return place_tim_on_texture_page(state->wheel_tim, state->texture_page_index, 1);
 }
 
-unsigned int arcade_refresh_car_variant_palette(ArcadeCarVariantSelection *arg1)
+unsigned int arcade_refresh_car_variant_palette(ArcadeCarVariantSelection *selection)
 {
     unsigned int var1;
     unsigned int palette_result;
 
-    var1 = (unsigned int)(int)arg1->variant_index;
-    palette_result = arcade_apply_car_variant_palette(arg1, var1);
-    arg1->changed = 0;
+    var1 = (unsigned int)(int)selection->variant_index;
+    palette_result = arcade_apply_car_variant_palette(selection, var1);
+    selection->changed = 0;
     return palette_result;
 }
 
@@ -387,6 +390,8 @@ extern int compute_scaled_front_wheel_height_delta(unsigned char *);
 extern void initialize_four_wheel_transforms(void *arg1);
 extern void render_vehicle_model_lod(void *, void *, int);
 
+/* Builds the camera and turntable transforms for an arcade 3D car preview,
+ * positions all four wheels, renders LOD body geometry, and draws the floor ring. */
 void arcade_render_car_preview(unsigned int arg1, unsigned int arg2, unsigned int arg3, unsigned int preview_settings)
 {
     struct Matrix {
@@ -414,9 +419,6 @@ void arcade_render_car_preview(unsigned int arg1, unsigned int arg2, unsigned in
         int pad[2];
         char *ot;
     } *draw = (struct Draw *)arg2, *mirror = (struct Draw *)arg3;
-    struct Rect {
-        short x, y, w, h;
-    };
     struct MenuDialogPartSettings {
         int pad;
         struct Rect view;
@@ -635,8 +637,8 @@ void arcade_set_selection_from_group_entry(struct ArcadeCarView *view, struct Ar
     }
     if (key & ~0x1f00) {
         view->selection.loaded = 1;
-        *(int *)(view->selection.pad18 + 2) = find_wheel_volume_file_index(key & ~0x1f00);
-        view->selection.wheel_file_size = volume_entry_size(*(int *)(view->selection.pad18 + 2));
+        view->selection.wheel_volume_file_index = find_wheel_volume_file_index(key & ~0x1f00);
+        view->selection.wheel_file_size = volume_entry_size(view->selection.wheel_volume_file_index);
         view->phase = (key & 0x1f00) >> 8;
     }
 }

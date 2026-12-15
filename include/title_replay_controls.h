@@ -4,10 +4,10 @@
 struct TextureState;
 
 typedef struct TitleSaveEntry {
-    char unk0[82];
+    char metadata[82];
     short sector_count;
     int data_size;
-    int unk58;
+    int reserved_entry_tail;
 } TitleSaveEntry;
 
 typedef struct TitleProgressMeter {
@@ -15,9 +15,9 @@ typedef struct TitleProgressMeter {
     int segments;
     int mode;
     int total;
-    char pad14[32];
+    char reserved_meter_work[32];
     short state;
-    short pad36;
+    short reserved_after_state;
 } TitleProgressMeter;
 
 typedef struct TitleSlotItem {
@@ -26,26 +26,26 @@ typedef struct TitleSlotItem {
     short status;
 } TitleSlotItem;
 
-typedef struct TitleToggleA {
+typedef struct TitleFourColorToggle {
     short width, height;
     unsigned short cur;
     short reserved;
     unsigned int colors[4];
     short mask;
     short tail;
-} TitleToggleA;
+} TitleFourColorToggle;
 
-typedef struct TitleToggleB {
+typedef struct TitleTwoColorToggle {
     unsigned int colors[2];
     short x, y, w, h;
     unsigned short cur;
     short mask;
-} TitleToggleB;
+} TitleTwoColorToggle;
 
 typedef struct TitleCardSlot {
     unsigned char data[512];
     signed char count;
-    char pad201[2440 - 513];
+    char reserved_before_entries[2440 - 513];
     TitleSaveEntry entries[32];
 } TitleCardSlot;
 
@@ -63,40 +63,40 @@ typedef struct TitleState {
     char *message_line2;
     short key_text_init_value;
     short timer;
-    TitleToggleA toggle_a;
-    TitleToggleB toggle_b;
+    TitleFourColorToggle toggle_a;
+    TitleTwoColorToggle toggle_b;
     unsigned char menu0[148];
     short selection0;
-    short pad_f6;
+    short selection_list0;
     unsigned char menu1[148];
     short selection1;
-    short reserved_after_selection1;
+    short selection_list1;
     unsigned char menu2[148];
     short selection2;
-    short reserved_after_selection2;
+    short selection_list2;
     unsigned char menu[148];
     short selection;
-    short pad_2be;
+    short selection_list3;
     unsigned char menu4[148];
     short selection4;
     short selection_list;
     short selection_slot;
-    short pad_35a;
+    short reserved_after_selection_slot;
     TitleProgressMeter meter;
     int card_present;
     TitleSlotItem slot_items[40];
-    short pad_488;
+    short reserved_before_selected_slot;
     short selected_slot;
     unsigned char card_slot_a[0x68c - 0x48c];
     char destination_save_count;
-    char pad68D;
+    char reserved_after_dest_count;
     short destination_sector_capacity;
     char destination_sector_usage[0x1a18 - 0x690];
     short save_capacity_bar[2];
     TitleCardSlot card_slot_b;
-    char pad2F24[0x2fa8 - 0x2f24];
+    char reserved_before_selection_flags[0x2fa8 - 0x2f24];
     char save_selection_flags[33];
-    char pad2FC9[0x2fd0 - 0x2fc9];
+    char reserved_before_copy_buf[0x2fd0 - 0x2fc9];
     unsigned char copy_buf[0x20000];
     short copy_index;
     short copy_count;

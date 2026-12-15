@@ -18,6 +18,7 @@
 #include "display_state.h"
 #include "matrix.h"
 #include "resident_hooks.h"
+#include "psx_scratchpad.h"
 
 void car_settings_noop(void)
 {
@@ -154,8 +155,8 @@ extern unsigned short compute_car_max_power(void *spec, unsigned short *dyno);
 void compute_car_performance_summary(void *car_state, unsigned char *summary)
 {
     unsigned char car_config[200];
-    unsigned char *spec = (unsigned char *)0x1f800000;
-    unsigned short *dyno = (unsigned short *)0x1f8001c0;
+    unsigned char *spec = PSX_SCRATCH(unsigned char);
+    unsigned short *dyno = PSX_SCRATCH_AT(unsigned short, 0x1c0);
 
     build_selected_car_part_refs(car_state, car_config);
     buildCarSettingsTable(car_config, spec);
@@ -276,6 +277,8 @@ int g_differential_part_value_offsets[6][3] = {
 };
 short g_differential_setting_indices[6] = { 0, 1, 2, 3, 4, 5 };
 
+/* Reads current values and hardware min/max bounds for a tuning category
+ * (springs, ride height, dampers, camber, stabilizers, brakes, LSD, gears, aero). */
 int get_car_setting_values_and_bounds(unsigned char *state, unsigned int setting, SettingValue *values)
 {
     extern void process_gear_ratio_bounds(void *, unsigned short *, unsigned short *, unsigned short *);
@@ -487,6 +490,8 @@ int get_car_setting_values_and_bounds(unsigned char *state, unsigned int setting
 
 extern void process_gear_ratio_bounds(void *, unsigned short *, unsigned short *, unsigned short *);
 
+/* Restores stock part-table defaults for one tuning category and recalculates
+ * gear-ratio bounds when resetting adjustable transmissions. */
 void reset_car_setting_to_defaults(unsigned char *state, unsigned int setting)
 {
     struct GearSettings {
@@ -1410,7 +1415,7 @@ typedef struct {
 
 void transform_packed_model_vectors_to_xy(PackedModelVectorSource *model, const volatile int matrix[5], void *dst)
 {
-    volatile unsigned int *sp = (volatile unsigned int *)0x1f800000;
+    volatile unsigned int *sp = PSX_SCRATCH(volatile unsigned int);
     int xy_translation = 64;
     const volatile int *word_cursor = matrix;
     unsigned int m0, m1;

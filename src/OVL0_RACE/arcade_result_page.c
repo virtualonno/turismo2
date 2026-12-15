@@ -10,7 +10,7 @@ extern struct RacePrizeState *g_race_result_state;
 extern void *g_arcade_result_active_choices;
 extern RaceTextBox g_arcade_result_choice_label_style;
 extern int g_arcade_result_choice_panel_template[7];
-extern void initKeyText();
+extern void initKeyText(void *, int);
 extern void startTextSlotReveal(void *, int);
 extern void startTextSlotFadeOut(void *arg);
 extern void showTextSlotImmediately(void *);
@@ -171,7 +171,7 @@ void arcade_result_init_page(unsigned int resumePage)
     extern char *g_arcade_result_rank_labels[];
     extern char g_arcade_series_result_title[], g_race_single_round_result_title[], g_arcade_single_race_value_format[], g_arcade_result_unranked_text[];
     extern void *g_race_preview_icon_data;
-    extern int initMenuList(), initArcadeRingGeometry();
+    extern int initMenuList(void *, void *, int), initArcadeRingGeometry(void *, ...);
     extern void slot_menu_init(void *, void *, int);
     struct TailMenu *menu = g_race_tail_menu;
     short *page = menu->currentPage;
@@ -279,6 +279,8 @@ extern RacePage g_race_shared_message_page;
 extern void startMenuListOpen(void *), startMenuListClose(void *), play_menu_sfx(int), slot_menu_open(void *);
 extern int handleMenuListInput(void *, void *), slot_menu_update(void *, void *);
 
+/* Drives the post-race menu state machine: opens the choice list after the
+ * fade-in countdown, animates the 3D prize preview, and handles modal prompts. */
 unsigned int arcade_result_update_page(unsigned int active)
 {
     int result = 0, close = 0;
@@ -442,7 +444,7 @@ unsigned int arcade_result_update_page(unsigned int active)
 
 extern void slot_menu_draw(void *, unsigned long *, void *);
 extern void draw_ui_list(void *, unsigned long *);
-extern void ot_layer_set_clip();
+extern void ot_layer_set_clip(void *, void *);
 
 void arcade_result_draw_page(unsigned long **ctx)
 {

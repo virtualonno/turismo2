@@ -1,13 +1,13 @@
 #include "gt2_volume_ids.h"
 #include "menu_draw.h"
 #include "arcade_menu.h"
+#include "arcade_menu_support.h"
+#include "gt2_timing.h"
 
 ArcadeMenu::~ArcadeMenu()
 {
 }
 
-#include "arcade_menu_support.h"
-#include "gt2_timing.h"
 
 extern "C" {
 extern int g_arcade_racing_prim_buffer;
@@ -61,6 +61,8 @@ void arcade_menu_set_root_page(ArcadeMenuPageSetup *arg1, unsigned int arg2)
 }
 }
 
+/* Initializes double-buffered display and ordering-table layers for the arcade
+ * menu, loads asset packs and regional car tables, and primes image caches. */
 void ArcadeMenu::on_start()
 {
     typedef struct { char *a, *b; char count, index; } Table;

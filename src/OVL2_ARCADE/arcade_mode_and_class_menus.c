@@ -3,6 +3,7 @@
  * vehicle class menu, and stack transition countdowns.
  */
 #include "arcade_hooks_internal.h"
+#include "race_block_base.h"
 
 int arcade_update_stack_countdown(struct ArcadeStack *s)
 {
@@ -31,8 +32,7 @@ typedef struct {
 
 void arcade_init_main_menu(unsigned int arg1, unsigned int arg2)
 {
-    struct SaveData { char pad[0xbcc4]; char selection[8]; };
-    struct SaveData *save = (struct SaveData *)&g_race_block_base;
+    struct RaceBlockBase *save = (struct RaceBlockBase *)&g_race_block_base;
     char *sel = save->selection;
     int selection;
     ArcadeMainMenuState *state;
@@ -235,7 +235,6 @@ void arcade_init_pair_menu(unsigned int arg1)
 
 unsigned int arcade_update_pair_menu(unsigned int arg1, unsigned int arg2)
 {
-    struct SaveData { char pad[0xbcc4]; char selection[8]; };
     struct ArcadeCountdown *p = *(struct ArcadeCountdown **)(456 + arg1);
     int result = 0;
     int choice;
@@ -266,7 +265,7 @@ unsigned int arcade_update_pair_menu(unsigned int arg1, unsigned int arg2)
 
         arcade_close_menu_list(&g_arcade_pair_menu_list);
         {
-            struct SaveData *save = (struct SaveData *)&g_race_block_base;
+            struct RaceBlockBase *save = (struct RaceBlockBase *)&g_race_block_base;
             char *sel = save->selection;
             sel[5] = choice;
         }
@@ -301,8 +300,7 @@ unsigned int arcade_draw_pair_menu(unsigned int arg1, unsigned int arg2)
 
 void arcade_init_level_menu(char *stack, int restore)
 {
-    struct SaveData { char pad[0xbcc4]; char selection[8]; };
-    struct SaveData *save = (struct SaveData *)&g_race_block_base;
+    struct RaceBlockBase *save = (struct RaceBlockBase *)&g_race_block_base;
     char *sel = save->selection;
     struct ArcadeCountdown *state = *(struct ArcadeCountdown **)(stack + 456);
     int value;
@@ -335,7 +333,6 @@ void arcade_init_level_menu(char *stack, int restore)
 
 int arcade_update_level_menu(struct ArcadeStack *stack, int active)
 {
-    struct SaveData { char pad[0xbcc4]; char selection[8]; };
     struct ArcadeCountdown *state = *(struct ArcadeCountdown **)(456 + (char *)stack);
     int result = 0;
     int choice;
@@ -364,7 +361,7 @@ int arcade_update_level_menu(struct ArcadeStack *stack, int active)
         play_menu_sfx(3);
         g_arcade_race_menu_snapshot.row = choice;
         {
-            struct SaveData *save = (struct SaveData *)&g_race_block_base;
+            struct RaceBlockBase *save = (struct RaceBlockBase *)&g_race_block_base;
             char *sel = save->selection;
             sel[2] = choice;
         }
@@ -390,8 +387,7 @@ unsigned int arcade_draw_level_menu(unsigned int arg1, unsigned int arg2)
 
 void arcade_init_class_menu(unsigned int arg1)
 {
-    struct SaveData { char pad[0x3c74]; short first; char pad2[0x4026]; short second; char pad3[0x4026]; char selection[8]; };
-    struct SaveData *save = (void *)&g_race_block_base;
+    struct RaceBlockBase *save = (void *)&g_race_block_base;
     char *sel = save->selection;
     int selection = sel[3];
     struct ArcadeCountdown *state = *(struct ArcadeCountdown **)(arg1 + 456);
@@ -412,10 +408,10 @@ void arcade_init_class_menu(unsigned int arg1)
     if (selection >= count)
         selection = count - 1;
     g_arcade_menu_items_11[0].flags &= 127;
-    if (!((struct SaveData *)&g_race_block_base)->first)
+    if (!((struct RaceBlockBase *)&g_race_block_base)->first)
         g_arcade_menu_items_11[0].flags |= 128;
     g_arcade_menu_items_11[1].flags &= 127;
-    if (!((struct SaveData *)&g_race_block_base)->second)
+    if (!((struct RaceBlockBase *)&g_race_block_base)->second)
         g_arcade_menu_items_11[1].flags |= 128;
     arcade_init_menu_list(&g_arcade_class_menu_list);
     g_arcade_class_menu_list.selection = selection;
@@ -423,7 +419,6 @@ void arcade_init_class_menu(unsigned int arg1)
 
 int arcade_update_class_menu(struct ArcadeStack *stack, int choice)
 {
-    struct SaveData { char pad[0xbcc4]; char selection[8]; };
     struct ArcadeCountdown *state = *(struct ArcadeCountdown **)(456 + (char *)stack);
     int result = 0;
 
@@ -450,7 +445,7 @@ int arcade_update_class_menu(struct ArcadeStack *stack, int choice)
         break;
     case 4:
     case 5: {
-        struct SaveData *save = (struct SaveData *)&g_race_block_base;
+        struct RaceBlockBase *save = (struct RaceBlockBase *)&g_race_block_base;
         char *sel = save->selection;
         sel[3] = choice;
         play_menu_sfx(3);
@@ -463,7 +458,7 @@ int arcade_update_class_menu(struct ArcadeStack *stack, int choice)
         break;
     }
     default: {
-        struct SaveData *save = (struct SaveData *)&g_race_block_base;
+        struct RaceBlockBase *save = (struct RaceBlockBase *)&g_race_block_base;
         char *sel = save->selection;
         sel[3] = choice;
         play_menu_sfx(3);
@@ -525,7 +520,6 @@ void arcade_init_dirt_menu(unsigned int arg1)
 
 int arcade_update_dirt_menu(struct ArcadeStack *stack, int choice)
 {
-    struct SaveData { char pad[0xbcc4]; char selection[8]; };
     struct ArcadeCountdown *state = *(struct ArcadeCountdown **)(456 + (char *)stack);
     int result = 0;
 
@@ -552,7 +546,7 @@ int arcade_update_dirt_menu(struct ArcadeStack *stack, int choice)
         break;
     case 4:
     case 5: {
-        struct SaveData *save = (struct SaveData *)&g_race_block_base;
+        struct RaceBlockBase *save = (struct RaceBlockBase *)&g_race_block_base;
         char *sel = save->selection;
         sel[4] = choice - 3;
         play_menu_sfx(3);
@@ -565,7 +559,7 @@ int arcade_update_dirt_menu(struct ArcadeStack *stack, int choice)
         break;
     }
     default: {
-        struct SaveData *save = (struct SaveData *)&g_race_block_base;
+        struct RaceBlockBase *save = (struct RaceBlockBase *)&g_race_block_base;
         char *sel = save->selection;
         sel[4] = choice - 6;
         play_menu_sfx(3);

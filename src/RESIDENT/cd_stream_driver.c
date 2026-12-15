@@ -326,6 +326,8 @@ __asm__(".text\n"
         "\tlui $4, %hi(g_cd_stream_state)\n"
         "\taddiu $4, $4, %lo(g_cd_stream_state)\n");
 static void cd_stream_sync_callback(CdStreamDriverContext *, unsigned char, unsigned char *) __asm__(".L_cd_stream_sync_callback_body");
+/* CD-ROM controller sync interrupt handler dispatching command completions,
+ * LBA seek continuations, and automatic error recovery for queued stream reads. */
 static void cd_stream_sync_callback(CdStreamDriverContext *driver, unsigned char event, unsigned char *data)
 {
     unsigned int command = driver->command;

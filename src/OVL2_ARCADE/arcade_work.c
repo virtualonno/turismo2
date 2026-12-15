@@ -3,6 +3,7 @@
 #include "gt2_config.h"
 #include "gt2_race_config.h"
 #include "arcade_movie_close.h"
+#include "record_view_entry.h"
 
 /* The two player loaders use adjacent 32K banks. The list loader reuses
  * the first pair for its packed and decoded images. */
@@ -69,7 +70,6 @@ unsigned char g_arcade_record_choice_1_icon[24] WORK;
 /* The common screen transition code uses the active record view. */
 struct RecordView *g_record_view WORK;
 __asm__(".globl g_screen_transition_state\ng_screen_transition_state = g_record_view");
-struct RecordViewEntry { unsigned int words[3]; };
 struct RecordViewEntry g_record_second WORK8;
 struct RecordViewEntry g_record_third WORK8;
 struct RecordViewEntry g_record_first WORK8;

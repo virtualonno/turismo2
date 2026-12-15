@@ -14,7 +14,7 @@ void title_start_card_menu_transition(void)
     startScreenTransitionMode5WithBuffer(0);
 }
 
-int card_menu_update();
+int card_menu_update(unsigned int, ...);
 void play_menu_sfx(int index);
 
 unsigned int title_update_card_menu(unsigned int arg1, unsigned int arg2, unsigned int arg3, unsigned int arg4)

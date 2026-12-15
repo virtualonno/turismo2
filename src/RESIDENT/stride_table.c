@@ -1,17 +1,7 @@
 #include "packed_table.h"
+#include "packed_table_directory.h"
 #include "stride_table.h"
 #include "table_hook.h"
-
-struct StrideTable {
-    char *base;
-    unsigned short stride;
-};
-
-struct TableDirectory {
-    char header[6];
-    unsigned short selector;
-    struct StrideTable tables[1];
-};
 
 static char table_hook_mapping[36] = {
     134, 185, 2, 4, 135, 189, 2, 4, 136, 193, 2, 4, 137, 197, 2, 4, 138, 201, 2,
@@ -221,8 +211,6 @@ int count_nonzero_entries_after_header_16(const int *table)
 
 extern struct TableDirectory *override_table_directory;
 extern int table_directory_mode;
-
-#include "packed_table_directory.h"
 
 signed char *packed_directory_get_name_entry(struct PackedTableDirectory *group, int row)
 {

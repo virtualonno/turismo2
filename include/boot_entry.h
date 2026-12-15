@@ -9,5 +9,14 @@ struct BootEntry {
 };
 
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+
 struct BootEntry *boot_resolve_archive_path(char *path, struct BootEntry *dir);
+
+#ifdef __cplusplus
+}
+#endif
+
 #endif

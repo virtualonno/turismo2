@@ -765,6 +765,8 @@ static __inline__ int manual_shift(struct RaceCarMotion *car, signed char *ctrl)
     return -1;
 }
 
+/* Selects the next transmission gear for automatic and manual shift modes,
+ * enforcing shift-lock timers, reverse transitions, and redline thresholds. */
 int determine_next_gear(struct RaceCarMotion *car, void *control_flags_arg)
 {
     signed char *control_flags = (signed char *)control_flags_arg;

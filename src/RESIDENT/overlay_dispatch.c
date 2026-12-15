@@ -1,6 +1,6 @@
 /*
- * Overlay loader and setjmp/longjmp trampoline between RESIDENT and overlays
- * 0..5 (OVL0_RACE, OVL1_TITLE, OVL2_ARCADE, OVL3_CARPREP, OVL4_GTMENU, OVL5_MOVIE).
+ * Overlay loader and setjmp/longjmp trampoline between the resident executable
+ * and overlays 0..5 (race, title, arcade, car-prep, GT menu, movie).
  */
 #include "gt2_config.h"
 #include "gt2_race_config.h"

@@ -184,6 +184,7 @@ extern "C" RaceSetup *GTMenuCreateRaceSetupFromEvent(int load, int flag, RaceDef
     unsigned char *gs;
     unsigned long base;
 
+    /* Assemble the six-car RaceSetup block from event tables and randomized AI picks. */
     gs = (unsigned char *)&g_game_state;
     base = (unsigned long)gs;
     setup = (RaceSetup *)(0xbf7c + gs);
@@ -257,7 +258,7 @@ extern "C" RaceSetup *GTMenuCreateRaceSetupFromEvent(int load, int flag, RaceDef
             if (i >= npicks) {
                 color = GTMenuPickRandomRaceCarAndColor(pick, (struct PackedTableDirectory *)tables, models,
                                       (int)&seed, list, npicks++);
-                pick->pad_4 = 0;
+                pick->entry_flags = 0;
             }
             entry->car_id = pick->car_id;
             entry->value = (char)pick->color_id;
@@ -288,7 +289,7 @@ extern "C" RaceSetup *GTMenuCreateRaceSetupFromEvent(int load, int flag, RaceDef
                 raw[122] |= 0x40;
             }
             entry->group = type;
-            set_entry_flags(entry, pick->pad_4);
+            set_entry_flags(entry, pick->entry_flags);
             strcpy(entry->name, get_car_variant_trailing_data(entry->car_id));
         }
     } else {

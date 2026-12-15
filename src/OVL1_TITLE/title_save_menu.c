@@ -7,13 +7,14 @@
 #include "title_vec.h"
 #include "title_common_glyphs.h"
 #include "title_text_draw.h"
+#include "title_fade.h"
 
 const char g_title_empty_message = 0;
 
 static void title_prepare_text_glyphs(const unsigned char *entries)
 {
     struct TextureState *texture = g_title_state->texture;
-    if (!g_game_state.pad_00)
+    if (!g_game_state.language_id)
         texture_loader_rasterize_glyph_codes(texture, entries);
 }
 
@@ -24,7 +25,7 @@ void title_draw_centered_wtext(int ot, unsigned char *text, int x, int y, int co
     const unsigned char *p;
     int width = 0;
 
-    if (g_game_state.pad_00)
+    if (g_game_state.language_id)
         return;
     {
         const unsigned char *scan;
@@ -56,7 +57,7 @@ void title_draw_centered_wtext(int ot, unsigned char *text, int x, int y, int co
 void title_prepare_message_pair_glyphs(void)
 {
     TitleState *s = g_title_state;
-    if (!g_game_state.pad_00) {
+    if (!g_game_state.language_id) {
         title_prepare_common_glyphs();
         title_prepare_text_glyphs((const unsigned char *)s->message_line1);
         title_prepare_text_glyphs((const unsigned char *)s->message_line2);
@@ -66,7 +67,7 @@ void title_prepare_message_pair_glyphs(void)
 void title_prepare_error_glyphs(void)
 {
     TitleState *s = g_title_state;
-    if (!g_game_state.pad_00) {
+    if (!g_game_state.language_id) {
         title_prepare_common_glyphs();
         title_prepare_text_glyphs((const unsigned char *)s->error_text);
     }
@@ -255,7 +256,6 @@ void title_draw_selected_save_count(int ot)
 
 extern TitleVec3 g_title_large_font_style;
 extern char g_title_save_selection_label[];
-#include "title_fade.h"
 extern struct TitleLabelStyle g_title_save_entry_label_style;
 extern unsigned int menu_interpolate_color(unsigned char *, unsigned char *, int, int);
 extern void drawSemiTransparentGradientRect(unsigned long *, void *);
@@ -499,7 +499,7 @@ int title_confirm_replay_transfer(int phase, int ot)
         p->color = 0x022a485c;
         p->shadow = 1;
         p->draw = (void *)ot;
-        if (!g_game_state.pad_00) {
+        if (!g_game_state.language_id) {
             title_draw_centered_wtext(ot, *(unsigned char **)((char *)state + 32), 176, 274, 0x02606060);
         } else {
             drawSpacedTextCentered(p, *(char **)((char *)state + 32), 176, 290, 1);

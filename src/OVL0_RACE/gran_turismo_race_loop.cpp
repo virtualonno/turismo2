@@ -218,7 +218,7 @@ int GranTurismoRaceLoop::step_intro()
 #if !GT2_HAS_LOCALIZED_RALLY_INTRO
         volume_read_file(GT2_VOL_RALLY_INTRO, (void *)((unsigned)(g_race_context.raw_bytes()+0xca397) & ~3));
 #else
-        volume_read_file(g_rally_intro_archive_indices[g_game_state.pad_00], (void *)((unsigned)(g_race_context.raw_bytes()+0xca397) & ~3));
+        volume_read_file(g_rally_intro_archive_indices[g_game_state.language_id], (void *)((unsigned)(g_race_context.raw_bytes()+0xca397) & ~3));
 #endif
         g_license_test_table_directory = load_mode3_combined_table_directory((void *)((unsigned)(g_race_context.raw_bytes()+0xc0397) & ~3), 0x9ff0);
         break;

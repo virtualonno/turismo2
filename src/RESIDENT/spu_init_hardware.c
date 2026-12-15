@@ -1,3 +1,4 @@
+#include "psx_hw.h"
 #include "sound_driver.h"
 
 int g_spu_hardware_context;
@@ -15,7 +16,7 @@ static void spu_init_hardware_body(void *context)
     __asm__(".L_spu_init_hardware_body_body");
 static void spu_init_hardware_body(void *context)
 {
-    volatile unsigned int *dma = (volatile unsigned int *)0x1f801080;
+    volatile unsigned int *dma = PSX_DMA_WORDS;
 
     dma[28] |= 0xb0000;
     DMACallback(4, spu_dma_complete);

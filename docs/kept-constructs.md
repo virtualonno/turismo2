@@ -9,7 +9,7 @@ scheduling/allocation boundaries, `volatile` loads, `goto` layouts, or duplicate
 branches where every tested plainer form compiles to different bytes under GCC 2.8.1 (a
 negative result about what was tried, not a proof that no plainer C exists). Hardware COP2/GTE
 instructions (`include/psx_hw.h`) and GNU C++ 2.8.1 computed-`goto` tables have real machine
-semantics and are not compiler-steering debt.
+semantics and are not compiler workarounds.
 
 57 constructs in 36 routines: 57 whose cause is established and 0 whose cause is not.
 

@@ -98,17 +98,20 @@ typedef struct {
 
 extern unsigned char g_race_block_base;
 
+/* Returns the race setup block within the shared race data area. */
 static __inline__ unsigned char *get_race_setup_block(void)
 {
     unsigned char *base = &g_race_block_base;
     return base + 0xbf7c;
 }
 
+/* Reads the current race mode from the race setup block. */
 static __inline__ int get_race_mode(void)
 {
     return get_race_setup_block()[10];
 }
 
+/* Returns the active QuickMenu through the view used by pages with per-page state. */
 static inline LateMenu *late_menu(void)
 {
     return (LateMenu *)quick_menu();
@@ -145,42 +148,39 @@ extern void push_page__9QuickMenuP12BaseMenuPage(void *menu, void *page);
 extern void openTextEntryKeyboard(void *);
 extern int handleMenuChoiceListInput(void *, void *);
 extern void closeTextEntryKeyboard(void *);
-extern int initMenuList();
+extern int initMenuList(void *, void *, int);
 extern void resetEngineGraphAnimation(void *);
-extern int getMenuListFadeLevel();
-extern void menu_draw_transition_gauge();
+extern int getMenuListFadeLevel(void *);
+extern void menu_draw_transition_gauge(void *, void *, int, int);
 extern unsigned int menu_get_transition_level(short *p);
 extern short g_race_results_third_panel_timing[], g_race_results_third_panel_timing_steps[];
 extern RacePage g_race_champion_next_page[];
 extern RacePage g_race_settings_menu_page;
 extern char g_race_empty_record_text[];
 
-int get_license_test_volume_index();
-int drawTransitionScreenDetail();
-int startScreenTransitionMode0();
-int drawScreenTransitionLabelsAndItems();
-int card_menu_update();
-int startScreenTransitionMode0Alternate();
-int startScreenTransitionMode3();
-int startScreenTransitionMode4WithBuffer();
-int card_menu_bind_transition_state();
-int initArcadeRingGeometry();
-int disp_wait_vsync();
-unsigned next_seeded_random();
-int insert_ranked_record_if_better();
-int texture_loader_rasterize_glyph_codes();
-void resetTextureGlyphCache();
-int apply_car_part_selection();
-int has_suspension_upgrade_entries();
-int has_turbo_upgrade_entries();
-void initKeyText();
-int drawSpacedTextCentered();
-int drawTextWithFixedWidthDigits();
-unsigned int menu_interpolate_color();
-void drawOpaqueGradientRect();
-unsigned long *gpu_alloc_draw_mode();
-void applyFontStyle();
-int gpu_alloc_flat_polyline5();
-int crt_sprintf_gtos_alias();
+int get_license_test_volume_index(unsigned int, unsigned int, ...);
+int drawTransitionScreenDetail(void *, ...);
+int startScreenTransitionMode0(void);
+int drawScreenTransitionLabelsAndItems(void *);
+int card_menu_update(void *);
+int startScreenTransitionMode0Alternate(void);
+int startScreenTransitionMode3(void);
+int startScreenTransitionMode4WithBuffer(void *);
+int card_menu_bind_transition_state(void *);
+int initArcadeRingGeometry(void *, ...);
+int disp_wait_vsync(int);
+unsigned next_seeded_random(unsigned *);
+int insert_ranked_record_if_better(void *, void *, int);
+int texture_loader_rasterize_glyph_codes(void *, const void *);
+void resetTextureGlyphCache(void *);
+int apply_car_part_selection(void *, int, int);
+int has_suspension_upgrade_entries(void *);
+int has_turbo_upgrade_entries(void *);
+int drawSpacedTextCentered(void *, const char *, int, int, int);
+int drawTextWithFixedWidthDigits(void *, const char *, int, int, int, int, int);
+void drawOpaqueGradientRect(void *, void *);
+unsigned long *gpu_alloc_draw_mode(void *, int);
+int gpu_alloc_flat_polyline5(void *, unsigned int);
+int crt_sprintf_gtos_alias(char *, const char *, ...);
 
 #endif

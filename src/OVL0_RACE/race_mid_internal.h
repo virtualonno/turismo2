@@ -62,19 +62,19 @@ extern unsigned char g_race_block_base;
 extern int g_race_font_medium;
 extern int g_race_hundredths_unit_text;
 extern struct RaceRecord g_race_text_table;
-extern void applyFontStyle();
-extern void drawTextWithFixedWidthDigitsRightAligned();
-extern void drawNumericText();
-extern int measureNumericText();
-extern int format_lap_record_time();
-extern int measureSpacedText();
+extern void applyFontStyle(void *, void *);
+extern void drawTextWithFixedWidthDigitsRightAligned(void *, const char *, int, int, int, int, int);
+extern void drawNumericText(void *, const char *, int, int, int, int, int, int);
+extern int measureNumericText(void *, const char *, int, int, int);
+extern int format_lap_record_time(char *, unsigned int);
+extern int measureSpacedText(void *, const char *, int);
 extern void updateTextSlotTimer(void *);
 extern void menu_advance_gauge_transition(void *);
 
-void race_advance_strip_fade_timer();
-void race_draw_fading_strip();
-void race_draw_value_panel();
-void race_draw_split_time_row();
-void race_animate_preview_view();
+void race_advance_strip_fade_timer(void *);
+void race_draw_fading_strip(void *, unsigned long *, int, int);
+void race_draw_value_panel(void *, unsigned int *, int, int, void *);
+void race_draw_split_time_row(unsigned int, unsigned int, void *, int, int, int);
+void race_animate_preview_view(unsigned int, int);
 
 #endif

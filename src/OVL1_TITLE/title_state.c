@@ -4,6 +4,7 @@
 #include "title_text_draw.h"
 #include "title_state.h"
 #include "title_vec.h"
+#include "title_fade.h"
 
 extern char g_titleCardOperationSecondaryText;
 extern char g_titleCardFormatProgressText, g_titleCardFormatErrorText;
@@ -44,7 +45,6 @@ int title_replay_format_card(int phase, int unused_ot)
     return result;
 }
 
-#include "title_fade.h"
 extern struct TitleFade g_title_menu_slider;
 extern unsigned char g_titleReplayAvailableBlockCount;
 extern char g_titleReplayBlockCountPrompt;
@@ -390,6 +390,8 @@ static inline void title_set_entry(short *e, int r, int v)
     e[1] = v;
 }
 extern TitleVec3 g_title_large_font_style;
+/* Drives the memory-card replay multi-select copy screen across init, pad
+ * input, sector-capacity checks, and draw phases for up to 32 replay slots. */
 int title_copy_select_replay_entries(int phase, int arg)
 {
     TitleState *state = g_title_state;
@@ -518,7 +520,7 @@ int title_copy_select_replay_entries(int phase, int arg)
             label = g_titleSaveSelectionStatusLabels + GT2_TITLE_SAVE_STATUS_OFFSET;
             break;
         }
-        if (!g_game_state.pad_00) {
+        if (!g_game_state.language_id) {
             title_draw_centered_wtext(arg, label, 176, 424, color);
         } else {
             TitleLabelText text;
@@ -803,8 +805,8 @@ int title_copy_handle_replay_completion_prompt(int phase, int unused_ot)
     switch (phase) {
     case 0: {
         unsigned char *menu;
-        TitleToggleA *ta = &state->toggle_a;
-        TitleToggleB *tb = &state->toggle_b;
+        TitleFourColorToggle *ta = &state->toggle_a;
+        TitleTwoColorToggle *tb = &state->toggle_b;
         ta->mask = ~ta->cur;
         tb->mask = ~tb->cur;
         play_menu_sfx(7);

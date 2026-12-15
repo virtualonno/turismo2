@@ -1,13 +1,10 @@
 #include "gt2_config.h"
 #include "base_menu.h"
-
-struct TitleTimerPage : BaseMenuPage {
-    int timer;
-    int mode;
-};
-
-
 #include "title_page_data.h"
+#include "title_timer_page.h"
+
+
+
 extern "C" {
     void title_init_menu_buffer_handler(void);
     unsigned int title_update_menu_buffer_handler(unsigned int, unsigned int, unsigned int, unsigned int);

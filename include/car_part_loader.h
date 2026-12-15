@@ -9,12 +9,14 @@ int find_car_part_row_by_kind(int kind, int id, unsigned int *price);
 int find_car_table5_row_by_variant(int id, unsigned char variant, int *price);
 
 /* CARPREP and GTMENU each link their own copy of this loader. */
-static inline int car_part_value(int table, int row, int field)
+static inline int read_car_part_byte(int table, int row, int field)
 {
     const unsigned char *part = table_lookup_row(table, row);
     return part[field];
 }
 
+/* Populates every installed and purchasable part slot (suspension, brakes,
+ * tires, drivetrain, turbo/NA, weight, aero, LSD) indexed by upgrade grade. */
 static void load_car_parts_by_grade(CarSource *p, int id)
 {
     CarRecord rec;
@@ -412,32 +414,32 @@ static void load_car_parts_by_grade(CarSource *p, int id)
 static void load_car_record_grades(CarSource *car, const CarRecord *record)
 {
     car->rec = *record;
-    car->grades.suspension = car_part_value(CAR_TABLE_SUSPENSION, record->fields[7], 8);
-    car->grades.brakes = car_part_value(CAR_TABLE_BRAKES, record->fields[0], 8);
-    car->grades.brake_controller = car_part_value(CAR_TABLE_BRAKE_CONTROLLER, record->fields[1], 8);
-    car->grades.front_tire = car_part_value(CAR_TABLE_FRONT_TIRE, record->fields[9], 8);
-    car->grades.rear_tire = car_part_value(CAR_TABLE_REAR_TIRE, record->fields[10], 4);
-    car->grades.transmission = car_part_value(CAR_TABLE_TRANSMISSION, record->fields[6], 8);
-    car->grades.clutch = car_part_value(CAR_TABLE_CLUTCH, record->fields[20], 8);
-    car->grades.flywheel = car_part_value(CAR_TABLE_FLYWHEEL, record->fields[19], 8);
-    car->grades.driveshaft = car_part_value(CAR_TABLE_DRIVESHAFT, record->fields[21], 8);
-    car->grades.computer = car_part_value(CAR_TABLE_COMPUTER, record->fields[16], 8);
-    car->grades.port_polish = car_part_value(CAR_TABLE_PORT_POLISH, record->fields[13], 8);
-    car->grades.engine_balance = car_part_value(CAR_TABLE_ENGINE_BALANCE, record->fields[14], 8);
-    car->grades.na_tuning = car_part_value(CAR_TABLE_NA_TUNING, record->fields[17], 8);
-    car->grades.displacement = car_part_value(CAR_TABLE_DISPLACEMENT, record->fields[15], 8);
-    car->grades.turbo = car_part_value(CAR_TABLE_TURBO, record->fields[18], 8);
-    car->grades.intercooler = car_part_value(CAR_TABLE_INTERCOOLER, record->fields[23], 8);
-    car->grades.muffler = car_part_value(CAR_TABLE_MUFFLER, record->fields[22], 8);
-    car->grades.weight_reduction = car_part_value(CAR_TABLE_WEIGHT_REDUCTION, record->fields[11], 11);
-    car->grades.racing_mod = car_part_value(CAR_TABLE_RACING_MOD, record->fields[12], 14);
-    car->grades.asc = car_part_value(CAR_TABLE_ASC, record->fields[24], 8);
-    car->grades.tcs = car_part_value(CAR_TABLE_TCS, record->fields[25], 8);
-    car->grades.lsd = car_part_value(CAR_TABLE_LSD, record->fields[8], 8);
-    car->grades.body = car_part_value(CAR_TABLE_BODY, record->fields[2], 8);
+    car->grades.suspension = read_car_part_byte(CAR_TABLE_SUSPENSION, record->fields[7], 8);
+    car->grades.brakes = read_car_part_byte(CAR_TABLE_BRAKES, record->fields[0], 8);
+    car->grades.brake_controller = read_car_part_byte(CAR_TABLE_BRAKE_CONTROLLER, record->fields[1], 8);
+    car->grades.front_tire = read_car_part_byte(CAR_TABLE_FRONT_TIRE, record->fields[9], 8);
+    car->grades.rear_tire = read_car_part_byte(CAR_TABLE_REAR_TIRE, record->fields[10], 4);
+    car->grades.transmission = read_car_part_byte(CAR_TABLE_TRANSMISSION, record->fields[6], 8);
+    car->grades.clutch = read_car_part_byte(CAR_TABLE_CLUTCH, record->fields[20], 8);
+    car->grades.flywheel = read_car_part_byte(CAR_TABLE_FLYWHEEL, record->fields[19], 8);
+    car->grades.driveshaft = read_car_part_byte(CAR_TABLE_DRIVESHAFT, record->fields[21], 8);
+    car->grades.computer = read_car_part_byte(CAR_TABLE_COMPUTER, record->fields[16], 8);
+    car->grades.port_polish = read_car_part_byte(CAR_TABLE_PORT_POLISH, record->fields[13], 8);
+    car->grades.engine_balance = read_car_part_byte(CAR_TABLE_ENGINE_BALANCE, record->fields[14], 8);
+    car->grades.na_tuning = read_car_part_byte(CAR_TABLE_NA_TUNING, record->fields[17], 8);
+    car->grades.displacement = read_car_part_byte(CAR_TABLE_DISPLACEMENT, record->fields[15], 8);
+    car->grades.turbo = read_car_part_byte(CAR_TABLE_TURBO, record->fields[18], 8);
+    car->grades.intercooler = read_car_part_byte(CAR_TABLE_INTERCOOLER, record->fields[23], 8);
+    car->grades.muffler = read_car_part_byte(CAR_TABLE_MUFFLER, record->fields[22], 8);
+    car->grades.weight_reduction = read_car_part_byte(CAR_TABLE_WEIGHT_REDUCTION, record->fields[11], 11);
+    car->grades.racing_mod = read_car_part_byte(CAR_TABLE_RACING_MOD, record->fields[12], 14);
+    car->grades.asc = read_car_part_byte(CAR_TABLE_ASC, record->fields[24], 8);
+    car->grades.tcs = read_car_part_byte(CAR_TABLE_TCS, record->fields[25], 8);
+    car->grades.lsd = read_car_part_byte(CAR_TABLE_LSD, record->fields[8], 8);
+    car->grades.body = read_car_part_byte(CAR_TABLE_BODY, record->fields[2], 8);
     car->grades.dimensions = 0;
     car->grades.engine = 0;
-    car->grades.drivetrain = car_part_value(CAR_TABLE_DRIVETRAIN, record->fields[5], 4);
+    car->grades.drivetrain = read_car_part_byte(CAR_TABLE_DRIVETRAIN, record->fields[5], 4);
 }
 
 #endif

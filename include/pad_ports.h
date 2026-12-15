@@ -1,6 +1,14 @@
 #ifndef PAD_PORTS_H
 #define PAD_PORTS_H
 
+struct PadVibSource;
+
+struct PadPortEntry {
+    unsigned char align_pending;
+    unsigned char act_count;
+    unsigned char act[6];
+};
+
 struct PadPorts {
     void *next;
     void *prev;

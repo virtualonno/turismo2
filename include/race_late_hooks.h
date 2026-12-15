@@ -91,7 +91,7 @@ struct RacePrompt {
     void *font;
 };
 
-struct RaceSettingsPanel { int data[6]; short index, pad; };
+struct RaceResultsPanel { int data[6]; short index, reserved; };
 
 extern short g_race_prize_bar_layout[14];
 typedef struct {
@@ -116,7 +116,7 @@ extern struct RacePrompt g_race_results_prompt;
 extern RaceNameInput g_race_results_name_input;
 extern RacePageLabel g_race_results_title_label, g_race_results_shared_panel_label, g_race_results_second_panel_label, g_race_results_third_panel_label;
 extern RaceTextBox g_race_results_text_box;
-extern struct RaceSettingsPanel g_race_results_main_panel, g_race_results_shared_panel, g_race_results_second_panel, g_race_results_third_panel;
+extern struct RaceResultsPanel g_race_results_main_panel, g_race_results_shared_panel, g_race_results_second_panel, g_race_results_third_panel;
 extern RaceNumberStyle g_race_results_medium_number_style, g_race_results_panel_number_style, g_race_results_body_number_style;
 extern unsigned int g_race_detailed_results_page_state[13];
 extern RacePage g_race_shared_record_page, g_race_results_menu_page, g_race_detailed_results_page, g_race_results_name_entry_page, g_race_compact_results_page;

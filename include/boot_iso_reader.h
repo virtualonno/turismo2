@@ -9,6 +9,14 @@ struct IsoReader {
 } __attribute__((aligned(8)));
 
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+
 char *boot_read_cached_iso_sector(struct IsoReader *ctx, unsigned int sector);
+
+#ifdef __cplusplus
+}
+#endif
 
 #endif

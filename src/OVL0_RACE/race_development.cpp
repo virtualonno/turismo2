@@ -2,6 +2,8 @@
 #include "gt2_volume_ids.h"
 #include "gt2_race_config.h"
 #include "race_development.h"
+#include "arcade_race_loop.h"
+#include <string.h>
 
 #define RACE_DEFAULT_RETURN GT2_RACE_DEFAULT_RETURN
 
@@ -20,13 +22,11 @@ void race_run_development(int mode)
     loop.run_race(mode);
 }
 
-#include "arcade_race_loop.h"
 
 extern RaceContext g_race_context;
 void race_ctx_clear_reset_flags(RaceContext *ctx);
 extern "C" int run_gran_turismo_race_loop(int mode);
 
-#include <string.h>
 extern "C" void race_load_selected_record(void);
 extern "C" void loadFontTexturePage(int);
 extern "C" void race_start_sound_bank_once(RaceContext *, int);

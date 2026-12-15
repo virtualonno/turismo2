@@ -13,7 +13,7 @@ extern short gt_sin_tbl[];
 static int race_interpolate_scaled_range_q12(void *range, int input)
 {
     struct {
-        char pad[14];
+        char reserved_before_scale[14];
         short scale;
         int min;
         int max;
@@ -30,7 +30,7 @@ static int race_interpolate_scaled_range_q12(void *range, int input)
 
 unsigned int race_select_available_course_line(unsigned int mode)
 {
-    struct Slots { int pad[2]; int active[5]; };
+    struct Slots { int reserved_before_active[2]; int active[5]; };
     unsigned int order;
     int i = 0, index;
     unsigned int offset;
@@ -55,12 +55,12 @@ static int car_compute_course_line_corner_speed(unsigned int car_address, int id
     struct CourseLineEntry {
         int flags;
         int x, y;
-        char pad[6];
+        char reserved_before_index[6];
         signed char index;
-        char pad2;
+        char reserved_before_dist;
         int dist;
         int radius;
-        int pad3;
+        int reserved_before_bank;
         int bank;
         int angle;
     };
@@ -69,33 +69,33 @@ static int car_compute_course_line_corner_speed(unsigned int car_address, int id
         struct CourseLineEntry entries[1];
     };
     struct CourseLines {
-        int pad[2];
+        int reserved_before_lines[2];
         struct CourseLine *lines[6];
     };
     struct CarLineState {
-        char pad[29];
+        char reserved_before_index[29];
         unsigned char index;
-        char pad2[18];
+        char reserved_before_grip[18];
         int grip;
-        char pad3[784];
+        char reserved_before_limit[784];
         int limit;
         short factors[100];
-        char pad4[80];
+        char reserved_before_wheels[80];
         struct Wheel {
-            char pad[56];
+            char reserved_before_value[56];
             unsigned short value;
-            char pad2[46];
+            char reserved_after_value[46];
         } wheels[4];
-        char pad5[393];
+        char reserved_before_line_idx[393];
         unsigned char line_idx;
-        char pad6[3];
+        char reserved_before_flags[3];
         unsigned char flags;
     };
     struct SpeedParams {
-        short pad;
+        short reserved_before_scale;
         short scale;
         int bias;
-        char pad2[32];
+        char reserved_after_bias[32];
     };
     struct CarLineState *car = (struct CarLineState *)car_address;
     struct CourseLine *line = ((struct CourseLines *)g_race_course_lines)->lines[car->line_idx];
@@ -139,24 +139,24 @@ static void car_update_course_line_point_state(void *state)
 {
     struct CourseLineEntry {
         unsigned char type;
-        char pad[39];
+        char reserved_after_type[39];
     };
     struct CourseLine {
         int count;
         struct CourseLineEntry entries[1];
     };
     struct CourseLines {
-        int pad[2];
+        int reserved_before_lines[2];
         struct CourseLine *lines[6];
     };
     struct CarLineState {
         struct RaceCarData data;
-        char pad[1929 - sizeof(struct RaceCarData)];
+        char reserved_before_line_idx[1929 - sizeof(struct RaceCarData)];
         unsigned char line_idx;
         unsigned char point_idx;
         unsigned char prev_type;
         unsigned char type;
-        char pad2[3];
+        char reserved_before_prev_val[3];
         int prev_val;
         int val;
     };
@@ -194,16 +194,16 @@ static int race_find_course_line_segment_at_distance(int line_idx, int start, in
 {
     struct CourseLineEntry {
         int flags;
-        char pad[16];
+        char reserved_before_dist[16];
         int dist;
-        char pad2[16];
+        char reserved_after_dist[16];
     };
     struct CourseLine {
         int count;
         struct CourseLineEntry entries[1];
     };
     struct CourseLines {
-        int pad[2];
+        int reserved_before_lines[2];
         struct CourseLine *lines[6];
     };
     struct CourseLine *line = ((struct CourseLines *)g_race_course_lines)->lines[line_idx];
@@ -260,10 +260,10 @@ int race_interpolate_course_line_position(int line_idx, int start, int dist, int
     struct CourseLineEntry {
         int flags;
         int x, y;
-        int pad[2];
+        int reserved_before_dist[2];
         int dist;
         int radius;
-        int pad2[2];
+        int reserved_before_angle[2];
         int angle;
     };
     struct CourseLine {
@@ -271,11 +271,11 @@ int race_interpolate_course_line_position(int line_idx, int start, int dist, int
         struct CourseLineEntry entries[1];
     };
     struct CourseLines {
-        int pad[2];
+        int reserved_before_lines[2];
         struct CourseLine *lines[6];
     };
     struct RaceEntriesBlock {
-        char pad[16];
+        char reserved_before_course_length[16];
         int *course_length;
         char rest[0xb534 - 20];
     };
@@ -347,16 +347,16 @@ static unsigned int race_are_passing_lines_swapped(int point_index, int distance
 {
     struct CourseLineEntry {
         int flags;
-        char pad[16];
+        char reserved_before_dist[16];
         int dist;
-        char pad2[16];
+        char reserved_after_dist[16];
     };
     struct CourseLine {
         int count;
         struct CourseLineEntry entries[1];
     };
     struct CourseLines {
-        int pad[2];
+        int reserved_before_lines[2];
         struct CourseLine *lines[6];
     };
     struct CourseLine *line = ((struct CourseLines *)g_race_course_lines)->lines[5];
@@ -380,10 +380,10 @@ static int race_interpolate_pit_line_position(int line_idx, int start, int dist,
     struct CourseLineEntry {
         int flags;
         int x, y;
-        int pad[2];
+        int reserved_before_dist[2];
         int dist;
         int radius;
-        int pad2[2];
+        int reserved_before_angle[2];
         int angle;
     };
     struct CourseLine {
@@ -391,11 +391,11 @@ static int race_interpolate_pit_line_position(int line_idx, int start, int dist,
         struct CourseLineEntry entries[1];
     };
     struct CourseLines {
-        int pad[2];
+        int reserved_before_lines[2];
         struct CourseLine *lines[6];
     };
     struct RaceEntriesBlock {
-        char pad[16];
+        char reserved_before_course_length[16];
         int *course_length;
         char rest[0xb534 - 20];
     };
@@ -442,28 +442,28 @@ static void race_sync_car_course_line(void *state)
 {
     struct CourseLineEntry {
         unsigned char type;
-        char pad[19];
+        char reserved_before_dist[19];
         int dist;
-        char pad2[16];
+        char reserved_after_dist[16];
     };
     struct CourseLine {
         int count;
         struct CourseLineEntry entries[1];
     };
     struct CourseLines {
-        int pad[2];
+        int reserved_before_lines[2];
         struct CourseLine *lines[6];
     };
     struct CarLineState {
         struct RaceCarData data;
-        char pad[1540 - sizeof(struct RaceCarData)];
+        char reserved_before_track_dist[1540 - sizeof(struct RaceCarData)];
         int track_dist;
-        char pad2[1929 - 1544];
+        char reserved_before_line_idx[1929 - 1544];
         unsigned char line_idx;
         unsigned char point_idx;
         unsigned char prev_type;
         unsigned char type;
-        char pad3[3];
+        char reserved_before_prev_val[3];
         int prev_val;
         int val;
     };
@@ -494,37 +494,37 @@ static void race_sync_car_course_line(void *state)
 }
 
 struct LineCarData {
-    char pad[29];
+    char reserved_before_index[29];
     unsigned char index;
-    char pad2[24];
+    char reserved_before_grip[24];
     short grip;
-    char pad3[800];
+    char reserved_before_factors[800];
     short factors[100];
     int limit;
-    char pad4[60];
+    char reserved_after_limit[60];
 };
 struct BrakeLineState {
     struct LineCarData data;
     struct LineWheel {
-        char pad[56];
+        char reserved_before_value[56];
         unsigned short value;
-        char pad2[46];
+        char reserved_after_value[46];
     } wheels[4];
-    int pad;
+    int reserved_before_track_dist;
     int track_dist;
-    char pad2[84];
+    char reserved_before_x[84];
     int x, y;
-    char pad3[64];
+    char reserved_before_speed[64];
     int speed;
-    char pad4[194];
+    char reserved_before_adjustment[194];
     short adjustment;
-    char pad5[29];
+    char reserved_before_line_idx[29];
     unsigned char line_idx;
     unsigned char point_idx;
     unsigned char prev_type;
     unsigned char type;
     unsigned char flags;
-    char pad6[2];
+    char reserved_before_prev_val[2];
     int prev_val;
     int val;
 };
@@ -534,24 +534,24 @@ static int race_update_ai_braking_and_throttle_scale(struct BrakeLineState *car,
     struct CourseLineEntry {
         int flags;
         int x, y;
-        char pad[6];
+        char reserved_before_index[6];
         signed char index;
-        char pad2;
+        char reserved_before_dist;
         int dist;
         int radius;
         int angle;
-        int pad3[2];
+        int reserved_after_angle[2];
     };
     struct CourseLine {
         int count;
         struct CourseLineEntry entries[1];
     };
     struct CourseLines {
-        int pad[2];
+        int reserved_before_lines[2];
         struct CourseLine *lines[6];
     };
     struct RaceEntriesBlock {
-        char pad[16];
+        char reserved_before_course_length[16];
         int *course_length;
         char rest[0xb534 - 20];
     };
@@ -790,16 +790,16 @@ static int race_is_rule_class_2_or_override(unsigned int unused)
 int race_is_distance_in_pit_lane(int distance, int margin_points)
 {
     struct CourseSyncEntry {
-        int pad0[5];
+        int reserved_before_distance[5];
         int distance;
-        int pad1[4];
+        int reserved_after_distance[4];
     };
     struct CourseSyncTable {
         int count;
         struct CourseSyncEntry entries[1];
     };
     struct RaceEntriesBlock {
-        char pad[16];
+        char reserved_before_course_length[16];
         int *course_length;
         char rest[0xb534 - 20];
     };
@@ -831,19 +831,21 @@ int race_is_distance_in_pit_lane(int distance, int margin_points)
     return 0;
 }
 
+/* Tracks pit-lane entry, service stop, and exit thresholds against the
+ * wrap-around course sync table, resetting tires and motion state on exit. */
 void race_update_pit_stop_state(unsigned char *car, int dist, int old)
 {
     struct CourseSyncEntry {
-        int pad0[5];
+        int reserved_before_distance[5];
         int distance;
-        int pad1[4];
+        int reserved_after_distance[4];
     };
     struct CourseSyncTable {
         int count;
         struct CourseSyncEntry entries[1];
     };
     struct RaceEntriesBlock {
-        char pad[16];
+        char reserved_before_course_length[16];
         int *course_length;
         char rest[0xb534 - 20];
     };
@@ -1008,28 +1010,28 @@ check:
 static void race_ai_update_launch_controls(void *state, int car_index, int countdown)
 {
     struct StartWheel {
-        char pad[0x60];
+        char reserved_before_brake[0x60];
         short brake;
-        char pad2[6];
+        char reserved_after_brake[6];
     };
     struct StartCar {
-        char pad0[0x108];
+        char reserved_before_rpm_limit[0x108];
         unsigned short rpm_limit;
-        char pad10a[0x28c];
+        char reserved_before_launch_rpm[0x28c];
         unsigned short launch_rpm;
-        char pad398[0xc8];
+        char reserved_before_wheels[0xc8];
         struct StartWheel wheels[4];
-        char pad600[10];
+        char reserved_before_engagement[10];
         short engagement;
         short steering_angle;
-        char pad60e[2];
+        char reserved_before_throttle[2];
         short throttle;
         short brake_pressure;
-        char pad614[0x98];
+        char reserved_before_rpm[0x98];
         short rpm;
-        char pad6ae[0x5a];
+        char reserved_before_throttle_demand[0x5a];
         short throttle_demand;
-        char pad70a[0x5f];
+        char reserved_before_launch_throttle_active[0x5f];
         unsigned char launch_throttle_active;
     };
     unsigned int i;
@@ -1106,12 +1108,12 @@ static void race_ai_apply_target_speed(unsigned char *car, int target_speed, uns
 static int race_ai_compute_lookahead_vector(void *car, int lookahead, void *out_x, void *out_y)
 {
     struct CarLookahead {
-        char pad0[0x604];
+        char reserved_before_distance[0x604];
         int distance;
-        char pad608[0x54];
+        char reserved_before_pos_x[0x54];
         int pos_x;
         int pos_y;
-        char pad664[0x125];
+        char reserved_before_line_id[0x125];
         unsigned char line_id;
         unsigned char sub_id;
     };
@@ -1152,9 +1154,9 @@ static int race_ai_compute_lookahead_vector(void *car, int lookahead, void *out_
 static void race_ai_step_steering_toward_target(unsigned int state, int target)
 {
     struct {
-        char pad0[98];
+        char reserved_before_rate[98];
         short rate;
-        char pad64[1448];
+        char reserved_before_value[1448];
         short value;
     } *car = (void *)state;
     int step;
@@ -1220,53 +1222,55 @@ static void race_ai_release_controls_at_rest(unsigned int car_address)
     } while (wheel_index < 4);
 }
 
+/* Computes AI steering, target speed, and left/right overtaking lane changes
+ * from Q12 lookahead geometry, tire-slip parameters, and nearby traffic slots. */
 static void race_ai_update_driving_controls(void *state, int car_index)
 {
     struct Driver {
-        char pad[29];
+        char reserved_before_index[29];
         unsigned char index;
-        char pad1[66];
+        char reserved_before_limit[66];
         short limit;
-        char pad2[1019];
+        char reserved_before_control[1019];
         signed char control;
-        char pad3[82];
+        char reserved_before_front[82];
         short front;
-        char pad4[14];
+        char reserved_before_brake[14];
         short brake;
-        char pad5[86];
+        char reserved_before_rear[86];
         short rear;
-        char pad6[234];
+        char reserved_before_dist[234];
         int dist;
-        char pad7[8];
+        char reserved_before_throttle_out[8];
         short throttle_out, brake_out;
-        char pad8[4];
+        char reserved_before_gear[4];
         unsigned char gear;
-        char pad9[15];
+        char reserved_before_vx[15];
         int vx, vy;
-        char pad10[24];
+        char reserved_before_heading[24];
         short heading;
-        char pad11[2];
+        char reserved_before_yaw[2];
         int yaw;
-        char pad12[84];
+        char reserved_before_speed[84];
         int speed;
-        char pad13[96];
+        char reserved_before_throttle[96];
         short throttle;
-        char pad14[96];
+        char reserved_before_reduction[96];
         short reduction;
         signed char traffic[5];
-        char pad15[19];
+        char reserved_before_slow[19];
         unsigned char slow, flags, mode, unused, state, line, point, action,
             preferred;
-        char pad16[3];
+        char reserved_before_target[3];
         int target, alt;
     } *car = state;
     struct Course {
-        char pad[16];
+        char reserved_before_length[16];
         int *length;
         char rest[0xb534 - 20];
     };
     struct Entry {
-        char pad[20];
+        char reserved_before_dist[20];
         int dist;
         char rest[16];
     };

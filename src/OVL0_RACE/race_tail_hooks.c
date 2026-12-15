@@ -17,7 +17,7 @@ void race_champion_page_enter(void)
 
 extern unsigned int g_race_champion_intro_color, g_race_champion_title_color, g_race_champion_reward_color;
 extern Vec3 g_race_font_body;
-extern int drawSpacedTextCentered();
+extern int drawSpacedTextCentered(void *, const char *, int, int, int);
 
 #if GT2_HAS_EMBEDDED_RACE_LABELS
 extern char g_race_champion_intro_text[], g_race_champion_title_text[];

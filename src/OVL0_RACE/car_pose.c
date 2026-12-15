@@ -4,7 +4,6 @@
 #include <libgte.h>
 #include "car_pose.h"
 #include "race_entries.h"
-typedef struct RaceFadeEntry RaceFadeEntry;
 #include "race_fade_pool.h"
 
 struct CarPose {

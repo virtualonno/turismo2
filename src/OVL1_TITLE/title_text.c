@@ -71,10 +71,10 @@ static void title_draw_pair_value_rows(int *values, void *draw, int x, int y, in
     text->color = menu_interpolate_color(g_title_bar_base_color, g_title_bar_label_color, alpha, second);
     drawSpacedTextRightAligned(text, g_title_pair_row_labels + GT2_TITLE_PAIR_ROW_OFFSET, labelX, y + 20, 1);
     labelX = x + 110;
-    crt_sprintf_gtos_alias(buf, title_number_format, values[0]);
+    crt_sprintf_gtos_alias(buf, g_title_bar_number_format, values[0]);
     text->color = menu_interpolate_color(g_title_bar_base_color, g_title_bar_value_color, alpha, first);
     drawTextWithFixedWidthDigitsRightAligned(text, buf, labelX, y, 1, -2, 0);
-    crt_sprintf_gtos_alias(buf, title_number_format, values[1]);
+    crt_sprintf_gtos_alias(buf, g_title_bar_number_format, values[1]);
     text->color = menu_interpolate_color(g_title_bar_base_color, g_title_bar_value_color, alpha, second);
     drawTextWithFixedWidthDigitsRightAligned(text, buf, labelX, y + 20, 1, -2, 0);
 }

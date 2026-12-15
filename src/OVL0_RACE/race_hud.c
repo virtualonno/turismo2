@@ -15,6 +15,12 @@
 #include "race_key_text.h"
 #include "race_progress.h"
 #include "race_view_setup.h"
+#include <sys/types.h>
+#include <libgte.h>
+#include <libgpu.h>
+#include "race_late_hooks.h"
+#include "input_stream.h"
+#include "rect.h"
 
 extern unsigned char g_split_recording_disabled;
 extern unsigned char g_race_block_base;
@@ -131,9 +137,6 @@ static void race_hud_update_banner(short *count)
         *count = 256;
 }
 
-#include <sys/types.h>
-#include <libgte.h>
-#include <libgpu.h>
 
 u_long *upload_tim_to_vram(void *tim, RECT *clut, RECT *image);
 
@@ -692,10 +695,11 @@ extern struct PackedTableDirectory *g_license_test_table_directory;
 extern struct CarSpec *packed_directory_find_row_by_name(struct PackedTableDirectory *, const char *);
 void rank_record_values_descending(void *, void *);
 void drawNumericTextCentered(void *, char *, int, int, int, int, int, int);
-#include "race_late_hooks.h"
 extern struct RaceIcon g_race_finish_banner_u80_v0[], g_race_finish_banner_u0_v84[], g_race_finish_banner_u128_v84[], g_race_finish_square_banner[];
 extern char race_license_bronze_result_label[], race_license_silver_label[], race_license_gold_label[], g_race_vs_winner_messages[], race_bonus_win_lose_messages[], race_series_standings_title[], race_series_race_points_title[];
 
+/* Animates the post-finish HUD sequence: license bronze/silver/gold badges,
+ * winner banners, split standings rows, and championship point totals. */
 static void race_hud_draw_finish_results(short *const finish_frame, void *draw)
 {
     enum {
@@ -1266,7 +1270,6 @@ static void race_hud_draw_boost_gauge(unsigned int draw, void *boost_car, unsign
     }
 }
 
-#include "input_stream.h"
 extern int g_race_hundredths_unit_text;
 void drawTextWithFixedWidthDigitsRightAligned(void *, char *, int, int, int, int, int);
 void format_clamped_hundredths(char *, unsigned int);
@@ -1283,6 +1286,8 @@ extern struct RaceRecord g_race_text_table;
 extern void drawOpaqueGradientRect(void *, short *);
 extern int race_get_logged_lap_time(void *, int);
 
+/* Draws the live race rank emblem, lap counter, elapsed session timer, and
+ * logged sector or lap-time rows at the given HUD anchor coordinates. */
 static void race_hud_draw_position_and_times(void *draw, void *timing_car, int x, int y)
 {
     struct Image {
@@ -1480,7 +1485,7 @@ typedef struct {
 
 static void race_hud_draw_license_target_time(void *draw, int target_time, int x, int y, int layer, int color)
 {
-    struct Rect { short x, y, w, h; } *r;
+    struct Rect *r;
     char text[16];
 
     format_lap_record_time(text, target_time);

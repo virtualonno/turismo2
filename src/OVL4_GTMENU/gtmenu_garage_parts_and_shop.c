@@ -9,7 +9,6 @@ static void GTMenuResetCarWork(void *dst)
     memset(dst, -1, sizeof(CarSource));
 }
 
-
 /* This header emits the grade loaders after the work reset. */
 #include "car_part_loader.h"
 

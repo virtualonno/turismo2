@@ -15,10 +15,13 @@
 #include "carprep_setup.h"
 #include "arcade_channels.h"
 #include "arcade_menu_support.h"
+#include "gradient_quad.h"
+#include "gradient_rect.h"
+#include "rect.h"
 
 extern unsigned char g_arcade_car_load_buffer_2_p1[0x8000];
 
-int get_car_variant_values_and_codes();
+int get_car_variant_values_and_codes(unsigned int, void *, void *);
 
 typedef struct {
     unsigned char pad[92];
@@ -31,7 +34,7 @@ void buildCarSettingsFromRecord(CarRecord *rec, void *data);
 
 typedef struct {
     int car_id;
-    char pad_4, color_id;
+    char entry_flags, color_id;
     unsigned short color, model;
 } CarPick;
 
@@ -47,7 +50,7 @@ extern int disp_wait_vsync(int);
 extern unsigned int next_seeded_random(int *);
 extern void overlay_switch_to_entry(int, ...);
 extern void ovl1_title_entry(void);
-extern void movie_entry_ending();
+extern void movie_entry_ending(int);
 extern void race_session_overlay_entry(int);
 extern int g_arcade_entry_mode_stack_entry[];
 extern signed char g_arcade_menu_exit_action;
@@ -88,6 +91,8 @@ const char g_arcadeTimeTrialRaceCode[] = "ATT";
 const char g_arcadeTwoPlayerRaceCode[] = "A2P";
 const char g_arcadeEmptyCarVariantText[8] = "";
 
+/* Assembles the RaceSetup block for arcade single, two-player, or time-trial
+ * runs from chosen player cars, course tables, and difficulty-scaled AI fields. */
 static void arcade_build_race_setup(int seed1, int seed2, ArcadeRaceMenu *menu)
 {
     extern CarPrepEntry *GTMenuPreparePackedCarEntry(CarPrepList *, int, int, int, int, int, int, void *);
@@ -201,9 +206,9 @@ static void arcade_build_race_setup(int seed1, int seed2, ArcadeRaceMenu *menu)
             flags->mode = 0;
         }
         id = ((int *)get_current_course_record())[5];
-        strcpy((char *)setup->pad_53c, g_arcadeEmptyCarVariantText);
+        strcpy(setup->record_car_name, g_arcadeEmptyCarVariantText);
         if (id)
-            strcpy((char *)setup->pad_53c, get_car_variant_trailing_data(id));
+            strcpy(setup->record_car_name, get_car_variant_trailing_data(id));
         pageIndex = menu->page;
         if (pageIndex < 0) {
             void *src = arcade_dispatch_channel((void *)menu->id, menu->channel);
@@ -229,7 +234,7 @@ static void arcade_build_race_setup(int seed1, int seed2, ArcadeRaceMenu *menu)
             void *src;
             pick.car_id = menu->id;
             pick.color_id = arcade_get_table_char(menu->id, menu->color);
-            pick.pad_4 = menu->flags;
+            pick.entry_flags = menu->flags;
             src = arcade_dispatch_channel((void *)menu->id, menu->channel);
             setup = GTMenuCreateRaceSetupFromEvent(0, 0, raceDef, src, &pick, 0, 0);
             build_packed_car_record(src, &playerCarRecords[0]);
@@ -412,20 +417,6 @@ static void arcade_load_selected_race_block_record(void)
 extern unsigned long *allocGradientQuad(unsigned long *ot);
 void arcade_draw_band(void *orderingTable, void *bandRect)
 {
-    struct GradientRect {
-        short x, y, w, h;
-        unsigned long left, right;
-    };
-    struct GradientQuad {
-        unsigned long color0;
-        short x0, y0;
-        unsigned long color1;
-        short x1, y1;
-        unsigned long color2;
-        short x2, y2;
-        unsigned long color3;
-        short x3, y3;
-    };
     struct GradientRect *rect = bandRect;
     unsigned long left = rect->left, right = rect->right;
     struct GradientQuad *quad = (struct GradientQuad *)allocGradientQuad((unsigned long *)orderingTable);
@@ -440,20 +431,6 @@ void arcade_draw_band(void *orderingTable, void *bandRect)
 extern unsigned long *allocGradientQuad(unsigned long *ot);
 void arcade_draw_gradient(unsigned long *orderingTable, void *gradientRect)
 {
-    struct GradientRect {
-        short x, y, w, h;
-        unsigned long left, right;
-    };
-    struct GradientQuad {
-        unsigned long color0;
-        short x0, y0;
-        unsigned long color1;
-        short x1, y1;
-        unsigned long color2;
-        short x2, y2;
-        unsigned long color3;
-        short x3, y3;
-    };
     struct GradientRect *rect = gradientRect;
     struct GradientQuad *quad = (struct GradientQuad *)allocGradientQuad((unsigned long *)orderingTable);
     quad->color0 = quad->color2 = rect->left | 0x3a000000;
@@ -628,16 +605,6 @@ void arcade_draw_layer_element(fade, arg2, x, y)
     void *arg2;
     int x, y;
 {
-    struct GradientQuad {
-        unsigned long color0;
-        short x0, y0;
-        unsigned long color1;
-        short x1, y1;
-        unsigned long color2;
-        short x2, y2;
-        unsigned long color3;
-        short x3, y3;
-    };
     struct GradientQuad *v;
     int w = fade->w, h = fade->h, count = fade->count;
     int step = fade->step;
@@ -892,7 +859,7 @@ static void arcade_draw_graph_vertical_axis(unsigned int graph, unsigned int ot,
         short frame, maxLeft, countLeft, stepLeft, maxRight, countRight, stepRight;
     };
     struct MenuSliderTextContext { int pad[3]; unsigned int unused:21, mode:2, rest:9; void *ot; int color; };
-    struct Rect { short x,y,w,h; } *rect;
+    struct Rect *rect;
     char buf[256];
     int tickStep, tickCount, axisMaximum, graphHeight, r, g, b, x, color, dimColor, tickHeight, bottom, top, i;
     char *unit;
@@ -993,7 +960,7 @@ static void arcade_draw_graph_rpm_axis(void *graph, void *ot, void *text)
         short frame, maxLeft, countLeft, stepLeft, maxRight, countRight, stepRight, count;
     } *g = graph;
     struct MenuSliderTextContext { int pad[3]; unsigned int unused:21, mode:2, rest:9; void *ot; int color; };
-    struct Rect { short x,y,w,h; } *rect;
+    struct Rect *rect;
     struct Line { short x0,y0,x1,y1; } *line;
     char buf[256];
     int divisionCount, r, green, b, labelColor, gridColor, tickWidth, y, lastLabelRight, i, offset, age, scaledStartFrame, axisY;

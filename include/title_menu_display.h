@@ -31,7 +31,9 @@ typedef struct {
     short mode;
     short index;
     TitleMenuHandler handler;
-    unsigned char reserved[32];
+    unsigned char reserved_before_card_slot[8];
+    short card_slot;
+    unsigned char reserved_after_card_slot[22];
     void *first;
     void *second;
     int reserved2;

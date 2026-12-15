@@ -3,6 +3,7 @@
 #include "gt2_volume_ids.h"
 #include "cd_stream_seek.h"
 #include "load_gtzip_tim.h"
+#include "volume_directory.h"
 
 #define VOLUME_DIRECTORY_SIZE GT2_VOLUME_DIRECTORY_SIZE
 
@@ -16,7 +17,6 @@ struct VolumeDirectory {
 
 struct VolumeDirectory g_volume_directory;
 
-#include "volume_directory.h"
 
 unsigned int volume_file_sector(int id)
 {

@@ -14,6 +14,9 @@
 #include "screen_transition.h"
 #include "title_card_prompts.h"
 #include "title_texture.h"
+#include "title_page_data.h"
+#include "gt2_timing.h"
+#include "title_fade.h"
 
 extern unsigned char *g_title_load_state_ptr;
 
@@ -52,8 +55,6 @@ static TitleMenuSetup s_title_menu_setup = {
     { (void *)&g_title_font_3, (void *)&g_title_font_2, (void *)&g_title_font_1 },
     30,
 };
-#include "title_page_data.h"
-#include "gt2_timing.h"
 typedef struct {
     unsigned char reserved[20];
     int busy;
@@ -137,7 +138,7 @@ void title_menu_init_setup(void)
 }
 
 
-void push_page__8BaseMenuP12BaseMenuPage();
+void push_page__8BaseMenuP12BaseMenuPage(void *, void *);
 void play_menu_sfx(int index);
 
 int title_update_car_purchase_entry_menu(int active)
@@ -264,7 +265,7 @@ static int title_find_record_insert_index(TitleRecord *rec, const char *name, Ti
     return -1;
 }
 
-int insert_named_rank_entry();
+int insert_named_rank_entry(void *, void *, char *);
 
 static void title_merge_ranked_record_tables(void)
 {
@@ -289,7 +290,7 @@ static void title_merge_ranked_record_tables(void)
     }
 }
 
-int insert_ranked_record_if_better();
+int insert_ranked_record_if_better(void *, void *, int);
 
 static void title_merge_record_list_1(void)
 {
@@ -508,7 +509,7 @@ do {
 static void title_prepare_car_purchase_message_glyphs(void)
 {
     struct TextureState *state = g_title_overlay_head.work.textures;
-    if (!g_game_state.pad_00) {
+    if (!g_game_state.language_id) {
         resetTextureGlyphCache(state);
         texture_loader_rasterize_glyph_codes(state, g_title_car_purchase_messages);
         texture_loader_rasterize_glyph_codes(state, g_title_car_purchase_messages + 20);
@@ -529,7 +530,7 @@ static void title_draw_car_purchase_message_glyphs(unsigned int *ot, const unsig
     const unsigned char *p;
     int width = 0;
 
-    if (g_game_state.pad_00)
+    if (g_game_state.language_id)
         return;
     if (centered) {
         const unsigned char *scan;
@@ -587,7 +588,7 @@ typedef struct {
     short level;
 } TitleListItemCtx;
 
-void initMenuList();
+void initMenuList(void *, void *, int);
 
 typedef struct {
     int code;
@@ -626,7 +627,6 @@ typedef struct {
     unsigned int color;
 } TitleCarSwatch;
 
-#include "title_fade.h"
 
 typedef struct {
     unsigned int xy;
@@ -740,7 +740,7 @@ static int title_handle_car_purchase_list_item(int event, TitleListItemCtx *ctx,
         enabled = list->field_26 >= 0;
         show = str ? (enabled & 1) : 0;
         if (show) {
-            if (!g_game_state.pad_00) {
+            if (!g_game_state.language_id) {
                 title_draw_car_purchase_message_glyphs(ot, str, 176, 386, 1, color);
             } else {
                 TitleText storage;
@@ -925,7 +925,7 @@ void transition_reset_glyph_cache(void)
 {
     TitleMenuHeader *menu = (TitleMenuHeader *)g_title_load_state_ptr;
     struct TextureState *state = menu->data;
-    if (!g_game_state.pad_00) {
+    if (!g_game_state.language_id) {
         resetTextureGlyphCache(state);
         texture_loader_rasterize_glyph_codes(state, g_arcade_record_gauge_label_0);
         texture_loader_rasterize_glyph_codes(state, g_arcade_record_gauge_label_0 + 17);
@@ -936,7 +936,7 @@ void transition_cache_glyph_codes(unsigned int arg)
 {
     TitleMenuHeader *menu = (TitleMenuHeader *)g_title_load_state_ptr;
     struct TextureState *state = menu->data;
-    if (!g_game_state.pad_00)
+    if (!g_game_state.language_id)
         texture_loader_rasterize_glyph_codes(state, (const unsigned char *)arg);
 }
 
@@ -947,7 +947,7 @@ void title_draw_texture_glyph_text(unsigned int *ot, const unsigned char *text, 
     const unsigned char *p;
     int width = 0;
 
-    if (g_game_state.pad_00)
+    if (g_game_state.language_id)
         return;
     if (centered) {
         const unsigned char *scan;

@@ -182,6 +182,8 @@ extern void initialize_four_wheel_transforms(void *);
 extern void render_vehicle_model_lod(void *, void *, int);
 extern void drawArcadeRing(void *, unsigned long *, void *, int, unsigned long);
 
+/* Sets up the GT Mode garage/dealer viewport projection and turntable matrix,
+ * updates four-wheel transforms, renders vehicle LOD geometry, and draws the ring. */
 void gtmenu_render_car_preview(void *state, void *draw, void *camera)
 {
     struct Vector3 {
@@ -412,26 +414,25 @@ void GTMenuLoadCarPreview(void *data, unsigned int id, int color, int index, int
         unsigned char record[110];
         unsigned char info[1];
     };
-    #define preview ((struct Preview *)data)
     short front[4], rear[4];
     struct { short x, y, w, h; } rect;
     unsigned short settings[66];
     unsigned short *key = volume_find_pair_by_key(id);
-    unsigned int *palette = preview->palette;
-    unsigned char *images = preview->images;
-    unsigned short *work = preview->work;
+    unsigned int *palette = ((struct Preview *)data)->palette;
+    unsigned char *images = ((struct Preview *)data)->images;
+    unsigned short *work = ((struct Preview *)data)->work;
     unsigned int *block, *pixels;
     int page;
 
-    preview->model = key[2];
-    preview->texture = key[3];
-    preview->id = id;
-    preview->color = color;
-    page = preview->page;
-    preview->current = 0;
-    preview->value = arg;
+    ((struct Preview *)data)->model = key[2];
+    ((struct Preview *)data)->texture = key[3];
+    ((struct Preview *)data)->id = id;
+    ((struct Preview *)data)->color = color;
+    page = ((struct Preview *)data)->page;
+    ((struct Preview *)data)->current = 0;
+    ((struct Preview *)data)->value = arg;
 
-    volume_read_entry(preview->texture, palette);
+    volume_read_entry(((struct Preview *)data)->texture, palette);
     block = palette + 2;
     rect.x = 576;
     rect.y = 164;
@@ -445,11 +446,11 @@ void GTMenuLoadCarPreview(void *data, unsigned int id, int color, int index, int
     rect.w = ((unsigned short *)pixels)[4];
     rect.h = ((unsigned short *)pixels)[5];
     tim_upload_pixels_to_rect(palette, &rect);
-    preview->width = ((unsigned short *)pixels)[4] * 4;
-    preview->height = ((unsigned short *)pixels)[5];
+    ((struct Preview *)data)->width = ((unsigned short *)pixels)[4] * 4;
+    ((struct Preview *)data)->height = ((unsigned short *)pixels)[5];
 
-    volume_read_entry_alt(preview->model, palette);
-    volume_read_entry_alt(preview->model + 1, images);
+    volume_read_entry_alt(((struct Preview *)data)->model, palette);
+    volume_read_entry_alt(((struct Preview *)data)->model + 1, images);
     relocate_car_model_and_set_texture_page(palette, page);
     get_default_wheel_geometry_params(palette, front, rear);
     build_front_and_rear_wheel_geometry(palette + 16, front, rear);
@@ -458,8 +459,8 @@ void GTMenuLoadCarPreview(void *data, unsigned int id, int color, int index, int
     rect.w = 64;
     rect.h = 224;
     processTextureRect(&rect, images + 17312, 0);
-    preview->ready = 1;
-    GTMenuApplyPreviewCarColor((CarPaletteState *)preview, preview->color);
+    ((struct Preview *)data)->ready = 1;
+    GTMenuApplyPreviewCarColor((CarPaletteState *)data, ((struct Preview *)data)->color);
 
     if (use_source && (source & ~0x1f00)) {
         load_wheel_file_by_code(source, work);
@@ -469,27 +470,26 @@ void GTMenuLoadCarPreview(void *data, unsigned int id, int color, int index, int
 
     if (index < 0) {
         initialize_car_record_from_id(id, settings);
-        buildCarSettingsFromRecord(settings, preview->spec);
-        compute_car_max_power(preview->spec, preview->record);
-        gtmenu_build_stock_car_preview_info(preview->info, id);
+        buildCarSettingsFromRecord(settings, ((struct Preview *)data)->spec);
+        compute_car_max_power(((struct Preview *)data)->spec, ((struct Preview *)data)->record);
+        gtmenu_build_stock_car_preview_info(((struct Preview *)data)->info, id);
     } else {
         unsigned char *base = &g_race_block_base;
         GarageSlot *garage = (GarageSlot *)(base + 15476);
         GarageEntry *entry = &garage->entries[index];
-        unsigned char *spec = preview->spec;
+        unsigned char *spec = ((struct Preview *)data)->spec;
         GTMenuPreviewSpecRecordView *record;
         unsigned int car_id;
 
         buildCarSettingsFromRecord(&entry->setup, spec);
-        record = (GTMenuPreviewSpecRecordView *)preview->record;
+        record = (GTMenuPreviewSpecRecordView *)((struct Preview *)data)->record;
         compute_car_max_power(spec, record);
         car_id = entry->car_id;
-        gtmenu_build_garage_car_preview_info((unsigned int)preview->info, car_id,
+        gtmenu_build_garage_car_preview_info((unsigned int)((struct Preview *)data)->info, car_id,
                       (GTMenuPreviewGarageSetupView *)&entry->setup, (unsigned int)spec, record);
         if (index == garage->selected)
-            preview->current = 1;
+            ((struct Preview *)data)->current = 1;
     }
-#undef preview
 }
 
 extern short race_wheel_offsets_by_car_flags[];
@@ -757,7 +757,7 @@ void on_pre_update__6GTMenu(void *arg0)
         int has_second;
         int cond;
 
-        GTMenuSwitchPanelEvent((unsigned int)self->panel, self->field_1bc, self->field_1c0);
+        GTMenuSwitchPanelEvent((struct GtMenuEventPanel *)self->panel, self->field_1bc, self->field_1c0);
         first = GTMenuFindEntryPanelCursorTarget(self->panel);
         second = GTMenuFindItemPanelCursorTarget(self->panel);
 

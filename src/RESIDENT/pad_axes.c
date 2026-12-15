@@ -1,3 +1,5 @@
+#include "pad_buttons.h"
+
 static int pad_apply_axis_deadzone(int value)
 {
     int outputBase = 0;
@@ -12,7 +14,6 @@ static int pad_apply_axis_deadzone(int value)
     return value * 128 / activeRangeWidth + outputBase;
 }
 
-#include "pad_buttons.h"
 
 struct PadAxes {
     char pad[12];

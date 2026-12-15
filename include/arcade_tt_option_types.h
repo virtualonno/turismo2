@@ -10,24 +10,24 @@ typedef struct {
 } ArcadeTimeTrialOptionArgs;
 
 typedef struct {
-    unsigned short field_0x0;
-    unsigned short field_0x2;
-    unsigned short field_0x4;
-    unsigned short field_0x6;
+    unsigned short x;
+    unsigned short y;
+    unsigned short w;
+    unsigned short h;
 } ArcadeTimeTrialOptionRect;
 
 typedef struct {
     unsigned char pad_0x0[4];
-    unsigned short field_0x4;
-    unsigned short field_0x6;
-    unsigned short field_0x8;
-    unsigned short field_0xa;
-    unsigned short field_0xc;
-    unsigned short field_0xe;
-    unsigned short field_0x10;
-    unsigned short field_0x12;
-    unsigned short field_0x14;
-    unsigned short field_0x16;
+    unsigned short point1X;
+    unsigned short point1Y;
+    unsigned short point2X;
+    unsigned short point2Y;
+    unsigned short point3X;
+    unsigned short point3Y;
+    unsigned short point4X;
+    unsigned short point4Y;
+    unsigned short point5X;
+    unsigned short point5Y;
 } ArcadeTimeTrialOptionOutline;
 
 #endif

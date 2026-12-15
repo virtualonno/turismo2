@@ -60,30 +60,26 @@ void gpu_dma_sync(void);
 
 void gpu_start_linked_list_dma(unsigned int arg1)
 {
-    struct DmaChannel { unsigned address, block, control, unused; };
-    struct DmaPorts { struct DmaChannel channels[7]; };
     gpu_dma_sync();
     {
-        volatile struct DmaPorts *dma = (volatile struct DmaPorts *)0x1f801080;
+        volatile struct PsxDmaPorts *dma = PSX_DMA_PORTS;
         struct GpuPorts *gpu = PSX_GPU_PORTS;
-        dma->channels[2].address = arg1;
-        dma->channels[2].block = 0;
-        dma->channels[2].control = 0x01000401;
+        dma->ch[DMA_GPU].madr = arg1;
+        dma->ch[DMA_GPU].bcr = 0;
+        dma->ch[DMA_GPU].chcr = 0x01000401;
         gpu->status = 0x04000002;
     }
 }
 
 void ot_clear_dma(unsigned int *ot, int n)
 {
-    struct DmaChannel { unsigned address, block, control, unused; };
-    struct DmaPorts { struct DmaChannel channels[7]; unsigned dpcr; };
-    volatile struct DmaPorts *dma = (volatile struct DmaPorts *)0x1f801080;
+    volatile struct PsxDmaPorts *dma = PSX_DMA_PORTS;
 
     dma->dpcr |= 0x08000000;
-    dma->channels[6].control = 0;
-    dma->channels[6].address = (unsigned)ot + ((n - 1) << 2);
-    dma->channels[6].block = n;
-    dma->channels[6].control = 0x11000002;
+    dma->ch[DMA_OTC].chcr = 0;
+    dma->ch[DMA_OTC].madr = (unsigned)ot + ((n - 1) << 2);
+    dma->ch[DMA_OTC].bcr = n;
+    dma->ch[DMA_OTC].chcr = 0x11000002;
 }
 
 void gpu_wait_idle(void)

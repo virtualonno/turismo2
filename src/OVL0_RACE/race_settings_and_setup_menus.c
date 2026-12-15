@@ -35,7 +35,7 @@ extern SettingsPage *g_race_settings_pages_without_na_tuning[8];
 extern SettingsPage *g_race_settings_pages_without_turbo[7];
 extern unsigned int g_race_settings_menu_layout[];
 extern struct RaceWidget g_race_settings_text_widget;
-extern struct RaceSettingsPanel g_race_settings_panel;
+extern struct RaceResultsPanel g_race_settings_panel;
 extern int g_race_setup_color_gray_80;
 extern int g_race_setup_color_charcoal;
 extern int g_race_setup_color_blue;
@@ -204,6 +204,8 @@ static unsigned int race_settings_get_category_count(void)
 
 static unsigned int race_settings_get_preview_power_ps(unsigned int, unsigned int);
 
+/* Handles part-list queries and row rendering for the pre-race settings menu,
+ * showing ownership badges, power-limit compliance, and selection highlights. */
 static int race_settings_choice_list_callback(void *command, int context, int index)
 {
     extern unsigned int g_race_settings_color_dark_red, g_race_settings_color_brown, g_race_settings_color_gray;
@@ -519,6 +521,8 @@ static void race_get_settings_preview_maxima(unsigned int, RaceSettingsStatMaxim
 static void race_queue_settings_previews(void *, int, unsigned, void *);
 static void race_clear_settings_previews(char *);
 
+/* Updates category switching, part selection, async dyno-curve preview loading,
+ * and power/torque graph animations inside the pre-race parts menu. */
 static int race_settings_update_menu(void *menu, TailPadInput *input, int active)
 {
     extern void startEngineGraphAnimation(void *);
@@ -758,6 +762,8 @@ static char *race_settings_get_preview_primary_text(char *, int);
 static unsigned int race_settings_get_preview_secondary_text(unsigned int, unsigned int);
 static void race_settings_copy_preview_specs(unsigned int, struct InputStream *, unsigned int);
 
+/* Renders the pre-race parts list, category tabs, dyno curve and axes, spec
+ * readouts, and directional scroll arrows with transition fade blending. */
 void race_settings_draw_menu(unsigned int menu, unsigned int draw, unsigned int unused_context, unsigned int unused_flags)
 {
     extern unsigned int g_race_settings_color_black, g_race_settings_color_dark_gray, g_race_settings_color_gray, g_race_settings_color_dark_teal_a, g_race_settings_color_dark_teal_b;
@@ -1642,7 +1648,7 @@ static int race_handle_setup_slider_event(int event, void *context, int index)
 }
 
 extern unsigned int g_race_setup_menu_layout[];
-extern struct RaceSettingsPanel g_race_setup_panel;
+extern struct RaceResultsPanel g_race_setup_panel;
 extern unsigned short g_race_setup_category_index;
 extern unsigned short g_race_setup_row_index;
 extern unsigned short g_race_setup_slider_count;
@@ -1765,6 +1771,8 @@ static void race_select_setup_item(RaceSetupItemSelectionState *menu, unsigned i
 extern char *g_race_gear_names[];
 extern char g_race_final_drive_label[], g_race_setup_front_label[];
 
+/* Handles slider adjustments, category tabs, default resets, and live writeback
+ * of suspension, gear-ratio, aero, and LSD tuning values. */
 static int race_update_setup_menu(struct MenuState {
         short x, y;
         signed char mode;
@@ -1977,6 +1985,8 @@ ranges_done:
     return ret;
 }
 
+/* Draws the vehicle tuning screen with scrollable category headers, per-item
+ * value sliders, range labels, and animated horizontal/vertical arrows. */
 void race_draw_setup_menu(unsigned int menu, unsigned int draw)
 {
     struct Item {

@@ -21,7 +21,7 @@ void title_init_menu_buffer_handler(void)
 
 unsigned int title_update_menu_buffer_handler(unsigned int arg1, unsigned int arg2, unsigned int arg3, unsigned int arg4)
 {
-    extern int card_menu_update();
+    extern int card_menu_update(unsigned int, ...);
     extern void play_menu_sfx(int);
     unsigned int ret = 0;
     unsigned int menu_buffer_addr;

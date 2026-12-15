@@ -1,6 +1,6 @@
-#include "menu_draw.h"
 #ifndef BASE_MENU_H
 #define BASE_MENU_H
+#include "menu_draw.h"
 #include "gt2_config.h"
 #include "gt2_timing.h"
 
@@ -114,6 +114,8 @@ extern unsigned char g_title_prim_mem[];
 extern unsigned char g_title_ot_mem[];
 extern unsigned int g_title_font_pack[];
 extern unsigned char g_title_pad_table[];
+struct TitleOverlayHead;
+extern struct TitleOverlayHead g_title_overlay_head;
 extern unsigned char g_title_ctx_state[];
 extern void *g_title_ctx_ptr;
 extern BaseMenu *g_title_menu_ptr;

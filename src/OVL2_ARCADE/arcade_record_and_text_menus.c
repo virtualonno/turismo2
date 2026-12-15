@@ -87,7 +87,7 @@ extern int gArcadeCourseRecordList[];
 extern int g_arcade_course_record_dialog_config[];
 extern unsigned char g_arcade_course_record_dialog[60];
 extern short g_arcade_course_record_list_count;
-int initMenuDialog();
+int initMenuDialog(void *, void *);
 
 extern void drawOpaqueGradientRect(void *, void *);
 extern unsigned int g_arcade_record_indexed_row_sprite[];
@@ -106,6 +106,8 @@ extern unsigned char gArcadeRecordMarkerDefaultColor[];
 extern unsigned char gArcadeRecordMarkerUpperRankColor[];
 extern unsigned int gArcadeRecordRowBoxColors[];
 
+/* Draws one course completion row on the arcade records screen with difficulty
+ * trophy sprites, gradient bar fill, and brightness-interpolated track name. */
 static void arcade_draw_course_record_row(const unsigned int entry, unsigned int menu, unsigned int draw, int px, int py, int brightness)
 {
     typedef struct { long vx, vy, vz; } Vec3;
@@ -580,7 +582,7 @@ extern struct RecordView *g_record_view;
 extern void texture_loader_rasterize_glyph_codes(void *, const unsigned char *);
 
 extern char g_arcade_record_gauge_label_0[];
-void resetTextureGlyphCache();
+void resetTextureGlyphCache(void *);
 
 void transition_reset_glyph_cache(void)
 {

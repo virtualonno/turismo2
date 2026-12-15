@@ -5,13 +5,13 @@
 #include "event_panel.h"
 #include "gradient_rect.h"
 #include "key_box.h"
-
-unsigned short g_course_map_entry_count;
 #include "panel_label.h"
 #include "level_range.h"
 #include "text_draw.h"
 #include <strings.h>
 #include "resident_hooks.h"
+
+unsigned short g_course_map_entry_count;
 
 struct LevelCalibration { char header[8]; struct LevelRange range[3]; };
 extern struct LevelCalibration pad_level_calibrations[2];

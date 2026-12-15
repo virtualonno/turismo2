@@ -290,9 +290,9 @@ unsigned int race_start_car_voice(struct SoundCar *car)
     unsigned int voiceResult;
     int usePlayerParams = car->kind >= 2;
     if (usePlayerParams)
-        voiceResult = race_init_car_voice(car->voice, (char *)&g_race_player_voice_params + car->player * 24, 0);
+        voiceResult = race_init_car_voice(car->voice, (int *)((char *)&g_race_player_voice_params + car->player * 24), 0);
     else
-        voiceResult = race_init_car_voice(car->voice, (char *)&g_race_slot_voice_params + car->slot * 12, 1);
+        voiceResult = race_init_car_voice(car->voice, (int *)((char *)&g_race_slot_voice_params + car->slot * 12), 1);
     car->reset = 0;
     return voiceResult;
 }
@@ -336,6 +336,8 @@ extern int race_simulation_fps;
 extern int normalize_scaled_vector(SVECTOR *, VECTOR *);
 extern int gte_svector_dot_q12(SVECTOR *, SVECTOR *);
 
+/* Computes stereo pan, distance attenuation, Doppler pitch shift, and exhaust
+ * or tire-screech voice levels relative to the active viewport camera. */
 static void race_update_car_voice_params(void *carState, int voiceIndex, struct RaceViewport *viewport)
 {
     struct VoiceWheel2 {

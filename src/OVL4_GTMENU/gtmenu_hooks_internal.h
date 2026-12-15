@@ -115,7 +115,8 @@ unsigned int gtmenu_get_preview_engine_text_third(CarPaletteState *preview);
 unsigned int gtmenu_get_preview_torque_rpm_text(CarPaletteState *preview);
 
 void GTMenuDrawCurrentEventPanels(unsigned char *menu, unsigned int ot);
-void GTMenuSwitchPanelEvent(unsigned int arg1, int index, unsigned int keep);
+struct GtMenuEventPanel;
+void GTMenuSwitchPanelEvent(struct GtMenuEventPanel *panel, int index, unsigned int keep);
 unsigned int GTMenuFindItemPanelCursorTarget(void *panel);
 unsigned int GTMenuFindEntryPanelCursorTarget(void *panel);
 void GTMenuApplyPendingPreviewColor(CarPaletteState *preview);

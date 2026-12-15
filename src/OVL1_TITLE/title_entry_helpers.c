@@ -125,13 +125,13 @@ static void title_draw_range_value_rows(int *values, void *draw, int x, int y, i
     text->color = menu_interpolate_color(g_title_bar_base_color, g_title_bar_label_color, alpha, third);
     drawSpacedTextRightAligned(text, g_title_range_row_labels + GT2_TITLE_RANGE_ROW_OFFSET, labelX, y + 40, 1);
     labelX = x + 110;
-    crt_sprintf_gtos_alias(buf, title_number_format, values[0] - 128);
+    crt_sprintf_gtos_alias(buf, g_title_bar_number_format, values[0] - 128);
     text->color = menu_interpolate_color(g_title_bar_base_color, g_title_bar_value_color, alpha, first);
     drawTextWithFixedWidthDigitsRightAligned(text, buf, labelX, y, 1, -2, 0);
-    crt_sprintf_gtos_alias(buf, title_number_format, values[1]);
+    crt_sprintf_gtos_alias(buf, g_title_bar_number_format, values[1]);
     text->color = menu_interpolate_color(g_title_bar_base_color, g_title_bar_value_color, alpha, second);
     drawTextWithFixedWidthDigitsRightAligned(text, buf, labelX, y + 20, 1, -2, 0);
-    crt_sprintf_gtos_alias(buf, title_number_format, values[2]);
+    crt_sprintf_gtos_alias(buf, g_title_bar_number_format, values[2]);
     text->color = menu_interpolate_color(g_title_bar_base_color, g_title_bar_value_color, alpha, third);
     drawTextWithFixedWidthDigitsRightAligned(text, buf, labelX, y + 40, 1, -2, 0);
 }
@@ -291,4 +291,4 @@ unsigned char g_title_bar_caption_color[4] = { 80, 80, 80, 2 };
 char g_title_choice_text_color[4] = { 0x60, 0x30, 0x0a, 0x02 };
 
 
-const char title_number_format[] = "%d";
+const char g_title_bar_number_format[] = "%d";

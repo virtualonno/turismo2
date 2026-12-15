@@ -5,6 +5,8 @@
 #include "psx_scratchpad.h"
 #include "race_mid_internal.h"
 #include "cd_stream.h"
+#include "sound_driver.h"
+#include <strings.h>
 
 struct RacePrizeState *g_race_result_state RACE_BSS = 0;
 struct TailMenu *g_race_tail_menu RACE_BSS = 0;
@@ -251,12 +253,12 @@ int race_draw_model_preview(struct RacePreviewModel *model, struct RacePreviewCt
     return enabled;
 }
 
-void race_advance_strip_fade_timer(struct RaceTimer *timer)
+void race_advance_strip_fade_timer(void *timer)
 {
-    if (timer->frames != -1) {
-        timer->frames++;
-        if (timer->frames >= RACE_FPS / 5)
-            timer->frames = RACE_FPS / 5;
+    if (((struct RaceTimer *)timer)->frames != -1) {
+        ((struct RaceTimer *)timer)->frames++;
+        if (((struct RaceTimer *)timer)->frames >= RACE_FPS / 5)
+            ((struct RaceTimer *)timer)->frames = RACE_FPS / 5;
     }
 }
 
@@ -325,17 +327,15 @@ static void race_draw_tiled_strip(unsigned long *ot, int x, int y, int width, un
     }
 }
 
-void race_draw_fading_strip(RaceFadingStrip *timer, unsigned long *ot, int x, int y)
+void race_draw_fading_strip(void *timer, unsigned long *ot, int x, int y)
 {
-    if (timer->fadeFrames >= 0) {
-        unsigned int fadedColor = menu_interpolate_color(&g_race_result_fade_base_color, timer, timer->fadeFrames, RACE_FPS / 5);
-        race_draw_tiled_strip(ot, x, y, timer->width, fadedColor);
+    if (((RaceFadingStrip *)timer)->fadeFrames >= 0) {
+        unsigned int fadedColor = menu_interpolate_color(&g_race_result_fade_base_color, timer, ((RaceFadingStrip *)timer)->fadeFrames, RACE_FPS / 5);
+        race_draw_tiled_strip(ot, x, y, ((RaceFadingStrip *)timer)->width, fadedColor);
         gpu_alloc_draw_mode(ot, 549);
     }
 }
 
-#include "sound_driver.h"
-#include <strings.h>
 extern int g_race_centered_panel_template[7];
 extern RaceTextBox g_race_centered_label_style;
 void initTextSlot(void *, void *, char *);
@@ -444,13 +444,13 @@ void race_update_value_panel(void *state)
 
 extern int g_race_value_panel_fade_color;
 extern int g_race_font_medium;
-void race_draw_value_panel(struct Panel { short width, height; int pad, color, a, b, c, d; char label[40]; int value, tint; short frame; unsigned short flags; } *p, unsigned int *ot, int x, int y, void *textContext)
+void race_draw_value_panel(void *p, unsigned int *ot, int x, int y, void *textContext)
 {
-
+    struct Panel { short width, height; int pad, color, a, b, c, d; char label[40]; int value, tint; short frame; unsigned short flags; };
     enum { PANEL_TINT_FRAMES = RACE_FPS * 16 / 60 };
     unsigned int *ctx = textContext;
     char buf[64];
-    int frame = p->frame;
+    int frame = ((struct Panel *)p)->frame;
     int width;
     int scale;
     if (frame < -1)
@@ -458,38 +458,38 @@ void race_draw_value_panel(struct Panel { short width, height; int pad, color, a
     if (frame > 0) {
         ctx[4] = (unsigned int)ot;
         ctx[3] = (ctx[3] & ~0x600000) | 0x200000;
-        ctx[5] = menu_interpolate_color(&p->tint, &g_race_value_panel_fade_color, PANEL_TINT_FRAMES - frame, PANEL_TINT_FRAMES);
+        ctx[5] = menu_interpolate_color(&((struct Panel *)p)->tint, &g_race_value_panel_fade_color, PANEL_TINT_FRAMES - frame, PANEL_TINT_FRAMES);
         scale = 1;
-        switch (p->flags & 3) {
+        switch (((struct Panel *)p)->flags & 3) {
         case 1:
             applyFontStyle(ctx, &g_race_font_medium);
-            format_lap_record_time(buf, p->value);
+            format_lap_record_time(buf, ((struct Panel *)p)->value);
             width = measureNumericText(ctx, buf, 6, 5, 0);
-            drawNumericText(ctx, buf, x + p->width - 6 - width, y + 9, 6, 5, 0, 0);
+            drawNumericText(ctx, buf, x + ((struct Panel *)p)->width - 6 - width, y + 9, 6, 5, 0, 0);
             break;
         case 0:
             applyFontStyle(ctx, &g_race_font_body);
-            width = measureSpacedText(ctx, p->value, scale);
-            drawSpacedText(ctx, p->value, x + p->width - 6 - width, y + 13, scale);
+            width = measureSpacedText(ctx, (const char *)((struct Panel *)p)->value, scale);
+            drawSpacedText(ctx, (char *)((struct Panel *)p)->value, x + ((struct Panel *)p)->width - 6 - width, y + 13, scale);
             break;
         default:
             applyFontStyle(ctx, &g_race_font_medium);
-            drawTextWithFixedWidthDigitsRightAligned(ctx, p->value, x + p->width - 6, y + 9, scale, -2, 0);
+            drawTextWithFixedWidthDigitsRightAligned(ctx, (const char *)((struct Panel *)p)->value, x + ((struct Panel *)p)->width - 6, y + 9, scale, -2, 0);
         }
     }
-    drawTextSlot(p->label, ot, x + 6, y + 9, ctx);
-    menu_draw_transition_gauge(p, ot + 1, x, y - (p->height >> 1));
+    drawTextSlot(((struct Panel *)p)->label, (unsigned long *)ot, x + 6, y + 9, ctx);
+    menu_draw_transition_gauge(p, ot + 1, x, y - (((struct Panel *)p)->height >> 1));
     gpu_alloc_draw_mode(ot + 1, 544);
-    if (p->flags & 4) {
-        int color = p->color, a = p->a, c = p->c;
-        p->color = 0x2c0c0c0;
-        p->a = 0;
-        p->c = 0;
-        menu_draw_transition_gauge(p, ot + 1, x, y - (p->height >> 1));
+    if (((struct Panel *)p)->flags & 4) {
+        int color = ((struct Panel *)p)->color, a = ((struct Panel *)p)->a, c = ((struct Panel *)p)->c;
+        ((struct Panel *)p)->color = 0x2c0c0c0;
+        ((struct Panel *)p)->a = 0;
+        ((struct Panel *)p)->c = 0;
+        menu_draw_transition_gauge(p, ot + 1, x, y - (((struct Panel *)p)->height >> 1));
         gpu_alloc_draw_mode(ot + 1, 576);
-        p->color = color;
-        p->a = a;
-        p->c = c;
+        ((struct Panel *)p)->color = color;
+        ((struct Panel *)p)->a = a;
+        ((struct Panel *)p)->c = c;
     }
 }
 
@@ -624,7 +624,7 @@ void race_init_split_time_row(RaceSplitTimeRow *row, int rank, unsigned int entr
 
 int get_lap_record_split_time(void *, int);
 
-void race_draw_split_time_row(unsigned int row, unsigned int draw, RaceSplitTextContext *textContext, int x, int y, int fadeScale)
+void race_draw_split_time_row(unsigned int row, unsigned int draw, void *textContext, int x, int y, int fadeScale)
 {
     struct ResultRow {
         short rank;
@@ -636,12 +636,12 @@ void race_draw_split_time_row(unsigned int row, unsigned int draw, RaceSplitText
     unsigned int timeValue;
     struct Flags { unsigned int low:21, mode:2, high:9; };
 
-    textContext->field_0x10 = draw;
-    ((struct Flags *)&textContext->pad_0x0[12])->mode = 1;
+    ((RaceSplitTextContext *)textContext)->field_0x10 = draw;
+    ((struct Flags *)&((RaceSplitTextContext *)textContext)->pad_0x0[12])->mode = 1;
     applyFontStyle(textContext, &g_race_font_medium);
     if (((struct ResultRow *)row)->rank > 0) {
         crt_sprintf_gtos_alias(text, g_race_decimal_format, ((struct ResultRow *)row)->rank);
-        textContext->field_0x14 = menu_interpolate_color(&g_race_result_fade_base_color, &((struct ResultRow *)row)->colors[0], fadeScale, 128);
+        ((RaceSplitTextContext *)textContext)->field_0x14 = menu_interpolate_color(&g_race_result_fade_base_color, &((struct ResultRow *)row)->colors[0], fadeScale, 128);
         drawTextWithFixedWidthDigitsRightAligned(textContext, text, x, y, 1, -2, 0);
     }
     x += 60;
@@ -652,7 +652,7 @@ void race_draw_split_time_row(unsigned int row, unsigned int draw, RaceSplitText
         if (column < 4)
             timeValue = get_lap_record_split_time(((struct ResultRow *)row)->entry, column);
         format_lap_record_time(text, timeValue);
-        textContext->field_0x14 = menu_interpolate_color(&g_race_result_fade_base_color, &((struct ResultRow *)row)->colors[column + 1], fadeScale, 128);
+        ((RaceSplitTextContext *)textContext)->field_0x14 = menu_interpolate_color(&g_race_result_fade_base_color, &((struct ResultRow *)row)->colors[column + 1], fadeScale, 128);
         drawNumericTextRightAligned(textContext, text, x, y, 6, 5, 0, 0);
         x += 60;
     }

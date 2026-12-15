@@ -307,7 +307,7 @@ SettingsPage *g_race_settings_pages_without_turbo[] = {
     &g_race_engine_settings_page, &g_race_exhaust_settings_page, &g_race_misc_settings_page,
 };
 
-struct RaceSettingsPanel g_race_settings_panel = { { 0x4000de, GT2_RACE_TIMING(12, 10), 0xc0, 0, 0x909090, 0 }, 0, 0 };
+struct RaceResultsPanel g_race_settings_panel = { { 0x4000de, GT2_RACE_TIMING(12, 10), 0xc0, 0, 0x909090, 0 }, 0, 0 };
 
 unsigned int g_race_settings_menu_layout[] = {
     4, 5, 0x1a0080, 0xa060004, 0x106010c,
@@ -614,7 +614,7 @@ short g_race_setup_bar_layout[14] = {
     352, 32, GT2_RACE_TIMING(8, 6), 0, 0x5ab4, 521, 0xc40, 10, -17220, 188, 0, 0, 0, 0
 };
 
-struct RaceSettingsPanel g_race_setup_panel = { { 0x4000de, GT2_RACE_TIMING(12, 10), 0xc0, 0, 0x909090, 0 }, 0, 0 };
+struct RaceResultsPanel g_race_setup_panel = { { 0x4000de, GT2_RACE_TIMING(12, 10), 0xc0, 0, 0x909090, 0 }, 0, 0 };
 
 
 extern char g_titleSaveSelectionStatusLabels[];

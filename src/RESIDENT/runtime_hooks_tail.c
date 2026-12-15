@@ -11,6 +11,7 @@
 #include "font_glyph.h"
 #include "runtime_hooks.h"
 #include "resident_hooks.h"
+#include "card_dir_entry.h"
 
 int cd_get_sector(void *dst, int size);
 
@@ -167,12 +168,6 @@ struct DebugTextContext;
 extern struct DebugTextContext g_debug_text_context;
 void applyTextStyle(void *arg1, int arg2);
 
-struct CardDirEntry {
-    unsigned int size;
-    unsigned char block, sectorFlag, type;
-    signed char nextBlockIndex;
-    char name[24];
-};
 
 struct CardDirSector {
     unsigned char entryType;
@@ -313,7 +308,7 @@ void *card_get_file_block_chain(void *slot, const char *name, signed char *chain
     return first;
 }
 
-void card_reset_directory(struct InputSlot *input)
+void card_reset_directory(struct CardSlotState *input)
 {
     unsigned char *slot = (unsigned char *)input;
     unsigned char *entry = slot + 12, *end;

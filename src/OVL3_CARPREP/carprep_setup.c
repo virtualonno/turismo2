@@ -4,6 +4,11 @@
 #include "carprep_init.h"
 #include "packed_table.h"
 #include <string.h>
+#include "car_part_loader.h"
+#include "packed_table_directory.h"
+#include "carprep_setup.h"
+#include "race.h"
+#include "arcade_dispatch.h"
 
 typedef struct {
     unsigned char pad[2];
@@ -34,7 +39,6 @@ static inline GarageEntry *get_garage_entry(GameState *gs, int a, int b)
     return &slot->entries[b];
 }
 
-#include "car_part_loader.h"
 
 static void carprep_write_slot_specs(GarageEntry *dst, CarSource *src)
 {
@@ -171,22 +175,10 @@ static inline unsigned char lookup_color_id(int idx)
     return g_five_character_decode_table[idx & 0x3f];
 }
 
-struct StrideTable {
-    char *base;
-    unsigned short stride;
-};
-
-struct TableDirectory {
-    char header[6];
-    unsigned short selector;
-    struct StrideTable tables[1];
-};
-
-#include "packed_table_directory.h"
 
 typedef struct {
     int car_id;
-    signed char pad_4;
+    signed char entry_flags;
     unsigned char color_id;
     unsigned short color_val;
     unsigned short model;
@@ -198,7 +190,6 @@ int count_nonzero_entries_after_header_16(const unsigned int *models);
 char *stride_table_get_row(struct StrideTable *table, int index);
 int is_car_available_in_current_region(int car_id);
 
-#include "carprep_setup.h"
 static int carprep_pick_model_and_color(CarPick *dst, struct PackedTableDirectory *group, const ModelList *models,
                   int seed, CarPick *taken, int ntaken)
 {
@@ -303,7 +294,6 @@ static void carprep_select_car_color(CarColorDst *dst, int car_id, int color_ind
 extern int g_gtmenu_event_directory;
 extern int g_license_test_table_directory;
 
-#include "race.h"
 
 extern RaceOpts g_race_options;
 int disp_wait_vsync(int);
@@ -323,6 +313,8 @@ static inline void *race_tables(int flag)
     return t;
 }
 
+/* Constructs the shared RaceSetup structure in car-prep mode: loads event
+ * tables, selects randomized opponent models and colors, and packs six entries. */
 RaceSetup *carprep_prepare_race_setup(int load, int flag, RaceDef *def, void *car1, CarPick *pick1, void *car2, CarPick *pick2)
 {
     CarPick picks[6];
@@ -408,7 +400,7 @@ RaceSetup *carprep_prepare_race_setup(int load, int flag, RaceDef *def, void *ca
             if (i >= npicks) {
                 color = carprep_pick_model_and_color(pick, (struct PackedTableDirectory *)tables, models,
                                       (int)&seed, list, npicks++);
-                pick->pad_4 = 0;
+                pick->entry_flags = 0;
             }
             entry->car_id = pick->car_id;
             entry->value = (char)pick->color_id;
@@ -440,7 +432,7 @@ RaceSetup *carprep_prepare_race_setup(int load, int flag, RaceDef *def, void *ca
                 raw[122] |= 0x40;
             }
             entry->group = type;
-            set_entry_flags(entry, pick->pad_4);
+            set_entry_flags(entry, pick->entry_flags);
             strcpy(entry->name, get_car_variant_trailing_data(entry->car_id));
         }
     } else {
@@ -477,7 +469,6 @@ CarPrepEntry *carprep_set_list_entry(CarPrepList *list, int i, int type, int gro
     return entry;
 }
 
-#include "arcade_dispatch.h"
 
 static CarPrepEntry *carprep_set_entry_from_source(CarPrepEntryList *list, int i, int type, int group, int flags, GarageEntry *src, int a, int b)
 {

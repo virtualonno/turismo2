@@ -1,6 +1,7 @@
+#include "texture_state.h"
+
 struct TextureState;
 
-#include "texture_state.h"
 
 struct TextureGlyph;
 void glyph_rasterize_4bpp(struct TextureState *state, struct TextureGlyph *entry);

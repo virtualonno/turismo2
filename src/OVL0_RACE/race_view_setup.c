@@ -14,6 +14,8 @@
 #include "race_view_setup.h"
 #include <sys/types.h>
 #include <memory.h>
+#include "movie_loop.h"
+#include "race_game_state.h"
 
 struct RaceViewSources {
     char pad[156];
@@ -456,7 +458,6 @@ static void race_view_setup_camera_pass(struct RaceViewSources *view_sources, ch
     camera_setup_render_target(camera, camera + 164, !mirror_pass ? view_sources->main_ot : view_sources->mirror_ot, 16);
 }
 
-#include "movie_loop.h"
 
 int cd_stream_play_track(int index, int loop);
 
@@ -497,7 +498,6 @@ static void race_view_render_scene_pass(RaceScenePassSources *view, void *camera
         race_render_visible_course_objects((unsigned int)camera, (unsigned int)(course + course_data_offset), sector_render_result);
 }
 
-#include "race_game_state.h"
 
 struct RaceCountdown {
     char pad[26];

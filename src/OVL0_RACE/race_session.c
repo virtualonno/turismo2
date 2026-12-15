@@ -41,7 +41,7 @@ static __inline__ unsigned char (*race_records_1p(struct RaceGameState *state))[
 
 static __inline__ unsigned char *race_records_2p_0(struct RaceGameState *state)
 {
-    return &state->pad_10ac2[254];
+    return state->records_2p.records[0];
 }
 
 void *race_get_session_timing_data(void)
@@ -50,7 +50,7 @@ void *race_get_session_timing_data(void)
     if (race->entries[0].flag == 0) {
         return race_records_2p_0(&g_game_state);
     }
-    return race_records_1p(&g_game_state)[(signed char)race->entries[0].reserved[0]];
+    return race_records_1p(&g_game_state)[race->entries[0].replay_record_index];
 }
 
 void *race_get_session_state(void)
@@ -386,9 +386,11 @@ static __inline__ char *game_record_stream_1p(struct RaceGameState *state)
 
 static __inline__ char *game_record_stream_2p(struct RaceGameState *state)
 {
-    return (char *)&state->record_flag_2p + 252;
+    return (char *)&state->records_2p + 252;
 }
 
+/* Initializes a 2880-byte race car slot at its grid transform and nearest
+ * track sector, attaching replay/recording streams and vehicle dimensions. */
 void race_init_session_car(char *car, int index, unsigned char *car_slot)
 {
     char *race_base = (char *)&g_race_context;
@@ -438,7 +440,7 @@ void race_init_session_car(char *car, int index, unsigned char *car_slot)
     yaw = *(int *)((char *)course + 84);
     matrix_rotate_local_y(mat, yaw);
     race_init_car_dimensions(car, car_slot);
-    sector = resolve_track_sector(course->track_nodes, sector, car + 2096);
+    sector = resolve_track_sector(course->track_nodes, sector, (struct Vec3 *)(car + 2096));
 
     replay = 1;
     arg_36 = 0;

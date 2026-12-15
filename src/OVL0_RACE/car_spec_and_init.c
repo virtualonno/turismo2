@@ -4,6 +4,7 @@
  */
 #include "race_block.h"
 #include "ovl0_sim_internal.h"
+#include "race_options.h"
 
 static short steering_input[9] = { 0, 512, 1024, 1536, 2048, 2560, 3072, 3584, 4096 };
 static short steering_output[9] = { 0, 1720, 2600, 3160, 3510, 3730, 3880, 3980, 4096 };
@@ -143,7 +144,7 @@ static unsigned int race_interpolate_spring_rate(unsigned int stiffness)
 static void race_init_axle_suspension_parameters(void *suspension, unsigned char *settings, unsigned char damper_percent, int build_flags)
 {
     struct SuspInitOut {
-        char pad0[12];
+        char reserved_before_spring_rate[12];
         int spring_rate;
         int bound[3];
         int rebound[3];
@@ -190,26 +191,26 @@ static void race_init_axle_suspension_parameters(void *suspension, unsigned char
 static void race_compute_suspension_travel_limits(void *car_data, void *suspension, void *spec_data, int axle_index)
 {
     struct CarBase {
-        char pad0[36];
+        char reserved_before_ride_height_q12[36];
         short ride_height_q12[2];
-        char pad28[956];
+        char reserved_before_wheel_radius_q12[956];
         short wheel_radius_q12[2];
-        char pad3e8[76];
+        char reserved_before_sprung_axle_weight_q12[76];
         int sprung_axle_weight_q12[2];
     };
     struct SuspState {
         short travel_threshold_q12;
         short travel_reference_q12;
         short travel_limit_q12;
-        short field_06;
+        short reserved_after_travel_limit;
         short static_position_q12;
         short static_deflection_q12;
         int spring_rate_q12;
-        char pad10[34];
+        char reserved_before_travel_force_limit_q12[34];
         short travel_force_limit_q12;
     };
     struct SpecData {
-        char pad0[414];
+        char reserved_before_travel_threshold_mm[414];
         unsigned char travel_threshold_mm[2];
         unsigned char additional_travel_mm[2];
     };
@@ -245,20 +246,20 @@ static void race_compute_suspension_travel_limits(void *car_data, void *suspensi
 void race_car_rebind_curve_pointers(unsigned int base)
 {
     struct TireCurves {
-        short count, pad2;
+        short count, reserved_before_x_ptr;
         short *x_ptr, *y_ptr;
         short xs[8], ys[8];
-        short count1, pad2e;
+        short count1, reserved_before_x_ptr1;
         short *x_ptr1, *y_ptr1;
         short slip[12], grip_x[12];
         short peak_neg, peak_pos;
-        short count2, pad6e;
+        short count2, reserved_before_x_ptr2;
         short *x_ptr2, *y_ptr2;
         short grip_y[12];
-        short load_count, pad92;
+        short load_count, reserved_before_load_x;
         int *load_x, *load_y;
         int load_xs[4], load_ys[4];
-        short camber_count, padbe;
+        short camber_count, reserved_before_camber_x;
         short *camber_x, *camber_y;
         short camber_xs[4], camber_ys[4];
     };
@@ -298,9 +299,9 @@ static void race_build_tire_slip_grip_curves(unsigned char *neg_slip, unsigned c
                    void *curve_out)
 {
     struct TireCurveData {
-        char pad0[44];
+        char reserved_before_count1[44];
         short count1;
-        short pad2e;
+        short reserved_before_x_ptr1;
         short *x_ptr1;
         short *y1_ptr;
         short xs[12];
@@ -308,7 +309,7 @@ static void race_build_tire_slip_grip_curves(unsigned char *neg_slip, unsigned c
         short peak_neg;
         short peak_pos;
         short count2;
-        short pad6e;
+        short reserved_before_x_ptr2;
         short *x_ptr2;
         short *y2_ptr;
         short y2s[12];
@@ -362,7 +363,7 @@ static void race_build_tire_grip_curve8(unsigned char *src_x, unsigned char *src
 {
     struct Curve8 {
         short count;
-        short pad2;
+        short reserved_before_x_ptr;
         short *x_ptr;
         short *y_ptr;
         short xs[8];
@@ -387,15 +388,15 @@ static void race_build_tire_load_camber_curves(unsigned char *loads, unsigned ch
                    short load_scale, int grip_scale, void *tire)
 {
     struct TireLoadCamber {
-        char pad0[144];
+        char reserved_before_load_count[144];
         short load_count;
-        short pad92;
+        short reserved_before_load_axis;
         int *load_axis;
         int *load_force;
         int loads[4];
         int forces[4];
         short camber_count;
-        short padbe;
+        short reserved_before_camber_axis;
         short *camber_axis;
         short *camber_factor;
         short angles[4];
@@ -428,197 +429,198 @@ static void race_build_tire_load_camber_curves(unsigned char *loads, unsigned ch
 
 int fixed_sum_products_q12_trunc64_shift(int a, int b, int c, int d, int shift);
 
-static int race_car_build_physics_from_spec(void *physics_data, void *spec_data, int slot, int build_flags, int options)
+struct CarPhys {
+    int front_extent;
+    int rear_extent;
+    short body_width;
+    short body_height;
+    short front_axle_distance;
+    short rear_axle_distance;
+    short wheelbase;
+    short weighted_track;
+    short rear_weight_q12;
+    short front_weight_q12;
+    short front_half_track;
+    short rear_half_track;
+    unsigned char reserved_before_grip_group;
+    unsigned char grip_group;
+    short lateral_transfer;
+    short longitudinal_transfer;
+    short ride_height;
+    short front_height;
+    short rear_height;
+    short mass;
+    short inverse_mass;
+    short inverse_sprung_mass;
+    short center_offset;
+    int reference_grip;
+    short inverse_reference_grip;
+    short inverse_grip;
+    short steering_angle;
+    short steering_rate_limit;
+    short steering_curve_count;
+    short reserved_before_steering_speed_axis;
+    short *steering_speed_axis;
+    short *steering_angle_axis;
+    short steering_speeds[6];
+    short steering_angles[6];
+    short peak_slip_angle;
+    short steering_rate;
+    short inner_steer_scale;
+    short outer_steer_scale;
+    int inverse_inertia;
+    int front_pitch_gain;
+    int rear_pitch_gain;
+    int front_roll_gain;
+    int rear_roll_gain;
+    unsigned char engine[176];
+    struct {
+        unsigned char reserved_before_unsprung_mass[48];
+        short unsprung_mass;
+        short unsprung_weight;
+    } susp[2];
+    struct {
+        unsigned char reserved_before_curve[108];
+        unsigned char curve[108];
+    } tire[2];
+    int reserved_before_surface_scale_q8;
+    short surface_scale_q8[8];
+    short inverse_surface_scale_q8[8];
+    short front_camber;
+    short rear_camber;
+    short toe[2];
+    unsigned char gears[116];
+    short wheel_mass[2];
+    short reserved_before_front_load_scale[2];
+    short front_load_scale;
+    short rear_load_scale;
+    unsigned char reserved_before_axle_scale[36];
+    int axle_scale[2];
+    int rear_scale;
+    int reserved_before_axle_setting_q12;
+    int axle_setting_q12[2];
+    short wheel_mass_ratio[2];
+    int weight;
+    int front_sprung_weight;
+    int rear_sprung_weight;
+    int drag_area;
+    int front_downforce_area;
+    int rear_downforce_area;
+    short lateral_wear[2];
+    short slip_wear[2];
+    int traction_gain;
+    short traction_scale;
+    short traction_bias;
+    short wheel_limit_rate;
+    short wheel_limit_threshold;
+};
+struct CarSpec {
+    unsigned char reserved_before_front_extent_mm[8];
+    short front_extent_mm;
+    short rear_extent_mm;
+    short width_mm;
+    short height_mm;
+    short wheelbase_mm;
+    unsigned char front_weight_percent;
+    unsigned char reserved_before_front_track_mm;
+    short front_track_mm;
+    short rear_track_mm;
+    unsigned char reserved_before_front_setting_tenths[22];
+    unsigned char front_setting_tenths;
+    unsigned char rear_setting_tenths;
+    unsigned char reserved_before_steering_point_count[20];
+    unsigned char steering_point_count;
+    unsigned char steering_speeds[6];
+    unsigned char steering_angles[6];
+    unsigned char reserved_before_yaw_inertia[6];
+    unsigned char yaw_inertia;
+    unsigned char pitch_inertia;
+    unsigned char roll_inertia;
+    short mass_kg;
+    unsigned char reserved_before_steering_angle_degrees[2];
+    unsigned char steering_angle_degrees;
+    unsigned char steering_rate_degrees;
+    unsigned char front_scale;
+    unsigned char rear_scale;
+    unsigned char drag_percent;
+    unsigned char rear_scale_base;
+    unsigned char reserved_before_front_camber[8];
+    unsigned char front_camber;
+    unsigned char rear_camber;
+    unsigned char front_suspension[12];
+    unsigned char rear_suspension[12];
+    unsigned char front_grip;
+    unsigned char rear_grip;
+    unsigned char front_downforce;
+    unsigned char rear_downforce;
+    unsigned char tire_group;
+    unsigned char reserved_before_front_grip_count[3];
+    unsigned char front_grip_count;
+    unsigned char front_grip_x[8];
+    unsigned char front_grip_y[8];
+    unsigned char rear_grip_count;
+    unsigned char rear_grip_x[8];
+    unsigned char rear_grip_y[8];
+    unsigned char front_negative_count;
+    unsigned char front_negative_slip[6];
+    unsigned char front_negative_grip_x[6];
+    unsigned char front_negative_grip_y[6];
+    unsigned char front_positive_count;
+    unsigned char front_positive_slip[6];
+    unsigned char front_positive_grip_x[6];
+    unsigned char front_positive_grip_y[6];
+    unsigned char rear_negative_count;
+    unsigned char rear_negative_slip[6];
+    unsigned char rear_negative_grip_x[6];
+    unsigned char rear_negative_grip_y[6];
+    unsigned char rear_positive_count;
+    unsigned char rear_positive_slip[6];
+    unsigned char rear_positive_grip_x[6];
+    unsigned char rear_positive_grip_y[6];
+    unsigned char reserved_before_front_height_mm[26];
+    unsigned char front_height_mm;
+    unsigned char rear_height_mm;
+    unsigned char steering_rate_tens;
+    unsigned char reserved_before_front_load_count;
+    unsigned char front_load_count;
+    unsigned char front_load_axis[4];
+    unsigned char front_load_grip[4];
+    unsigned char rear_load_count;
+    unsigned char rear_load_axis[4];
+    unsigned char rear_load_grip[4];
+    unsigned char front_camber_count;
+    unsigned char front_camber_axis[4];
+    unsigned char front_camber_grip[4];
+    unsigned char rear_camber_count;
+    unsigned char rear_camber_axis[4];
+    unsigned char rear_camber_grip[4];
+    unsigned char reserved_before_front_grip_percent[64];
+    unsigned char front_grip_percent;
+    unsigned char rear_grip_percent;
+    unsigned char reserved_before_front_damper_percent[12];
+    unsigned char front_damper_percent;
+    unsigned char rear_damper_percent;
+    unsigned char toe_bias[2];
+    unsigned char reserved_before_surface_percent[2];
+    unsigned char surface_percent[8];
+    unsigned char reserved_before_traction_scale_tenths[8];
+    unsigned char traction_scale_tenths;
+    unsigned char traction_bias_percent;
+    unsigned char traction_gain_tenths;
+    unsigned char wheel_limit_rate_percent;
+    unsigned char wheel_limit_threshold_percent;
+};
+
+/* Converts millimeter body dimensions, weight distribution, suspension, gear
+ * ratios, and tire curves from a car spec into Q12 runtime simulation units. */
+static int race_car_build_physics_from_spec(struct CarPhys *car, struct CarSpec *spec, int slot, int build_flags, int options)
 {
-    struct CarPhys {
-        int front_extent;
-        int rear_extent;
-        short body_width;
-        short body_height;
-        short front_axle_distance;
-        short rear_axle_distance;
-        short wheelbase;
-        short weighted_track;
-        short rear_weight_q12;
-        short front_weight_q12;
-        short front_half_track;
-        short rear_half_track;
-        unsigned char f1c;
-        unsigned char grip_group;
-        short lateral_transfer;
-        short longitudinal_transfer;
-        short ride_height;
-        short front_height;
-        short rear_height;
-        short mass;
-        short inverse_mass;
-        short inverse_sprung_mass;
-        short center_offset;
-        int reference_grip;
-        short inverse_reference_grip;
-        short inverse_grip;
-        short steering_angle;
-        short steering_rate_limit;
-        short steering_curve_count;
-        short pad3e;
-        short *steering_speed_axis;
-        short *steering_angle_axis;
-        short steering_speeds[6];
-        short steering_angles[6];
-        short peak_slip_angle;
-        short steering_rate;
-        short inner_steer_scale;
-        short outer_steer_scale;
-        int inverse_inertia;
-        int front_pitch_gain;
-        int rear_pitch_gain;
-        int front_roll_gain;
-        int rear_roll_gain;
-        unsigned char engine[176];
-        struct {
-            unsigned char pad0[48];
-            short unsprung_mass;
-            short unsprung_weight;
-        } susp[2];
-        struct {
-            unsigned char pad0[108];
-            unsigned char curve[108];
-        } tire[2];
-        int pad344;
-        short surface_scale_q8[8];
-        short inverse_surface_scale_q8[8];
-        short front_camber;
-        short rear_camber;
-        short toe[2];
-        unsigned char gears[116];
-        short wheel_mass[2];
-        short pad3e8[2];
-        short front_load_scale;
-        short rear_load_scale;
-        unsigned char pad3f0[36];
-        int axle_scale[2];
-        int rear_scale;
-        int pad420;
-        int axle_setting_q12[2];
-        short wheel_mass_ratio[2];
-        int weight;
-        int front_sprung_weight;
-        int rear_sprung_weight;
-        int drag_area;
-        int front_downforce_area;
-        int rear_downforce_area;
-        short lateral_wear[2];
-        short slip_wear[2];
-        int traction_gain;
-        short traction_scale;
-        short traction_bias;
-        short wheel_limit_rate;
-        short wheel_limit_threshold;
-    };
-    struct CarSpec {
-        unsigned char pad0[8];
-        short front_extent_mm;
-        short rear_extent_mm;
-        short width_mm;
-        short height_mm;
-        short wheelbase_mm;
-        unsigned char front_weight_percent;
-        unsigned char pad13;
-        short front_track_mm;
-        short rear_track_mm;
-        unsigned char pad18[22];
-        unsigned char front_setting_tenths;
-        unsigned char rear_setting_tenths;
-        unsigned char pad30[20];
-        unsigned char steering_point_count;
-        unsigned char steering_speeds[6];
-        unsigned char steering_angles[6];
-        unsigned char pad51[6];
-        unsigned char yaw_inertia;
-        unsigned char pitch_inertia;
-        unsigned char roll_inertia;
-        short mass_kg;
-        unsigned char pad5c[2];
-        unsigned char steering_angle_degrees;
-        unsigned char steering_rate_degrees;
-        unsigned char front_scale;
-        unsigned char rear_scale;
-        unsigned char drag_percent;
-        unsigned char rear_scale_base;
-        unsigned char pad64[8];
-        unsigned char front_camber;
-        unsigned char rear_camber;
-        unsigned char front_suspension[12];
-        unsigned char rear_suspension[12];
-        unsigned char front_grip;
-        unsigned char rear_grip;
-        unsigned char front_downforce;
-        unsigned char rear_downforce;
-        unsigned char tire_group;
-        unsigned char pad8b[3];
-        unsigned char front_grip_count;
-        unsigned char front_grip_x[8];
-        unsigned char front_grip_y[8];
-        unsigned char rear_grip_count;
-        unsigned char rear_grip_x[8];
-        unsigned char rear_grip_y[8];
-        unsigned char front_negative_count;
-        unsigned char front_negative_slip[6];
-        unsigned char front_negative_grip_x[6];
-        unsigned char front_negative_grip_y[6];
-        unsigned char front_positive_count;
-        unsigned char front_positive_slip[6];
-        unsigned char front_positive_grip_x[6];
-        unsigned char front_positive_grip_y[6];
-        unsigned char rear_negative_count;
-        unsigned char rear_negative_slip[6];
-        unsigned char rear_negative_grip_x[6];
-        unsigned char rear_negative_grip_y[6];
-        unsigned char rear_positive_count;
-        unsigned char rear_positive_slip[6];
-        unsigned char rear_positive_grip_x[6];
-        unsigned char rear_positive_grip_y[6];
-        unsigned char padfc[26];
-        unsigned char front_height_mm;
-        unsigned char rear_height_mm;
-        unsigned char steering_rate_tens;
-        unsigned char pad119;
-        unsigned char front_load_count;
-        unsigned char front_load_axis[4];
-        unsigned char front_load_grip[4];
-        unsigned char rear_load_count;
-        unsigned char rear_load_axis[4];
-        unsigned char rear_load_grip[4];
-        unsigned char front_camber_count;
-        unsigned char front_camber_axis[4];
-        unsigned char front_camber_grip[4];
-        unsigned char rear_camber_count;
-        unsigned char rear_camber_axis[4];
-        unsigned char rear_camber_grip[4];
-        unsigned char pad13e[64];
-        unsigned char front_grip_percent;
-        unsigned char rear_grip_percent;
-        unsigned char pad180[12];
-        unsigned char front_damper_percent;
-        unsigned char rear_damper_percent;
-        unsigned char toe_bias[2];
-        unsigned char pad190[2];
-        unsigned char surface_percent[8];
-        unsigned char pad19a[8];
-        unsigned char traction_scale_tenths;
-        unsigned char traction_bias_percent;
-        unsigned char traction_gain_tenths;
-        unsigned char wheel_limit_rate_percent;
-        unsigned char wheel_limit_threshold_percent;
-    };
-#define car ((struct CarPhys *)physics_data)
-#define spec ((struct CarSpec *)spec_data)
     int axle_grip[2];
     int grip_percent[2];
     int shared_i;
     int shared_tmp;
 
-    ((void (*)(void *, int))race_car_set_setup_options)(physics_data, options);
+    ((void (*)(void *, int))race_car_set_setup_options)(car, options);
     if (spec->tire_group >= 5) {
         spec->tire_group = 0;
     }
@@ -646,7 +648,7 @@ static int race_car_build_physics_from_spec(void *physics_data, void *spec_data,
     }
 
     build_engine_curve(spec, car->engine, build_flags);
-    race_build_transmission_data(spec, car->gears, car->engine, build_flags);
+    race_build_transmission_data((struct DriveSpec *)spec, (struct Transmission *)car->gears, (EngineCurve *)car->engine, build_flags);
     car->grip_group = race_car_get_grip_group(car->gears[0]);
 
     race_build_tire_slip_grip_curves(spec->front_negative_slip, spec->front_negative_grip_x, spec->front_negative_grip_y, spec->front_negative_count,
@@ -724,14 +726,9 @@ static int race_car_build_physics_from_spec(void *physics_data, void *spec_data,
         }
 
         if (slot == 2) {
-            struct CarSetupGrip {
-                unsigned char pad0[4];
-                unsigned char front_grip_percent[4];
-                unsigned char rear_grip_percent[4];
-            };
             int idx = car->grip_group;
-            grip_percent[0] = ((struct CarSetupGrip *)&g_race_options)->front_grip_percent[idx];
-            grip_percent[1] = ((struct CarSetupGrip *)&g_race_options)->rear_grip_percent[idx];
+            grip_percent[0] = ((struct RaceOptions *)&g_race_options)->front_grip_percent[idx];
+            grip_percent[1] = ((struct RaceOptions *)&g_race_options)->rear_grip_percent[idx];
             for (i = 0; i < 2; i++) {
                 if (grip_percent[i] == 0) {
                     grip_percent[i] = 100;
@@ -893,27 +890,25 @@ static int race_car_build_physics_from_spec(void *physics_data, void *spec_data,
         ((void (*)(void *, void *, void *, int, int))race_compute_suspension_travel_limits)(car, &car->susp[shared_i], spec, shared_i, build_flags);
     }
     ((void (*)(void *, int))race_car_finalize_speed_parameters)(car, build_flags);
-#undef car
-#undef spec
     return 0;
 }
 
 void race_car_reset_tire_state(void *car_state)
 {
     struct WheelTireState {
-        char pad0[34];
+        char reserved_before_wear_active[34];
         unsigned char wear_active;
-        char pad23[21];
+        char reserved_before_grip_factor[21];
         short grip_factor;
         short slip;
         short lateral_slip;
         unsigned char wear_delta;
         char wear_indicator;
-        char pad40[36];
+        char reserved_before_wear[36];
         int wear;
     };
     struct CarTireReset {
-        char pad[1120];
+        char reserved_before_wheels[1120];
         struct WheelTireState wheels[4];
     };
     struct CarTireReset *car = (struct CarTireReset *)car_state;
@@ -946,27 +941,27 @@ void race_car_reset_tire_state(void *car_state)
 static void race_car_reset_wheel_state(void *car_state)
 {
     struct WheelReset {
-        char pad0[12];
+        char reserved_before_angle[12];
         short angle;
-        char pad0e[4];
-        short f12;
-        char pad14[8];
+        char reserved_before_roll_angle[4];
+        short roll_angle;
+        char reserved_before_feedback_level[8];
         unsigned char feedback_level;
         unsigned char feedback_pan;
         unsigned char surface_phase;
         unsigned char surface_feedback;
-        short f20;
-        char pad22[30];
+        short tire_load_q12;
+        char reserved_before_speed_scale_q12[30];
         short speed_scale_q12;
         short bump;
         short slip;
         short traction_limit;
-        int f48;
+        int spring_force;
         int damper_force;
-        char pad50[24];
+        char reserved_after_damper_force[24];
     };
     struct CarReset {
-        char pad[1120];
+        char reserved_before_wheels[1120];
         struct WheelReset wheels[4];
     };
     struct CarReset *car = (struct CarReset *)car_state;
@@ -980,13 +975,13 @@ static void race_car_reset_wheel_state(void *car_state)
         w->feedback_level = 0;
         w->surface_phase = 255;
         w->feedback_pan = 0;
-        w->f20 = 0;
+        w->tire_load_q12 = 0;
         w->speed_scale_q12 = 0;
         w->slip = 0;
         w->traction_limit = 0;
         w->bump = 0;
-        w->f12 = 0;
-        w->f48 = 0;
+        w->roll_angle = 0;
+        w->spring_force = 0;
         w->damper_force = 0;
         w->surface_feedback = 0;
         w->angle = 0;
@@ -1084,120 +1079,122 @@ void race_car_reset_rotation_history(struct RaceCarMotion *car)
 
 extern int race_simulation_fps;
 
+/* Zeroes vehicle velocities, angular momentum, aero loads, contact flags, and
+ * all four wheel states when placing a car on the grid or leaving pit lane. */
 void race_car_reset_motion_state(void *car_state)
 {
     struct WheelState {
-        char pad0[22];
-        short field_16;
+        char reserved_before_angular_velocity[22];
+        short angular_velocity;
         int speed;
-        char pad1c[14];
+        char reserved_before_speed_scale[14];
         short speed_scale;
         int previous_speed;
         int planar_velocity_y;
-        char pad34[28];
+        char reserved_before_slip_angle[28];
         short slip_angle, gain;
         int lateral_force, drive_force, brake_force;
         short brake_input;
-        char pad62;
+        char reserved_before_flags;
         unsigned char flags;
-        char pad64[4];
+        char reserved_after_flags[4];
     };
     struct CarData {
-        char pad0[880];
+        char reserved_before_drive_type[880];
         unsigned char drive_type;
-        char pad371[9];
+        char reserved_before_differential_mode[9];
         unsigned char differential_mode[2];
-        char pad37c[228];
+        char reserved_after_differential_mode[228];
     };
     struct CarState {
         struct CarData data;
         struct WheelState wheels[4];
-        char pad600[10];
+        char reserved_before_gain[10];
         short gain;
         short steer_angle;
         short steer_velocity;
         short throttle;
         short brake;
-        char pad614[4];
+        char reserved_before_gear[4];
         unsigned char gear;
         unsigned char active;
         unsigned char differential_locked[2];
         unsigned char shift_timer;
-        unsigned char field_61d;
+        unsigned char clutch_state;
         short boost_gain;
         short boost_rpm[2];
         int engine_speed;
         int vector[3];
         int scaled[2];
         unsigned char variable_transmission;
-        unsigned char field_63d;
-        unsigned char field_63e;
-        unsigned char field_63f;
-        short field_640;
+        unsigned char contact_flags;
+        unsigned char wall_contact_state;
+        unsigned char car_contact_state;
+        short contact_timer;
         unsigned char control_parameter;
-        char pad643[7];
+        char reserved_before_lateral_load[7];
         short lateral_load;
         int counter;
-        short field_650;
-        short field_652;
+        short pitch_rate;
+        short roll_rate;
         short wall_normal[2];
-        char pad658[76];
+        char reserved_before_speed[76];
         int speed;
         int acceleration;
         short rpm;
         short converted_speed;
-        char pad6b0[1];
+        char reserved_before_suppress_lateral_motion[1];
         unsigned char suppress_lateral_motion;
-        char pad6b2[70];
+        char reserved_before_previous_speed[70];
         short previous_speed;
-        unsigned char field_6fa;
-        unsigned char field_6fb;
-        char pad6fc[1];
+        unsigned char impact_cooldown;
+        unsigned char offroad_state;
+        char reserved_before_full_throttle_latch[1];
         unsigned char full_throttle_latch;
-        char pad6fe[2];
+        char reserved_before_countersteer[2];
         short countersteer;
-        char pad702[6];
+        char reserved_before_throttle_output[6];
         short throttle_output;
         short steer_limit_left;
         short steer_limit_right;
-        char pad70e[2];
+        char reserved_before_engine_power[2];
         int engine_power;
         int engine_torque;
-        char pad718[1];
-        unsigned char field_719;
-        char pad71a[2];
-        int field_71c;
-        int field_720;
+        char reserved_before_traction_control_state[1];
+        unsigned char traction_control_state;
+        char reserved_before_filtered_longitudinal_accel[2];
+        int filtered_longitudinal_accel;
+        int filtered_lateral_accel;
         int longitudinal_accel;
         int lateral_accel;
         int longitudinal_force_adjustment;
         int lateral_force_adjustment;
         int drive_force;
         short held_impact_strength;
-        char pad73a[4];
-        short field_73e;
+        char reserved_before_wall_impact_strength[4];
+        short wall_impact_strength;
         short impact_strength;
         short boost;
         short boost_delta;
         short previous_rpm;
-        char pad748[15];
+        char reserved_before_engine_feedback_gain[15];
         unsigned char engine_feedback_gain;
         unsigned char engine_feedback_pitch;
-        unsigned char field_759;
-        char pad75a[6];
-        short field_760;
+        unsigned char engine_feedback_state;
+        char reserved_before_vibration_timer[6];
+        short vibration_timer;
         unsigned char vibration_strength;
         unsigned char impact_vibration_active;
-        char pad764[2];
+        char reserved_before_time_scale_q12[2];
         short time_scale_q12;
-        unsigned char field_768;
+        unsigned char launch_control_state;
         unsigned char launch_throttle_active;
         short steering_percent;
-        unsigned char field_76c[8];
-        short field_774;
-        short field_776;
+        unsigned char input_history[8];
+        short impulse_decay_x;
+        short impulse_decay_z;
         int impulse[2];
-        char pad780[4];
+        char reserved_before_notice[4];
         unsigned char notice;
         unsigned char notice_timer;
         unsigned char driving_mode;
@@ -1219,7 +1216,7 @@ void race_car_reset_motion_state(void *car_state)
         wheel->previous_speed = 0;
         wheel->planar_velocity_y = 0;
         wheel->speed = 0;
-        wheel->field_16 = 0;
+        wheel->angular_velocity = 0;
         wheel->flags = 0;
         wheel->speed_scale = 4096;
     }
@@ -1244,14 +1241,14 @@ void race_car_reset_motion_state(void *car_state)
     car->counter = 0;
     car->steer_velocity = 0;
     car->steering_percent = 0;
-    car->field_774 = 0;
-    car->field_776 = 0;
+    car->impulse_decay_x = 0;
+    car->impulse_decay_z = 0;
     for (i = 0; i < 8; i++)
-        car->field_76c[i] = 0;
+        car->input_history[i] = 0;
     car->vector[0] = 0;
     car->vector[1] = 0;
     car->vector[2] = 0;
-    car->field_768 = 0;
+    car->launch_control_state = 0;
     car->throttle = 0;
     car->throttle_output = 0;
     car->brake = 0;
@@ -1270,23 +1267,23 @@ void race_car_reset_motion_state(void *car_state)
     car->previous_rpm = 0;
     car->engine_power = 0;
     car->engine_torque = 0;
-    car->field_61d = 0;
-    car->field_6fa = 0;
-    car->field_6fb = 0;
+    car->clutch_state = 0;
+    car->impact_cooldown = 0;
+    car->offroad_state = 0;
     car->converted_speed = 0;
     car->previous_speed = 0;
     car->rpm = 0;
     car->notice_timer = 0;
-    car->field_73e = 0;
+    car->wall_impact_strength = 0;
     car->impact_strength = 0;
     car->held_impact_strength = 0;
     car->suppress_lateral_motion = 0;
     car->vibration_strength = 0;
     car->impact_vibration_active = 0;
-    car->field_760 = 0;
+    car->vibration_timer = 0;
     car->engine_feedback_gain = 128;
     car->engine_feedback_pitch = 128;
-    car->field_759 = 0;
+    car->engine_feedback_state = 0;
 
     race_car_reset_wheel_state(car);
 
@@ -1295,16 +1292,16 @@ void race_car_reset_motion_state(void *car_state)
     car->active = 0;
     car->gain = 0;
     car->engine_speed = 0;
-    car->field_650 = 0;
-    car->field_652 = 0;
-    car->field_719 = 0;
-    car->field_63d = 0;
+    car->pitch_rate = 0;
+    car->roll_rate = 0;
+    car->traction_control_state = 0;
+    car->contact_flags = 0;
     car->shift_timer = 0;
     if (car->driving_mode || !car->control_parameter)
         car->shift_timer = race_simulation_fps / 5;
 
-    car->field_71c = 0;
-    car->field_720 = 0;
+    car->filtered_longitudinal_accel = 0;
+    car->filtered_lateral_accel = 0;
     car->longitudinal_accel = 0;
     car->lateral_accel = 0;
     car->lateral_load = 0;
@@ -1314,9 +1311,9 @@ void race_car_reset_motion_state(void *car_state)
     car->drive_force = 0;
     for (i = 0; i < 2; i++)
         car->wall_normal[i] = 0;
-    car->field_63f = 0;
-    car->field_63e = 0;
-    car->field_640 = 0;
+    car->car_contact_state = 0;
+    car->wall_contact_state = 0;
+    car->contact_timer = 0;
     for (i = 0; i < 2; i++)
         car->impulse[i] = 0;
 }
@@ -1370,40 +1367,40 @@ int race_initialize_car(void *state, void *setup, int sector, int x, int y, int 
                   int control, int param, int mode, int options, int index, int distance)
 {
     struct Car {
-        char pad0[1116];
+        char reserved_before_index[1116];
         unsigned char index;
         signed char slot;
         unsigned char mode;
-        char pad1119[421];
+        char reserved_before_distance[421];
         int distance;
         short valid;
-        char pad1546[78];
+        char reserved_before_dust_accumulator[78];
         int dust_accumulator;
-        char pad1628[84];
+        char reserved_before_checkpoint[84];
         unsigned char checkpoint;
-        char pad1713[1];
+        char reserved_before_reverse_index[1];
         unsigned char reverse_index;
-        char pad1715[73];
+        char reserved_before_finished[73];
         unsigned char finished;
-        char pad1789[27];
+        char reserved_before_countdown_active[27];
         unsigned char countdown_active;
-        char pad1817[55];
+        char reserved_before_position[55];
         unsigned char position;
-        char pad1873[19];
+        char reserved_before_notice[19];
         unsigned char notice;
         unsigned char notice_timer;
-        char pad1894[26];
+        char reserved_before_elapsed_ms[26];
         int elapsed_ms;
-        char pad1924[4];
+        char reserved_before_ai_driving_state[4];
         unsigned char ai_driving_state;
-        char pad1929[4];
+        char reserved_before_flags[4];
         unsigned char flags;
         short ai_delay;
         int ai_target_speed_q12;
         int ai_alternate_target_speed_q12;
     };
     struct RaceCheckpointTable {
-        char pad[36];
+        char reserved_before_checkpoints[36];
         int checkpoints[32];
         char rest[0xb534 - 164];
     };

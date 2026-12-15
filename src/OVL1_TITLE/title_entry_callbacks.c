@@ -5,6 +5,7 @@
 #include "gt2_timing.h"
 #include "title_entry_callbacks.h"
 #include "title_hooks.h"
+#include "title.h"
 
 
 void title_record_set_callback(TitleRecord *rec, TitleCallback callback, void *context)
@@ -46,7 +47,7 @@ void title_record_start_fade_out(TitleRecord *rec)
 extern void menu_draw_fading_horizontal_arrow(void *unused, void *ot, int x, int y, int w, int h, int t);
 extern unsigned long *gpu_alloc_draw_mode(unsigned long *ot, int mode);
 
-int title_record_handle_input(TitleRecord *rec, char *pad, char *pad2, int flag)
+int title_record_handle_input(TitleRecord *rec, char *pad, char *secondary_input, int flag)
 {
     TitleCallbackArgs args;
     int ret = -2;
@@ -81,7 +82,7 @@ int title_record_handle_input(TitleRecord *rec, char *pad, char *pad2, int flag)
         if (buttons & 0x500)
             return -1;
         if (!flag)
-            buttons = ((unsigned int *)pad2)[1];
+            buttons = ((unsigned int *)secondary_input)[1];
         if (buttons & 0xa00) {
             rec->callback(3, &args, rec->index);
             return rec->index;
@@ -195,7 +196,7 @@ void title_load_selected_global_text(void)
 {
     struct TitleEntry entries[8];
     load_overlay_with_callback(g_title_global_text_data, entries);
-    *(struct TitleEntry *)&g_global_text_table = entries[g_game_state.pad_00];
+    *(struct TitleEntry *)&g_global_text_table = entries[g_game_state.language_id];
 }
 
 const char g_title_global_text_data[] = {
@@ -208,7 +209,6 @@ const char g_title_global_text_data[] = {
 #endif
 };
 
-#include "title.h"
 
 extern void set_mode_flag__8BaseMenu(void *menu);
 

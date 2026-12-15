@@ -13,6 +13,10 @@
 #include "runtime_hooks.h"
 #include "gpu_ports.h"
 #include "resident_hooks.h"
+#include <inline_c.h>
+#include "cd_stream_state.h"
+#include "clip_input.h"
+#include "clip_point.h"
 
 void gpu_dma_sync(void);
 
@@ -2184,19 +2188,6 @@ unsigned int rgb555_to_rgb888(unsigned short rgb555)
 void clip_and_emit_polygon(unsigned int clipBufferAddress, unsigned int vertexCount)
 {
     typedef struct { short vx, vy, vz, pad; } SVECTOR;
-    struct ClipInput {
-        SVECTOR pos;
-        int xy;
-        unsigned int color;
-    };
-    struct ClipPoint {
-        SVECTOR pos;
-        int xy;
-        union { unsigned int word; unsigned char rgb[4]; } color;
-        struct ClipPoint *prev, *next;
-        unsigned short flags;
-        short dist[5];
-    };
     struct ClipBuffer {
         char pad[98];
         unsigned short near_z;
@@ -2481,7 +2472,6 @@ int vec3_dot_svector(int *v, short *s)
     return (int)((hi << 20) | (lo >> 12));
 }
 
-#include <inline_c.h>
 
 int rotation_atan2_i32(int x, int y)
 {
@@ -2564,11 +2554,7 @@ extern struct StreamDriver g_cd_stream_state;
 
 int cd_stream_get_status(void)
 {
-    struct StreamDriverStatus {
-        char pad0[0x166];
-        unsigned char field_166, field_167;
-    };
-    struct StreamDriverStatus *driver = (struct StreamDriverStatus *)&g_cd_stream_state;
+    struct CdStreamState *driver = (struct CdStreamState *)&g_cd_stream_state;
 
     if (!driver->field_166)
         return (driver->field_167 != 0) << 1;
@@ -2695,7 +2681,7 @@ void disp_set_origin(unsigned int x, int y)
     PSX_GPU_PORTS->status = row | cmd;
 }
 
-int cd_stream_cmd();
+int cd_stream_cmd(int);
 
 void cd_stream_wait_command7(void)
 {

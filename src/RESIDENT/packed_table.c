@@ -5,6 +5,7 @@
 #include "stride_table.h"
 #include "table_hook.h"
 #include <memory.h>
+#include "table_mapping.h"
 
 struct TableDirectory;
 unsigned int car_data_table_strides[31] = {
@@ -120,7 +121,6 @@ static unsigned int packed_car_settings_override_ops[32] = {
     67187812, 67188837, 67189862, 67190887, 67191912, 67192937, 67193962, 67194987, 67196012,
     67197037, 67198068, 67199093, 68251706, 0,
 };
-struct TableMapping { unsigned short type, offset; void *table; };
 struct TableMapping car_settings_filter_mappings[25] = {
     { 0x0000, 0x0004, &packed_table_filters[0] },
     { 0x0001, 0x0008, &packed_table_filters[4] },
@@ -269,7 +269,7 @@ void PackedTable_BuildCarSettingsInput(void **dest, unsigned short *source)
     dest[14] = table_lookup_row(25, row[4]);
 }
 
-static unsigned int find_car_table_row_by_key_and_index();
+static unsigned int find_car_table_row_by_key_and_index(unsigned int, int, int, unsigned int);
 
 unsigned int find_car_table5_row_by_variant(unsigned int arg1, unsigned int arg2, unsigned int arg3)
 {
@@ -293,6 +293,8 @@ unsigned int find_car_table5_row_by_variant(unsigned int arg1, unsigned int arg2
 struct InputSample;
 unsigned int encode_five_character_code(struct InputSample *code);
 
+/* Maps a part-category ID to its packed table index and entry width, looks up
+ * the matching car-key row, and optionally returns the part price word. */
 int find_car_part_row_by_kind(int kind, int name, unsigned int *out)
 {
     int table;

@@ -20,6 +20,7 @@
 #include "display_state.h"
 #include "matrix.h"
 #include "resident_hooks.h"
+#include "psx_scratchpad.h"
 
 
 extern void render_packed_model_gte(void *model, void *matrix);
@@ -30,6 +31,8 @@ extern void render_shaded_quad_strip_gte(void *context, const unsigned int *stre
 extern MATRIX *matrix_postmultiply_transform(MATRIX *m, MATRIX *rhs);
 extern void SetupModelClipParameters(unsigned int context, unsigned int scale, unsigned int precision, unsigned int shift);
 
+/* Transforms one vehicle wheel into scratchpad view space, selects its LOD
+ * geometry stream, and emits GTE-projected textured quad strips for tire and rim. */
 static void render_vehicle_wheel(unsigned char *view, MATRIX *transform, short *pose, unsigned char *model, int wheel_lod, int wheel_index)
 {
     struct quad {
@@ -56,7 +59,7 @@ static void render_vehicle_wheel(unsigned char *view, MATRIX *transform, short *
         unsigned char pad3[732];
         signed char mode;
         unsigned int texture;
-    } *sp = (struct scratch *)0x1f800000;
+    } *sp = PSX_SCRATCH(struct scratch);
     int axle_index, mirror_wheel, wheel_angle, mode;
     const unsigned int *wheel_geometry_stream;
     struct model_header {
@@ -198,7 +201,7 @@ int render_vehicle_model_lod(unsigned char *view, unsigned char *vehicle, int fl
         unsigned int texture, shade, tri, quad;
         unsigned short clut, page;
         unsigned int material;
-    } *sp = (struct scratch *)0x1f800000;
+    } *sp = PSX_SCRATCH(struct scratch);
     struct level_entry { int threshold; unsigned char *model; };
     struct levels { int count; struct level_entry entries[1]; };
     struct materials { int pad[2]; unsigned int values[4]; };

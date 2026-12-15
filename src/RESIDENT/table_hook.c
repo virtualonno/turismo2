@@ -3,6 +3,7 @@
 #include "packed_table.h"
 #include "stride_table.h"
 #include "table_hook.h"
+#include "table_mapping.h"
 
 struct TableValues {
     unsigned short value;
@@ -81,7 +82,7 @@ static void addScalarToPackedTableArray(int, int, const void *, char *);
 static void scalePackedTableElements(int, int, int, const char *, char *);
 
 
-extern struct TableMapping { unsigned short type, offset; void *table; } car_settings_filter_mappings[];
+extern struct TableMapping car_settings_filter_mappings[];
 struct GroupedSettingsInput;
 struct GroupedSettingsOutput;
 struct PairedSettingsInput;

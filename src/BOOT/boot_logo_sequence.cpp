@@ -2,12 +2,12 @@
 #include <memory.h>
 #include "psx_view_loop_double_buffer.h"
 #include "gt2_timing.h"
-
-extern "C" {
 #include "boot_entry.h"
 #include "boot_clear_vram.h"
 #include "boot_logo_images.h"
 #include "boot_disc_index.h"
+
+extern "C" {
 
 extern BootEntry g_boot_volume_work_entries[];
 extern BootImage boot_images[];

@@ -4,6 +4,7 @@
 #include <string.h>
 #include "title_bytes.h"
 #include "title_selection_types.h"
+#include "title_page_data.h"
 
 static int title_decode_binding_key(int bindingCode)
 {
@@ -16,7 +17,6 @@ static int title_decode_binding_key(int bindingCode)
 struct TitleRecord {
     unsigned char data[12];
 };
-#include "title_page_data.h"
 typedef struct {
     unsigned int uv;
     union { unsigned int size; struct { unsigned short w, h; } parts; } extent;
@@ -512,6 +512,8 @@ extern short g_title_binding_button_sprite_indices[];
 typedef struct { long vx, vy, vz; } Vec3;
 extern Vec3 g_title_font_2;
 
+/* Renders one controller button-binding row with decoded key icons, centered
+ * action label, cursor highlight tint, and left/right option arrows. */
 static void title_draw_binding_row(struct TitleSelection *sel, unsigned long *ot, int x, int y, int alpha, int row, int cursor, int arrow)
 {
     extern Sprite g_title_binding_default_row_zero_sprite, g_title_binding_kind1_code0_sprite, g_title_binding_kind1_code1_sprite, g_title_binding_kind2_code0_sprite;

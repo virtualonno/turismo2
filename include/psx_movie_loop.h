@@ -3,11 +3,8 @@
 #include "gt2_config.h"
 
 #include "psx_view_loop.h"
-
-extern "C" {
 #include "movie_loop.h"
 #include "movie_player.h"
-}
 
 struct MovieFbCoord {
     short x;

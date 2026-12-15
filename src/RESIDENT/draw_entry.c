@@ -9,7 +9,7 @@
 #include <kernel.h>
 #include <memory.h>
 
-struct InputState g_card_manager_state;
+struct CardManagerState g_card_manager_state;
 
 typedef struct {
     char pad[68];
@@ -27,7 +27,7 @@ extern long card_event_flag_handlers(void);
 #define CARD_EVENT_HANDLER(i) ((long (*)())((char *)card_event_flag_handlers + (i) * 8))
 
 void vsync_list_add(void *, void *);
-extern void card_vsync_entry(struct InputState *) __asm__("card_manager_vsync_update");
+extern void card_vsync_entry(struct CardManagerState *) __asm__("card_manager_vsync_update");
 
 __asm__(".text\n"
         ".align 2\n"
@@ -35,9 +35,9 @@ __asm__(".text\n"
         "card_manager_init:\n"
         "\tlui $4, %hi(g_card_manager_state)\n"
         "\taddiu $4, $4, %lo(g_card_manager_state)\n");
-static void card_manager_init(struct InputState *mc)
+static void card_manager_init(struct CardManagerState *mc)
     __asm__(".L_card_manager_init_body");
-static void card_manager_init(struct InputState *mc)
+static void card_manager_init(struct CardManagerState *mc)
 {
     static const struct CardEvent init_events[9] GT2_ALIGNED(8) = {
         { HwCARD, EvSpIOE, CARD_EVENT_HANDLER(0) },
@@ -83,9 +83,9 @@ __asm__(".text\n"
         "card_manager_shutdown:\n"
         "\tlui $4, %hi(g_card_manager_state)\n"
         "\taddiu $4, $4, %lo(g_card_manager_state)\n");
-static void card_manager_shutdown(struct InputState *mc)
+static void card_manager_shutdown(struct CardManagerState *mc)
     __asm__(".L_card_manager_shutdown_body");
-static void card_manager_shutdown(struct InputState *mc)
+static void card_manager_shutdown(struct CardManagerState *mc)
 {
     long *handle;
 

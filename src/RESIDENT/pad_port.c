@@ -3,15 +3,6 @@
 #include <libpad.h>
 #include "pad_buttons.h"
 #include "runtime_hooks.h"
-
-struct PadVibSource;
-
-struct PadPortEntry {
-    u_char align_pending;
-    u_char act_count;
-    u_char act[6];
-};
-
 #include "display_state.h"
 #include "pad_ports.h"
 

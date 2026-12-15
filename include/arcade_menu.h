@@ -2,10 +2,7 @@
 #define ARCADE_MENU_H
 
 #include "psx_view_loop_double_buffer.h"
-
-extern "C" {
 #include "arcade_pair_state.h"
-}
 
 class ArcadeMenu;
 struct ArcadeLoadState;

@@ -2,23 +2,11 @@
 #include "gt2_config.h"
 #include "gt2_timing.h"
 #include "text_draw.h"
+#include "fade_tri.h"
+#include "menu_dialog_state.h"
+#include "menu_slider_reset_state.h"
 
-typedef struct MenuDialogState {
-    char pad0[0x26];
-    short partState;
-    char pad28[4];
-    unsigned short flags;
-    char pad2e[4];
-    short blinkTimer;
-} MenuDialogState;
 
-typedef struct MenuSliderResetState {
-    char pad0[4];
-    short currentValue;
-    short minimumValue;
-    char pad8[0x14];
-    short blinkTimer;
-} MenuSliderResetState;
 
 typedef struct ResidentSlots {
     char pad0[0x14];
@@ -26,12 +14,7 @@ typedef struct ResidentSlots {
     short count;
 } ResidentSlots;
 
-typedef struct FadeTri {
-    long tag;
-    short x0, y0;
-    short x1, y1;
-    short x2, y2;
-} FadeTri;
+typedef struct FadeTri FadeTri;
 
 void *gpu_alloc_flat_triangle(void *ot, long color);
 

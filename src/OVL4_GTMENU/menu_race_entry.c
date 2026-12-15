@@ -2,6 +2,7 @@
 
 #include "gtmenu_license_car_table.h"
 #include "car_prep_entry.h"
+#include "engine_curve.h"
 
 extern const char *g_gtmenu_license_format_table[6];
 extern struct TableDirectory * override_table_directory;
@@ -10,13 +11,12 @@ extern struct PackedTableDirectory *g_license_test_table_directory;
 extern CarRecord g_gtmenu_license_car_record;
 extern char g_gtmenu_race_entry_state[];
 extern unsigned short g_gtmenu_license_car_dyno_result[54];
-#include "engine_curve.h"
-char *get_car_variant_trailing_data();
-void * resolve_packed_event_row();
+char *get_car_variant_trailing_data(unsigned int);
+void * resolve_packed_event_row(unsigned int);
 void build_packed_car_record(void *source, int *paint);
-void buildCarSettingsFromRecord();
+void buildCarSettingsFromRecord(void *, void *);
 char *stride_table_get_row(struct StrideTable *table, int index);
-struct CarSpec * packed_directory_find_row_by_name();
+struct CarSpec * packed_directory_find_row_by_name(void *, const char *);
 struct CarSpec {
     unsigned char pad_00[4];
     unsigned int field_04;

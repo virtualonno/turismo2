@@ -105,6 +105,15 @@ struct DmaChReg {
 
 #define PSX_DMA_CHANNELS ((struct DmaChReg *)DMA0_MADR_ADDR)
 
+struct PsxDmaPorts {
+    struct DmaChReg ch[DMA_CH_COUNT];
+    volatile u_long dpcr;
+    volatile u_long dicr;
+};
+
+#define PSX_DMA_PORTS           ((volatile struct PsxDmaPorts *)(DMA0_MADR_ADDR))
+#define PSX_DMA_WORDS           ((volatile unsigned int *)(DMA0_MADR_ADDR))
+
 /* DICR: bits 24..30 are the channels' interrupt flags, cleared by writing 1. */
 #define DICR_BUS_ERROR          0x8000
 #define DICR_IRQ_EN_SHIFT       16
@@ -175,6 +184,8 @@ struct RCntReg {
 /* SPU registers (0x1f801c00..0x1f801dff, 16 bits each) and the SPU's bus delay register. */
 #define SPU_REG_BASE            0x1f801c00
 #define SPU_DELAY_ADDR          0x1f801014
+#define PSX_SPU_HALFWORDS       ((volatile unsigned short *)(SPU_REG_BASE))
+#define PSX_SPU_DELAY           ((volatile unsigned int *)(SPU_DELAY_ADDR))
 
 /* SPU sound RAM, in bytes. */
 #define SPU_RAM_SIZE            0x80000

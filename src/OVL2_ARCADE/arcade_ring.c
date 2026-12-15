@@ -1,4 +1,5 @@
 #include "arcade_ring.h"
+#include "psx_scratchpad.h"
 #include "sound_driver.h"
 
 typedef struct {
@@ -33,7 +34,7 @@ extern unsigned long *gpu_alloc_six_word_packet(unsigned long *ot);
 extern unsigned long *gpu_alloc_draw_mode(unsigned long *ot, int mode);
 void drawArcadeRing(void *view, unsigned long *ot, struct RingModel *model, int blend, unsigned long color)
 {
-    struct ProjectedPoint *points = (struct ProjectedPoint *)0x1f800000;
+    struct ProjectedPoint *points = PSX_SCRATCH(struct ProjectedPoint);
     struct ProjectedPoint *center = &points[25];
     int code = 0x30;
     int i;

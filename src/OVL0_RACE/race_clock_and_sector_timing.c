@@ -254,7 +254,7 @@ static int race_process_car_lap_and_split_crossings(struct LapCar *car, int old,
     }
     update = 0;
     if (race_is_recorded_car_enabled())
-        update = !g_race_context.pad_00[28];
+        update = !g_race_context.replay_flag;
     if (update)
         race_update_car_record_snapshots((unsigned int)car);
     return result;
@@ -271,7 +271,7 @@ static void race_update_car_track_progress(struct PlaceCar *car, int index)
     pos.y = car->pos_y << 4;
     pos.z = car->pos_z << 4;
     car->track_dist = race_interpolate_distance_along_track(race, car->sector, &pos);
-    if (race->field_20)
+    if (race->countdown_frames)
         return;
     if (race_process_car_lap_and_split_crossings(car, old, index) == 1) {
         car->flags |= 1;
