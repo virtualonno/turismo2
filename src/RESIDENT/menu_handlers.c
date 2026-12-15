@@ -1,7 +1,10 @@
+#include "menu_draw.h"
+#include "crt_string.h"
 #include "resident_boot_common.h"
 #include "display_state.h"
 #include "global_text.h"
 #include "gt2_config.h"
+#include "gt2_text_layout.h"
 #include "gt2_timing.h"
 #include "gt2_race_config.h"
 #include "menu_handlers.h"
@@ -12,7 +15,7 @@
 #include "transition_texture.h"
 #include "event_panel.h"
 #include <string.h>
-void set_sound_mode(int index);
+void play_menu_sfx(int index);
 void slot_menu_open(void *arg);
 int card_start_replay_directory_write(void *arg0, int arg1);
 int card_poll_operation_status(void);
@@ -25,20 +28,13 @@ void slot_menu_begin_close(struct SlotSet *);
 const unsigned char g_empty_menu_text[8] = { 0, 0, 0, 0, 0, 0, 0, 0 };
 struct TransitionTriple { unsigned int words[3]; };
 ScreenTransitionState *g_screen_transition_state __attribute__((section(".bss"))) = 0;
-int g_screen_transition_second_pad __attribute__((section(".bss")));
-struct TransitionTriple g_screen_transition_second_triple __attribute__((section(".bss")));
-int g_screen_transition_third_pad __attribute__((section(".bss")));
-Vec3 g_screen_transition_third_vec __attribute__((section(".bss")));
-int g_screen_transition_first_pad __attribute__((section(".bss")));
-struct TransitionTriple g_screen_transition_first_triple __attribute__((section(".bss")));
+struct TransitionTriple g_screen_transition_second_triple __attribute__((section(".bss"), aligned(8)));
+Vec3 g_screen_transition_third_vec __attribute__((section(".bss"), aligned(8)));
+struct TransitionTriple g_screen_transition_first_triple __attribute__((section(".bss"), aligned(8)));
 char g_screen_transition_mode3_flag __attribute__((section(".bss")));
 struct CursorData g_menu_cursor_data = { {
     0x0010009CU,
-#if GT2_LOCALE_EU
-    0x0000000BU,
-#else
-    0x0000000EU,
-#endif
+    GT2_GAUGE_FRAMES,
     0x02783618U, 0x02000000U, 0x02DEDEDEU, 0x02000000U, 0x00000000U,
 } };
 struct McDialogDesc g_mc_dialog_desc_0 = {
@@ -159,7 +155,7 @@ int handle_replay_block_count_selection(int phase)
                 break;
             case -1:
                 g_menu_grid_box.state = -1;
-                set_sound_mode(2);
+                play_menu_sfx(2);
                 next = 2;
                 break;
             default: {
@@ -268,13 +264,7 @@ unsigned int handle_replay_directory_read(int phase, unsigned int *ot)
 
 int handle_replay_discard_changes_prompt(int phase)
 {
-#if GT2_EARLY_JP_ARCADE_LAYOUT
-    enum { text_offset = 31 };
-#elif GT2_US_ARCADE
-    enum { text_offset = 37 };
-#else
-    enum { text_offset = 36 };
-#endif
+    enum { text_offset = GT2_MENU_DIALOG_TEXT_OFFSET };
     ScreenTransitionState *state = g_screen_transition_state;
     short selection;
     int choice, next = -1;
@@ -303,13 +293,13 @@ int handle_replay_discard_changes_prompt(int phase)
             case -1:
             case 1: {
                 short flag = 1;
-                set_sound_mode(1);
+                play_menu_sfx(1);
                 memcpy((char *)state + 18, &flag, sizeof(flag));
                 next = 10;
                 break;
             }
             case 0:
-                set_sound_mode(1);
+                play_menu_sfx(1);
                 next = 2;
                 break;
             }
@@ -326,17 +316,16 @@ extern unsigned countUsedSectors(unsigned);
 extern void startMenuListOpen(void *);
 extern void startMenuListClose(short *);
 extern int measureSpacedText(void *font, char *s, int spacing);
-extern int drawSpacedText(void *font, char *s, int x, int y, int spacing);
 extern void menu_draw_range_bar(void *, unsigned long *, int, int, int, int, int);
 extern int crt_sprintf_gtos_alias(char *, const char *, ...);
 
 unsigned int handle_replay_save_and_edit_list(int phase, unsigned long *ot)
 {
     enum {
-        empty_offset = GT2_US_ARCADE ? 617 : GT2_EARLY_JP_ARCADE_LAYOUT ? 613 : 609,
-        error_offset = GT2_US_ARCADE ? 622 : GT2_EARLY_JP_ARCADE_LAYOUT ? 612 : 614,
-        disabled_offset = GT2_US_ARCADE ? 639 : GT2_EARLY_JP_ARCADE_LAYOUT ? 635 : 631,
-        format_shift = GT2_EARLY_JP_ARCADE_LAYOUT
+        empty_offset = GT2_REPLAY_EMPTY_OFFSET,
+        error_offset = GT2_REPLAY_ERROR_OFFSET,
+        disabled_offset = GT2_REPLAY_DISABLED_OFFSET,
+        format_shift = GT2_REPLAY_FORMAT_SHIFT
     };
     struct Entry { char slot, mode, enabled, error; };
     struct Directory { char pad[512]; char count, reserved; short total; char table[1924]; struct { char pad[82]; short blocks; char rest[8]; } files[32]; };
@@ -417,7 +406,7 @@ unsigned int handle_replay_save_and_edit_list(int phase, unsigned long *ot)
     }
     case 1:
         if (state->timer > 0 && --state->timer == 0) {
-            set_sound_mode(7);
+            play_menu_sfx(7);
             startMenuListOpen(g_mc_menu_list);
         }
         if (*selected(state)) {
@@ -429,16 +418,16 @@ unsigned int handle_replay_save_and_edit_list(int phase, unsigned long *ot)
         case -2: break;
         case -1:
             startMenuListClose(g_mc_menu_list);
-            set_sound_mode(2);
+            play_menu_sfx(2);
             switch (state->mode) {
             case 0: next = 2; break;
             case 2: next = 21; break;
             }
             break;
-        case -3: set_sound_mode(6); break;
-        case -4: set_sound_mode(0); break;
+        case -3: play_menu_sfx(6); break;
+        case -4: play_menu_sfx(0); break;
         default:
-            set_sound_mode(1);
+            play_menu_sfx(1);
             index = -1;
             switch (state->mode) {
             case 0:
@@ -562,7 +551,6 @@ extern void closeTextEntryKeyboard(void *);
 extern unsigned int CopyCardEntryName(void *, void *);
 extern unsigned int WriteReplayDirectoryEntry(void *, int, void *, void *, unsigned int, void *);
 extern unsigned int card_has_replay_file(void *unused, int arg1);
-extern int crt_strlen(int text);
 
 unsigned int handle_replay_title_entry(int phase, unsigned int draw)
 {
@@ -612,7 +600,7 @@ unsigned int handle_replay_title_entry(int phase, unsigned int draw)
                 strcpy(state->entry.name, (char *)state + index * 92 + 4800);
             entry = &state->entry;
             openTextEntryKeyboard(entry);
-            entry->length = crt_strlen((int)entry->text);
+            entry->length = crt_strlen(entry->text);
         }
         table = state->table;
         table += state->slot;
@@ -625,13 +613,13 @@ unsigned int handle_replay_title_entry(int phase, unsigned int draw)
         case -2:
             break;
         case -1:
-            set_sound_mode(2);
+            play_menu_sfx(2);
             closeTextEntryKeyboard(&state->entry);
             state->timer = RACE_FADE_FRAMES;
             next = 10;
             break;
         case 0:
-            set_sound_mode(1);
+            play_menu_sfx(1);
             closeTextEntryKeyboard(&state->entry);
             switch (state->mode) {
             case 2:
@@ -831,7 +819,7 @@ unsigned int handle_replay_save_retry_prompt(int phase)
         table += state->cardSlotIndex;
         if (*table == 2)
             return 33;
-        set_sound_mode(0);
+        play_menu_sfx(0);
         slot = &state->slots[4];
         slot_menu_open(slot);
         slot->data[125] = 0;
@@ -844,17 +832,17 @@ unsigned int handle_replay_save_retry_prompt(int phase)
         table += state->cardSlotIndex;
         switch (*table) {
         case 2:
-            set_sound_mode(0);
+            play_menu_sfx(0);
             slot_menu_begin_close((struct SlotSet *)&state->slots[4]);
             next = 4;
             break;
         case 3:
-            set_sound_mode(0);
+            play_menu_sfx(0);
             slot_menu_begin_close((struct SlotSet *)&state->slots[4]);
             next = 5;
             break;
         case 4:
-            set_sound_mode(0);
+            play_menu_sfx(0);
             slot_menu_begin_close((struct SlotSet *)&state->slots[4]);
             state->singleMessage = (unsigned)g_global_text_table.failed_to_read_memory_card;
             apply_single_screen_transition();
@@ -863,16 +851,16 @@ unsigned int handle_replay_save_retry_prompt(int phase)
         case 0:
             switch (choice) {
             case -1:
-                set_sound_mode(0);
+                play_menu_sfx(0);
                 break;
             case 1:
                 slot_menu_begin_close((struct SlotSet *)&state->slots[4]);
-                set_sound_mode(2);
+                play_menu_sfx(2);
                 next = 2;
                 break;
             case 0:
                 slot_menu_begin_close((struct SlotSet *)&state->slots[4]);
-                set_sound_mode(1);
+                play_menu_sfx(1);
                 next = 13;
                 break;
             }
@@ -908,7 +896,7 @@ int handle_replay_save_complete_prompt(int phase)
             next = 39;
             break;
         case 0:
-            set_sound_mode(1);
+            play_menu_sfx(1);
             next = 2;
             break;
         }
@@ -955,7 +943,7 @@ int handle_race_replay_selection(int phase, unsigned long *ot)
         g_mc_menu_list[0] = count;
         g_mc_menu_list[3] = 0;
         startMenuListOpen(g_mc_menu_list);
-        set_sound_mode(7);
+        play_menu_sfx(7);
         while (1) {
             int value;
             if (i >= count)
@@ -981,13 +969,13 @@ int handle_race_replay_selection(int phase, unsigned long *ot)
         case -2: break;
         case -1:
             startMenuListClose(g_mc_menu_list);
-            set_sound_mode(2);
+            play_menu_sfx(2);
             next = 2;
             break;
-        case -3: set_sound_mode(6); break;
-        case -4: set_sound_mode(0); break;
+        case -3: play_menu_sfx(6); break;
+        case -4: play_menu_sfx(0); break;
         default:
-            set_sound_mode(1);
+            play_menu_sfx(1);
             ((struct MenuState *)state)->selected = choice;
             startMenuListClose(g_mc_menu_list);
             next = 19;
@@ -1128,7 +1116,7 @@ unsigned int handle_single_car_replay_selection(int phase)
             g_mc_menu_list[0] = n;
             g_mc_menu_list[3] = 0;
             startMenuListOpen(g_mc_menu_list);
-            set_sound_mode(7);
+            play_menu_sfx(7);
             next = -1;
         } else {
             state->messageLine1 = (unsigned int)g_global_text_table.no_matching_data_found;
@@ -1149,13 +1137,13 @@ unsigned int handle_single_car_replay_selection(int phase)
         case -2: break;
         case -1:
             startMenuListClose(g_mc_menu_list);
-            set_sound_mode(2);
+            play_menu_sfx(2);
             next = 2;
             break;
-        case -3: set_sound_mode(6); break;
-        case -4: set_sound_mode(0); break;
+        case -3: play_menu_sfx(6); break;
+        case -4: play_menu_sfx(0); break;
         default:
-            set_sound_mode(1);
+            play_menu_sfx(1);
             selected = get_menu_byte(&((struct MenuState *)state)->entries[choice].index);
             ((struct MenuState *)state)->selected = selected;
             startMenuListClose(g_mc_menu_list);
@@ -1252,9 +1240,9 @@ int handle_start_saving_prompt(int phase)
             next = 3;
         } else {
             switch (choice) {
-            case -1: set_sound_mode(2); next = 2; break;
-            case 0: set_sound_mode(1); next = 31; break;
-            case 1: set_sound_mode(1); next = 2; break;
+            case -1: play_menu_sfx(2); next = 2; break;
+            case 0: play_menu_sfx(1); next = 31; break;
+            case 1: play_menu_sfx(1); next = 2; break;
             }
         }
         break;

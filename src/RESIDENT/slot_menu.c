@@ -1,3 +1,4 @@
+#include "menu_draw.h"
 #include "gt2_config.h"
 #include "gt2_timing.h"
 #include "gradient_rect.h"
@@ -41,11 +42,7 @@ struct SlotStyle {
 };
 static int s_slot_button_black = 0;
 static struct SlotStyle s_slot_menu_text_style = {
-#if GT2_VIDEO_PAL
-    { 0x80, 0x02, 0x0d, 0x00, 0x20, 0x00, 0x32, 0x00, 0x10, 0x00, 0x02 },
-#else
-    { 0x80, 0x02, 0x10, 0x00, 0x20, 0x00, 0x3c, 0x00, 0x14, 0x00, 0x02 },
-#endif
+    { 0x80, 0x02, GT2_FADE_OUT_FRAMES, 0x00, 0x20, 0x00, GT2_REFRESH_HZ, 0x00, GT2_THIRD_SECOND_FRAMES, 0x00, 0x02 },
     0x01,
     72,
     0,
@@ -68,9 +65,7 @@ struct SlotButton {
     short timer;
     int color, base;
 };
-unsigned int menu_interpolate_color(unsigned char *, unsigned char *, int, int);
 void drawTextSlot(struct SlotItem *, unsigned long *, int, int, KeyText *);
-KeyRect *menu_alloc_clip(void *orderingTable, unsigned int rgb);
 unsigned long *gpu_alloc_draw_mode(unsigned long *ot, int mode);
 void DrawColoredBox(void *, int, KeyRect *);
 void slot_button_draw(struct SlotButton *button, unsigned long *ot, KeyText *keyText)
@@ -218,7 +213,7 @@ void slot_menu_begin_close(SlotSet *set)
     startTextSlotFadeOut(&set->slots[2].pad[2]);
 }
 
-void set_sound_mode(int index);
+void play_menu_sfx(int index);
 void updateTextSlotTimer(void *);
 
 int slot_menu_update(SlotSet *set, unsigned int *input)
@@ -263,7 +258,7 @@ int slot_menu_update(SlotSet *set, unsigned int *input)
                 set->delay = interval / 2;
                 set->flags |= 0x80;
                 if (set->sound >= 0)
-                    set_sound_mode(set->sound);
+                    play_menu_sfx(set->sound);
             }
             set->selection = selection != 0;
         }

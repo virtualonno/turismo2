@@ -13,7 +13,7 @@ void title_deactivate_slot_cursor(TitleSlotIds *p)
 struct TitleInput;
 struct TitleSelection;
 extern struct TitleSelection g_title_player1_selection, g_title_player2_selection;
-void set_sound_mode(int index);
+void play_menu_sfx(int index);
 
 int title_handle_slot_buttons(TitleSlotIds *slots, TitleSlotButtons *buttons)
 {
@@ -49,7 +49,7 @@ int title_handle_slot_buttons(TitleSlotIds *slots, TitleSlotButtons *buttons)
         }
         if (pos != slots->a) {
             slots->a = pos;
-            set_sound_mode(6);
+            play_menu_sfx(6);
         }
     }
     if ((buttons != 0) & (second == 0)) {
@@ -66,7 +66,7 @@ int title_handle_slot_buttons(TitleSlotIds *slots, TitleSlotButtons *buttons)
         }
         if (pos != slots->b) {
             slots->b = pos;
-            set_sound_mode(6);
+            play_menu_sfx(6);
         }
     }
     return -1;

@@ -15,10 +15,10 @@ unsigned int GTMenuGetSelectedItemCarVariant(short *list);
 unsigned int GTMenuGetSelectedRecordValue24(short *list);
 void GTMenuSetPanelResourceBuffers(int arg, int base);
 void GTMenuLoadRaceBlockTexturePage(void *pixels);
-unsigned int gtmenu_lookup_panel_key_value();
+unsigned int gtmenu_lookup_panel_key_value(unsigned int key);
 void GTMenuSetPanelEvent(int index, int event);
 void GTMenuDrawEventPanels(unsigned int ot, unsigned int first, unsigned int last);
-void *GTMenuGetPanelEntry();
+void *GTMenuGetPanelEntry(int index);
 unsigned short *GTMenuLookupEvent(char *name);
 int GTMenuLookupCarDataById(unsigned int id);
 void GTMenuLoadCarData(struct MenuCarData *dest, int index);
@@ -28,8 +28,7 @@ unsigned int GTMenuCopyCarVariantText(unsigned int arg1, unsigned int arg2, unsi
 unsigned int GTMenuGetItemTableEntry(unsigned int table, int index);
 unsigned int GTMenuGetItemTable(void);
 
-
-struct MenuCarData;
+int PlayMenuSound(int sound);
 
 extern int g_gtmenu_panel_index_table;
 extern unsigned char g_gtmenu_item_row_fade_base_color[4];

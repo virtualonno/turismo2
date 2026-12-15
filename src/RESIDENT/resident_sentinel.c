@@ -1,3 +1,4 @@
+#include "save_block.h"
 #include "resident_boot_common.h"
 #include "display_state.h"
 #include "global_text.h"
@@ -22,7 +23,6 @@ extern short g_mc_menu_list[26];
 
 static unsigned int (*s_cardMenuStateHandlers[38])();
 
-int card_poll_operation_status(void);
 struct SlotSet;
 extern void slot_menu_begin_close(struct SlotSet *);
 int card_begin_format(int);
@@ -55,7 +55,7 @@ unsigned int mc_menu_handle_game_file_creation(int phase)
     return next;
 }
 
-extern void set_sound_mode(int);
+extern void play_menu_sfx(int);
 extern void slot_menu_open(void *);
 unsigned int mc_menu_handle_overwrite_confirmation(int phase)
 {
@@ -83,15 +83,15 @@ unsigned int mc_menu_handle_overwrite_confirmation(int phase)
         } else {
             switch (choice) {
             case -1:
-                set_sound_mode(2);
+                play_menu_sfx(2);
                 next = 2;
                 break;
             case 0:
-                set_sound_mode(1);
+                play_menu_sfx(1);
                 next = 30;
                 break;
             case 1:
-                set_sound_mode(1);
+                play_menu_sfx(1);
                 next = 2;
                 break;
             }
@@ -103,7 +103,6 @@ unsigned int mc_menu_handle_overwrite_confirmation(int phase)
     return next;
 }
 
-extern unsigned int GetCardTransferTotal();
 extern void menu_reset_meter_slots(void *);
 extern void level_meter_update(void *, int);
 extern void level_meter_draw(void *, unsigned int *);
@@ -163,7 +162,7 @@ unsigned int mc_menu_handle_save_failure(int phase)
 
     switch (phase) {
     case 0:
-        set_sound_mode(0);
+        play_menu_sfx(0);
         slot = state->slots[5].data;
         slot_menu_open(slot);
         slot[0x7d] = 0;
@@ -174,16 +173,16 @@ unsigned int mc_menu_handle_save_failure(int phase)
     case 1:
         switch (choice) {
         case -1:
-            set_sound_mode(0);
+            play_menu_sfx(0);
             break;
         case 1:
             slot_menu_begin_close((struct SlotSet *)state->slots[5].data);
-            set_sound_mode(1);
+            play_menu_sfx(1);
             next = 39;
             break;
         case 0:
             slot_menu_begin_close((struct SlotSet *)state->slots[5].data);
-            set_sound_mode(1);
+            play_menu_sfx(1);
             next = 2;
             break;
         }
@@ -222,15 +221,15 @@ unsigned int mc_menu_handle_game_load_confirmation(int phase)
         } else {
             switch (choice) {
             case -1:
-                set_sound_mode(2);
+                play_menu_sfx(2);
                 next = 2;
                 break;
             case 0:
-                set_sound_mode(1);
+                play_menu_sfx(1);
                 next = 35;
                 break;
             case 1:
-                set_sound_mode(1);
+                play_menu_sfx(1);
                 next = 2;
                 break;
             }
@@ -242,9 +241,6 @@ unsigned int mc_menu_handle_game_load_confirmation(int phase)
     return next;
 }
 
-extern unsigned int card_start_block_read(void *, int, void *);
-extern int card_validate_read_block(int, unsigned char *);
-extern void card_restore_game_save(void *, unsigned char *);
 
 unsigned int mc_menu_handle_game_save_load(int phase, unsigned int *ot)
 {
@@ -274,7 +270,7 @@ unsigned int mc_menu_handle_game_save_load(int phase, unsigned int *ot)
             break;
         case 0:
             *(short *)((char *)state + 2188) = -1;
-            if (card_validate_read_block((int)state->work_ptr, state->work_ptr)) {
+            if (card_validate_read_block(state->work_ptr, state->work_ptr)) {
                 card_restore_game_save(state->work_ptr, state->work_ptr);
                 next = 37;
                 break;
@@ -297,7 +293,7 @@ unsigned int mc_menu_handle_game_save_load(int phase, unsigned int *ot)
     return next;
 }
 
-void set_sound_mode(int);
+void play_menu_sfx(int);
 void slot_menu_open(void *);
 unsigned int mc_menu_handle_loading_complete(int phase)
 {
@@ -322,7 +318,7 @@ unsigned int mc_menu_handle_loading_complete(int phase)
             next = 39;
             break;
         case 0:
-            set_sound_mode(1);
+            play_menu_sfx(1);
             next = 2;
             break;
         }
@@ -365,7 +361,7 @@ static unsigned int mc_menu_handle_error_message(int phase, unsigned long *ot)
 
     switch (phase) {
     case 0:
-        set_sound_mode(0);
+        play_menu_sfx(0);
         slot = state->slots[0].data;
         slot_menu_open(slot);
         slot[0x7d] = 0;
@@ -380,7 +376,7 @@ static unsigned int mc_menu_handle_error_message(int phase, unsigned long *ot)
             next = 39;
             break;
         case 0:
-            set_sound_mode(1);
+            play_menu_sfx(1);
             next = 2;
             break;
         }
@@ -425,7 +421,7 @@ unsigned int mc_menu_handle_slot_selection(int phase)
             break;
         case 0:
         case 1:
-            set_sound_mode(1);
+            play_menu_sfx(1);
             state->cardSlotIndex = choice;
             next = 3;
             break;
@@ -617,7 +613,7 @@ unsigned int card_menu_handle_missing_card(int phase)
                 next = 39;
                 break;
             case 0:
-                set_sound_mode(1);
+                play_menu_sfx(1);
                 next = 2;
                 break;
             }
@@ -656,11 +652,11 @@ unsigned int card_menu_confirm_format(int phase)
             switch (choice) {
             case 1:
             case -1:
-                set_sound_mode(1);
+                play_menu_sfx(1);
                 next = 2;
                 break;
             case 0:
-                set_sound_mode(1);
+                play_menu_sfx(1);
                 next = 6;
                 break;
             }
@@ -718,7 +714,7 @@ unsigned int card_menu_handle_insufficient_space_or_missing_replays(int phase)
 
     switch (phase) {
     case 0:
-        set_sound_mode(0);
+        play_menu_sfx(0);
         slot = state->slots[0].data;
         slot_menu_open(slot);
         slot[0x7d] = 0;
@@ -769,7 +765,7 @@ unsigned int card_menu_handle_insufficient_space_or_missing_replays(int phase)
             next = 39;
             break;
         case 0:
-            set_sound_mode(1);
+            play_menu_sfx(1);
             next = 2;
             break;
         }
@@ -791,7 +787,7 @@ unsigned int card_menu_handle_retry_or_exit(int phase)
 
     switch (phase) {
     case 0:
-        set_sound_mode(0);
+        play_menu_sfx(0);
         slot = state->slots[0].data;
         slot_menu_open(slot);
         slot[0x7d] = 0;
@@ -809,7 +805,7 @@ unsigned int card_menu_handle_retry_or_exit(int phase)
                 next = 39;
                 break;
             case 0:
-                set_sound_mode(1);
+                play_menu_sfx(1);
                 next = 2;
                 break;
             }
@@ -831,7 +827,7 @@ unsigned int card_menu_handle_missing_game_file(int phase)
 
     switch (phase) {
     case 0:
-        set_sound_mode(0);
+        play_menu_sfx(0);
         slot = state->slots[0].data;
         slot_menu_open(slot);
         slot[0x7d] = 0;
@@ -852,7 +848,7 @@ unsigned int card_menu_handle_missing_game_file(int phase)
                 next = 39;
                 break;
             case 0:
-                set_sound_mode(1);
+                play_menu_sfx(1);
                 next = 2;
                 break;
             }

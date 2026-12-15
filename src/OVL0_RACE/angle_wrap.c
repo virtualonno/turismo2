@@ -1,6 +1,6 @@
 #include "angle_wrap.h"
 
-extern short gt_sin_tbl[];
+extern short gt_sin_tbl[5120];
 extern short gt_cos_tbl[];
 extern int fixed_mul_q12_low32_trunc(int a, int b);
 

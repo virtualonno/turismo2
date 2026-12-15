@@ -1,6 +1,9 @@
 #include "gtmenu_credit_format.h"
 #include "garage_list.h"
 #include "gt2_config.h"
+#include "gt2_text_layout.h"
+#include "gt2_hud_layout.h"
+#include "gt2_volume_ids.h"
 #include "gt2_timing.h"
 #include "gtmenu_music.h"
 #include "gtmenu_entries.h"
@@ -9,7 +12,11 @@
 #include "gtmenu_state_accessor.h"
 #include "gtmenu_storage.h"
 #include <sys/types.h>
+#include "cd_stream.h"
+#include "menu_list_api.h"
 #include <libcd.h>
+#include <libgte.h>
+#include <libgpu.h>
 #include <memory.h>
 
 short g_gtmenu_item_panel_list_state[26] = {
@@ -20,39 +27,34 @@ unsigned char g_gtmenu_item_row_fade_base_color[4] = { 0, 0, 0, 0 };
 unsigned char g_gtmenu_car_row_name_color[4] = ",<P";
 unsigned char g_gtmenu_car_row_price_color[4] = ",<P";
 unsigned char g_gtmenu_item_row_background_color[4] = { 80, 40, 0, 2 };
-#if GT2_EARLY_JP_ARCADE_LAYOUT
+#if GT2_HAS_COMPACT_MENU_TEXT
 char g_gtmenu_power_ps_format[8] = "%dps";
 char g_gtmenu_multiplied_displacement_format[8] = "%dx%dcc";
 #endif
 static int s_gtmenu_resource_page_index = 0;
-#if GT2_EARLY_JP_ARCADE_LAYOUT
-int g_gtmenu_page_resource_file_ids[14] = {
-    6815846, 6750313, 7340142, 7274609, 5767254, 5701721, 6029402, 5963869, 6291550, 6226017,
-    6553698, 6488165, 7077994, 7012461,
+/* Each language page has its own archive, texture, index and archive offsets. */
+typedef struct {
+    unsigned short archive, texture, index, offsets;
+} GTMenuPageFiles;
+
+#define GTMENU_PAGE_FILES(base) { GT2_VOL_GTMENU_PAGE_BASE + (base), \
+    GT2_VOL_GTMENU_PAGE_BASE + (base) + 2, GT2_VOL_GTMENU_PAGE_BASE + (base) + 3, \
+    GT2_VOL_GTMENU_PAGE_BASE + (base) + 1 }
+GTMenuPageFiles g_gtmenu_page_resource_file_ids[7] = {
+    GTMENU_PAGE_FILES(16), GTMENU_PAGE_FILES(24), GTMENU_PAGE_FILES(0),
+    GTMENU_PAGE_FILES(4), GTMENU_PAGE_FILES(8), GTMENU_PAGE_FILES(12), GTMENU_PAGE_FILES(20)
 };
-#elif GT2_US_ARCADE
-int g_gtmenu_page_resource_file_ids[14] = {
-    13107398, 13041865, 13631694, 13566161, 12058806, 11993273, 12320954, 12255421, 12583102,
-    12517569, 12845250, 12779717, 13369546, 13304013,
-};
-#else
-int g_gtmenu_page_resource_file_ids[14] = {
-    14090453, 14024920, 14614749, 14549216, 13041861, 12976328, 13304009, 13238476, 13566157,
-    13500624, 13828305, 13762772, 14352601, 14287068,
-};
-#endif
+#undef GTMENU_PAGE_FILES
 int g_gtmenu_panel_index_table = 0;
 static int s_gtmenu_panel_key_value_table = 0;
-int g_gtmenu_shared_resource_offsets = 0;
-static int s_gtmenu_panel_resource_offsets = 0;
-static int s_gtmenu_shared_resource_buffer = 0;
-static int s_gtmenu_panel_load_buffer = 0;
+unsigned int *g_gtmenu_shared_resource_offsets = 0;
+static unsigned int *s_gtmenu_panel_resource_offsets = 0;
+static unsigned char *s_gtmenu_shared_resource_buffer = 0;
+static unsigned char *s_gtmenu_panel_load_buffer = 0;
 int g_gtmenu_loaded_shared_resource_index = -1;
 static int s_gtmenu_shared_resource_payload = 0;
 static int s_gtmenu_panel_tile_table = 0;
 static int s_gtmenu_panel_group_buffer = 0;
-
-
 
 void GTMenuSetEntryPanelPosition(void *self, int a, int b)
 {
@@ -64,7 +66,6 @@ void GTMenuSetEntryPanelPosition(void *self, int a, int b)
 typedef struct { int id, variant; char rest[132]; int paint; char pad[8]; unsigned short flags; char tail[10]; } RowCar;
 typedef struct { int count; RowCar cars[100]; int extra; short current; } RowGarage;
 extern RowGarage g_gtmenu_garage;
-void startMenuListOpen(short *list);
 
 void GTMenuSetEntryPanelEntry(short *state, int arg)
 {
@@ -83,8 +84,6 @@ void GTMenuSetEntryPanelEntry(short *state, int arg)
 
 extern short gtmenu_garage_highlight_timer;
 extern unsigned char g_race_block_base;
-int handleMenuListInput();
-int PlayMenuSound();
 
 int GTMenuHandleEntryPanelInput(short *state, int *pad, int active)
 {
@@ -126,15 +125,8 @@ int GTMenuHandleEntryPanelInput(short *state, int *pad, int active)
     return result;
 }
 
-#if GT2_US_ARCADE
-#define RECORD_SIZE 159
-#elif GT2_EARLY_JP_ARCADE_LAYOUT
-#define RECORD_SIZE 114
-#else
-#define RECORD_SIZE 136
-#endif
-typedef struct { unsigned char bytes[RECORD_SIZE]; } Record;
-#if GT2_EARLY_JP_ARCADE_LAYOUT
+typedef struct { unsigned char bytes[GT2_GTMENU_RECORD_BYTES]; } Record;
+#if GT2_HAS_COMPACT_MENU_TEXT
 const unsigned char g_gtmenu_compressed_text_records[200] = {
     31, 139, 8, 8, 42, 80, 65, 56, 2, 3, 100, 97, 116, 97, 45, 103, 116, 46, 116,
     120, 100, 0, 243, 203, 47, 201, 200, 204, 75, 103, 128, 1, 199, 156, 162, 212, 196, 148,
@@ -148,7 +140,7 @@ const unsigned char g_gtmenu_compressed_text_records[200] = {
     146, 84, 4, 223, 61, 147, 214, 161, 234, 151, 152, 146, 136, 204, 143, 76, 164, 117, 146,
     1, 0, 222, 14, 220, 47, 30, 3, 0, 0,
 };
-#elif GT2_US_ARCADE
+#elif GT2_HAS_WIDE_MENU_TEXT
 const unsigned char g_gtmenu_compressed_text_records[472] = {
     31, 139, 8, 8, 254, 74, 82, 56, 2, 3, 100, 97, 116, 97, 45, 103, 116, 46, 116,
     120, 100, 0, 157, 147, 77, 78, 195, 48, 16, 133, 231, 40, 222, 116, 73, 131, 160, 23,
@@ -264,11 +256,7 @@ static unsigned int gtmenu_item_row_callback(unsigned int event, struct InputStr
         color = menu_interpolate_color(g_gtmenu_item_row_fade_base_color, g_gtmenu_car_row_name_color, alpha, 128);
         left = x - 188;
         pos = left + gtmenu_draw_garage_text_run(draw, a, left, y, color);
-#if GT2_EARLY_JP_ARCADE_LAYOUT
-        gtmenu_draw_garage_text_run(draw, b, pos + 16, y, color);
-#else
-        gtmenu_draw_garage_text_run(draw, b, pos + 5, y, color);
-#endif
+        gtmenu_draw_garage_text_run(draw, b, pos + GT2_GARAGE_VARIANT_TEXT_GAP, y, color);
         box.rect.x = x - 201;
         box.rect.y = y - 9;
         box.rect.w = 9;
@@ -292,13 +280,11 @@ static unsigned int gtmenu_item_row_callback(unsigned int event, struct InputStr
     return 1;
 }
 
-extern void initMenuList();
-
 void GTMenuInitItemPanel(short *state, unsigned int unused)
 {
     extern int g_gtmenu_item_highlight_frame;
 
-    initMenuList(g_gtmenu_item_panel_list_state, gtmenu_item_row_callback, 0);
+    initMenuList(g_gtmenu_item_panel_list_state, (MenuListCallback)gtmenu_item_row_callback, 0);
     state[0] = 0;
     *(short *)&g_gtmenu_item_highlight_frame = -1;
 }
@@ -340,8 +326,6 @@ typedef struct {
     unsigned short field_0x2;
 } GTMenuItemPanelSelectionState;
 extern int g_gtmenu_item_highlight_frame;
-int PlayMenuSound();
-int handleMenuListInput();
 
 unsigned int GTMenuHandleItemPanelInput(GTMenuItemPanelSelectionState *state, unsigned int arg2, unsigned int active, unsigned int arg4)
 {
@@ -357,7 +341,7 @@ unsigned int GTMenuHandleItemPanelInput(GTMenuItemPanelSelectionState *state, un
         *(short *)&g_gtmenu_item_highlight_frame = result;
     }
     if (state->field_0x0 > 0) {
-        choice = handleMenuListInput(g_gtmenu_item_panel_list_state, arg2, active, arg4);
+        choice = handleMenuListInput(g_gtmenu_item_panel_list_state, arg2);
         switch (choice) {
         case -3:
             PlayMenuSound(6);
@@ -419,7 +403,6 @@ unsigned int GTMenuGetSelectedRecordValue24(short *list)
     return var2;
 }
 
-
 extern unsigned char g_race_block_base;
 void load_overlay_with_callback(void *src, void *dst);
 
@@ -436,11 +419,10 @@ int GTMenuGetPanelRecordTable(void)
     return s_gtmenu_panel_key_value_table;
 }
 
-
 void GTMenuSetPanelResourceBuffers(int arg, int base)
 {
-    s_gtmenu_shared_resource_buffer = base;
-    s_gtmenu_panel_load_buffer = arg;
+    s_gtmenu_shared_resource_buffer = (unsigned char *)base;
+    s_gtmenu_panel_load_buffer = (unsigned char *)arg;
     s_gtmenu_shared_resource_payload = base + 4;
     s_gtmenu_panel_tile_table = base + 0x6000;
     s_gtmenu_panel_group_buffer = s_gtmenu_panel_tile_table + 0x2800;
@@ -448,32 +430,25 @@ void GTMenuSetPanelResourceBuffers(int arg, int base)
 
 extern unsigned char g_race_block_base;
 static unsigned int gtmenu_load_panel_index_and_records(char *buffer, unsigned int capacity);
-int race_load_arc_data();
+int race_load_arc_data(int file, unsigned int buffer);
 
 unsigned int GTMenuLoadPanelResourceTables(unsigned int buffer, unsigned int capacity)
 {
-    struct Page { unsigned short a, b, file, second; };
-    struct Page *pages;
+    GTMenuPageFiles *pages;
     unsigned int used, bytes;
 
     g_gtmenu_loaded_shared_resource_index = -1;
     s_gtmenu_resource_page_index = g_race_block_base;
     used = gtmenu_load_panel_index_and_records((char *)buffer, 5120);
     buffer += used;
-    g_gtmenu_shared_resource_offsets = buffer;
-#if GT2_US_ARCADE
-    race_load_arc_data(181, buffer);
-#elif GT2_EARLY_JP_ARCADE_LAYOUT
-    race_load_arc_data(85, buffer);
-#else
-    race_load_arc_data(196, buffer);
-#endif
+    g_gtmenu_shared_resource_offsets = (unsigned int *)buffer;
+    race_load_arc_data(GT2_VOL_GTMENU_ARC, buffer);
     bytes = *(unsigned int *)buffer * 4 + 8;
     used += bytes;
-    pages = (struct Page *)&g_gtmenu_page_resource_file_ids[0];
+    pages = g_gtmenu_page_resource_file_ids;
     buffer += bytes;
-    s_gtmenu_panel_resource_offsets = buffer;
-    race_load_arc_data(pages[s_gtmenu_resource_page_index].second, buffer);
+    s_gtmenu_panel_resource_offsets = (unsigned int *)buffer;
+    race_load_arc_data(pages[s_gtmenu_resource_page_index].offsets, buffer);
     bytes = *(unsigned int *)buffer * 4 + 8;
     return used + bytes;
 }
@@ -481,11 +456,10 @@ unsigned int GTMenuLoadPanelResourceTables(unsigned int buffer, unsigned int cap
 extern void volume_read_file_alt(int, char *);
 static unsigned int gtmenu_load_panel_index_and_records(char *buffer, unsigned int capacity)
 {
-    struct Page { unsigned short a, b, file, d; };
-    struct Page *pages = (struct Page *)&g_gtmenu_page_resource_file_ids[0];
+    GTMenuPageFiles *pages = g_gtmenu_page_resource_file_ids;
     unsigned int bytes;
 
-    volume_read_file_alt(pages[s_gtmenu_resource_page_index].file, buffer);
+    volume_read_file_alt(pages[s_gtmenu_resource_page_index].index, buffer);
     g_gtmenu_panel_index_table = (int)buffer;
     bytes = *(unsigned int *)buffer + 1;
     bytes = (bytes & ~1) << 1;
@@ -498,18 +472,16 @@ static unsigned int gtmenu_load_panel_index_and_records(char *buffer, unsigned i
 extern int g_gtmenu_panel_entry_count;
 extern int g_gtmenu_panel_flags;
 void gpu_dma_sync(void);
-void gpu_load_image();
+void gpu_load_image(void *rect, void *pixels, int flags);
 
-extern int g_gtmenu_page_resource_file_ids[14];
 void GTMenuLoadRaceBlockTexturePage(void *pixels)
 {
-    struct Page { unsigned short fields[4]; };
-    struct Page *pages = (struct Page *)&g_gtmenu_page_resource_file_ids[0];
+    GTMenuPageFiles *pages = g_gtmenu_page_resource_file_ids;
     short rect[4];
     unsigned int page;
 
     g_gtmenu_panel_entry_count = 0;
-    page = pages[s_gtmenu_resource_page_index].fields[1];
+    page = pages[s_gtmenu_resource_page_index].texture;
     g_gtmenu_panel_flags = 0;
     volume_read_file_alt(page, pixels);
     rect[0] = 704;
@@ -520,8 +492,7 @@ void GTMenuLoadRaceBlockTexturePage(void *pixels)
     gpu_dma_sync();
 }
 
-unsigned int gtmenu_lookup_panel_key_value(key)
-unsigned int key;
+unsigned int gtmenu_lookup_panel_key_value(unsigned int key)
 {
     struct Entry {
         unsigned int key;
@@ -545,48 +516,32 @@ unsigned int key;
     return 0;
 }
 
-static int gtmenu_stream_panel_resource_entry();
+static int gtmenu_stream_panel_resource_entry(int file, int index, unsigned int *table, void *dest);
 
-static unsigned int gtmenu_stream_shared_panel_resource(unsigned int arg1, unsigned int arg2)
+static unsigned int gtmenu_stream_shared_panel_resource(int index, void *dest)
 {
-#if GT2_US_ARCADE
-    enum { volumeFile = 180 };
-#elif GT2_EARLY_JP_ARCADE_LAYOUT
-    enum { volumeFile = 84 };
-#else
-    enum { volumeFile = 195 };
-#endif
-    unsigned int var1;
-    unsigned int var2;
-
-    var1 = *(unsigned int *)&g_gtmenu_shared_resource_offsets;
-    var2 = gtmenu_stream_panel_resource_entry(volumeFile, arg1, var1, arg2);
-    return var2;
+    return gtmenu_stream_panel_resource_entry(GT2_VOL_GTMENU_ARCHIVE, index, g_gtmenu_shared_resource_offsets, dest);
 }
-static int gtmenu_read_panel_resource_entry();
-static unsigned int gtmenu_seek_panel_resource_entry();
+static int gtmenu_read_panel_resource_entry(int file, int index, unsigned int *table, void *dest);
+static unsigned int gtmenu_seek_panel_resource_entry(int file, int index, unsigned int *table);
 
-static unsigned int gtmenu_read_or_seek_panel_event(unsigned int index, unsigned int dest)
+static unsigned int gtmenu_read_or_seek_panel_event(unsigned int index, void *dest)
 {
-    struct Page { unsigned short file, fields[3]; };
 
     if (!dest) {
-        struct Page *pages = (struct Page *)&g_gtmenu_page_resource_file_ids[0];
-        gtmenu_seek_panel_resource_entry(pages[s_gtmenu_resource_page_index].file, index, s_gtmenu_panel_resource_offsets);
+        GTMenuPageFiles *pages = g_gtmenu_page_resource_file_ids;
+        gtmenu_seek_panel_resource_entry(pages[s_gtmenu_resource_page_index].archive, index, s_gtmenu_panel_resource_offsets);
         return 0;
     } else {
-        struct Page *pages = (struct Page *)&g_gtmenu_page_resource_file_ids[0];
-        return gtmenu_read_panel_resource_entry(pages[s_gtmenu_resource_page_index].file, index, s_gtmenu_panel_resource_offsets, dest);
+        GTMenuPageFiles *pages = g_gtmenu_page_resource_file_ids;
+        return gtmenu_read_panel_resource_entry(pages[s_gtmenu_resource_page_index].archive, index, s_gtmenu_panel_resource_offsets, dest);
     }
 }
 
 extern unsigned short g_archive_file_offset_indices[];
 extern struct { unsigned int header[4]; unsigned int offsets[1]; } g_volume_directory;
-extern int volume_read_at_offset_alt();
-static int gtmenu_read_panel_resource_entry(file, index, table, dest)
-int file, index;
-unsigned int *table;
-void *dest;
+int volume_read_at_offset_alt(unsigned char *dest, int offset, unsigned int size);
+static int gtmenu_read_panel_resource_entry(int file, int index, unsigned int *table, void *dest)
 {
     unsigned int start, size;
     table++;
@@ -597,11 +552,8 @@ void *dest;
 }
 
 extern unsigned short g_cd_stream_sector_byte_offset;
-extern void cd_stream_prepare_buffer_read(int file, int sector, int size, int flags);
 extern int cd_stream_cmd(int);
-static unsigned int gtmenu_seek_panel_resource_entry(file, index, table)
-int file, index;
-unsigned int *table;
+static unsigned int gtmenu_seek_panel_resource_entry(int file, int index, unsigned int *table)
 {
     unsigned int pos;
     table++;
@@ -612,10 +564,7 @@ unsigned int *table;
 }
 
 static int gtmenu_stream_panel_texture_data(unsigned char *, unsigned int, int);
-static int gtmenu_stream_panel_resource_entry(file, index, table, dest)
-int file, index;
-unsigned int *table;
-void *dest;
+static int gtmenu_stream_panel_resource_entry(int file, int index, unsigned int *table, void *dest)
 {
     unsigned int start, size;
     table++;
@@ -641,7 +590,7 @@ void GTMenuSetPanelEvent(int index, int event)
         gtmenu_read_or_seek_panel_event(index, 0);
 }
 
-int crt_memcpy();
+unsigned int crt_memcpy(void *dst, const void *src, unsigned int size);
 
 static unsigned char *gtmenu_load_panel_tile_data(unsigned int *data)
 {
@@ -753,8 +702,7 @@ void GTMenuDrawEventPanels(unsigned int ot, unsigned int first, unsigned int las
 
 extern char g_gtmenu_panel_entries[][76];
 
-void *GTMenuGetPanelEntry(index)
-int index;
+void *GTMenuGetPanelEntry(int index)
 {
     if (index >= g_gtmenu_panel_entry_count)
         return 0;
@@ -762,78 +710,63 @@ int index;
 }
 
 typedef struct {
-    unsigned char *buf0;
-    unsigned char *arg0;
-    unsigned char *buf1;
-    unsigned int field_0c;
+    unsigned char *sector_buffer;
+    unsigned char *dest;
+    unsigned char *stripe_buffer;
+    unsigned int bytes_read;
     int offset;
-    int arg2;
-    unsigned int field_18;
-    short field_1c;
-    short field_1e;
-    short field_20;
-    short field_22;
-    unsigned char field_24;
-    unsigned char field_25;
+    int byte_count;
+    unsigned int stripe_bytes;
+    short x;
+    short y;
+    short width;
+    short height;
+    unsigned char phase;
+    unsigned char received_sector;
 } StreamState;
-typedef struct StreamDriver {
-    unsigned char pad_00[44];
-    unsigned int (*callback)();
-    unsigned char pad_30[8];
-    short offset;
-    unsigned char pad_3a[10];
-    volatile unsigned int sector;
-    unsigned char pad_48[24];
-    unsigned int previous;
-    unsigned char pad_64[259];
-    unsigned char active;
-} StreamDriver;
 StreamState g_gtmenu_texture_stream_state GTMENU_BSS;
-extern struct StreamDriver g_cd_stream_state;
 extern unsigned int g_volume_base_lba;
-void cd_stream_prepare_buffer_read(int file, int sector, int size, int flags);
-int cd_stream_wait_until_idle();
-extern void processTextureRect(void *, void *, int);
+int processTextureRect(void *, void *, int);
 extern void gpu_dma_sync(void);
 
 static unsigned int gtmenu_process_texture_stream_sector(StreamState *s)
 {
-    unsigned char *src = s->buf0;
-    unsigned char *dst = s->arg0;
-    unsigned char *buf = s->buf1;
+    unsigned char *src = s->sector_buffer;
+    unsigned char *dst = s->dest;
+    unsigned char *buf = s->stripe_buffer;
     unsigned int extra;
 
-    s->field_25 = 1;
-    switch (s->field_24) {
+    s->received_sector = 1;
+    switch (s->phase) {
     case 0:
         src += s->offset;
-        s->field_0c = 2048 - s->offset;
+        s->bytes_read = 2048 - s->offset;
         bcopy(src, dst, 2048 - s->offset);
-        s->field_24 = 1;
+        s->phase = 1;
         break;
     case 1:
-        memcpy(dst + s->field_0c, src, 2048);
-        s->field_0c += 2048;
-        if (s->field_0c >= 16384) {
-            extra = s->field_0c - 16384;
+        memcpy(dst + s->bytes_read, src, 2048);
+        s->bytes_read += 2048;
+        if (s->bytes_read >= 16384) {
+            extra = s->bytes_read - 16384;
             bcopy(src + (2048 - extra), buf, extra);
-            s->field_18 = extra;
-            s->field_24 = 2;
+            s->stripe_bytes = extra;
+            s->phase = 2;
         }
         break;
     case 2:
-        memcpy(buf + s->field_18, src, 2048);
-        s->field_0c += 2048;
-        s->field_18 += 2048;
-        if (s->field_18 >= 4096) {
-            processTextureRect(&s->field_1c, s->buf1, 0);
+        memcpy(buf + s->stripe_bytes, src, 2048);
+        s->bytes_read += 2048;
+        s->stripe_bytes += 2048;
+        if (s->stripe_bytes >= 4096) {
+            processTextureRect(&s->x, s->stripe_buffer, 0);
             gpu_dma_sync();
-            s->field_1e += 8;
-            s->field_18 -= 4096;
-            bcopy(s->buf1 + 4096, s->buf1, s->field_18);
+            s->y += 8;
+            s->stripe_bytes -= 4096;
+            bcopy(s->stripe_buffer + 4096, s->stripe_buffer, s->stripe_bytes);
         }
-        if (s->field_0c >= s->arg2)
-            s->field_24 = 3;
+        if (s->bytes_read >= s->byte_count)
+            s->phase = 3;
         break;
     case 3:
         return 1;
@@ -845,14 +778,14 @@ static void gtmenu_reset_texture_stream_progress(void)
 {
     StreamState *s = &g_gtmenu_texture_stream_state;
 
-    s->field_0c = 0;
-    s->field_24 = 0;
-    s->field_25 = 0;
-    s->field_18 = 0;
-    s->field_1e = 0;
+    s->bytes_read = 0;
+    s->phase = 0;
+    s->received_sector = 0;
+    s->stripe_bytes = 0;
+    s->y = 0;
 }
 
-extern unsigned int gtmenu_texture_stream_sector_callback(unsigned int sector, unsigned int arg2);
+extern int gtmenu_texture_stream_sector_callback(unsigned int sector, unsigned int *header);
 __asm__(".text\n"
         ".align 2\n"
         ".globl gtmenu_texture_stream_sector_callback\n"
@@ -861,54 +794,54 @@ __asm__(".text\n"
         "\taddu $5, $4, $0\n"
         "\tlui $4, %hi(g_cd_stream_state)\n"
         "\taddiu $4, $4, %lo(g_cd_stream_state)\n");
-static unsigned int gtmenu_texture_stream_sector_callback_body(StreamDriver *driver, unsigned int sector, unsigned int arg2)
+static unsigned int gtmenu_texture_stream_sector_callback_body(CdStreamDriverContext *driver, unsigned int sector, unsigned int unused)
     __asm__(".L_gtmenu_texture_stream_sector_callback_body_body");
-static unsigned int gtmenu_texture_stream_sector_callback_body(StreamDriver *driver, unsigned int sector, unsigned int arg2)
+static unsigned int gtmenu_texture_stream_sector_callback_body(CdStreamDriverContext *driver, unsigned int sector, unsigned int unused)
 {
     unsigned int result = 8;
     StreamState *s = &g_gtmenu_texture_stream_state;
     unsigned int next = sector + 1;
-    unsigned int current = driver->sector;
+    unsigned int current = driver->active.start_sector;
 
-    driver->previous = current;
+    driver->sector = current;
     if (sector == current) {
         result = 0;
-        driver->sector = next;
-        CdGetSector(s->buf0, 512);
+        driver->active.start_sector = next;
+        CdGetSector(s->sector_buffer, 512);
         if (gtmenu_process_texture_stream_sector(s)) {
-            driver->active = 0;
+            driver->streaming = 0;
             result = 2;
         }
     }
     return result;
 }
 
-static int gtmenu_stream_panel_texture_data(unsigned char *arg0, unsigned int pos, int arg2)
+static int gtmenu_stream_panel_texture_data(unsigned char *dest, unsigned int pos, int byte_count)
 {
-    unsigned char buf0[2048];
-    unsigned char buf1[6144];
+    unsigned char sector_buffer[2048];
+    unsigned char stripe_buffer[6144];
     unsigned int offset;
     StreamState *s = &g_gtmenu_texture_stream_state;
 
-    s->arg0 = arg0;
-    s->buf0 = buf0;
-    s->buf1 = buf1;
-    s->field_1c = 768;
-    s->field_20 = 256;
-    s->field_22 = 8;
-    s->field_24 = 0;
-    s->field_25 = 0;
-    s->field_18 = 0;
-    s->field_1e = 0;
-    s->arg2 = arg2;
+    s->dest = dest;
+    s->sector_buffer = sector_buffer;
+    s->stripe_buffer = stripe_buffer;
+    s->x = 768;
+    s->width = 256;
+    s->height = 8;
+    s->phase = 0;
+    s->received_sector = 0;
+    s->stripe_bytes = 0;
+    s->y = 0;
+    s->byte_count = byte_count;
     pos = ((g_volume_base_lba + (pos >> 11)) << 11) | (pos & 0x7ff);
-    cd_stream_prepare_buffer_read(0, pos >> 11, arg2, 0);
+    cd_stream_prepare_buffer_read(0, pos >> 11, byte_count, 0);
     offset = pos & 0x7ff;
-    g_cd_stream_state.offset = offset;
-    g_cd_stream_state.callback = gtmenu_texture_stream_sector_callback;
+    g_cd_stream_state.queued.offset = offset;
+    g_cd_stream_state.queued.callback = gtmenu_texture_stream_sector_callback;
     s->offset = offset;
     cd_stream_wait_until_idle(gtmenu_reset_texture_stream_progress);
-    return arg2;
+    return byte_count;
 }
 
 extern struct TableDirectory *g_car_data_table_directory;
@@ -925,7 +858,7 @@ struct TableDirectory {
 };
 extern struct TableDirectory *override_table_directory;
 signed char *call_skip_packed_entries(struct TableDirectory *group, int table, int row);
-int crt_strcmp(const char *, const char *);
+unsigned int crt_strcmp(const char *, const char *);
 void *table_directory_get_entry(struct TableDirectory *group, int table, int index);
 
 static void *gtmenu_get_event_table_entry(int index)
@@ -960,7 +893,6 @@ struct MenuTable29Entry {
     unsigned char field_6;
     unsigned char field_7;
 };
-
 
 struct MenuCarData {
     unsigned int id;
@@ -1109,9 +1041,6 @@ static unsigned int gtmenu_emit_4bpp_glyph_sprite(unsigned int packet, unsigned 
 
 static unsigned int gtmenu_emit_8bpp_glyph_sprite(unsigned int packet, unsigned int glyph);
 
-#include <libgte.h>
-#include <libgpu.h>
-
 static unsigned int gtmenu_emit_8bpp_glyph_sprite(unsigned int packet, unsigned int glyph)
 {
     unsigned int attr = glyph >> 16;
@@ -1250,7 +1179,7 @@ done:
 extern int g_gtmenu_car_variant_text_indices;
 extern int g_gtmenu_car_variant_text_table;
 extern int g_gtmenu_car_variant_text_is_byte_encoded;
-int get_asset_pack_size();
+unsigned int get_asset_pack_size(int id);
 
 unsigned int *GTMenuEvaluatePanelEvent(int event, unsigned int packet)
 {
@@ -1272,15 +1201,9 @@ unsigned int GTMenuLoadCarVariantTextTables(unsigned int mode, unsigned int base
     g_gtmenu_car_variant_text_indices = base;
     race_load_arc_data(0, base);
     base += (get_asset_pack_size(0) + 3) & ~3;
-#if GT2_EARLY_JP_ARCADE_LAYOUT
-    id = 3;
+    id = GT2_VOL_CAR_VARIANT_BYTE_TEXT;
     if (!mode)
-        id = 2;
-#else
-    id = 5;
-    if (!mode)
-        id = 4;
-#endif
+        id = GT2_VOL_CAR_VARIANT_WIDE_TEXT;
     g_gtmenu_car_variant_text_table = base;
     race_load_arc_data(id, base);
     return g_gtmenu_car_variant_text_indices;

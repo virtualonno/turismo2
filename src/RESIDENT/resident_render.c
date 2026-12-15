@@ -1,3 +1,7 @@
+/*
+ * Resident 3D vehicle and wheel LOD renderer bridging C view transforms to
+ * hand-written GTE polygon/model routines (model_render_gte.s, etc.).
+ */
 #include "gt2_config.h"
 #include <memory.h>
 #include <sys/types.h>

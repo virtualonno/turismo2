@@ -1,4 +1,5 @@
 #include "gt2_config.h"
+#include "gt2_volume_ids.h"
 #include "gt2_timing.h"
 #include "gtmenu_actions.h"
 #include "gtmenu_storage.h"
@@ -70,7 +71,7 @@ extern GTMenuStateBox g_gtmenu_box_b;
 extern unsigned char g_gtmenu_work_a[];
 extern unsigned char g_gtmenu_work_b[];
 extern unsigned char g_gtmenu_cursor_mem[];
-#if GT2_LOCALE_EU
+#if GT2_HAS_GTMENU_LANGUAGE_TIM
 extern short g_gtmenu_lang_tim[];
 #endif
 
@@ -80,7 +81,6 @@ void GTMenuUploadTexturePage(void *, int);
 void gtmenu_init_lookup_tables(void);
 void load_packed_text_table(void *, int);
 void gtmenu_init_cursor(void *);
-void gtmenu_clear_record_type_and_price(void *);
 void gtmenu_init_garage_list(void *, int);
 void GTMenuInitItemPanel(void *, int);
 void GTMenuLoadGarageCarByRow(int, int);
@@ -139,38 +139,22 @@ void GTMenu::on_start()
     psxViewLoop::on_start();
     m_cb_active = 0;
     m_fade_timer = 2;
-#if GT2_LOCALE_EU
+#if GT2_HAS_GTMENU_LANGUAGE_TIM
     arcade_load_asset_pack(g_gtmenu_prim_pool, g_gtmenu_lang_tim[g_game_state.language]);
-    GTMenuUploadTexturePage(g_gtmenu_prim_pool, 9);
-    arcade_load_asset_pack(g_gtmenu_prim_pool, 45);
-    GTMenuUploadTexturePage(g_gtmenu_prim_pool, 24);
-    arcade_load_asset_pack(g_gtmenu_prim_pool, 46);
-#elif GT2_US_ARCADE
-    arcade_load_asset_pack(g_gtmenu_prim_pool, 34);
-    GTMenuUploadTexturePage(g_gtmenu_prim_pool, 9);
-    arcade_load_asset_pack(g_gtmenu_prim_pool, 35);
-    GTMenuUploadTexturePage(g_gtmenu_prim_pool, 24);
-    arcade_load_asset_pack(g_gtmenu_prim_pool, 36);
-#elif GT2_EARLY_JP_ARCADE_LAYOUT
-    arcade_load_asset_pack(g_gtmenu_prim_pool, 27);
-    GTMenuUploadTexturePage(g_gtmenu_prim_pool, 9);
-    arcade_load_asset_pack(g_gtmenu_prim_pool, 28);
-    GTMenuUploadTexturePage(g_gtmenu_prim_pool, 24);
-    arcade_load_asset_pack(g_gtmenu_prim_pool, 29);
 #else
-    arcade_load_asset_pack(g_gtmenu_prim_pool, 44);
-    GTMenuUploadTexturePage(g_gtmenu_prim_pool, 9);
-    arcade_load_asset_pack(g_gtmenu_prim_pool, 45);
-    GTMenuUploadTexturePage(g_gtmenu_prim_pool, 24);
-    arcade_load_asset_pack(g_gtmenu_prim_pool, 46);
+    arcade_load_asset_pack(g_gtmenu_prim_pool, GT2_VOL_GTMENU_PAGE9);
 #endif
+    GTMenuUploadTexturePage(g_gtmenu_prim_pool, 9);
+    arcade_load_asset_pack(g_gtmenu_prim_pool, GT2_VOL_GTMENU_PAGE24);
+    GTMenuUploadTexturePage(g_gtmenu_prim_pool, 24);
+    arcade_load_asset_pack(g_gtmenu_prim_pool, GT2_VOL_GTMENU_NEXT);
     GTMenuUploadTexturePage(g_gtmenu_prim_pool, 10);
     gtmenu_init_lookup_tables();
     load_packed_text_table(g_gtmenu_buf_2, 24576);
     gtmenu_init_cursor(m_cursor);
     m_flags = 1;
     m_sub_mode = 0;
-    gtmenu_clear_record_type_and_price(g_gtmenu_cursor_mem);
+    gtmenu_clear_record_type_and_price((GtMenuRecord *)g_gtmenu_cursor_mem);
     gtmenu_init_garage_list(&g_gtmenu_box_a, 0);
     GTMenuInitItemPanel(&g_gtmenu_box_b, 0);
     m_exit_flag = 0;
@@ -335,7 +319,6 @@ void GTMenu::on_end()
 }
 
 extern "C" {
-int GTMenuGetCursorReturnTarget(void *);
 unsigned int GTMenuHasSetting16Upgrades(void);
 unsigned int GTMenu_SelectFirstUpgradeValue(void);
 unsigned int GTMenu_SelectNextUpgradeValue(void);
@@ -356,7 +339,7 @@ unsigned int gtmenu_handle_panel_cancel(unsigned char *menu)
     int index;
     unsigned int flags, result;
     int active, valid;
-    valid = (index = GTMenuGetCursorReturnTarget(menu + 764)) >= 0;
+    valid = (index = GTMenuGetCursorReturnTarget((GtMenuPanel *)(menu + 764))) >= 0;
     flags = *(unsigned int *)(menu + 504);
     active = valid ? flags & 1 : 0;
 
@@ -413,16 +396,8 @@ extern RowGarage g_gtmenu_garage;
 extern int g_gtmenu_panel_flags;
 extern unsigned char g_gtmenu_action_record[], g_overlay_transition_state[];
 extern char g_gtmenu_selected_event_name[];
-typedef struct GtMenuRecord GtMenuRecord;
 extern unsigned int GTMenuGetWheelFilenameKey(char *);
 extern unsigned int GetCarPartOwnershipStatus(unsigned int, int);
-extern void gtmenu_clear_record_type(GtMenuRecord *), gtmenu_reset_transaction_stage(GtMenuRecord *);
-extern void gtmenu_set_garage_car_record(GtMenuRecord *, int), gtmenu_set_type7_record(GtMenuRecord *, int);
-extern void gtmenu_set_fixed_price_purchase_record(GtMenuRecord *, int), gtmenu_set_current_car_part_record(void *, int);
-extern void gtmenu_set_car_purchase_record(GtMenuRecord *, unsigned int, unsigned int);
-extern int gtmenu_get_record_car_id(GtMenuRecord *), gtmenu_evaluate_transaction_action(GtMenuRecord *);
-extern unsigned int gtmenu_lookup_active_record_value(GtMenuRecord *);
-extern int gtmenu_reset_transaction_stage_and_check_sale(GtMenuRecord *), gtmenu_execute_transaction_stage(GtMenuRecord *);
 #define MENU_TRANSITION_FRAMES GT2_REPLAY_TIMER_TICKS
 
 unsigned int gtmenu_handle_panel_action(unsigned char *menu, unsigned int *box, int direction)
@@ -630,20 +605,20 @@ check:
     case 3:
         gtmenu_reset_transaction_stage((GtMenuRecord *)g_gtmenu_action_record);
         *(int *)(menu + 504) = 1;
-        *(int *)(menu + 444) = GTMenuGetCursorReturnTarget((menu + 764));
+        *(int *)(menu + 444) = GTMenuGetCursorReturnTarget((GtMenuPanel *)(menu + 764));
         *(int *)(menu + 448) = 0;
         menu[452] = 3;
         *(short *)(menu + 412) = MENU_TRANSITION_FRAMES;
         PlayMenuSound(1);
         break;
     case 2: {
-        int *record = (int *)g_gtmenu_action_record;
+        GtMenuRecord *record = (GtMenuRecord *)g_gtmenu_action_record;
         unsigned char *current = menu + 764;
-        record[4] = GTMenuGetPreviewCarVariantCode((CarPaletteState *)(current + 40));
-        target = gtmenu_execute_transaction_stage((GtMenuRecord *)record);
+        record->variant = GTMenuGetPreviewCarVariantCode((CarPaletteState *)(current + 40));
+        target = gtmenu_execute_transaction_stage(record);
         if (!target) {
             *(int *)(menu + 504) = 1;
-            target = GTMenuGetCursorReturnTarget(current);
+            target = GTMenuGetCursorReturnTarget((GtMenuPanel *)current);
         }
         *(int *)(menu + 444) = target;
         *(int *)(menu + 448) = 0;
@@ -655,12 +630,12 @@ check:
     case 16:
         *(int *)(menu + 504) = 1;
         if (gtmenu_reset_transaction_stage_and_check_sale((GtMenuRecord *)g_gtmenu_action_record)) {
-            *(int *)(menu + 444) = gtmenu_get_record_car_id((GtMenuRecord *)(menu + 764));
+            *(int *)(menu + 444) = gtmenu_get_older_panel_target((GtMenuPanel *)(menu + 764));
         *(int *)(menu + 448) = 1;
         menu[452] = 3;
         *(short *)(menu + 412) = MENU_TRANSITION_FRAMES;
         } else {
-            *(int *)(menu + 444) = GTMenuGetCursorReturnTarget((menu + 764));
+            *(int *)(menu + 444) = GTMenuGetCursorReturnTarget((GtMenuPanel *)(menu + 764));
         *(int *)(menu + 448) = 0;
         menu[452] = 3;
         *(short *)(menu + 412) = MENU_TRANSITION_FRAMES;
@@ -668,7 +643,7 @@ check:
         PlayMenuSound(1);
         break;
     case 18:
-        *(int *)(menu + 444) = GTMenuGetCursorReturnTarget((menu + 764));
+        *(int *)(menu + 444) = GTMenuGetCursorReturnTarget((GtMenuPanel *)(menu + 764));
         *(int *)(menu + 448) = 1;
         menu[452] = 3;
         *(short *)(menu + 412) = MENU_TRANSITION_FRAMES;
@@ -713,7 +688,7 @@ check:
             PlayMenuSound(0);
         break;
     case 5:
-        target = gtmenu_lookup_active_record_value((GtMenuRecord *)(menu + 764));
+        target = gtmenu_lookup_active_record_value((GtMenuPanel *)(menu + 764));
         if (target) {
             *(int *)(menu + 444) = target;
         *(int *)(menu + 448) = 0;
@@ -758,9 +733,9 @@ check:
     case 149:
     case 150:
         if (direction)
-            GTMenuCyclePreviewCarColor(menu + 804, 1);
+            GTMenuCyclePreviewCarColor((CarPaletteState *)(menu + 804), 1);
         else
-            GTMenuCyclePreviewCarColor(menu + 804, -1);
+            GTMenuCyclePreviewCarColor((CarPaletteState *)(menu + 804), -1);
         PlayMenuSound(1);
         break;
     case 9:
@@ -873,16 +848,13 @@ unsigned g_gtmenu_icons_40x26[7][3] = {
     { 0x67207f50, 0x001a0028, 0x00000018 },
 };
 unsigned g_gtmenu_icon_40x24[3] = { 1730248568, 1572904, 24 };
-#if GT2_US_GT_MODE || GT2_JP_GT_MODE
+#if GT2_VIDEO_NTSC && GT2_DISC_GT_MODE
 unsigned g_gtmenu_icon_16x20[7] = {
     0x67228000, 0x00140010, 0x00000018, 0x002c002c, 0x0027002b, 0x00290028, 0x0000002a,
 };
 #else
 unsigned g_gtmenu_icon_16x20[3] = { 0x67228000, 0x00140010, 0x00000018 };
 #endif
-#if GT2_LOCALE_EU
+#if GT2_HAS_GTMENU_LANGUAGE_TIM
 short g_gtmenu_lang_tim[8] = { 44, 44, 43, 39, 40, 41, 42, 0 };
 #endif
-
-/* The retail linker rounds this unit's read-only contribution to eight
- * bytes relative to its start.  Subsection 1 follows even deferred RTTI. */

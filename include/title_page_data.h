@@ -2,6 +2,7 @@
 #define TITLE_PAGE_DATA_H
 
 #include "gt2_config.h"
+#include "gt2_text_layout.h"
 
 /* The page descriptor is followed by the page's sixteen words of task state. */
 struct TitlePageData {
@@ -13,12 +14,6 @@ struct TitlePageData {
 
 /* Offsets into the selected language record unpacked by the title overlay. */
 extern struct TitleRecord g_title_text_table;
-#if GT2_EARLY_JP_ARCADE_LAYOUT
-#define TITLE_LABEL(normal, us, jp) ((char *)&g_title_text_table + (jp))
-#elif GT2_US_ARCADE
-#define TITLE_LABEL(normal, us, jp) ((char *)&g_title_text_table + (us))
-#else
-#define TITLE_LABEL(normal, us, jp) ((char *)&g_title_text_table + (normal))
-#endif
+#define TITLE_LABEL(normal, us, jp) ((char *)&g_title_text_table + GT2_TEXT_OFFSET(normal, us, jp))
 
 #endif

@@ -1,12 +1,9 @@
 #ifndef RACE_KEY_TEXT_H
 #define RACE_KEY_TEXT_H
 #include "gt2_config.h"
+#include "gt2_timing.h"
 
-#if GT2_LOCALE_EU
-#define RACE_FADE_FRAMES 10
-#else
-#define RACE_FADE_FRAMES 12
-#endif
+#define RACE_FADE_FRAMES GT2_FADE_FRAMES
 
 typedef struct { long vx, vy, vz; } Vec3;
 typedef struct {

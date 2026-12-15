@@ -167,6 +167,23 @@ struct DebugTextContext;
 extern struct DebugTextContext g_debug_text_context;
 void applyTextStyle(void *arg1, int arg2);
 
+struct CardDirEntry {
+    unsigned int size;
+    unsigned char block, sectorFlag, type;
+    signed char nextBlockIndex;
+    char name[24];
+};
+
+struct CardDirSector {
+    unsigned char entryType;
+    unsigned char allocFlags[3];
+    unsigned int fileSize;
+    short nextBlock;
+    char filename[116];
+    unsigned char sectorFlag;
+    unsigned char checksum;
+};
+
 void card_validate_directory_and_rebuild_free_list(void *slotData)
 {
     struct CardDirectory {
@@ -194,10 +211,10 @@ void card_validate_directory_and_rebuild_free_list(void *slotData)
             int pendingState = 2;
             int chainValid = 1;
             do {
-                unsigned char *chainEntry = slot->entries[block];
+                struct CardDirEntry *chainEntry = (struct CardDirEntry *)(slot->entries[block]);
                 char *chainBlockState = &slot->blockState[block];
-                type = chainEntry[6];
-                block = (char)chainEntry[7];
+                type = chainEntry->type;
+                block = (char)chainEntry->nextBlockIndex;
                 if ((type & 0xf0) != 0x50) {
                     chainValid = 0;
                     break;
@@ -318,12 +335,6 @@ void card_reset_directory(struct InputSlot *input)
 
 void *card_allocate_file_chain(void *slotData, int blockCount)
 {
-    struct CardDirEntry {
-        unsigned int size;
-        unsigned char block, sectorFlag, type;
-        signed char nextBlockIndex;
-        char name[24];
-    };
     struct Slot {
         int header[3];
         struct CardDirEntry entries[15];
@@ -366,37 +377,37 @@ void card_clear_directory_entry(unsigned char *entry)
 
 void card_decode_directory_sector(unsigned char *entry, int blockNumber, unsigned int *sectorBuffer)
 {
-    unsigned char *data = (unsigned char *)sectorBuffer;
+    struct CardDirSector *data = (struct CardDirSector *)((unsigned char *)sectorBuffer);
     unsigned int fileSize = sectorBuffer[1];
-    int nextBlockIndex = *(short *)(data + 8);
+    int nextBlockIndex = data->nextBlock;
 
     unsigned char entryType;
 
     *(unsigned int *)entry = fileSize;
-    entryType = data[0];
+    entryType = data->entryType;
     entry[4] = blockNumber;
     entry[6] = entryType;
-    entry[5] = data[126];
+    entry[5] = data->sectorFlag;
     entry[7] = nextBlockIndex;
-    strcpy((char *)entry + 8, (char *)data + 10);
+    strcpy((char *)entry + 8, data->filename);
 }
 
 void card_encode_directory_sector(unsigned char *entry, void *sectorBuffer)
 {
     extern int card_sector_checksum(void *);
-    unsigned char *data = sectorBuffer;
+    struct CardDirSector *data = (struct CardDirSector *)(sectorBuffer);
     int nextBlockIndex;
     unsigned char flag;
 
     memset(data, 0, 128);
     nextBlockIndex = (signed char)entry[7];
-    *(unsigned int *)(data + 4) = *(unsigned int *)entry;
+    data->fileSize = *(unsigned int *)entry;
     *(unsigned int *)data = entry[6];
     flag = entry[5];
-    *(short *)(data + 8) = nextBlockIndex;
-    data[126] = flag;
-    strcpy((char *)data + 10, (char *)entry + 8);
-    data[127] = card_sector_checksum(data);
+    data->nextBlock = nextBlockIndex;
+    data->sectorFlag = flag;
+    strcpy(data->filename, (char *)entry + 8);
+    data->checksum = card_sector_checksum(data);
 }
 
 void text_set_page(unsigned int page)

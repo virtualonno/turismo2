@@ -1,4 +1,7 @@
+#include "arcade_record_view.h"
+#include "arcade_car_selection.h"
 #include "gt2_config.h"
+#include "gt2_race_config.h"
 #include "arcade_movie_close.h"
 
 /* The two player loaders use adjacent 32K banks. The list loader reuses
@@ -8,7 +11,7 @@
 unsigned char g_arcade_car_load_buffer_2_p1[0x8000] WORK;
 unsigned char g_arcade_car_load_buffer_2_p2[0x8000] WORK;
 unsigned char g_arcade_car_load_buffers_3[2][0x8000] WORK;
-#if GT2_EARLY_JP_ARCADE_LAYOUT
+#if GT2_QUIRK_CAR_BUFFERS_IN_BSS
 unsigned char g_arcade_car_load_buffers_4[2][0x1000] WORK;
 #endif
 unsigned char g_arcade_car_load_buffer_5[0x4000] WORK;
@@ -41,8 +44,8 @@ unsigned char g_arcade_pair_primary_choice_menus[2][152] WORK;
 unsigned char g_arcade_pair_secondary_choice_menus[2][152] WORK;
 short g_arcade_pair_saved_car_index_maps[200] WORK;
 unsigned char g_arcade_course_selection_state[48] WORK;
-unsigned char g_arcade_course_record_pair_view[8] WORK;
-unsigned char g_arcade_course_lap_record_view[8] WORK;
+ArcadeRecordView g_arcade_course_record_pair_view WORK;
+ArcadeRecordView g_arcade_course_lap_record_view WORK;
 unsigned char g_arcade_course_label_element_1[32] WORK;
 unsigned char g_arcade_course_label_element_2[28] WORK;
 short g_arcade_selected_entry_mode WORK;
@@ -54,7 +57,7 @@ short g_arcade_entry_table_4_count WORK;
 short g_arcade_entry_table_5_count WORK;
 short g_arcade_entry_table_6_count WORK;
 int g_arcade_entry_mode_flag WORK;
-unsigned char g_arcade_pair_player_states[12] WORK;
+ArcadePlayerChoice g_arcade_pair_player_states[2] WORK;
 short g_arcade_course_movie_delay_timer WORK;
 short g_arcade_course_pending_movie_command WORK;
 unsigned char g_arcade_course_record_dialog[60] WORK;
@@ -75,12 +78,6 @@ unsigned char g_arcade_bgm_sequence[0x2bc] WORK8;
 /* The player gets 18432 bytes; the following common block starts on
  * a 16-byte boundary. ECOFF alignment directives are section-relative,
  * so account for the low bits of the sequence buffer's load address. */
-#if GT2_LOCALE_EU
-#define SEQ_START_MOD16 12
-#elif GT2_US_GT_MODE
-#define SEQ_START_MOD16 0
-#else
-#define SEQ_START_MOD16 8
-#endif
+#define SEQ_START_MOD16 GT2_ARCADE_SEQ_START_MOD16
 #define SEQ_ALLOCATION (((18432 + SEQ_START_MOD16 + 15) & ~15) - SEQ_START_MOD16)
 unsigned char g_arcade_bgm_sequence_buffer[SEQ_ALLOCATION] WORK8;

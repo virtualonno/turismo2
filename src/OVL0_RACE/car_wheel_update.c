@@ -1,3 +1,4 @@
+#include "psx_scratchpad.h"
 #include "car_wheel_update.h"
 #include "race_car_simulation.h"
 
@@ -5,15 +6,6 @@ extern int fixed_mul_q12_trunc(int a, int b);
 
 extern int fixed_mul_q12_floor64(int, int);
 
-struct WheelWork {
-    int adjust, left, right, result;
-    int rest[3];
-};
-struct CarWork {
-    int value;
-    struct WheelWork wheels[4];
-    char rest[28];
-};
 struct WheelState {
     char before[24];
     int sign;
@@ -33,12 +25,6 @@ struct WheelCar {
         short value;
     } body;
     char rest[1044];
-};
-struct RatioWork {
-    char before[128];
-    int speed;
-    int gap[2];
-    int ratio;
 };
 struct RatioBody {
     char before[880];
@@ -65,25 +51,21 @@ static int race_compute_variable_ratio_engine_output(struct RatioBody *car)
     struct RatioSettings *settings = &car->settings;
     int ratio = 4096;
     int input, output;
-    struct RatioWork *work;
     if (car->mode == 257) {
         int target;
         int limit, speed;
-        struct RatioWork *first, *second;
-        first = (struct RatioWork *)0x1f800000;
-        ratio = ((long long)car->speed << 12) / first[car->index].speed;
+        ratio = ((long long)car->speed << 12) / DRIVE_SCRATCH->cars[car->index].target_speed;
         if (ratio > 4096) ratio = 4096;
         else if (ratio < settings->minimum) ratio = settings->minimum;
         limit = (settings->limit << 12) / 60;
-        second = (struct RatioWork *)0x1f800000;
-        speed = second[car->index].speed;
+        speed = DRIVE_SCRATCH->cars[car->index].target_speed;
         target = 4096;
         if (limit < speed) {
             target = ((long long)limit << 12) / speed;
             if (target < settings->minimum) target = settings->minimum;
         }
         if (target != ratio) {
-            int step = (short)(*(int *)0x1f800000 >> 7);
+            int step = (short)(DRIVE_SCRATCH->dt >> 7);
             step = (step * car->input) >> 12;
             if (ratio < target) {
                 ratio += step;
@@ -94,8 +76,7 @@ static int race_compute_variable_ratio_engine_output(struct RatioBody *car)
             }
         }
     }
-    work = (struct RatioWork *)0x1f800000;
-    work[car->index].ratio = ratio;
+    DRIVE_SCRATCH->cars[car->index].scale = ratio;
     input = car->input;
     output = race_compute_throttle_output(car, input);
     car->previous = input;
@@ -164,7 +145,7 @@ static int race_compute_speed_regulated_drive_torque(struct EngineCar *car)
     else if (throttle < 0) throttle = 0;
     output = race_compute_throttle_output(car, throttle);
     car->throttle = throttle;
-    car->boost += fixed_mul_q16_trunc(*(int *)0x1f800000,
+    car->boost += fixed_mul_q16_trunc(DRIVE_SCRATCH->dt,
         fixed_mul_q12_trunc(output, settings->torque));
     if (power == 0 && car->boost <= 0x8554) car->boost /= 2;
     if (car->boost > 0x10aaa && drive > 0x8555) {
@@ -192,29 +173,29 @@ static int race_compute_speed_regulated_drive_torque(struct EngineCar *car)
 void race_compute_wheel_reaction_torques(struct WheelCar *cars, int count)
 {
     int i = 0, j;
-    unsigned long base = (unsigned long)0x1f800000;
-    unsigned offset = sizeof(int);
-    for (; ; offset += sizeof(struct CarWork), i++) {
-        struct WheelWork *first;
+    unsigned long base = PSX_SCRATCHPAD_BASE;
+    unsigned offset = sizeof(DRIVE_SCRATCH->dt);
+    for (; ; offset += sizeof(struct DriveScratchCar), i++) {
+        struct DriveSlip *first;
         struct WheelBody *body;
         struct WheelSettings *settings;
         if (i >= count) break;
         body = &cars[i].body;
         settings = &body->settings;
-        *(int *)0x1f800000 = body->value;
-        first = (struct WheelWork *)(offset + base);
+        DRIVE_SCRATCH->dt = body->value;
+        first = (struct DriveSlip *)(offset + base);
         for (j = 0; ; j++) {
-            struct WheelWork *w;
+            struct DriveSlip *w;
             struct WheelState *state;
             int sign;
             if (j >= 4) break;
             w = &first[j];
-            w->result = -fixed_mul_q12_trunc(settings->scale[j >> 1], w->left + w->right);
+            w->result = -fixed_mul_q12_trunc(settings->scale[j >> 1], w->drive + w->brake);
             state = &body->wheels[j];
             sign = state->sign;
             if (sign) {
-                if (sign > 0) w->result -= w->adjust;
-                else w->result += w->adjust;
+                if (sign > 0) w->result -= w->input;
+                else w->result += w->input;
             }
         }
     }
@@ -255,28 +236,22 @@ struct LsdCar {
     struct LsdBody body;
     char rest[1044];
 };
-struct LsdWork {
-    struct WheelWork wheels[4];
-    char gap[28];
-    short scale;
-    short pad;
-};
 void race_apply_steering_biased_lsd_torque(struct LsdCar *cars, int count)
 {
     int i = 0, j;
-    unsigned long base = (unsigned long)0x1f800000;
-    unsigned offset = sizeof(int);
-    for (; ; offset += sizeof(struct LsdWork), i++) {
-        struct WheelWork *first;
+    unsigned long base = PSX_SCRATCHPAD_BASE;
+    unsigned offset = sizeof(DRIVE_SCRATCH->dt);
+    for (; ; offset += sizeof(struct DriveScratchCar), i++) {
+        struct DriveSlip *first;
         struct LsdBody *body;
         struct LsdSettings *settings;
         if (i >= count) break;
         body = &cars[i].body;
         settings = &body->settings;
-        *(int *)base = body->value;
-        first = (struct WheelWork *)(offset + base);
+        ((struct DriveScratch *)base)->dt = body->value;
+        first = (struct DriveSlip *)(offset + base);
         for (j = 0; ; j++) {
-            struct WheelWork *a, *b;
+            struct DriveSlip *a, *b;
             struct LsdWheel *left, *right;
             int steer, amount, average, shift, small, large, speed;
             if (j >= 2) break;
@@ -295,7 +270,7 @@ void race_apply_steering_biased_lsd_torque(struct LsdCar *cars, int count)
                 continue;
             }
             if (body->speed < 11380) continue;
-            amount = (*(short *)&((struct CarWork *)base)[i + 1] * settings->torque[j]) >> 12;
+            amount = (((struct DriveScratch *)base)->cars[i].yaw_deficit * settings->torque[j]) >> 12;
             if (amount == 0) continue;
             left = &body->wheels[j * 2];
             right = &body->wheels[j * 2 + 1];
@@ -346,12 +321,6 @@ static int race_compute_axle_torque_transfer_limit_q12(struct WheelLimitState *s
 int fixed_mul_q12_trunc_shift(int a, int b, int shift);
 int fixed_mul_q16_trunc(int a, int b);
 
-struct DiffWork {
-    int value;
-    struct WheelWork wheels[4];
-    int torque[2];
-    char rest[20];
-};
 struct DiffWheel {
     char pad[22];
     short previous;
@@ -385,10 +354,6 @@ struct DiffCar {
     char rest[1044];
 };
 
-struct DriveWheelWork {
-    int adjust, left, right, result;
-    int rest[3];
-};
 struct DriveSettings {
     unsigned char type, pad1, mode, index;
     short balance, slip, preload;
@@ -437,17 +402,6 @@ struct RaceCarMotion;
 
 void race_update_axle_drive_torques_and_speeds(struct DriveCar *cars, int count)
 {
-    struct DriveScratch {
-        int value;
-        struct {
-            struct DriveWheelWork wheels[4];
-            int torque[2];
-            int front, rear;
-            int pad[2];
-            int assist;
-            int tail;
-        } cars[1];
-    };
     int i;
     unsigned char *cfg = (unsigned char *)g_race_car_resource_table;
     for (i = 0; ; i++) {
@@ -459,7 +413,7 @@ void race_update_axle_drive_torques_and_speeds(struct DriveCar *cars, int count)
         drive = 0;
         body = &cars[i].body;
         settings = &body->settings;
-        ((struct DriveScratch *)0x1f800000)->value = body->value;
+        DRIVE_SCRATCH->dt = body->value;
         if (body->gear.bytes[1]) {
             switch (settings->type) {
             case 0: case 4: case 5:
@@ -500,16 +454,16 @@ void race_update_axle_drive_torques_and_speeds(struct DriveCar *cars, int count)
             if (body->gear.bytes[1] == 1) drive = engine;
             else {
                 if (body->gear.bytes[1] == 3) drive = settings->torque[0];
-                else if (engine > 0) drive = fixed_mul_q12_floor64(race_drive_speed_difference_gain_q12(((struct DriveScratch *)0x1f800000)->cars[i].front - ((struct DriveScratch *)0x1f800000)->cars[i].rear), engine);
+                else if (engine > 0) drive = fixed_mul_q12_floor64(race_drive_speed_difference_gain_q12(DRIVE_SCRATCH->cars[i].previous_speed - DRIVE_SCRATCH->cars[i].target_speed), engine);
                 else drive = settings->torque[1];
-                if (((struct DriveScratch *)0x1f800000)->cars[i].front < ((struct DriveScratch *)0x1f800000)->cars[i].rear) drive = -drive;
-                body->revs += fixed_mul_q16_trunc(*(int *)0x1f800000, fixed_mul_q12_trunc(engine - drive, settings->engine));
+                if (DRIVE_SCRATCH->cars[i].previous_speed < DRIVE_SCRATCH->cars[i].target_speed) drive = -drive;
+                body->revs += fixed_mul_q16_trunc(DRIVE_SCRATCH->dt, fixed_mul_q12_trunc(engine - drive, settings->engine));
             }
         }
         if (body->gear.bytes[0] == 0) drive = -drive;
         drive = fixed_mul_q12_trunc(drive, settings->ratio[body->gear.bytes[0]]);
-        sum[0] = ((struct DriveScratch *)0x1f800000)->cars[i].wheels[0].result + ((struct DriveScratch *)0x1f800000)->cars[i].wheels[1].result;
-        sum[1] = ((struct DriveScratch *)0x1f800000)->cars[i].wheels[2].result + ((struct DriveScratch *)0x1f800000)->cars[i].wheels[3].result;
+        sum[0] = DRIVE_SCRATCH->cars[i].wheels[0].result + DRIVE_SCRATCH->cars[i].wheels[1].result;
+        sum[1] = DRIVE_SCRATCH->cars[i].wheels[2].result + DRIVE_SCRATCH->cars[i].wheels[3].result;
         force = 0;
         state = 0;
         switch (settings->type) {
@@ -558,18 +512,18 @@ void race_update_axle_drive_torques_and_speeds(struct DriveCar *cars, int count)
         extra = 0;
         if (settings->mode != 1 && body->gear.bytes[1] == 1) {
             extra = (settings->preload * settings->ratio[body->gear.bytes[0]]) >> 12;
-            if (settings->mode == 2) extra = (((struct DriveScratch *)0x1f800000)->cars[i].assist * extra) >> 12;
+            if (settings->mode == 2) extra = (DRIVE_SCRATCH->cars[i].scale * extra) >> 12;
         }
         if (state == 3) {
             int previous, accel;
-            accel = fixed_mul_q16_trunc(*(int *)0x1f800000,
+            accel = fixed_mul_q16_trunc(DRIVE_SCRATCH->dt,
                 ((long long)(drive + sum[0] + sum[1]) << 16) / (settings->inertia[0] + settings->inertia[1] + extra));
             previous = body->speed[0];
             if (cfg[10] == state && settings->type == 5 && body->boost > 3072)
                 body->speed[0] = previous + accel;
             else
                 body->speed[0] += (body->wheels[1].previous + accel) / 2;
-            if (((struct DriveScratch *)0x1f800000)->cars[i].wheels[0].adjust + ((struct DriveScratch *)0x1f800000)->cars[i].wheels[1].adjust + ((struct DriveScratch *)0x1f800000)->cars[i].wheels[2].adjust + ((struct DriveScratch *)0x1f800000)->cars[i].wheels[3].adjust) {
+            if (DRIVE_SCRATCH->cars[i].wheels[0].input + DRIVE_SCRATCH->cars[i].wheels[1].input + DRIVE_SCRATCH->cars[i].wheels[2].input + DRIVE_SCRATCH->cars[i].wheels[3].input) {
                 if ((int)fixed_mul_q12_floor64(body->speed[0], previous) < 0 || previous == 0) {
                     body->speed[0] = 0;
                     accel = 0;
@@ -578,16 +532,16 @@ void race_update_axle_drive_torques_and_speeds(struct DriveCar *cars, int count)
             body->wheels[3].previous = accel;
             body->wheels[1].previous = accel;
             body->speed[1] = body->speed[0];
-            ((struct DriveScratch *)0x1f800000)->cars[i].torque[0] = drive / 2;
-            ((struct DriveScratch *)0x1f800000)->cars[i].torque[1] = drive / 2;
+            DRIVE_SCRATCH->cars[i].torque[0] = drive / 2;
+            DRIVE_SCRATCH->cars[i].torque[1] = drive / 2;
         } else if (state == 2) {
             int mean, previous, accel, split, half, spin;
             mean = (body->speed[0] + body->speed[1]) / 2;
             accel = fixed_mul_q16_trunc(((long long)(drive + sum[0] + sum[1]) << 16) / (settings->inertia[0] + settings->inertia[1] + extra),
-                *(int *)0x1f800000);
+                DRIVE_SCRATCH->dt);
             previous = mean;
             mean += (body->wheels[1].previous + accel) / 2;
-            if (((struct DriveScratch *)0x1f800000)->cars[i].wheels[0].adjust + ((struct DriveScratch *)0x1f800000)->cars[i].wheels[1].adjust + ((struct DriveScratch *)0x1f800000)->cars[i].wheels[2].adjust + ((struct DriveScratch *)0x1f800000)->cars[i].wheels[3].adjust) {
+            if (DRIVE_SCRATCH->cars[i].wheels[0].input + DRIVE_SCRATCH->cars[i].wheels[1].input + DRIVE_SCRATCH->cars[i].wheels[2].input + DRIVE_SCRATCH->cars[i].wheels[3].input) {
                 if (fixed_mul_q12_floor64(mean, previous) < 0 || !previous) {
                     mean = 0;
                     accel = mean;
@@ -596,7 +550,7 @@ void race_update_axle_drive_torques_and_speeds(struct DriveCar *cars, int count)
             body->wheels[1].previous = accel;
             split = body->speed[0] - body->speed[1];
             spin = fixed_mul_q16_trunc(fixed_mul_q12_trunc_shift(sum[0] - sum[1] - fixed_mul_q12_trunc(body->settings.balance, split), settings->factor, -4),
-                *(int *)0x1f800000);
+                DRIVE_SCRATCH->dt);
             split /= 2;
             half = split;
             split += (body->wheels[3].previous + spin) / 2;
@@ -607,24 +561,24 @@ void race_update_axle_drive_torques_and_speeds(struct DriveCar *cars, int count)
             body->speed[0] = mean + split;
             body->speed[1] = mean - split;
             body->wheels[3].previous = spin;
-            ((struct DriveScratch *)0x1f800000)->cars[i].torque[0] = drive / 2;
-            ((struct DriveScratch *)0x1f800000)->cars[i].torque[1] = drive / 2;
+            DRIVE_SCRATCH->cars[i].torque[0] = drive / 2;
+            DRIVE_SCRATCH->cars[i].torque[1] = drive / 2;
         } else {
             crossing = 0;
             switch (settings->type) {
             case 1:
                 inertia[0] = settings->inertia[0] + extra;
                 inertia[1] = 0;
-                ((struct DriveScratch *)0x1f800000)->cars[i].torque[0] = drive;
-                ((struct DriveScratch *)0x1f800000)->cars[i].torque[1] = 0;
+                DRIVE_SCRATCH->cars[i].torque[0] = drive;
+                DRIVE_SCRATCH->cars[i].torque[1] = 0;
                 break;
             case 2: {
                 int transfer;
                 inertia[0] = settings->inertia[0] + extra;
                 inertia[1] = settings->inertia[1];
                 transfer = fixed_mul_q12_trunc(body->settings.balance, body->speed[0] - body->speed[1]);
-                ((struct DriveScratch *)0x1f800000)->cars[i].torque[0] = drive - transfer;
-                ((struct DriveScratch *)0x1f800000)->cars[i].torque[1] = transfer;
+                DRIVE_SCRATCH->cars[i].torque[0] = drive - transfer;
+                DRIVE_SCRATCH->cars[i].torque[1] = transfer;
                 break;
             }
             case 3:
@@ -632,14 +586,14 @@ void race_update_axle_drive_torques_and_speeds(struct DriveCar *cars, int count)
             case 0:
                 inertia[0] = 0;
                 inertia[1] = settings->inertia[1] + extra;
-                ((struct DriveScratch *)0x1f800000)->cars[i].torque[0] = 0;
-                ((struct DriveScratch *)0x1f800000)->cars[i].torque[1] = drive;
+                DRIVE_SCRATCH->cars[i].torque[0] = 0;
+                DRIVE_SCRATCH->cars[i].torque[1] = drive;
                 break;
             case 4: case 5: case 6:
                 inertia[0] = settings->inertia[0];
                 inertia[1] = settings->inertia[1] + extra;
-                ((struct DriveScratch *)0x1f800000)->cars[i].torque[0] = force;
-                ((struct DriveScratch *)0x1f800000)->cars[i].torque[1] = drive - force;
+                DRIVE_SCRATCH->cars[i].torque[0] = force;
+                DRIVE_SCRATCH->cars[i].torque[1] = drive - force;
                 break;
             }
             if (state == 1) crossing = body->speed[0] - body->speed[1];
@@ -651,9 +605,9 @@ void race_update_axle_drive_torques_and_speeds(struct DriveCar *cars, int count)
                     previous = body->speed[j];
                     axle = j * 2;
                     if (inertia[j])
-                        accel = fixed_mul_q16_trunc(((long long)(((struct DriveScratch *)0x1f800000)->cars[i].torque[j] + sum[j]) << 16) / inertia[j], *(int *)0x1f800000);
+                        accel = fixed_mul_q16_trunc(((long long)(DRIVE_SCRATCH->cars[i].torque[j] + sum[j]) << 16) / inertia[j], DRIVE_SCRATCH->dt);
                     body->speed[j] += (body->wheels[axle + 1].previous + accel) / 2;
-                    if (((struct DriveScratch *)0x1f800000)->cars[i].wheels[axle].adjust + ((struct DriveScratch *)0x1f800000)->cars[i].wheels[axle + 1].adjust) {
+                    if (DRIVE_SCRATCH->cars[i].wheels[axle].input + DRIVE_SCRATCH->cars[i].wheels[axle + 1].input) {
                         if ((int)fixed_mul_q12_floor64(body->speed[j], previous) < 0) {
                             body->speed[j] = 0;
                             accel = 0;
@@ -679,26 +633,26 @@ void race_update_axle_drive_torques_and_speeds(struct DriveCar *cars, int count)
 void race_update_differential_wheel_speeds(struct DiffCar *cars, int count)
 {
     int i, k;
-    struct DiffWork *work;
+    struct DriveScratch *work;
     for (i = 0; ; i++) {
         struct DiffBody *body;
         struct DiffSettings *settings;
         int j;
-        struct WheelWork *first;
+        struct DriveSlip *first;
         unsigned long base, offset;
         if (i >= count) break;
         body = &cars[i].body;
-        *(int *)0x1f800000 = body->value;
-        base = i * sizeof(struct DiffWork);
+        DRIVE_SCRATCH->dt = body->value;
+        base = i * sizeof(struct DriveScratchCar);
         for (j = 0; ; j++) {
-            struct WheelWork *pair[2];
-            struct WheelWork *left, *right;
+            struct DriveSlip *pair[2];
+            struct DriveSlip *left, *right;
             int difference, amount, lock, mode;
             int axle;
             settings = &body->settings;
-            work = (struct DiffWork *)0x1f800000;
+            work = DRIVE_SCRATCH;
             offset = base + sizeof(int);
-            first = (struct WheelWork *)(offset + (unsigned long)work);
+            first = (struct DriveSlip *)(offset + (unsigned long)work);
             if (j >= 2) break;
             axle = j * 2;
             left = pair[0] = first + j * 2;
@@ -711,7 +665,7 @@ void race_update_differential_wheel_speeds(struct DiffCar *cars, int count)
                 break;
             case 3:
             case 4: {
-                int torque = ((struct DiffWork *)((base + j * sizeof(int)) + (unsigned long)work))->torque[0];
+                int torque = *(int *)((base + j * sizeof(int)) + (unsigned long)work->cars[0].torque);
                 int force;
                 if (torque >= 0) force = fixed_mul_q12_floor64(settings->accel[j], torque);
                 else force = fixed_mul_q12_floor64(settings->brake[j], -torque);
@@ -749,9 +703,9 @@ void race_update_differential_wheel_speeds(struct DiffCar *cars, int count)
                     if (k >= 2) break;
                     wheel = &body->wheels[axle + k];
                     a = fixed_mul_q12_trunc_shift(pair[k]->result, settings->factor[j], -4);
-                    b = fixed_mul_q16_trunc(*(int *)0x1f800000, a);
+                    b = fixed_mul_q16_trunc(DRIVE_SCRATCH->dt, a);
                     v = wheel->speed + (b + wheel->previous) / 2;
-                    if (pair[k]->adjust) {
+                    if (pair[k]->input) {
                         if (wheel->speed > 0) { if (v < 0) b = v = 0; }
                         else if (wheel->speed < 0) { if (v > 0) b = v = 0; }
                         else b = v = 0;
@@ -767,7 +721,7 @@ void race_update_differential_wheel_speeds(struct DiffCar *cars, int count)
                 break;
             default: {
                 int a = fixed_mul_q12_trunc_shift(pair[0]->result - pair[1]->result, settings->factor[j], -3);
-                int b = fixed_mul_q16_trunc(a, *(int *)0x1f800000);
+                int b = fixed_mul_q16_trunc(a, DRIVE_SCRATCH->dt);
                 int v = difference / 2;
                 v += (body->wheels[j * 2].previous + b) / 2;
                 if (difference * v < 0) {

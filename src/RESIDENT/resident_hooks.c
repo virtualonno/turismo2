@@ -1,5 +1,11 @@
+#include "save_block.h"
+#include "cd_stream.h"
+#include "menu_draw.h"
+#include "crt_string.h"
 #include "resident_boot_common.h"
 #include "gt2_config.h"
+#include "gt2_text_layout.h"
+#include "gt2_units.h"
 #include <memory.h>
 #include <sys/types.h>
 #include <libgte.h>
@@ -152,16 +158,7 @@ struct VolumeStream {
 
 static struct VolumeStream s_sound_bank_stream;
 
-struct StreamDriver {
-    char pad0[0x44];
-    volatile unsigned int next;
-    char pad48[0x18];
-    unsigned int current;
-    char pad64[0x103];
-    unsigned char stream_active;
-};
-extern struct StreamDriver g_cd_stream_state;
-extern unsigned int sound_bank_stream_sector_callback(unsigned int, unsigned int);
+extern int sound_bank_stream_sector_callback(unsigned int sector, unsigned int *header);
 __asm__(".text\n"
         ".align 2\n"
         ".globl sound_bank_stream_sector_callback\n"
@@ -170,22 +167,22 @@ __asm__(".text\n"
         "\tmove $5, $4\n"
         "\tlui $4, %hi(g_cd_stream_state)\n"
         "\taddiu $4, $4, %lo(g_cd_stream_state)\n");
-static unsigned int sound_bank_stream_callback_body(struct StreamDriver *, unsigned int, unsigned int)
+static unsigned int sound_bank_stream_callback_body(CdStreamDriverContext *, unsigned int, unsigned int)
     __asm__(".L_sound_bank_stream_callback_body_body");
-static unsigned int sound_bank_stream_callback_body(struct StreamDriver *driver, unsigned int sector, unsigned int arg2)
+static unsigned int sound_bank_stream_callback_body(CdStreamDriverContext *driver, unsigned int sector, unsigned int arg2)
 {
     unsigned int result = 8;
     struct VolumeStream *stream = &s_sound_bank_stream;
     unsigned int next = sector + 1;
-    unsigned int current = driver->next;
+    unsigned int current = driver->active.start_sector;
 
-    driver->current = current;
+    driver->sector = current;
     if (sector == current) {
         result = 0;
-        driver->next = next;
+        driver->active.start_sector = next;
         CdGetSector(stream->buffer, 512);
         if (process_sound_bank_sector((unsigned int)stream)) {
-            driver->stream_active = 0;
+            driver->streaming = 0;
             result = 2;
         }
     }
@@ -202,8 +199,6 @@ static void reset_sound_bank_stream(void)
 }
 
 extern unsigned int g_volume_base_lba;
-extern void cd_stream_prepare_buffer_read(int file, int sector, int size, int flags);
-extern int cd_stream_wait_until_idle(void (*)());
 
 __asm__(
     ".text\n"
@@ -236,12 +231,11 @@ int stream_volume_sound_bank(int id, void *dst, unsigned int length, int mode)
     stream->state = 0;
     stream->mode = mode;
     cd_stream_prepare_buffer_read(0, sector, size, 0);
-    *(unsigned int (**)(unsigned int, unsigned int))((unsigned char *)&g_cd_stream_state + 0x2c) = sound_bank_stream_sector_callback;
+    g_cd_stream_state.queued.callback = sound_bank_stream_sector_callback;
     cd_stream_wait_until_idle(reset_sound_bank_stream);
     return stream->result;
 }
 
-extern KeyRect *menu_alloc_clip(void *orderingTable, unsigned int rgb);
 extern unsigned long *gpu_alloc_flat_quad(unsigned long *ot, unsigned long rgb);
 static short s_box_end_cap_points[13][2] = {
     { 0, -2048 },
@@ -338,13 +332,7 @@ void remove_sound_vsync_hook(void)
 
 static char s_invalid_lap_time_text[12] = "--:--:---";
 
-#if GT2_LOCALE_US
-int g_replay_card_filename[5] = { 1129529666, 959271765, 892679220, 1280329042, 22849 };
-#elif GT2_LOCALE_EU
-int g_replay_card_filename[5] = { 1129530690, 808276805, 808989490, 1280329042, 22849 };
-#else
-int g_replay_card_filename[5] = { 1129531714, 825054032, 909193520, 1280329042, 22849 };
-#endif
+char g_replay_card_filename[20] = GT2_CARD_FILENAME_PREFIX "REPLAY";
 
 int format_lap_record_time(char *out, unsigned int time)
 {
@@ -495,14 +483,7 @@ void formatUnsignedNumber(char *dst, unsigned int val)
         }
         decimal_place /= 10;
     }
-#if GT2_LOCALE_JP
-    buf[len] = '0';
-    buf[len + 1] = '0';
-    buf[len + 2] = '\0';
-    len += 2;
-#else
-    buf[len] = '\0';
-#endif
+    GT2_FINISH_CREDIT_DIGITS(buf, len);
 
     digits_until_separator = len % 3;
     if (digits_until_separator == 0) {
@@ -672,7 +653,6 @@ void FormatReplayEntryDisplayText(void *entry_info, char *display_text)
     }
 }
 
-extern int crt_strlen(int text);
 
 void SetReplayEntryDisplayText(entry_info, text)
     void *entry_info;
@@ -680,7 +660,7 @@ void SetReplayEntryDisplayText(entry_info, text)
 {
     char *dst = (char *)entry_info;
 
-    if (crt_strlen((int)text) < 32) {
+    if (crt_strlen(text) < 32) {
         strcpy(dst + 32, text);
     } else {
         crt_strncpy_no_pad(dst + 32, text, 31);
@@ -740,7 +720,7 @@ void InitializeReplayDirectory(void *directory_buffer, int card_block_count)
     init_replay_sector_table((unsigned short *)(dst + 516), sector_capacity);
 }
 
-struct ReplayEntry_91dc {
+struct ReplayEntry {
     char header[80];
     short first;
     short count;
@@ -748,27 +728,27 @@ struct ReplayEntry_91dc {
     unsigned int checksum;
 };
 
-struct ReplayDirectory_91dc {
+struct ReplayDirectory {
     unsigned char header[512];
     signed char count;
     char pad[1];
     short max_blocks;
     short table[961];
-    struct ReplayEntry_91dc entries[32];
+    struct ReplayEntry entries[32];
     unsigned int checksum;
 };
 
-static __inline__ short replay_entry_get_first(const struct ReplayEntry_91dc *e)
+static __inline__ short replay_entry_get_first(const struct ReplayEntry *e)
 {
     return e->first;
 }
 
-static __inline__ short replay_entry_get_count(const struct ReplayEntry_91dc *e)
+static __inline__ short replay_entry_get_count(const struct ReplayEntry *e)
 {
     return e->count;
 }
 
-unsigned int ValidateReplayDirectory(struct ReplayDirectory_91dc *dir)
+unsigned int ValidateReplayDirectory(struct ReplayDirectory *dir)
 {
     int ok;
     int allocated_sector_count;
@@ -805,37 +785,19 @@ typedef struct {
     unsigned int data_checksum;
 } ReplayDirectoryEntryDataView;
 
-struct ReplayEntry_92dc {
-    char header[80];
-    short first;
-    short count;
-    unsigned int size;
-    unsigned int checksum;
-};
-
-struct ReplayDirectory_92dc {
-    unsigned char header[512];
-    signed char count;
-    char pad[1];
-    short max_blocks;
-    short table[961];
-    struct ReplayEntry_92dc entries[32];
-    unsigned int checksum;
-};
-
-static __inline__ unsigned int replay_entry_get_size(const struct ReplayEntry_92dc *e)
+static __inline__ unsigned int replay_entry_get_size(const struct ReplayEntry *e)
 {
     return e->size;
 }
 
-static __inline__ unsigned int replay_entry_get_checksum(const struct ReplayEntry_92dc *e)
+static __inline__ unsigned int replay_entry_get_checksum(const struct ReplayEntry *e)
 {
     return e->checksum;
 }
 
 unsigned int ReadReplayDirectoryEntryData(unsigned int directory_address, int entry_index, unsigned int data_address)
 {
-    struct ReplayDirectory_92dc *dir = (struct ReplayDirectory_92dc *)directory_address;
+    struct ReplayDirectory *dir = (struct ReplayDirectory *)directory_address;
 
     return replay_entry_get_checksum(&dir->entries[entry_index]) ==
            compute_data_checksum(data_address, replay_entry_get_size(&dir->entries[entry_index]));
@@ -889,28 +851,6 @@ void UpdateReplayDirectoryChecksum(unsigned int directory_address)
     *(unsigned int *)(void *)(directory_address + 0x1508) = checksum;
 }
 
-struct ReplayEntry {
-    char header[80];
-    short first;
-    short count;
-    unsigned int size;
-    unsigned int checksum;
-};
-
-struct ReplayDirectory {
-    char header[512];
-    signed char count;
-    char pad[3];
-    short table[961];
-    struct ReplayEntry entries[32];
-    unsigned int checksum;
-};
-
-static __inline__ short replay_entry_get_first_entry(const struct ReplayEntry *e)
-{
-    return e->first;
-}
-
 static __inline__ void replay_entry_set_first(struct ReplayEntry *e, int v)
 {
     e->first = v;
@@ -940,7 +880,7 @@ unsigned int WriteReplayDirectoryEntry(struct ReplayDirectory *dir, int index, s
     if (CheckReplayDirectorySpace((unsigned int)dir, index, size))
         return 0;
     if (index >= 0) {
-        free_replay_sector_chain(dir->table, replay_entry_get_first_entry(&dir->entries[index]));
+        free_replay_sector_chain(dir->table, replay_entry_get_first(&dir->entries[index]));
         entry_count_increment = 0;
     } else {
         index = dir->count;
@@ -958,14 +898,9 @@ unsigned int WriteReplayDirectoryEntry(struct ReplayDirectory *dir, int index, s
     return 1;
 }
 
-static __inline__ short replay_entry_get_first_95dc(const struct ReplayEntry *e)
-{
-    return e->first;
-}
-
 void RemoveReplayDirectoryEntry(struct ReplayDirectory *dir, int index)
 {
-    free_replay_sector_chain(dir->table, replay_entry_get_first_95dc(&dir->entries[index]));
+    free_replay_sector_chain(dir->table, replay_entry_get_first(&dir->entries[index]));
     while (1) {
         if (!(index < dir->count - 1)) {
             break;
@@ -1005,22 +940,12 @@ unsigned int card_start_replay_directory_read(unsigned int directory_address, in
     return card_begin_file_transfer(6, port, &g_replay_card_filename[0], (void *)directory_address, 0, 0x1580, 0);
 }
 
-static __inline__ short replay_entry_get_first_97e8(const struct ReplayEntry *e)
-{
-    return e->first;
-}
-
-static __inline__ unsigned int replay_entry_get_size_97e8(const struct ReplayEntry *e)
-{
-    return e->size;
-}
-
 unsigned int card_start_replay_entry_read(unsigned char *directory_buffer, int port, int index, void *buffer, unsigned short *blocks)
 {
     struct ReplayDirectory *dir = (struct ReplayDirectory *)directory_buffer;
-    unsigned int size = replay_entry_get_size_97e8(&dir->entries[index]);
+    unsigned int size = replay_entry_get_size(&dir->entries[index]);
 
-    collect_replay_sector_chain(dir->table, replay_entry_get_first_97e8(&dir->entries[index]), blocks);
+    collect_replay_sector_chain(dir->table, replay_entry_get_first(&dir->entries[index]), blocks);
     return card_begin_file_transfer(6, port, &g_replay_card_filename[0], buffer, 0x1580, (size + 127) & ~127, blocks + 1);
 }
 
@@ -1056,12 +981,12 @@ static unsigned int unpack_replay_car_count(unsigned int read_cursor, unsigned i
     return read_cursor + 4;
 }
 
-static __inline__ unsigned char *get_state_9948(void)
+static __inline__ unsigned char *get_race_block_base(void)
 {
     return g_race_block_base;
 }
 
-static __inline__ unsigned int pack_input_stream_9948(unsigned int p, struct InputStream *stream)
+static __inline__ unsigned int pack_replay_input_stream(unsigned int p, struct InputStream *stream)
 {
     return pack_aligned_replay_data(p, (unsigned int)stream, stream->size + 25);
 }
@@ -1069,7 +994,7 @@ static __inline__ unsigned int pack_input_stream_9948(unsigned int p, struct Inp
 unsigned int pack_race_replay(dst)
     unsigned int dst;
 {
-    unsigned char *hdr = get_state_9948() + 0xbf7c;
+    unsigned char *hdr = get_race_block_base() + 0xbf7c;
     unsigned int p;
     int mode;
 
@@ -1086,15 +1011,15 @@ unsigned int pack_race_replay(dst)
                 break;
             }
             if (mode != 0) {
-                p = pack_aligned_replay_data(p, (unsigned int)(get_state_9948() + 0x14fda + i * 448), 448);
+                p = pack_aligned_replay_data(p, (unsigned int)(get_race_block_base() + 0x14fda + i * 448), 448);
             }
-            sub = get_state_9948() + 0xc5a8 + i * 17688;
+            sub = get_race_block_base() + 0xc5a8 + i * 17688;
             p = pack_aligned_replay_data(p, (unsigned int)sub, 252);
-            p = pack_input_stream_9948(p, (struct InputStream *)(sub + 252));
+            p = pack_replay_input_stream(p, (struct InputStream *)(sub + 252));
             i++;
         }
     } else {
-        unsigned char *sub = get_state_9948() + 0xc5a8;
+        unsigned char *sub = get_race_block_base() + 0xc5a8;
         int count;
         int i;
 
@@ -1110,7 +1035,7 @@ unsigned int pack_race_replay(dst)
             }
             car = sub + 256 + i * 4348;
             p = pack_aligned_replay_data(p, (unsigned int)car, 224);
-            p = pack_input_stream_9948(p, (struct InputStream *)(car + 224));
+            p = pack_replay_input_stream(p, (struct InputStream *)(car + 224));
             i++;
         }
     }
@@ -1121,7 +1046,7 @@ extern void race_reset_lap_log(unsigned int);
 
 void unpack_race_replay(unsigned int src, int player)
 {
-    unsigned char *replay_header = get_state_9948() + 0xbf7c;
+    unsigned char *replay_header = get_race_block_base() + 0xbf7c;
     unsigned char *p;
     int mode;
 
@@ -1140,26 +1065,26 @@ void unpack_race_replay(unsigned int src, int player)
                 break;
             }
             if (mode != 0) {
-                unsigned char *record = get_state_9948() + 0x14fda + (i + player) * 448;
+                unsigned char *record = get_race_block_base() + 0x14fda + (i + player) * 448;
                 p = unpack_aligned_replay_data((unsigned int)p, (unsigned int)record, 448);
             }
             index = i;
             if (player) {
                 index++;
             }
-            sub = get_state_9948() + 0xc5a8 + index * 17688;
+            sub = get_race_block_base() + 0xc5a8 + index * 17688;
             race_reset_lap_log((unsigned int)sub);
             p = unpack_aligned_replay_data((unsigned int)p, (unsigned int)sub, 252);
             index = i;
             if (player) {
                 index++;
             }
-            stream_base = get_state_9948() + 0xc5a8 + index * 17688;
+            stream_base = get_race_block_base() + 0xc5a8 + index * 17688;
             p = unpack_aligned_replay_data((unsigned int)p, (unsigned int)(stream_base + 252), ((struct InputStream *)p)->size + 25);
             i++;
         }
     } else {
-        unsigned char *sub = get_state_9948() + 0xc5a8;
+        unsigned char *sub = get_race_block_base() + 0xc5a8;
         int count;
         int i;
 
@@ -1185,14 +1110,14 @@ void unpack_race_replay(unsigned int src, int player)
 unsigned int pack_single_car_replay(dst)
     unsigned int dst;
 {
-    unsigned char *sub = get_state_9948() + 0x10ac0;
+    unsigned char *sub = get_race_block_base() + 0x10ac0;
     unsigned int p;
 
-    p = pack_aligned_replay_data(dst, (unsigned int)(get_state_9948() + 0xc0a8), 208);
-    p = pack_aligned_replay_data(p, (unsigned int)(get_state_9948() + 0x1519a), 448);
+    p = pack_aligned_replay_data(dst, (unsigned int)(get_race_block_base() + 0xc0a8), 208);
+    p = pack_aligned_replay_data(p, (unsigned int)(get_race_block_base() + 0x1519a), 448);
     do {
         p = pack_aligned_replay_data(p, (unsigned int)(sub + 256), 224);
-        p = pack_input_stream_9948(p, (struct InputStream *)(sub + 480));
+        p = pack_replay_input_stream(p, (struct InputStream *)(sub + 480));
     } while (0);
     return p - dst;
 }
@@ -1210,11 +1135,6 @@ unsigned int unpack_single_car_replay(unsigned int arg1)
     return (unsigned int)p;
 }
 
-static __inline__ unsigned char *get_state_9ddc(void)
-{
-    return g_race_block_base;
-}
-
 void copy_replay_data_to_second_slot(unsigned char *arg1)
 {
     struct Copy208 {
@@ -1223,12 +1143,12 @@ void copy_replay_data_to_second_slot(unsigned char *arg1)
     struct Copy17688 {
         unsigned char bytes[17688];
     };
-    unsigned char *dst = get_state_9ddc() + 0xc0a8;
+    unsigned char *dst = get_race_block_base() + 0xc0a8;
 
     *(struct Copy208 *)dst = *(struct Copy208 *)(arg1 + 92);
     dst[142] = 2;
     arg1 += 1580;
-    *(struct Copy17688 *)(get_state_9ddc() + 0x10ac0) = *(struct Copy17688 *)arg1;
+    *(struct Copy17688 *)(get_race_block_base() + 0x10ac0) = *(struct Copy17688 *)arg1;
 }
 
 int g_license_class_volume_order[2] = { 33619971, 1284 };
@@ -1247,15 +1167,15 @@ void copy_second_replay_slot_to_first_player_record(void)
     struct Copy448 {
         unsigned char bytes[448];
     };
-    unsigned char *dst = get_state_9ddc() + 0x14fda;
-    unsigned char *second_replay_slot = get_state_9ddc() + 0x10ac0;
-#if GT2_STANDARD_LAYOUT
+    unsigned char *dst = get_race_block_base() + 0x14fda;
+    unsigned char *second_replay_slot = get_race_block_base() + 0x10ac0;
+#if GT2_MARK_COPIED_REPLAY
     unsigned char *replay_header;
 #endif
 
     *(struct Copy448 *)dst = *(struct Copy448 *)(second_replay_slot + 252);
-#if GT2_STANDARD_LAYOUT
-    replay_header = get_state_9ddc() + 0xbf7c;
+#if GT2_MARK_COPIED_REPLAY
+    replay_header = get_race_block_base() + 0xbf7c;
     replay_header[9] = 1;
 #endif
 }
@@ -1278,13 +1198,7 @@ unsigned int GetGameSaveBlockCount(void)
     return block_aligned_bytes >> 13;
 }
 
-#if GT2_LOCALE_US
-int g_game_save_card_filename[5] = { 1129529666, 959271765, 892679220, 1162690887, 0 };
-#elif GT2_LOCALE_EU
-int g_game_save_card_filename[5] = { 1129530690, 808276805, 808989490, 1162690887, 0 };
-#else
-int g_game_save_card_filename[5] = { 1129531714, 825054032, 909193520, 1162690887, 0 };
-#endif
+char g_game_save_card_filename[20] = GT2_CARD_FILENAME_PREFIX "GAME";
 
 int g_game_save_card_title[7] = {
     -727464029, -1583238493, -509360221, -442241629, -962354783, -324802141, 58787,
@@ -1345,7 +1259,7 @@ int card_start_game_save_creation(void *save_header, int port)
     return card_begin_file_creation(port, &g_game_save_card_filename[0], (unsigned int)((unsigned char *)save_header)[3] << 13);
 }
 
-unsigned int GetCardTransferTotal(void)
+unsigned int GetCardTransferTotal(void *unused)
 {
     return (GetGameSaveByteSize() + 127) & ~127;
 }
@@ -1419,7 +1333,7 @@ unsigned int card_get_saved_record_list_c(unsigned int unused, unsigned int save
     return save_base + 0x3dd0;
 }
 
-int card_validate_read_block(int unused, unsigned char *data)
+int card_validate_read_block(void *unused, unsigned char *data)
 {
     unsigned int stored = *(unsigned int *)(data + 32412);
 

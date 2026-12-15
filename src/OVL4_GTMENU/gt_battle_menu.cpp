@@ -164,6 +164,3 @@ void GTBattleMenu::on_draw()
     r->y = 0;
     r->h = 480;
 }
-
-/* The retail linker rounds this unit's read-only contribution to eight
- * bytes relative to its start.  Subsection 1 follows even deferred RTTI. */

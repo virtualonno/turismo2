@@ -1,8 +1,9 @@
+#include "menu_draw.h"
 #include "race_key_text.h"
 #include "gradient_rect.h"
 #include "text_draw.h"
 unsigned long *g_prim_buf_ptr;
-extern void applyTextStyle(KeyText *, int);
+extern void applyTextStyle(void *font, int texturePageIndex);
 
 void initKeyText(KeyText *text, int style)
 {

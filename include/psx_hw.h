@@ -97,11 +97,13 @@ struct Sio0Reg {
 
 /* One channel's 16 bytes from DMA0_MADR_ADDR + 16 * channel. */
 struct DmaChReg {
-    u_long madr;
-    u_long bcr;
-    u_long chcr;
+    volatile u_long madr;
+    volatile u_long bcr;
+    volatile u_long chcr;
     u_long unused;              /* nothing reads or writes it */
 };
+
+#define PSX_DMA_CHANNELS ((struct DmaChReg *)DMA0_MADR_ADDR)
 
 /* DICR: bits 24..30 are the channels' interrupt flags, cleared by writing 1. */
 #define DICR_BUS_ERROR          0x8000
@@ -140,6 +142,8 @@ struct DmaChReg {
 #define RCNT_MODE_TOGGLE_IRQ        0x0080
 #define RCNT_MODE_EXT_CLOCK         0x0100 /* dot clock on counter 0, HBLANK on counter 1 */
 #define RCNT_MODE_DIV8_CLOCK        0x0200 /* system clock / 8, counter 2 */
+
+#define PSX_ROOT_COUNTER(n) ((volatile struct RCntReg *)(RCNT_REG_BASE + (n) * sizeof(struct RCntReg)))
 
 /* One counter's 16 bytes; each register is the low half of its word. */
 struct RCntReg {

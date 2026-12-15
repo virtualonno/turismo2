@@ -1,4 +1,5 @@
 #include "gt2_config.h"
+#include "gt2_volume_ids.h"
 #include "volume_directory.h"
 #include "movie_loop.h"
 #include "arcade_image.h"
@@ -164,13 +165,7 @@ int arcade_try_register_callback(ArcadeSlot *slot, int arg0, int arg1);
 /* Release the loader when the packed read completes. Drawing remains disabled until the image callback finishes and the subsequent delay states expire. */
 void arcade_update_list_image_load(struct ArcadeListState *state, struct ArcadeLoadOwner *owner)
 {
-#if GT2_US_ARCADE
-    enum { listFile = 28 };
-#elif GT2_EARLY_JP_ARCADE_LAYOUT
-    enum { listFile = 23 };
-#else
-    enum { listFile = 33 };
-#endif
+    enum { listFile = GT2_VOL_ARCADE_LIST };
     struct ArcadeLoader *loader = &owner->loader;
     int index;
     int remaining;
@@ -251,7 +246,7 @@ typedef struct {
     unsigned short width;
     unsigned short height;
 } ArcadeListImageSprite;
-unsigned long * gpu_alloc_draw_mode();
+unsigned long *gpu_alloc_draw_mode(unsigned long *ot, int mode);
 extern void *ot_alloc_sprite(void *, unsigned);
 
 void arcade_draw_list_image(struct ArcadeListState *state, void *draw, int x, int y, int level)
@@ -288,5 +283,3 @@ int arcade_list_get_size_by_key(ArcadeList *list, int key)
     int index = arcade_list_find_key_or_first(list, key);
     return list->data->entries[index].size;
 }
-
-/* Round the section after deferred jump tables and type information. */

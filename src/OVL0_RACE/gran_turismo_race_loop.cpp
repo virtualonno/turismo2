@@ -1,4 +1,6 @@
 #include "gt2_config.h"
+#include "gt2_volume_ids.h"
+#include "gt2_race_config.h"
 #include "gran_turismo_race_loop.h"
 
 extern RaceGameState g_game_state;
@@ -145,7 +147,7 @@ void GranTurismoRaceLoop::show_result_menu(int has_record)
         }
         break;
     case 3:
-        arcade_rally_prepare(m_flag_5d1 != 0);
+        license_test_prepare(m_flag_5d1 != 0);
         m_quick_menu.set_menu(&g_menu_arc_rally);
         for (;;) {
             r = m_quick_menu.exec();
@@ -203,11 +205,7 @@ extern "C" unsigned int load_mode3_combined_table_directory(void *, int);
 int GranTurismoRaceLoop::step_intro()
 {
     struct Records { int words[1530]; };
-#if GT2_EARLY_JP_ARCADE_LAYOUT
-    struct Header { int words[145]; };
-#else
-    struct Header { int words[217]; };
-#endif
+    struct Header { int words[GT2_RALLY_HEADER_WORDS]; };
     RaceSessionConfig *cfg = g_game_state.get_config();
     unsigned char *career = g_game_state.career;
     QuickMenu *view = &m_quick_menu;
@@ -217,8 +215,8 @@ int GranTurismoRaceLoop::step_intro()
     m_flag_5d1 = 0;
     switch (cfg->race_type) {
     case 3:
-#if GT2_EARLY_JP_ARCADE_LAYOUT
-        volume_read_file(30, (void *)((unsigned)(g_race_context.raw_bytes()+0xca397) & ~3));
+#if !GT2_HAS_LOCALIZED_RALLY_INTRO
+        volume_read_file(GT2_VOL_RALLY_INTRO, (void *)((unsigned)(g_race_context.raw_bytes()+0xca397) & ~3));
 #else
         volume_read_file(g_rally_intro_archive_indices[g_game_state.pad_00], (void *)((unsigned)(g_race_context.raw_bytes()+0xca397) & ~3));
 #endif
@@ -311,7 +309,7 @@ int GranTurismoRaceLoop::step_finish_normal()
     RaceSessionConfig *cfg = &gs->config;
     int a = cfg->garage_slot_a;
     int b = cfg->garage_slot_b;
-    int v = gs->field_14fd8;
+    int v = gs->player_car_dirt_q12;
 
     if ((a >= 0) & (b >= 0)) {
         RaceGarageEntry *e = gs->pages[a].entries;
@@ -445,8 +443,6 @@ extern "C" int run_gran_turismo_race_loop(int mode)
     return ret;
 }
 
-#if GT2_US_ARCADE
-short g_rally_intro_archive_indices[8] = { 39, 40, 39, 39, 39, 39, 39, 0 };
-#elif GT2_STANDARD_LAYOUT
-short g_rally_intro_archive_indices[8] = { 52, 55, 54, 49, 50, 51, 53, 0 };
+#if GT2_HAS_LOCALIZED_RALLY_INTRO
+short g_rally_intro_archive_indices[8] = GT2_VOL_RALLY_INTROS;
 #endif

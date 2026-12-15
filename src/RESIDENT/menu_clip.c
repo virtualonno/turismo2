@@ -1,3 +1,4 @@
+#include "menu_draw.h"
 #include "key_rect.h"
 
 struct StreamDriver;
@@ -28,7 +29,7 @@ void cd_stream_prepare_buffer_read(int file, int sector, int size, int flags)
 
 extern unsigned long *g_prim_buf_ptr;
 
-KeyRect *menu_alloc_clip(void *orderingTable, unsigned int rgb)
+void *menu_alloc_clip(void *orderingTable, unsigned int rgb)
 {
     unsigned long *ot = orderingTable;
     unsigned long *p;

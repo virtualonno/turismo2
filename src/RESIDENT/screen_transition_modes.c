@@ -1,3 +1,4 @@
+#include "menu_draw.h"
 #include "resident_boot_common.h"
 #include "resident_hooks.h"
 #include "resident_sentinel.h"
@@ -7,7 +8,7 @@
 #include "menu_handlers.h"
 #include "transition_texture.h"
 
-extern char g_screen_transition_mode3_flag;
+extern char g_screen_transition_mode3_flag __attribute__((section(".bss")));
 
 typedef struct {
     int head;
@@ -24,16 +25,15 @@ typedef struct {
     unsigned char detail[1];
 } TransitionLabels;
 
-extern Vec3 g_screen_transition_third_vec;
-extern char *g_transitionGaugeLabelNames[];
+extern Vec3 g_screen_transition_third_vec __attribute__((section(".bss"), aligned(8)));
+extern char *g_transitionGaugeLabelNames[2];
 void drawMenuSlider(void *, unsigned long *, KeyText *);
 void draw_ui_list(void *, unsigned long *);
-extern void drawSpacedTextCentered(KeyText *, char *, int, int, int);
-extern int drawSpacedText(void *font, char *s, int x, int y, int spacing);
+extern void drawSpacedTextCentered(void *font, char *s, int x, int y, int spacing);
 extern int menu_get_gauge_transition_level(void *arg0);
 extern void menu_draw_transition_gauge(void *arg, unsigned long *draw, int x, int top);
 extern unsigned long *gpu_alloc_draw_mode(unsigned long *ot, int mode);
-extern void slot_menu_draw(void *, unsigned long *, KeyText *);
+extern void slot_menu_draw(struct SlotMenu *menu, unsigned long *ot, KeyText *keyText);
 
 struct TransitionSettings {unsigned char useKeyText;};
 void drawScreenTransitionLabelsAndItems(unsigned long* ot)

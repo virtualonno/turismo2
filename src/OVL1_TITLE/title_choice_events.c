@@ -1,10 +1,17 @@
+#include "menu_draw.h"
 #include "title_storage.h"
 #include "gt2_config.h"
+#include "gt2_text_layout.h"
 #include "title_choice_events.h"
 #include "title_select_list.h"
-#include "title_cursor_draw.h"
 #include "title_choice_menu.h"
+#if GT2_QUIRK_TITLE_CURSOR_BINDING
 #include "title_overlay_late_us_arcade.h"
+#define TITLE_DRAW_CURSOR title_draw_cursor
+#else
+#include "title_cursor_draw.h"
+#define TITLE_DRAW_CURSOR draw_cursor_at
+#endif
 #include "title_selection_state.h"
 #include "title_entries.h"
 #include "title_us_arcade_variant.h"
@@ -19,11 +26,10 @@ extern char g_title_select_list_a_labels[], g_title_select_list_b_labels[];
 extern char *g_title_choice_headings[];
 extern void initKeyText(void *, int);
 extern void applyFontStyle(void *, void *);
-extern void set_sound_mode(int index);
+extern void play_menu_sfx(int index);
 extern void menu_advance_gauge_transition(void *);
 extern void drawSpacedTextCentered(void *font, char *s, int x, int y, int spacing);
 extern void draw_ui_list(void *, void *);
-extern int drawSpacedText(void *font, char *s, int x, int y, int spacing);
 extern void menu_draw_transition_gauge(void *, void *, int, int);
 extern unsigned long *gpu_alloc_draw_mode(unsigned long *ot, int mode);
 extern int handleMenuListInput(short *, void *);
@@ -58,25 +64,25 @@ int title_handle_choice_menu_event(int event, void *data, int index)
         switch (index) {
         case 0:
             g_title_select_list_a.fields[3] = 0;
-            set_sound_mode(1);
+            play_menu_sfx(1);
             break;
         case 1:
             g_title_select_list_b.fields[3] = 0;
-            set_sound_mode(1);
+            play_menu_sfx(1);
             break;
         case 2:
             title_activate_slot_cursor(g_title_slot_cursor_state);
-            set_sound_mode(1);
+            play_menu_sfx(1);
             break;
         case 3:
             {
                 int opened = (title_choice_menu_open(g_title_choice_menu_p1) == 1);
                 if (!opened) {
-                    set_sound_mode(0);
+                    play_menu_sfx(0);
                     state->active = 0;
                     state->changed = 1;
                 } else {
-                    set_sound_mode(1);
+                    play_menu_sfx(1);
                 }
             }
             break;
@@ -84,11 +90,11 @@ int title_handle_choice_menu_event(int event, void *data, int index)
             {
                 int opened = (title_choice_menu_open(g_title_choice_menu_p2) == 1);
                 if (!opened) {
-                    set_sound_mode(0);
+                    play_menu_sfx(0);
                     state->active = 0;
                     state->changed = 1;
                 } else {
-                    set_sound_mode(1);
+                    play_menu_sfx(1);
                 }
             }
             break;
@@ -141,13 +147,13 @@ int title_handle_choice_menu_event(int event, void *data, int index)
         case 0:
             switch (handleMenuListInput(g_title_select_list_a.fields, input)) {
             case -3:
-                set_sound_mode(6);
+                play_menu_sfx(6);
                 break;
             case -2:
                 break;
             case -1:
             default:
-                set_sound_mode(1);
+                play_menu_sfx(1);
                 g_title_select_list_a.fields[3] = -1;
                 state->active = 0;
                 state->changed = 1;
@@ -157,13 +163,13 @@ int title_handle_choice_menu_event(int event, void *data, int index)
         case 1:
             switch (handleMenuListInput(g_title_select_list_b.fields, input)) {
             case -3:
-                set_sound_mode(6);
+                play_menu_sfx(6);
                 break;
             case -2:
                 break;
             case -1:
             default:
-                set_sound_mode(1);
+                play_menu_sfx(1);
                 g_title_select_list_b.fields[3] = -1;
                 state->active = 0;
                 state->changed = 1;
@@ -173,7 +179,7 @@ int title_handle_choice_menu_event(int event, void *data, int index)
         case 2:
             switch (title_handle_slot_buttons(g_title_slot_cursor_state, input)) {
             case 0:
-                set_sound_mode(1);
+                play_menu_sfx(1);
                 title_deactivate_slot_cursor(g_title_slot_cursor_state);
                 state->active = 0;
                 state->changed = 1;
@@ -194,7 +200,7 @@ int title_handle_choice_menu_event(int event, void *data, int index)
                 case -1:
                     break;
                 case 0:
-                    set_sound_mode(1);
+                    play_menu_sfx(1);
                     title_choice_menu_close((unsigned int)panel);
                     state->active = 0;
                     state->changed = 1;
@@ -214,7 +220,7 @@ int title_handle_choice_menu_event(int event, void *data, int index)
                 case -1:
                     break;
                 case 0:
-                    set_sound_mode(1);
+                    play_menu_sfx(1);
                     title_choice_menu_close((unsigned int)panel);
                     state->active = 0;
                     state->changed = 1;
@@ -238,13 +244,7 @@ int title_handle_choice_menu_event(int event, void *data, int index)
             {
                 struct MenuSliderTextContext *label;
                 unsigned int c;
-#if GT2_US_ARCADE
-                enum { secondLabel = 19 };
-#elif GT2_EARLY_JP_ARCADE_LAYOUT
-                enum { secondLabel = 17 };
-#else
-                enum { secondLabel = 18 };
-#endif
+                enum { secondLabel = GT2_TITLE_SECOND_LABEL_OFFSET };
                 g_title_select_list_a.fields[8] = x;
                 g_title_select_list_a.fields[9] = y + 46;
                 *(int *)g_title_select_list_a_data = color;
@@ -288,11 +288,7 @@ int title_handle_choice_menu_event(int event, void *data, int index)
             }
             break;
         case 2:
-#if GT2_US_ARCADE
-            title_draw_cursor((short *)g_title_slot_cursor_state, draw, x, y + 64, color);
-#else
-            draw_cursor_at(g_title_slot_cursor_state, draw, x, y + 64, color);
-#endif
+            TITLE_DRAW_CURSOR((short *)g_title_slot_cursor_state, draw, x, y + 64, color);
             break;
         case 3:
             draw_title_choice_menu(g_title_choice_menu_p1, draw, x, y + 46, color);
@@ -306,5 +302,3 @@ int title_handle_choice_menu_event(int event, void *data, int index)
     return 0;
 }
 unsigned int g_title_choice_label_color = 0x02505050;
-
-/* Round the read-only contribution after the compiler's switch tables. */

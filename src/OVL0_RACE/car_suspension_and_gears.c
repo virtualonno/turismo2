@@ -1,3 +1,8 @@
+/*
+ * Per-wheel suspension spring/damper/anti-roll integration (scratchpad SPAD),
+ * pitch/roll body dynamics, and automatic transmission shift logic.
+ */
+#include "psx_scratchpad.h"
 #include "car_suspension_and_gears.h"
 #include "angle_wrap.h"
 #include "race_car_simulation.h"
@@ -292,7 +297,7 @@ struct SpadSusp {
     struct SpadSuspCar car[6];
 };
 
-#define SPAD ((struct SpadSusp *)0x1f800000)
+#define SPAD (PSX_SCRATCH(struct SpadSusp))
 
 void update_car_suspensions(struct SuspCarSlot *cars, int count)
 {
@@ -503,6 +508,7 @@ void update_car_suspensions(struct SuspCarSlot *cars, int count)
                     fixed_mul_q12_low32_trunc(SPAD->car[i].spring_f[2] - SPAD->car[i].spring_f[3], cfg->roll_lever_inv_inertia_r),
                     SPAD->dt);
 
+                /* Retail GT1/GT2 quirk: roll damper uses pitch_lever_inv_inertia_{f,r} instead of roll. */
                 nv = car->roll_vel + fixed_mul_q16_low32_trunc(
                     fixed_mul_q12_low32_trunc(SPAD->car[i].damper_f[0] - SPAD->car[i].damper_f[1], cfg->pitch_lever_inv_inertia_f) +
                     fixed_mul_q12_low32_trunc(SPAD->car[i].damper_f[2] - SPAD->car[i].damper_f[3], cfg->pitch_lever_inv_inertia_r),

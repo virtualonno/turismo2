@@ -1,5 +1,6 @@
 #include "race_game_state.h"
 #include "gt2_config.h"
+#include "gt2_text_layout.h"
 #include "title_text_draw.h"
 #include "title_state.h"
 #include "title_vec.h"
@@ -8,7 +9,7 @@ extern char g_titleCardOperationSecondaryText;
 extern char g_titleCardFormatProgressText, g_titleCardFormatErrorText;
 int card_poll_operation_status(void);
 int card_begin_format(int port);
-int title_replay_format_card(int phase)
+int title_replay_format_card(int phase, int unused_ot)
 {
     int result = -1;
     TitleState *state = g_title_state;
@@ -48,7 +49,7 @@ extern struct TitleFade g_title_menu_slider;
 extern unsigned char g_titleReplayAvailableBlockCount;
 extern char g_titleReplayBlockCountPrompt;
 void InitializeReplayDirectory(void *arg1, int arg2);
-int title_select_replay_file_block_count(int phase)
+int title_select_replay_file_block_count(int phase, int unused_ot)
 {
     TitleState *state = g_title_state;
     int selection = state->selection_list;
@@ -98,10 +99,10 @@ int title_select_replay_file_block_count(int phase)
 }
 
 extern char g_titleReplayMenu0PromptText;
-void set_sound_mode(int index);
+void play_menu_sfx(int index);
 void slot_menu_open(void *arg);
 void slot_menu_begin_close(void *);
-int title_replay_handle_insufficient_space(int phase)
+int title_replay_handle_insufficient_space(int phase, int unused_ot)
 {
     TitleState *state = g_title_state;
     int selection = state->selection0;
@@ -109,7 +110,7 @@ int title_replay_handle_insufficient_space(int phase)
     switch (phase) {
     case 0: {
         unsigned char *menu = state->menu0;
-        set_sound_mode(0);
+        play_menu_sfx(0);
         slot_menu_open(menu);
         menu[125] = 0;
         state->message_line1 = &g_titleReplayMenu0PromptText;
@@ -129,7 +130,7 @@ int title_replay_handle_insufficient_space(int phase)
             next = 22;
             break;
         case 0:
-            set_sound_mode(1);
+            play_menu_sfx(1);
             next = 2;
             break;
         }
@@ -142,7 +143,7 @@ int title_replay_handle_insufficient_space(int phase)
 
 extern char g_titleReplayFileCreationProgressText, g_titleReplayFileCreationErrorText;
 int card_start_replay_file_creation(void *, int);
-int title_create_replay_file(int phase)
+int title_create_replay_file(int phase, int unused_ot)
 {
     int result = -1;
     TitleState *state = g_title_state;
@@ -456,37 +457,37 @@ int title_copy_select_replay_entries(int phase, int arg)
         }
         if (state->countdown > 0) {
             if (!--state->countdown) {
-                set_sound_mode(7);
+                play_menu_sfx(7);
                 startMenuListOpen(g_title_save_entry_list);
             }
         }
         switch (selection) {
         case -1:
             startMenuListClose(g_title_save_entry_list);
-            set_sound_mode(2);
+            play_menu_sfx(2);
             result = 2;
             break;
         case -2:
             return result;
         case -3:
-            set_sound_mode(5);
+            play_menu_sfx(5);
             break;
         case -4:
-            set_sound_mode(0);
+            play_menu_sfx(0);
             break;
         default:
-            set_sound_mode(1);
+            play_menu_sfx(1);
             pick = -1;
             if (!*(short *)((char *)state + selection * 6 + 920))
                 pick = selection;
             if (pick >= 0) {
-                set_sound_mode(1);
+                play_menu_sfx(1);
                 title_toggle_save_selection(selection);
                 result = 11;
                 state->countdown = 0;
                 state->selected_slot = selection;
             } else {
-                set_sound_mode(1);
+                play_menu_sfx(1);
                 startMenuListClose(g_title_save_entry_list);
                 result = 12;
             }
@@ -514,11 +515,7 @@ int title_copy_select_replay_entries(int phase, int arg)
             label = g_titleSaveSelectionStatusLabels;
             break;
         case 1:
-#if GT2_EARLY_JP_ARCADE_LAYOUT
-            label = g_titleSaveSelectionStatusLabels + 0x17;
-#else
-            label = g_titleSaveSelectionStatusLabels + 0x11;
-#endif
+            label = g_titleSaveSelectionStatusLabels + GT2_TITLE_SAVE_STATUS_OFFSET;
             break;
         }
         if (!g_game_state.pad_00) {
@@ -526,7 +523,7 @@ int title_copy_select_replay_entries(int phase, int arg)
         } else {
             TitleLabelText text;
             TitleLabelText *p;
-#if GT2_NTSC_ARCADE
+#if !GT2_SMALL_SAVE_STATUS_FONT
             applyFontStyle(&text.font, &g_title_large_font_style);
 #else
             initKeyText(&text, state->key_text_init_value);
@@ -551,7 +548,7 @@ static inline TitleSaveEntry *directory_record(char *dir, int index)
     return (TitleSaveEntry *)(dir + (2440 + index * sizeof(TitleSaveEntry)));
 }
 
-int title_prepare_replay_copy_plan(void)
+int title_prepare_replay_copy_plan(int unused_phase, int unused_ot)
 {
     TitleState *state = g_title_state;
     int total = 0;
@@ -660,7 +657,7 @@ int title_copy_read_replay_entry(int phase, int arg)
     return result;
 }
 
-int title_copy_advance_replay_read(void)
+int title_copy_advance_replay_read(int unused_phase, int unused_ot)
 {
     TitleState *p = g_title_state;
     int result = 15;
@@ -673,7 +670,7 @@ int title_copy_advance_replay_read(void)
     return result;
 }
 
-int title_copy_prepare_replay_writes(void)
+int title_copy_prepare_replay_writes(int unused_phase, int unused_ot)
 {
     TitleState *state = g_title_state;
     TitleProgressMeter *slots = &state->meter;
@@ -741,7 +738,7 @@ int title_copy_write_replay_entry(int phase, int arg)
     return result;
 }
 
-int title_copy_advance_replay_write(void)
+int title_copy_advance_replay_write(int unused_phase, int unused_ot)
 {
     TitleState *p = g_title_state;
     int result = 18;
@@ -798,7 +795,7 @@ int title_copy_write_replay_directory(int phase, int arg)
     return result;
 }
 
-int title_copy_handle_replay_completion_prompt(int phase)
+int title_copy_handle_replay_completion_prompt(int phase, int unused_ot)
 {
     TitleState *state = g_title_state;
     int selection = state->selection4;
@@ -810,7 +807,7 @@ int title_copy_handle_replay_completion_prompt(int phase)
         TitleToggleB *tb = &state->toggle_b;
         ta->mask = ~ta->cur;
         tb->mask = ~tb->cur;
-        set_sound_mode(7);
+        play_menu_sfx(7);
         menu = state->menu4;
         slot_menu_open(menu);
         menu[125] = 0;
@@ -826,7 +823,7 @@ int title_copy_handle_replay_completion_prompt(int phase)
             next = 22;
             break;
         case 0:
-            set_sound_mode(1);
+            play_menu_sfx(1);
             next = 2;
             break;
         }
@@ -837,7 +834,7 @@ int title_copy_handle_replay_completion_prompt(int phase)
     return next;
 }
 
-int title_copy_handle_empty_replay_directory_prompt(int phase)
+int title_copy_handle_empty_replay_directory_prompt(int phase, int unused_ot)
 {
     TitleState *state = g_title_state;
     int selection = state->selection1;
@@ -845,14 +842,10 @@ int title_copy_handle_empty_replay_directory_prompt(int phase)
     switch (phase) {
     case 0: {
         unsigned char *menu = state->menu1;
-        set_sound_mode(0);
+        play_menu_sfx(0);
         slot_menu_open(menu);
         menu[125] = 0;
-#if GT2_EARLY_JP_ARCADE_LAYOUT
-        state->message_line1 = (char *)(g_titleReplayMenu1PromptTexts + 272);
-#else
-        state->message_line1 = (char *)(g_titleReplayMenu1PromptTexts + 279);
-#endif
+        state->message_line1 = (char *)(g_titleReplayMenu1PromptTexts + GT2_TITLE_REPLAY_PROMPT_OFFSET);
         state->message_line2 = (char *)g_titleReplayMenu1PromptTexts;
         title_prepare_message_pair_glyphs();
         break;
@@ -864,7 +857,7 @@ int title_copy_handle_empty_replay_directory_prompt(int phase)
             next = 22;
             break;
         case 0:
-            set_sound_mode(1);
+            play_menu_sfx(1);
             next = 2;
             break;
         }
@@ -876,9 +869,9 @@ int title_copy_handle_empty_replay_directory_prompt(int phase)
 }
 
 const char g_titleTextResource[] = {
-#if GT2_EARLY_JP_ARCADE_LAYOUT
+#if GT2_HAS_COMPACT_MENU_TEXT
 #include "content/title_title_text_jp_arcade.inc"
-#elif GT2_US_ARCADE
+#elif GT2_HAS_WIDE_MENU_TEXT
 #include "content/title_title_text_us_arcade.inc"
 #else
 #include "content/title_title_text.inc"

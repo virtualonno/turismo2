@@ -15,7 +15,7 @@ void title_start_card_menu_transition(void)
 }
 
 int card_menu_update();
-void set_sound_mode(int index);
+void play_menu_sfx(int index);
 
 unsigned int title_update_card_menu(unsigned int arg1, unsigned int arg2, unsigned int arg3, unsigned int arg4)
 {
@@ -32,7 +32,7 @@ unsigned int title_update_card_menu(unsigned int arg1, unsigned int arg2, unsign
     case 0:
         break;
     case 1:
-        set_sound_mode(4);
+        play_menu_sfx(4);
         ret = 2;
         break;
     }

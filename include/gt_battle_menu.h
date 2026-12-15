@@ -12,7 +12,6 @@ public:
     virtual void on_draw();
 
     short m_phase;
-    short m_pad_72;
     ViewOtLayer m_ot_layer;
 };
 

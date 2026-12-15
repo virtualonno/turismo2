@@ -1,4 +1,5 @@
 #include "gt2_config.h"
+#include "gt2_volume_ids.h"
 #include <memory.h>
 #include "gtmenu_music.h"
 #include "gtmenu_state_accessor.h"
@@ -46,15 +47,7 @@ void gtmenu_load_and_filter_car_lists(unsigned int section_number, char *buffer)
     int list_index;
     unsigned int section_index = section_number % 60;
 
-#if GT2_EARLY_JP_ARCADE_LAYOUT
-    int file_index = 7;
-#elif GT2_LOCALE_JP
-    int file_index = 10;
-#elif GT2_LOCALE_EU
-    int file_index = 9;
-#else
-    int file_index = 11;
-#endif
+    int file_index = GT2_VOL_GTMENU_ITEM_LIST;
 
     volume_read_file_alt(file_index, buffer);
     bcopy(buffer + file->offsets[section_index], (char *)&g_gtmenu_car_list_table_buffer, file->offsets[section_index + 1] - file->offsets[section_index]);
@@ -142,13 +135,7 @@ int set_sound_buffer_state(int value);
 
 unsigned int gtmenu_init_music(void)
 {
-#if GT2_US_ARCADE
-    int seq_file = 221;
-#elif GT2_EARLY_JP_ARCADE_LAYOUT
-    int seq_file = 125;
-#else
-    int seq_file = 236;
-#endif
+    int seq_file = GT2_VOL_GTMENU_SEQ;
     int saved_state = sound_buffer_state;
 
     spu_wait_for_voice_silence();
@@ -157,13 +144,11 @@ unsigned int gtmenu_init_music(void)
     return set_sound_buffer_state(saved_state);
 }
 
-#if GT2_US_ARCADE
-static int s_gtmenu_music_bank_files[9] = { 223, 224, 225, 226, 227, 228, 229, 230, 231 };
-#elif GT2_EARLY_JP_ARCADE_LAYOUT
-static int s_gtmenu_music_bank_files[9] = { 127, 128, 129, 130, 131, 132, 133, 134, 135 };
-#else
-static int s_gtmenu_music_bank_files[9] = { 238, 239, 240, 241, 242, 243, 244, 245, 246 };
-#endif
+static int s_gtmenu_music_bank_files[9] = {
+    GT2_VOL_GTMENU_FIRST_BANK,     GT2_VOL_GTMENU_FIRST_BANK + 1, GT2_VOL_GTMENU_FIRST_BANK + 2,
+    GT2_VOL_GTMENU_FIRST_BANK + 3, GT2_VOL_GTMENU_FIRST_BANK + 4, GT2_VOL_GTMENU_FIRST_BANK + 5,
+    GT2_VOL_GTMENU_FIRST_BANK + 6, GT2_VOL_GTMENU_FIRST_BANK + 7, GT2_VOL_GTMENU_FIRST_BANK + 8
+};
 
 void gtmenu_select_music(int music_index)
 {

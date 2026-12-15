@@ -65,11 +65,10 @@ typedef struct SoundEntry {
     unsigned short base_note;
     unsigned short adsr1;
     unsigned char prio;
-    unsigned char after_prio_padding;
+    unsigned char reserved_after_priority;
     unsigned char rev;
-    unsigned char padb;
+    unsigned char reserved_after_reverb;
     unsigned char note;
-    unsigned char padd[3];
     int adsr;
 } SoundEntry;
 void sfx_play_entry(SoundEntry *entry, int pan, int vol, int prio)

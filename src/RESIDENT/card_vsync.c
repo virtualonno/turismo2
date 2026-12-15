@@ -8,7 +8,6 @@
 #include <kernel.h>
 #include <memory.h>
 
-extern struct InputState g_card_manager_state;
 
 unsigned int card_sector_checksum(const unsigned int *words);
 
@@ -120,7 +119,7 @@ static void card_manager_vsync_update(struct InputState *mc)
     case 3:
         status = 2;
         switch (state) {
-#if GT2_EARLY_JP_ARCADE_LAYOUT
+#if !GT2_ABORT_SCAN_ON_CARD_SWAP
         case 3:
         case 4:
         case 5:

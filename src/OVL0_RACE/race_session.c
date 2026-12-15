@@ -1,3 +1,4 @@
+#include "race_block.h"
 #include "gt2_config.h"
 #include "race_session.h"
 #include <string.h>
@@ -33,7 +34,6 @@ void *call_race_record_group(void)
     return records[group->index];
 }
 
-
 static __inline__ unsigned char (*race_records_1p(struct RaceGameState *state))[4348]
 {
     return race_record_group(state)->records;
@@ -63,19 +63,12 @@ void *race_get_session_progress_header(void)
     return s_race_session_state[0];
 }
 
-struct RaceBlock {
-    char pad[10];
-    unsigned char state;
-    char rest[0xbf7c - 11];
-};
-
 extern unsigned char g_race_block_base;
 
 int race_is_recorded_car_enabled(void)
 {
-    int i = 1;
 
-    return ((struct RaceBlock *)&g_race_block_base)[i].state == 6;
+    return race_active_block(&g_race_block_base)->race_type == 6;
 }
 
 extern struct InputStream *g_race_recorded_car_input_stream;
@@ -155,7 +148,7 @@ int race_session_has_ended(void)
 int race_advance_lap_record_ring(void)
 {
     unsigned char *base = &g_race_block_base;
-    int offset = 0xc5a8;
+    int offset = RACE_LAP_LOG_OFFSET;
     short *p = (short *)(base + offset);
     int index = p[127];
     int count = p[126];
@@ -183,17 +176,17 @@ struct CarStreamState {
 extern unsigned char g_race_best_lap_updated;
 extern unsigned char g_arcade_tt_choice_4_enabled;
 
-static __inline__ struct RaceSessionConfig *game_config_25bc(struct RaceGameState *state)
+static __inline__ struct RaceSessionConfig *game_session_config(struct RaceGameState *state)
 {
     return &state->config;
 }
 
-static __inline__ struct RaceEventState *game_event_25bc(struct RaceGameState *state)
+static __inline__ struct RaceEventState *game_event_state(struct RaceGameState *state)
 {
     return &state->config.event;
 }
 
-static __inline__ char *game_car_slot_25bc(struct RaceGameState *state, int idx)
+static __inline__ char *game_car_settings_slot(struct RaceGameState *state, int idx)
 {
     return (char *)state + (0x14fda + idx * 448);
 }
@@ -253,24 +246,14 @@ void race_finalize_lap_records(void)
         ptrs = (int *)race->entries;
         *(struct CarData *)((char *)race->entries + 388 + 2880) = *(struct CarData *)(388 + (char *)race->entries);
         ptrs[1] = ptrs[0];
-        cfg = game_config_25bc(&g_game_state);
+        cfg = game_session_config(&g_game_state);
         *(struct SessionCarData *)(&cfg->car + 1) = *(struct SessionCarData *)(&cfg->car);
-        game_event_25bc(&g_game_state)->field_8e = 2;
-        *(struct Slot448 *)game_car_slot_25bc(&g_game_state, 1) = *(struct Slot448 *)game_car_slot_25bc(&g_game_state, 0);
+        game_event_state(&g_game_state)->field_8e = 2;
+        *(struct Slot448 *)game_car_settings_slot(&g_game_state, 1) = *(struct Slot448 *)game_car_settings_slot(&g_game_state, 0);
     }
 }
 
-static __inline__ struct RaceSessionConfig *game_config_286c(struct RaceGameState *state)
-{
-    return &state->config;
-}
-
-static __inline__ char *game_car_slot_286c(struct RaceGameState *state, int idx)
-{
-    return (char *)state + (0x14fda + idx * 448);
-}
-
-static __inline__ char *race_car1_snap_286c(struct RaceEntries *race)
+static __inline__ char *race_second_car_snapshot(struct RaceEntries *race)
 {
     return (char *)&race->entries[1] + 432;
 }
@@ -295,7 +278,7 @@ void race_process_car_finish_time(unsigned char *car, unsigned int time_val, int
     struct S16 {
         int words[4];
     };
-    struct CarState286c {
+    struct RaceFinishCarState {
         char pad_00[14];
         unsigned char active;
         unsigned char flag_0f;
@@ -307,8 +290,8 @@ void race_process_car_finish_time(unsigned char *car, unsigned int time_val, int
         int field_878;
     };
     struct RaceEntries *race;
-    struct CarState286c *car0;
-    struct CarState286c *car1;
+    struct RaceFinishCarState *car0;
+    struct RaceFinishCarState *car1;
 
     if (car[1116] != 0) {
         return;
@@ -317,8 +300,8 @@ void race_process_car_finish_time(unsigned char *car, unsigned int time_val, int
     if (race->entries[0].flag != 0) {
         return;
     }
-    car0 = (struct CarState286c *)((char *)race->entries + 388);
-    car1 = (struct CarState286c *)((char *)race->entries + 388 + 2880);
+    car0 = (struct RaceFinishCarState *)((char *)race->entries + 388);
+    car1 = (struct RaceFinishCarState *)((char *)race->entries + 388 + 2880);
     input_stream_finish((struct InputStream *)car0->stream, 0);
     if (time_val != 0x405f7dfd) {
         unsigned int lap_time = (time_val / 3U) - *(unsigned int *)(car + 1920);
@@ -327,18 +310,12 @@ void race_process_car_finish_time(unsigned char *car, unsigned int time_val, int
             if (car1->active == 0) {
                 is_best = 1;
             } else {
-#if GT2_JP_GT_MODE
-                if (*(unsigned int *)((char *)race_get_session_timing_data() + 4) == 0) {
+                if (GT2_CHECK_EMPTY_BEST_LAP && *(unsigned int *)((char *)race_get_session_timing_data() + 4) == 0) {
                     if (!((unsigned char *)car1)[1832])
                         is_best = 1;
                 } else if (lap_time < *(unsigned int *)((char *)race_get_session_timing_data() + 4)) {
                     is_best = 1;
                 }
-#else
-                if (lap_time < *(unsigned int *)((char *)race_get_session_timing_data() + 4)) {
-                    is_best = 1;
-                }
-#endif
             }
         }
         if (is_best) {
@@ -351,15 +328,15 @@ void race_process_car_finish_time(unsigned char *car, unsigned int time_val, int
 
             g_race_best_lap_updated = 1;
             *(unsigned int *)((char *)call_race_record_group() + 4) = lap_time;
-            cfg = game_config_286c(&g_game_state);
+            cfg = game_session_config(&g_game_state);
             *(struct S140 *)(&cfg->car + 1) = *(struct S140 *)(&cfg->car);
-            *(struct S448 *)game_car_slot_286c(&g_game_state, 1) = *(struct S448 *)game_car_slot_286c(&g_game_state, 0);
+            *(struct S448 *)game_car_settings_slot(&g_game_state, 1) = *(struct S448 *)game_car_settings_slot(&g_game_state, 0);
             dst224 = (struct S224 *)race_get_session_timing_data();
             *dst224 = *(struct S224 *)call_race_record_group();
             dst834 = (struct S834 *)race_get_session_state();
             *dst834 = *(struct S834 *)race_get_session_progress_header();
             *car1->stream = *car0->stream;
-            race_copy_car0_snapshot(race_car1_snap_286c(&g_race_context));
+            race_copy_car0_snapshot(race_second_car_snapshot(&g_race_context));
             race_stop_car_voice_from_state((char *)car1);
             car1->field_878 = car0->field_878;
             w1 = car1->wheels;
@@ -381,7 +358,7 @@ void race_process_car_finish_time(unsigned char *car, unsigned int time_val, int
         struct InputStream *stream;
 
         if (car1->active != 0) {
-            race_start_recorded_car_playback(race_car1_snap_286c(&g_race_context), *(short *)(car + 1544), (short)arg2);
+            race_start_recorded_car_playback(race_second_car_snapshot(&g_race_context), *(short *)(car + 1544), (short)arg2);
         }
         group = race_record_group(&g_game_state);
         idx = race_advance_lap_record_ring();
@@ -397,22 +374,17 @@ static void race_init_lap_record_stream(struct CarStreamState *);
 extern int g_race_reset_request;
 extern short gt_sin_tbl[];
 
-static __inline__ struct RaceSessionConfig *game_config_2cd4(struct RaceGameState *state)
-{
-    return &state->config;
-}
-
-static __inline__ struct RaceSessionCar *game_session_car_2cd4(struct RaceSessionConfig *cfg, int idx)
+static __inline__ struct RaceSessionCar *game_session_car_entry(struct RaceSessionConfig *cfg, int idx)
 {
     return &cfg->car + idx;
 }
 
-static __inline__ char *game_stream_1p_2cd4(struct RaceGameState *state)
+static __inline__ char *game_record_stream_1p(struct RaceGameState *state)
 {
     return (char *)&state->records_1p + 252;
 }
 
-static __inline__ char *game_stream_2p_2cd4(struct RaceGameState *state)
+static __inline__ char *game_record_stream_2p(struct RaceGameState *state)
 {
     return (char *)&state->record_flag_2p + 252;
 }
@@ -422,8 +394,8 @@ void race_init_session_car(char *car, int index, unsigned char *car_slot)
     char *race_base = (char *)&g_race_context;
     CourseState *course = (CourseState *)(race_base + 0xb534);
     struct RaceGameState *gs = &g_game_state;
-    struct RaceSessionConfig *cfg = game_config_2cd4(gs);
-    struct RaceSessionCar *session_car = game_session_car_2cd4(cfg, index);
+    struct RaceSessionConfig *cfg = game_session_config(gs);
+    struct RaceSessionCar *session_car = game_session_car_entry(cfg, index);
     int sector = find_nearest_track_sector(course->track_nodes, (char *)course + 88);
     int handicap_cfg = (signed char)cfg->seed.bytes[6];
 #if GT2_LOCALE_WEST
@@ -479,7 +451,7 @@ void race_init_session_car(char *car, int index, unsigned char *car_slot)
     switch (type) {
     case 3:
         if (!race_is_recorded_car_enabled()) {
-            void *stream = game_stream_1p_2cd4(gs);
+            void *stream = game_record_stream_1p(gs);
             *(void **)(car + 28) = stream;
             reset_car_buffer(stream, entries[24] != 0, 17408);
         } else {
@@ -495,11 +467,11 @@ void race_init_session_car(char *car, int index, unsigned char *car_slot)
                 handicap = handicap_cfg * 10;
             }
         }
-        start_time = *(unsigned short *)((char *)game_config_2cd4(&g_game_state) + 88);
+        start_time = *(unsigned short *)((char *)game_session_config(&g_game_state) + 88);
         break;
     case 4:
     {
-        void *stream = game_stream_2p_2cd4(gs);
+        void *stream = game_record_stream_2p(gs);
         *(void **)(car + 28) = stream;
         reset_car_buffer(stream, entries[24] != 0, 17408);
         *(short *)(car + 24) = 3;
@@ -514,12 +486,12 @@ void race_init_session_car(char *car, int index, unsigned char *car_slot)
     case 2:
         g_race_best_lap_updated = 0;
         if (!race_is_recorded_car_enabled()) {
-            void *stream = game_stream_2p_2cd4(gs);
+            void *stream = game_record_stream_2p(gs);
             *(void **)(car + 28) = stream;
             reset_car_buffer(stream, 1, 17408);
             arg_36 = 1;
         } else {
-            struct CarStreamSlot *slot = (struct CarStreamSlot *)((char *)gs + (0xc5a8 + *(short *)(car + 12) * (int)sizeof(struct CarStreamSlot)));
+            struct CarStreamSlot *slot = (struct CarStreamSlot *)((char *)gs + (RACE_LAP_LOG_OFFSET + *(short *)(car + 12) * (int)sizeof(struct CarStreamSlot)));
             struct InputStream *buffer = &slot->buffer;
             struct InputStream *stream;
             *(struct InputStream **)(car + 28) = buffer;
@@ -602,14 +574,14 @@ void race_process_car_finish_state(struct CarFinishState *car)
     if (car->kind == 2 && !g_split_recording_disabled) {
         struct RaceGameState *st = &g_game_state;
         int val = (car->time << 12) / 600000;
-        st->field_14fd8 = val;
+        st->player_car_dirt_q12 = val;
     }
 }
 
 static void race_init_lap_record_stream(struct CarStreamState *state)
 {
     unsigned char *base = &g_race_block_base;
-    struct CarStreamSlot *slot = (struct CarStreamSlot *)(base + (0xc5a8 + state->car * (int)sizeof(struct CarStreamSlot)));
+    struct CarStreamSlot *slot = (struct CarStreamSlot *)(base + (RACE_LAP_LOG_OFFSET + state->car * (int)sizeof(struct CarStreamSlot)));
     if (!g_split_recording_disabled) {
         slot->count = 0;
         slot->index = 0;
@@ -623,7 +595,7 @@ static void race_init_lap_record_stream(struct CarStreamState *state)
 int race_select_replay_slot(struct CarStreamState *state, int index)
 {
     unsigned char *base = &g_race_block_base;
-    struct CarStreamSlot *slot = (struct CarStreamSlot *)(base + (0xc5a8 + state->car * (int)sizeof(struct CarStreamSlot)));
+    struct CarStreamSlot *slot = (struct CarStreamSlot *)(base + (RACE_LAP_LOG_OFFSET + state->car * (int)sizeof(struct CarStreamSlot)));
 
     if (index >= slot->count)
         return 1;

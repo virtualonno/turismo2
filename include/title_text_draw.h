@@ -16,7 +16,5 @@ void title_draw_save_capacity_summary(int ot, int mode);
 void title_draw_selected_save_count(int ot);
 unsigned int title_save_entry_list_callback(int phase, struct InputStream *arg2, unsigned int arg3, unsigned int arg4);
 int title_are_replay_transfer_cards_ready(int arg1);
-int title_replay_transfer_delay(int phase);
-int title_confirm_replay_destination_setup(int phase);
 
 #endif

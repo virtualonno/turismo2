@@ -2,89 +2,68 @@
 #include "gtmenu_hooks.h"
 #include "gtmenu_state_accessor.h"
 #include "panel_sprite.h"
-
-typedef struct GtMenuRecord {
-    short unk0;
-    short pad2;
-    int unk4;
-    int unk8;
-    int unkC;
-    int unk10;
-    int unk14;
-    int unk18;
-    int unk1C;
-    int unk20;
-    int unk24;
-    int unk28;
-    int unk2C;
-    int unk30;
-} GtMenuRecord;
+#include "game_state.h"
+#include "gtmenu_actions.h"
 
 struct GtMenuPanel {
-    char pad0[16];
-    int unk10, unk14;
+    signed char active;
+    int index, previous, older;
+    int model_id, base_car_id;
     char pad18[16];
-    char part28[1104];
-    char part478[1];
+    char preview[1104];
+    char animation[1];
 };
 
-void gtmenu_configure_panel(struct GtMenuPanel *panel, int a, int b, int c, int d, int e, int f, int g)
+void gtmenu_configure_panel(struct GtMenuPanel *panel, int model_id, int base_car_id, int color,
+                            int garage_index, int use_wheels, int wheel_code, int garage_value)
 {
-    panel->unk10 = a;
-    panel->unk14 = b;
-    GTMenuInitPanelAnimationStyle(panel->part478);
-    GTMenuLoadCarPreview(panel->part28, a, c, d, e, f, g);
+    panel->model_id = model_id;
+    panel->base_car_id = base_car_id;
+    GTMenuInitPanelAnimationStyle(panel->animation);
+    GTMenuLoadCarPreview(panel->preview, model_id, color, garage_index, use_wheels, wheel_code, garage_value);
 }
 
-void gtmenu_deactivate_panel_car_preview(char *menu)
+void gtmenu_deactivate_panel_car_preview(struct GtMenuPanel *panel)
 {
-    GTMenuDeactivateCarPreview(menu + 40);
+    GTMenuDeactivateCarPreview(panel->preview);
 }
 
-int gtmenu_get_record_car_id(GtMenuRecord *rec)
+int gtmenu_get_older_panel_target(const struct GtMenuPanel *panel)
 {
-    return rec->unkC;
+    return panel->older;
 }
 
-int GTMenuGetCursorReturnTarget(rec)
-    GtMenuRecord *rec;
+int GTMenuGetCursorReturnTarget(const struct GtMenuPanel *panel)
 {
-    return rec->unk8;
+    return panel->previous;
 }
 
-typedef struct {
-    unsigned char field_0x0;
-    unsigned char pad_0x1[19];
-    unsigned int field_0x14;
-} GTMenuRecordLookupView;
-
-unsigned int gtmenu_lookup_active_record_value(GtMenuRecord *rec)
+unsigned int gtmenu_lookup_active_record_value(const struct GtMenuPanel *panel)
 {
-    if (!*(signed char *)rec)
+    if (!panel->active)
         return -1;
-    return gtmenu_lookup_panel_key_value(rec->unk14);
+    return gtmenu_lookup_panel_key_value(panel->base_car_id);
 }
 
 extern int g_gtmenu_panel_entry_count;
 
-static void *gtmenu_find_default_cursor_target(unsigned int arg1)
+static void *gtmenu_find_default_cursor_target(const struct GtMenuPanel *panel)
 {
     int i;
 
-    if (*(signed char *)arg1 == 0)
+    if (!panel->active)
         return 0;
     for (i = 0;; i++) {
-        GtMenuRecord *rec;
+        unsigned int *entry;
 
         if (i >= g_gtmenu_panel_entry_count)
             break;
-        rec = GTMenuGetPanelEntry(i);
-        if (((unsigned int)rec->unk8 >> 25) & 1)
-            return rec;
+        entry = GTMenuGetPanelEntry(i);
+        if ((entry[2] >> 25) & 1)
+            return entry;
     }
     return 0;
 }
-
 
 short g_gtmenu_cursor_direction_vectors[10][2] = {
     { 0, 0 }, { 0, 0 }, { 0, -4096 }, { 0, 4096 }, { -4096, 0 }, { 4096, 0 },
@@ -93,7 +72,7 @@ short g_gtmenu_cursor_direction_vectors[10][2] = {
 extern int GTMenuCheckPanelCursorEligibility(void *);
 extern int ComputeSquareRoot(int, int);
 
-void *gtmenu_find_directional_cursor_target(unsigned char *list, int x, int y, int dir, void *exclude, int arg6)
+void *gtmenu_find_directional_cursor_target(unsigned char *list, int x, int y, int dir, void *exclude, int unused)
 {
     struct MenuRect {
         short x0;
@@ -163,11 +142,11 @@ void *gtmenu_find_directional_cursor_target(unsigned char *list, int x, int y, i
     return best;
 }
 
-static unsigned int gtmenu_find_item_at_point(unsigned int arg1, int x, int y)
+static unsigned int gtmenu_find_item_at_point(const struct GtMenuPanel *panel, int x, int y)
 {
     int i;
 
-    if (*(signed char *)arg1 == 0)
+    if (!panel->active)
         return 0;
     for (i = 0;; i++) {
         short *r;
@@ -182,167 +161,102 @@ static unsigned int gtmenu_find_item_at_point(unsigned int arg1, int x, int y)
     return 0;
 }
 
-typedef struct {
-    unsigned short field_0x0;
-    unsigned char pad_0x2[46];
-    unsigned int field_0x30;
-} GTMenuRecordTypePriceView;
-
-void gtmenu_clear_record_type_and_price(GTMenuRecordTypePriceView *arg1)
+void gtmenu_clear_record_type_and_price(GtMenuRecord *rec)
 {
-    arg1->field_0x0 = 0;
-    arg1->field_0x30 = 0;
+    rec->type = 0;
+    rec->price = 0;
 }
 
 void gtmenu_clear_record_type(GtMenuRecord *rec)
 {
-    rec->unk0 = 0;
+    rec->type = 0;
 }
 
-typedef struct {
-    unsigned short field_0x0;
-    unsigned char pad_0x2[2];
-    unsigned int field_0x4;
-    unsigned char pad_0x8[40];
-    unsigned int field_0x30;
-} GTMenuGarageCarRecordView;
-unsigned int GTMenu_GetCarSalePrice();
+unsigned int GTMenu_GetCarSalePrice(int car_id);
 
 extern unsigned char g_race_block_base;
 void gtmenu_set_garage_car_record(GtMenuRecord *rec, int index)
 {
-    struct GarageCar {
-        int id;
-        unsigned char pad[160];
-    };
-    struct Garage {
-        int header;
-        struct GarageCar cars[100];
-        int unused;
-        short current;
-    };
     unsigned char *base = &g_race_block_base;
-    struct Garage *garage = (struct Garage *)(15476 + base);
+    GarageSlot *garage = (GarageSlot *)(15476 + base);
 
-    rec->unk4 = index;
-    rec->unk0 = 6;
-    rec->unk30 = GTMenu_GetCarSalePrice(garage->cars[rec->unk4].id);
+    rec->sale_index = index;
+    rec->type = 6;
+    rec->price = GTMenu_GetCarSalePrice(garage->entries[rec->sale_index].car_id);
 }
 
-void gtmenu_set_type7_record(GtMenuRecord *rec, int value)
+void gtmenu_set_type7_record(GtMenuRecord *rec, int index)
 {
-    rec->unk8 = value;
-    rec->unk0 = 7;
+    rec->switch_index = index;
+    rec->type = 7;
 }
 
-typedef struct {
-    unsigned short field_0x0;
-    unsigned char pad_0x2[10];
-    unsigned int field_0xc;
-    unsigned char pad_0x10[32];
-    unsigned int field_0x30;
-} GTMenuCarPurchaseRecordView;
-
-void gtmenu_set_car_purchase_record(GtMenuRecord *rec, unsigned int id, unsigned int value)
+void gtmenu_set_car_purchase_record(GtMenuRecord *rec, unsigned int id, unsigned int price)
 {
-    rec->unk0 = 1;
-    rec->unkC = id;
-    if (!value)
-        rec->unk30 = ((int (*)(unsigned int))GTMenu_GetCarPurchasePrice)(id);
+    rec->type = 1;
+    rec->car_id = id;
+    if (!price)
+        rec->price = ((int (*)(unsigned int))GTMenu_GetCarPurchasePrice)(id);
     else
-        rec->unk30 = value;
+        rec->price = price;
 }
 
 extern short g_gtmenu_current_garage_car_index;
 
-void gtmenu_set_type5_record(GtMenuType5Record *arg1)
+void gtmenu_set_type5_record(GtMenuRecord *rec)
 {
-    unsigned int var1;
-
-    var1 = (unsigned int)(int)g_gtmenu_current_garage_car_index;
-    arg1->field_0x0 = 5;
-    arg1->field_0x30 = 0;
-    arg1->field_0x28 = var1;
+    int index = g_gtmenu_current_garage_car_index;
+    rec->type = 5;
+    rec->price = 0;
+    rec->wheel_car_index = index;
 }
 
-void gtmenu_set_fixed_price_purchase_record(GtMenuRecord *rec, int value)
+void gtmenu_set_fixed_price_purchase_record(GtMenuRecord *rec, int wheel_code)
 {
-    rec->unk0 = 5;
-    rec->unk2C = value;
-    rec->unk30 = 2000;
+    rec->type = 5;
+    rec->wheel_code = wheel_code;
+    rec->price = 2000;
 }
 
-typedef struct {
-    unsigned short field_0x0;
-    unsigned char pad_0x2[18];
-    unsigned int field_0x14;
-    unsigned int field_0x18;
-    unsigned char pad_0x1c[20];
-    unsigned int field_0x30;
-} GTMenuCurrentCarPartRecordView;
-
-void gtmenu_set_current_car_part_record(GtMenuRecord *rec, int value)
+void gtmenu_set_current_car_part_record(GtMenuRecord *rec, int part)
 {
-    struct GarageCar {
-        int id;
-        unsigned char pad[160];
-    };
-    struct Garage {
-        int header;
-        struct GarageCar cars[100];
-        int unused;
-        short current;
-    };
     unsigned char *base = &g_race_block_base;
-    struct Garage *garage = (struct Garage *)(15476 + base);
+    GarageSlot *garage = (GarageSlot *)(15476 + base);
 
-    rec->unk14 = garage->current;
-    rec->unk18 = value;
-    rec->unk0 = 3;
-    rec->unk30 = GTMenu_GetCarPartPrice(garage->cars[rec->unk14].id, value);
+    rec->part_car_index = garage->selected;
+    rec->part_id = part;
+    rec->type = 3;
+    rec->price = GTMenu_GetCarPartPrice(garage->entries[rec->part_car_index].car_id, part);
 }
 
-unsigned short compute_car_max_power();
-int GetCarPartOwnershipStatus();
-extern void buildCarSettingsFromRecord();
-int buildCarSettingsTable();
+unsigned short compute_car_max_power(void *spec, unsigned short *dyno);
+unsigned int GetCarPartOwnershipStatus(unsigned int car, int part);
+int buildCarSettingsFromRecord(void *record, void *out);
+int buildCarSettingsTable(void *input, void *out);
 
 void gtmenu_compute_part_power_preview(GtMenuRecord *rec, int part)
 {
-    struct GarageCar {
-        int id;
-        unsigned char pad[160];
-    };
-    struct Garage {
-        int header;
-        struct GarageCar cars[100];
-        int unused;
-        short current;
-    };
-    struct CarSetup {
-        int words[33];
-    };
     unsigned char *base = &g_race_block_base;
-    struct Garage *garage = (struct Garage *)(base + 15476);
-    int index = garage->current;
-    struct GarageCar *car = &garage->cars[index];
+    GarageSlot *garage = (GarageSlot *)(base + 15476);
+    int index = garage->selected;
+    GarageEntry *car = &garage->entries[index];
     unsigned char spec[448];
     unsigned short dyno[54];
-    struct CarSetup setup;
+    CarRecord setup;
     unsigned char refs[200];
 
-    rec->unk30 = GTMenu_GetCarPartPrice(car->id, part);
-    rec->unk24 = GetCarPartOwnershipStatus(car, part);
-    setup = *(struct CarSetup *)GTMenu_GetCarSetup();
+    rec->price = GTMenu_GetCarPartPrice(car->car_id, part);
+    rec->ownership = GetCarPartOwnershipStatus(car, part);
+    setup = *(CarRecord *)GTMenu_GetCarSetup();
     buildCarSettingsFromRecord(&setup, spec);
     compute_car_max_power(spec, dyno);
-    rec->unk1C = dyno[0];
-    rec->unk20 = -1;
-    if (rec->unk30 >= 0) {
+    rec->current_power = dyno[0];
+    rec->preview_power = -1;
+    if (rec->price >= 0) {
         GTMenu_GetCarPartSettingRefs(index, part, 0, refs);
         buildCarSettingsTable(refs, spec);
         compute_car_max_power(spec, dyno);
-        rec->unk20 = dyno[0];
+        rec->preview_power = dyno[0];
     }
 }
 
@@ -353,26 +267,26 @@ int gtmenu_reset_transaction_stage_and_check_sale(GtMenuRecord *rec)
 {
     int result = 0;
 
-    switch (rec->unk0) {
+    switch (rec->type) {
     case 0:
         break;
     case 6:
-        rec->unk0 = 6;
+        rec->type = 6;
         result = 1;
         break;
     case 7:
-        rec->unk0 = 7;
+        rec->type = 7;
         break;
     case 1:
     case 2:
-        rec->unk0 = 1;
+        rec->type = 1;
         break;
     case 3:
     case 4:
-        rec->unk0 = 3;
+        rec->type = 3;
         break;
     case 5:
-        rec->unk0 = 5;
+        rec->type = 5;
         break;
     }
     return result;
@@ -380,20 +294,20 @@ int gtmenu_reset_transaction_stage_and_check_sale(GtMenuRecord *rec)
 
 void gtmenu_reset_transaction_stage(GtMenuRecord *rec)
 {
-    switch (rec->unk0) {
+    switch (rec->type) {
     case 6:
-        rec->unk0 = 6;
+        rec->type = 6;
         break;
     case 1:
     case 2:
-        rec->unk0 = 1;
+        rec->type = 1;
         break;
     case 3:
     case 4:
-        rec->unk0 = 3;
+        rec->type = 3;
         break;
     case 5:
-        rec->unk0 = 5;
+        rec->type = 5;
         break;
     }
 }
@@ -403,49 +317,49 @@ extern int GTMenu_PurchaseGarageCarSetup(int, unsigned int, int, int);
 int gtmenu_execute_transaction_stage(GtMenuRecord *rec)
 {
     unsigned char *base = &g_race_block_base;
-    short *garage = (short *)(base + 0x3c74);
+    GarageSlot *garage = (GarageSlot *)(base + 0x3c74);
     int next = 0;
     int result = 0;
     int index;
 
-    switch (rec->unk0) {
+    switch (rec->type) {
     case 6:
-        GTMenu_SellGarageCar(rec->unk4, 0);
+        GTMenu_SellGarageCar(rec->sale_index, 0);
         next = 6;
         result = 0x8000001c;
         break;
     case 1:
-        GTMenu_PurchaseCar(rec->unkC, rec->unk10, rec->unk30, 0);
-        if (garage[0x200c] >= 0) {
+        GTMenu_PurchaseCar(rec->car_id, rec->variant, rec->price, 0);
+        if (garage->selected >= 0) {
             next = 2;
             result = 0x80000008;
         } else {
-            index = garage[0];
+            index = garage->count;
             --index;
-            garage[0x200c] = index;
+            garage->selected = index;
             GTMenuLoadGarageCarByRow(index, 0);
             next = 1;
             result = 0x80000004;
         }
         break;
     case 2:
-        index = garage[0];
+        index = garage->count;
         --index;
-        garage[0x200c] = index;
+        garage->selected = index;
         GTMenuLoadGarageCarByRow(index, 0);
         next = 1;
         result = 0x80000005;
         break;
     case 3:
-        GTMenu_PurchaseCarPart(rec->unk14, rec->unk18, 0);
-        switch (rec->unk18) {
+        GTMenu_PurchaseCarPart(rec->part_car_index, rec->part_id, 0);
+        switch (rec->part_id) {
         case 7: case 9: case 32:
-            GTMenu_InstallCarPart(rec->unk14, rec->unk18, 0, rec->unk10);
+            GTMenu_InstallCarPart(rec->part_car_index, rec->part_id, 0, rec->variant);
             next = 3;
             result = 0x80000006;
             break;
         case 18: case 19: case 20: case 34:
-            GTMenu_InstallCarPart(rec->unk14, rec->unk18, 0, rec->unk10);
+            GTMenu_InstallCarPart(rec->part_car_index, rec->part_id, 0, rec->variant);
             next = 3;
             result = 0x8000001f;
             break;
@@ -455,9 +369,9 @@ int gtmenu_execute_transaction_stage(GtMenuRecord *rec)
         }
         break;
     case 4:
-        GTMenu_InstallCarPart(rec->unk14, rec->unk18, 0, rec->unk10);
+        GTMenu_InstallCarPart(rec->part_car_index, rec->part_id, 0, rec->variant);
         next = 3;
-        switch (rec->unk18) {
+        switch (rec->part_id) {
         case 6: case 16: case 17:
         case 26: case 27: case 28: case 29: case 30: case 31:
         case 46: case 47: case 48: case 49:
@@ -468,56 +382,56 @@ int gtmenu_execute_transaction_stage(GtMenuRecord *rec)
         }
         break;
     case 5:
-        GTMenu_PurchaseGarageCarSetup(rec->unk28, rec->unk2C, rec->unk30, 0);
+        GTMenu_PurchaseGarageCarSetup(rec->wheel_car_index, rec->wheel_code, rec->price, 0);
         result = 0;
         break;
     }
     GTMenuBuildCurrentCarSettings();
-    rec->unk0 = next;
+    rec->type = next;
     return result;
 }
 
 int gtmenu_evaluate_transaction_action(GtMenuRecord *rec)
 {
     unsigned char *base = &g_race_block_base;
-    struct Garage { char pad[16408]; short current; } *garage = (struct Garage *)(15476 + base);
+    GarageSlot *garage = (GarageSlot *)(15476 + base);
     int result = 0;
 
-    switch (rec->unk0) {
+    switch (rec->type) {
     case 5:
-        if (!rec->unk30)
+        if (!rec->price)
             return 0;
-        if (rec->unk28 < 0)
+        if (rec->wheel_car_index < 0)
             result = 0x80000002;
         else {
-            switch (GTMenu_CheckPurchaseAmount(rec->unk30, 0)) {
+            switch (GTMenu_CheckPurchaseAmount(rec->price, 0)) {
             case -1: result = 0x80000001; break;
             case 1: result = 0x80000020; break;
             }
         }
         break;
     case 6:
-        result = rec->unk4 < 0 ? 0x80000002 : 0x8000000d;
+        result = rec->sale_index < 0 ? 0x80000002 : 0x8000000d;
         break;
     case 7: {
-        int index = rec->unk8;
+        int index = rec->switch_index;
         result = 0x80000005;
-        garage->current = index;
-        GTMenuLoadGarageCarByRow(rec->unk8, 0);
+        garage->selected = index;
+        GTMenuLoadGarageCarByRow(rec->switch_index, 0);
         break;
     }
     case 1:
-        switch (GTMenu_CheckCarPurchase(rec->unkC, rec->unk30, 0)) {
+        switch (GTMenu_CheckCarPurchase(rec->car_id, rec->price, 0)) {
         case -2: result = 0x8000000e; break;
         case -1: result = 0x80000001; break;
         case 1: result = 0x80000000; break;
         }
         break;
     case 3:
-        if (rec->unk14 < 0)
+        if (rec->part_car_index < 0)
             result = 0x80000002;
         else {
-            switch (GTMenu_CheckPartPurchase(rec->unk14, rec->unk18, 0)) {
+            switch (GTMenu_CheckPartPurchase(rec->part_car_index, rec->part_id, 0)) {
             case -5: result = 0x8000000f; break;
             case -6: result = 0x80000010; break;
             case -7: result = 0x80000011; break;
@@ -525,7 +439,7 @@ int gtmenu_evaluate_transaction_action(GtMenuRecord *rec)
             case -3: result = 0x80000003; break;
             case -1: result = 0x80000001; break;
             case 1:
-                switch (rec->unk18) {
+                switch (rec->part_id) {
                 case 7: case 9: case 18: case 19: case 20: case 32: case 34:
                     result = 0x8000000b;
                     break;
@@ -550,7 +464,7 @@ void gtmenu_init_cursor(MenuCursor *cursor)
     cursor->fy = 0;
     cursor->vx = 0;
     cursor->vy = 0;
-    cursor->unk20 = 0;
+    cursor->frame = 0;
     cursor->target = 0;
 }
 
@@ -606,8 +520,8 @@ void gtmenu_update_cursor(MenuCursor *cursor, unsigned char *menu, int allow)
     short *target;
     int ax, ay, vx, vy;
 
-    if (++cursor->unk20 > 64)
-        cursor->unk20 = 0;
+    if (++cursor->frame > 64)
+        cursor->frame = 0;
     if (!cursor->state) {
         cursor->drawX = cursor->x;
         cursor->drawY = cursor->y;
@@ -662,7 +576,7 @@ void gtmenu_update_cursor(MenuCursor *cursor, unsigned char *menu, int allow)
                 cursor->x = (target[0] + target[2]) >> 1;
                 cursor->y = (target[1] + target[3]) >> 1;
                 cursor->target = target;
-                cursor->unk20 = 0;
+                cursor->frame = 0;
             }
             cursor->moveDir = dir;
             cursor->state = 8;
@@ -699,7 +613,7 @@ void gtmenu_update_cursor(MenuCursor *cursor, unsigned char *menu, int allow)
                 cursor->x = (target[0] + target[2]) >> 1;
                 cursor->y = (target[1] + target[3]) >> 1;
                 cursor->target = target;
-                cursor->unk20 = 0;
+                cursor->frame = 0;
             } else if (cursor->moveDir == 1) {
                 gtmenu_start_blocked_cursor_bounce(cursor, dir);
                 cursor->prevX = cursor->x;
@@ -728,9 +642,9 @@ void gtmenu_update_cursor(MenuCursor *cursor, unsigned char *menu, int allow)
 
 void gtmenu_refresh_cursor_target(MenuCursor *cursor)
 {
-    cursor->target = gtmenu_find_default_cursor_target((int)g_current_gt_menu + 764);
+    cursor->target = gtmenu_find_default_cursor_target((struct GtMenuPanel *)((char *)g_current_gt_menu + 764));
     if (cursor->target == 0) {
-        cursor->target = (short *)gtmenu_find_item_at_point((int)g_current_gt_menu + 764, cursor->x, cursor->y);
+        cursor->target = (short *)gtmenu_find_item_at_point((struct GtMenuPanel *)((char *)g_current_gt_menu + 764), cursor->x, cursor->y);
     } else {
         cursor->prevX = cursor->x;
         cursor->prevY = cursor->y;
@@ -738,7 +652,7 @@ void gtmenu_refresh_cursor_target(MenuCursor *cursor)
         cursor->y = (cursor->target[1] + cursor->target[3]) >> 1;
         cursor->state = 8;
     }
-    cursor->unk20 = 0;
+    cursor->frame = 0;
 }
 
 void gtmenu_set_cursor_target(MenuCursor *cursor, short *target)
@@ -749,7 +663,7 @@ void gtmenu_set_cursor_target(MenuCursor *cursor, short *target)
     cursor->x = (cursor->target[0] + cursor->target[2]) >> 1;
     cursor->y = (cursor->target[1] + cursor->target[3]) >> 1;
     cursor->state = 8;
-    cursor->unk20 = 0;
+    cursor->frame = 0;
 }
 
 struct CursorImage {

@@ -34,7 +34,7 @@ void resetMenuSlider(MenuSliderResetState *slider)
     slider->blinkTimer = -1;
 }
 
-void set_sound_mode(int index);
+void play_menu_sfx(int index);
 
 int updateMenuSlider(short *slider, unsigned int *input)
 {
@@ -65,7 +65,7 @@ int updateMenuSlider(short *slider, unsigned int *input)
             if (value > slider[4])
                 value = slider[4];
             if (value != previous && slider[13] >= 0)
-                set_sound_mode(slider[13]);
+                play_menu_sfx(slider[13]);
             slider[2] = value;
         }
     }
@@ -131,18 +131,11 @@ void drawMenuSlider(void *sliderState, unsigned long *ot, void *textContext)
     }
 }
 
-#if GT2_VIDEO_PAL
 char gMenuDialogPartSettings[28] = {
-    0x80, 0x02, 0x0a, 0x00, 0x20, 0x00, 0x32, 0x00, 0x10, 0x00, 0x02, 0x01, 0xe1, 0x00, 0x00, 0x00,
+    0x80, 0x02, GT2_FADE_FRAMES, 0x00, 0x20, 0x00, GT2_REFRESH_HZ, 0x00, GT2_THIRD_SECOND_FRAMES, 0x00, 0x02, 0x01, 0xe1, 0x00, 0x00, 0x00,
     0x00, 0x00, 0x00, 0x00, 0xe0, 0xe0, 0xe0, 0x00, 0xff, 0xff, 0xff, 0x00,
 };
-#else
-char gMenuDialogPartSettings[28] = {
-    0x80, 0x02, 0x0c, 0x00, 0x20, 0x00, 0x3c, 0x00, 0x14, 0x00, 0x02, 0x01, 0xe1, 0x00, 0x00, 0x00,
-    0x00, 0x00, 0x00, 0x00, 0xe0, 0xe0, 0xe0, 0x00, 0xff, 0xff, 0xff, 0x00,
-};
-#endif
-extern void initTextSlot(void *, void *, int);
+extern void initTextSlot(struct SlotItem *slot, struct SlotStyle *style, char *text);
 
 void initMenuDialog(void *dialogStorage, void *configData)
 {
@@ -210,7 +203,7 @@ void initMenuDialog(void *dialogStorage, void *configData)
     dst->blinkTimer = -1;
 }
 
-extern void startTextSlotReveal(void *, int);
+extern void startTextSlotReveal(struct SlotItem *slot, int duration);
 
 unsigned int openMenuDialog(unsigned int dialogAddress)
 {

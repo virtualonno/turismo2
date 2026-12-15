@@ -1,3 +1,4 @@
+#include "psx_scratchpad.h"
 #include <sys/types.h>
 #include <libgte.h>
 #include "camera_path.h"
@@ -5,7 +6,7 @@
 
 struct Vec3 { long x, y, z; };
 struct Plane { char pad[24]; struct Vec3 origin; SVECTOR normal; };
-extern int vec3_dot_svector(struct Vec3 *v, SVECTOR *n);
+extern int vec3_dot_svector(int *v, short *s);
 
 struct GridFace { unsigned int packed_vertex_indices_and_flags, last_vertex_and_surface_flags; };
 struct FaceGrid {
@@ -54,14 +55,6 @@ struct TrackNodeList {
     struct TrackNode *nodes[1];
 };
 
-struct WallProbe {
-    int x0, z0, pad08;
-    int x1, z1, pad14;
-    int hit_fraction_q12;
-    short hit_normal_x, hit_normal_z;
-    short lx0, lz0, lz1, lx1;
-    short neg_dz, dx;
-};
 
 struct SurfaceQuery {
     union {
@@ -131,9 +124,7 @@ miss:
             vertex_address += (unsigned int)vertices;
             packed_vertex_d = *(unsigned int *)vertex_address;
             __asm__ volatile ("c2 0x1400006");
-            do {
-                next = *next_face_slot;
-            } while (0);
+            next = next_face_slot[0];
             do {
                 flags = cursor.index;
                 cursor.index = next->packed_vertex_indices_and_flags;
@@ -174,9 +165,7 @@ miss:
                 } while (0);
                 if (++next_face_slot == end) --next_face_slot;
                 face = next;
-                do {
-                    next = *next_face_slot;
-                } while (0);
+                next = next_face_slot[0];
                 __asm__ volatile (".set push\n\t.set noreorder\n\tmtc2 %0, $13\n\tmtc2 %1, $14\n\t.set pop" : : "r"(packed_vertex_a), "r"(packed_vertex_b));
                 __asm__ volatile ("mfc2 %0, $24" : "=r"(edge_test_3));
                 cursor.first = packed_vertex_a;
@@ -399,8 +388,8 @@ static void test_track_node_wall_probes(struct TrackNode *node, struct WallProbe
                 probe_mac2 = probe_mac3 - probe_mac2;
                 if ((b ^ probe_mac2) < 0) {
                     hit_fraction_q12 = ((long long)a << 12) / intersection_denominator;
-                    if (hit_fraction_q12 < p->hit_fraction_q12) {
-                        p->hit_fraction_q12 = hit_fraction_q12;
+                    if (hit_fraction_q12 < p->hit.fraction_q12) {
+                        p->hit.fraction_q12 = hit_fraction_q12;
                         p->hit_normal_x = edge->direction_xz[1];
                         p->hit_normal_z = -edge->direction_xz[0];
                     }
@@ -631,7 +620,7 @@ void race_find_nearest_track_wall_hits(RaceState *race, int start_sector_index, 
         struct WallProbe *p = &local.p[input_probe_index];
         p->z0 = -p->z0;
         p->z1 = -p->z1;
-        p->hit_fraction_q12 = 4096;
+        p->hit.fraction_q12 = 4096;
     }
     course = &race->course;
     start_node = ((struct TrackNodeList *)course->track_nodes)->nodes[start_sector_index];

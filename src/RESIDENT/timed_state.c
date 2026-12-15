@@ -1,3 +1,5 @@
+#include "menu_draw.h"
+#include "crt_string.h"
 #include "global_text.h"
 
 struct GlobalText g_global_text_table;
@@ -26,10 +28,9 @@ typedef struct {
 } KeyContext;
 typedef struct { Vec3 font; unsigned int flags; void *orderingTable; unsigned int color; int rest[2]; } KeyText;
 extern unsigned char g_keyboardKeyBackgroundColor[], g_keyboardKeyOpeningColor[], g_keyboardFadeBlack[];
-extern unsigned int menu_interpolate_color(unsigned char *, unsigned char *, int, int);
+extern unsigned int menu_interpolate_color(const unsigned char *start, const unsigned char *end, int step, int total);
 extern void initKeyText(KeyText *, int), applyFontStyle(Vec3 *, Vec3 *);
 extern void drawSpacedTextCentered(KeyText *, char *, int, int, int), drawFontGlyph(KeyText *, int, int, int);
-extern KeyRect *menu_alloc_clip(void *orderingTable, unsigned int rgb);
 extern unsigned long *gpu_alloc_draw_mode(unsigned long *ot, int mode);
 #define KEY_FRAMES GT2_REFRESH_HZ
 
@@ -288,11 +289,10 @@ void closeTextEntryKeyboard(KeyEntry *entry)
 }
 
 extern int handleMenuListInput(short *list, unsigned int *input);
-extern void menu_advance_gauge_transition(void *);
-extern void set_sound_mode(int index);
-extern int crt_strlen(int text);
+extern void menu_advance_gauge_transition(short *p);
+extern void play_menu_sfx(int index);
 extern int measureSpacedText(void *font, char *s, int spacing);
-extern void setMenuListCursor(void *, int);
+extern void setMenuListCursor(struct MenuListCursorState *state, int index);
 
 int handleMenuChoiceListInput(KeyEntry *entry, unsigned int *arg2)
 {
@@ -321,10 +321,10 @@ int handleMenuChoiceListInput(KeyEntry *entry, unsigned int *arg2)
         unsigned int saved = keys;
         if ((keys |= repeat) & 0x500) {
             if (entry->cursor > 0) {
-                set_sound_mode(2);
+                play_menu_sfx(2);
                 deleteKeyboardCharacterAt(entry->text, --entry->cursor);
             } else {
-                set_sound_mode(0);
+                play_menu_sfx(0);
             }
         } else {
             keys = saved;
@@ -335,9 +335,9 @@ int handleMenuChoiceListInput(KeyEntry *entry, unsigned int *arg2)
                     else
                         result = 0;
                 } else {
-                    int len = crt_strlen((int)entry->text);
+                    int len = crt_strlen(entry->text);
                     if (len >= entry->field30) {
-                        set_sound_mode(2);
+                        play_menu_sfx(2);
                     } else {
                         char *p = entry->text + len;
                         int i;
@@ -346,9 +346,9 @@ int handleMenuChoiceListInput(KeyEntry *entry, unsigned int *arg2)
                         entry->text[entry->cursor] = g_keyboardCharacters[entry->layout.row][entry->layout.column];
                         if (measureSpacedText(&text, entry->text, entry->layout.spacing) >= entry->width) {
                             deleteKeyboardCharacterAt(entry->text, entry->cursor);
-                            set_sound_mode(0);
+                            play_menu_sfx(0);
                         } else {
-                            set_sound_mode(1);
+                            play_menu_sfx(1);
                             entry->cursor++;
                         }
                     }
@@ -357,7 +357,7 @@ int handleMenuChoiceListInput(KeyEntry *entry, unsigned int *arg2)
                 entry->layout.row = 12;
                 setMenuListCursor(&entry->list, 12);
                 entry->layout.column = 8;
-                set_sound_mode(5);
+                play_menu_sfx(5);
                 result = -3;
             } else {
                 int row;
@@ -369,7 +369,7 @@ int handleMenuChoiceListInput(KeyEntry *entry, unsigned int *arg2)
                 if (keys & 0x1000) {
                     int len;
                     entry->cursor++;
-                    len = crt_strlen((int)entry->text);
+                    len = crt_strlen(entry->text);
                     if (entry->cursor > len)
                         entry->cursor = len;
                 }
@@ -388,7 +388,7 @@ int handleMenuChoiceListInput(KeyEntry *entry, unsigned int *arg2)
                         entry->layout.column = 8;
                 }
                 if (keys & 0x101f) {
-                    set_sound_mode(5);
+                    play_menu_sfx(5);
                     result = -3;
                 }
             }
@@ -397,8 +397,7 @@ int handleMenuChoiceListInput(KeyEntry *entry, unsigned int *arg2)
     return result;
 }
 
-extern void draw_ui_list(void *, unsigned long *);
-extern int drawSpacedText(void *font, char *s, int x, int y, int spacing);
+extern void draw_ui_list(struct UiList *list, unsigned long *ot);
 extern void menu_draw_transition_gauge(void *arg, unsigned long *draw, int x, int top);
 
 extern void menu_draw_fading_vertical_arrow(void *unused, void *ot, int x, int y, int w, int h, int t);
@@ -519,8 +518,8 @@ static void computeEngineGraphScales(short *state)
 }
 
 static unsigned char s_engineGraphHighlightColor[4] = { 220, 220, 220, 2 };
-extern int measureTextWithFixedWidthDigits(KeyText *, char *, int, int);
-extern int drawTextWithFixedWidthDigits(KeyText *, char *, int, int, int, int, int);
+extern int measureTextWithFixedWidthDigits(void *font, char *s, int spacing, int mode);
+extern int drawTextWithFixedWidthDigits(void *font, char *s, int x, int y, int spacing, int offset, int mode);
 extern int crt_sprintf_gtos_alias(char *, const char *, ...);
 
 static void drawEngineGraphValueAxis(KeyState *state, unsigned long *draw, int layer)
@@ -713,7 +712,7 @@ static void drawEngineGraphRpmAxis(KeyState *state, unsigned long *draw)
 
 void drawEngineGraphCurve(short *graph, unsigned long *draw, short *samples, int layer, int fade)
 {
-    enum { fade_steps = GT2_VIDEO_PAL ? 6 : 8 };
+    enum { fade_steps = GT2_REPLAY_TIMER_TICKS };
     unsigned int color, dim;
     int scale, height, i, valid, y, x;
 

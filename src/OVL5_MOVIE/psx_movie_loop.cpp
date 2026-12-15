@@ -288,20 +288,12 @@ void movie_entry_opening(void)
     overlay_return(1);
 }
 
-#if GT2_LOCALE_EU
-void movie_entry_ending(void)
-{
-    play_ending_movie_1();
-    overlay_return(1);
-}
-#else
 void movie_entry_ending(int which)
 {
-    if (which == 0) {
+    if (GT2_HAS_SECOND_ENDING && which == 0) {
         play_ending_movie_0();
     } else {
         play_ending_movie_1();
     }
     overlay_return(1);
 }
-#endif

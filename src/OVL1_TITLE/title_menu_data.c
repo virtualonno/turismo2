@@ -1,7 +1,11 @@
+#include "menu_draw.h"
+#include "crt_string.h"
 #include "title_storage.h"
 #include "title_context.h"
 #include "race_game_state.h"
 #include "gt2_config.h"
+#include "gt2_text_layout.h"
+#include "gt2_units.h"
 #include "vector_copy.h"
 #include "title_text.h"
 #include "title_menu_display.h"
@@ -85,7 +89,7 @@ int g_title_car_purchase_confirm_config[12] = {
     (int)TITLE_LABEL(0x8d0, 0x8f6, 0x8fd), (int)TITLE_LABEL(0x8d4, 0x8fa, 0x901),
     0x020a6e96, 0x02c8c8c8, 0x020a6e96, 0x023c3228, 0x1000c, 16, (int)&g_title_font_2, 5
 };
-#if GT2_US_ARCADE
+#if GT2_QUIRK_TIMER_DRAW_IN_PAGE
 #define TITLE_TIMER_DRAW title_choice5_root_draw
 #else
 #define TITLE_TIMER_DRAW title_noop_stub_c
@@ -134,7 +138,7 @@ void title_menu_init_setup(void)
 
 
 void push_page__8BaseMenuP12BaseMenuPage();
-void set_sound_mode(int index);
+void play_menu_sfx(int index);
 
 int title_update_car_purchase_entry_menu(int active)
 {
@@ -147,12 +151,12 @@ int title_update_car_purchase_entry_menu(int active)
     case 0:
         break;
     case 2:
-        set_sound_mode(3);
+        play_menu_sfx(3);
         push_page__8BaseMenuP12BaseMenuPage(g_title_menu_ptr, &g_title_car_purchase_list_page);
         result = 1;
         break;
     case 1:
-        set_sound_mode(4);
+        play_menu_sfx(4);
         result = 2;
         break;
     }
@@ -182,7 +186,6 @@ typedef struct {
     char names[5][12];
 } TitleRecordTable;
 
-extern int crt_strlen(const char *);
 
 
 /* Merge 128 corresponding time records into the game state. An all-ones time denotes an empty entry; equal times retain the existing record. */
@@ -366,7 +369,7 @@ int title_update_record_merge_menu(int active)
     case 0:
         break;
     case 2:
-        set_sound_mode(3);
+        play_menu_sfx(3);
         title_merge_best_times();
         title_merge_ranked_record_tables();
         title_merge_record_list_1();
@@ -374,7 +377,7 @@ int title_update_record_merge_menu(int active)
         title_merge_record_list_3();
         break;
     case 1:
-        set_sound_mode(4);
+        play_menu_sfx(4);
         result = 2;
         break;
     }
@@ -434,11 +437,11 @@ int title_update_record_unlock_menu(int active)
     case 0:
         break;
     case 2:
-        set_sound_mode(3);
+        play_menu_sfx(3);
         title_enable_records_from_completion_flags(title_load_get_completion_flags());
         break;
     case 1:
-        set_sound_mode(4);
+        play_menu_sfx(4);
         result = 2;
         break;
     }
@@ -482,14 +485,7 @@ static void title_format_credit_amount(char *out, unsigned int price)
         if (divisor == 1) break;
         divisor /= 10;
     }
-#if GT2_LOCALE_JP
-    digits[i] = '0';
-    digits[i + 1] = '0';
-    digits[i + 2] = 0;
-    i += 2;
-#else
-    digits[i] = 0;
-#endif
+    GT2_FINISH_CREDIT_DIGITS(digits, i);
     group = i % 3;
     if (!group) group = 3;
     i = 0;
@@ -581,7 +577,7 @@ static unsigned int title_check_car_purchase(int index)
 
 extern TitleList g_title_car_purchase_list;
 extern int g_title_car_purchase_confirm_config[12];
-TitleMenuItem g_title_car_purchase_confirm_dialog TITLE_BSS8;
+extern TitleMenuItem g_title_car_purchase_confirm_dialog;
 typedef struct {
     TitleList *list;
     void *ot;
@@ -641,7 +637,6 @@ typedef struct {
 extern TitleSpriteDef g_title_menu_wide_sprite;
 extern void initKeyText(TitleText *, int);
 extern void applyFontStyle(Vec3 *d, Vec3 *s);
-extern int drawSpacedText(TitleText *, char *, int, int, int);
 extern void drawTextWithFixedWidthDigitsRightAligned(TitleText *, char *, int, int, int, int, int);
 extern unsigned long *gpu_alloc_draw_mode(unsigned long *ot, int mode);
 extern int get_car_variant_value_by_code(int, int);
@@ -771,7 +766,6 @@ static int title_handle_car_purchase_list_item(int event, TitleListItemCtx *ctx,
     return ret;
 }
 
-extern void slot_menu_init(void *, void *, int);
 
 void title_setup_car_purchase_list(void)
 {
@@ -839,20 +833,20 @@ int title_update_garage_list_menu(int active)
         case -2:
             break;
         case -3:
-            set_sound_mode(6);
+            play_menu_sfx(6);
             break;
         case -4:
-            set_sound_mode(0);
+            play_menu_sfx(0);
             break;
         case -1:
             startMenuListClose(&g_title_car_purchase_list.count);
             g_title_car_list_credits_gauge.index = ~g_title_car_list_credits_gauge.code;
             g_title_car_list_capacity_gauge.index = ~g_title_car_list_capacity_gauge.code;
-            set_sound_mode(4);
+            play_menu_sfx(4);
             result = 2;
             break;
         default:
-            set_sound_mode(1);
+            play_menu_sfx(1);
             slot_menu_open(&g_title_car_purchase_confirm_dialog);
             {
                 int enabled = 1;
@@ -869,14 +863,14 @@ int title_update_garage_list_menu(int active)
         case -2:
             break;
         case -1:
-            set_sound_mode(2);
+            play_menu_sfx(2);
             slot_menu_begin_close(&g_title_car_purchase_confirm_dialog);
             page->state = 0;
             break;
         case 0:
             title_purchase_listed_car(g_title_car_purchase_list.cursor);
         case 1:
-            set_sound_mode(1);
+            play_menu_sfx(1);
             slot_menu_begin_close(&g_title_car_purchase_confirm_dialog);
             page->state = 0;
             break;
@@ -982,12 +976,4 @@ void title_draw_texture_glyph_text(unsigned int *ot, const unsigned char *text, 
     }
 }
 
-#if GT2_LOCALE_EU
-char g_title_gt1_save_filename[16] = "BESCES-00984GT";
-#elif GT2_LOCALE_JP
-char g_title_gt1_save_filename[16] = "BISCPS-10045GT";
-#else
-char g_title_gt1_save_filename[16] = "BASCUS-94194GT";
-#endif
-
-/* Round the read-only contribution after the compiler's switch tables. */
+char g_title_gt1_save_filename[16] = GT2_GT1_SAVE_FILENAME;

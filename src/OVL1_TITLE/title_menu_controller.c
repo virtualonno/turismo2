@@ -1,17 +1,26 @@
+#include "save_block.h"
+#include "menu_draw.h"
 #include "title_storage.h"
 #include "vector_copy.h"
 #include "title_context.h"
 #include "title_page_data.h"
 #include "race_game_state.h"
 #include "gt2_config.h"
+#include "global_text.h"
+#include "gt2_text_layout.h"
 #include "gt2_timing.h"
 #include "title_fade.h"
 #include "title_text_draw.h"
+#include "title_replay_controls.h"
+#include "title_menu_controls.h"
+#include "menu_list_api.h"
+#include "title_glyph_quad.h"
+#include "sound_driver.h"
+#include <string.h>
+#include <sys/types.h>
+#include <libgte.h>
+#include <libgpu.h>
 #define TITLE_FPS GT2_REFRESH_HZ
-
-
-typedef struct TitleState TitleState;
-
 
 struct TitleRowState {
     char pad0[4];
@@ -22,7 +31,12 @@ struct TitleRowState {
     short timer;
     short pad12;
 };
-TitleState *g_title_state TITLE_BSS;
+void *g_title_transition_mode1_state TITLE_BSS;
+void *g_title_transition_mode2_state TITLE_BSS;
+int g_title_third_hook_controls_state TITLE_BSS;
+int g_title_selected_option_index TITLE_BSS;
+short g_title_options_open_delay TITLE_BSS;
+TitleState *g_title_state TITLE_BSS8;
 TitleVec3 g_title_small_font_style TITLE_BSS8;
 TitleVec3 g_title_large_font_style TITLE_BSS8;
 TitleVec3 g_title_primary_font_style TITLE_BSS8;
@@ -39,190 +53,64 @@ short g_title_main_menu_phase TITLE_BSS;
 short g_title_main_menu_open_delay TITLE_BSS;
 struct TitleRowState g_title_main_menu_row_states[8] TITLE_BSS;
 
-static unsigned int title_inactive_menu_handler(void)
+static int title_inactive_menu_handler(int phase, int ot)
 {
-    return 0xffffffff;
+    return -1;
 }
 
-extern void title_init_menu_controls(void);
 static unsigned int title_set_menu_handler(int);
 
-struct TitleView {
-    short index;
-    unsigned int (*handler)();
-};
-
-extern int title_confirm_replay_transfer(int, int);
-extern int title_check_replay_transfer_cards(int);
-extern int title_replay_format_card(int phase);
-extern int title_select_replay_file_block_count(int phase);
-extern int title_replay_handle_insufficient_space(int phase);
-extern int title_create_replay_file(int phase);
-extern int title_write_initial_replay_directory(int phase, int arg);
-extern int title_copy_read_destination_replay_directory(int phase, int arg);
-extern int title_copy_read_source_replay_directory(int phase, int arg);
-extern int title_copy_select_replay_entries(int, int);
-extern int title_prepare_replay_copy_plan(void);
-extern int title_copy_read_replay_entry(int phase, int arg);
-extern int title_copy_advance_replay_read(void);
-extern int title_copy_prepare_replay_writes(void);
-extern int title_copy_write_replay_entry(int phase, int arg);
-extern int title_copy_advance_replay_write(void);
-extern int title_copy_write_replay_directory(int phase, int arg);
-extern int title_copy_handle_replay_completion_prompt(int phase);
-extern int title_copy_handle_empty_replay_directory_prompt(int phase);
-static unsigned int (*s_title_menu_handlers[21])();
+static TitleReplayHandler s_title_menu_handlers[21];
 
 static unsigned int title_set_menu_handler(int index)
 {
-    struct TitleView *view = (struct TitleView *)g_title_state;
+    TitleState *view = g_title_state;
     if (index < 0)
         view->handler = title_inactive_menu_handler;
     else
         view->handler = s_title_menu_handlers[index];
-    view->index = index;
+    view->handler_index = index;
     return view->handler(0, 0);
 }
 
-typedef struct {
-    unsigned int field_0x0;
-    unsigned int field_0x4;
-    unsigned int field_0x8;
-    unsigned int field_0xc;
-    unsigned int field_0x10;
-    unsigned int field_0x14;
-    unsigned int field_0x18;
-} TitleTransitionGaugeTemplate;
-typedef struct {
-    unsigned int field_0x0;
-    unsigned int field_0x4;
-    unsigned int field_0x8;
-    unsigned int field_0xc;
-    unsigned int field_0x10;
-} TitleTransitionRectTemplate;
-#if GT2_US_GT_MODE
-TitleTransitionGaugeTemplate g_title_transition_gauge_template = {
-    0x0010009c, 0x0000000e, 0x020a2278, 0x02000000, 0x02dedede, 0x02000000, 0x00000000,
+TitleToggleA g_title_transition_gauge_template = {
+    156, 16, GT2_GAUGE_FRAMES, 0, { 0x020a2278, 0x02000000, 0x02dedede, 0x02000000 }, 0, 0,
 };
-#elif GT2_LOCALE_EU
-TitleTransitionGaugeTemplate g_title_transition_gauge_template = { 0x0010009c, 0x0000000b, 0x020a2278, 0x02000000, 0x02dedede, 0x02000000, 0x00000000 };
-#else
-TitleTransitionGaugeTemplate g_title_transition_gauge_template = { 0x0010009c, 0x0000000e, 0x020a2278, 0x02000000, 0x02dedede, 0x02000000, 0x00000000 };
-#endif
-#if GT2_US_GT_MODE
-TitleTransitionRectTemplate g_title_transition_rect_template = {
-    0x020e427e, 0x02151515, 0x00c600b0, 0x00020160, 0x0000000c,
+TitleToggleB g_title_transition_rect_template = {
+    { 0x020e427e, 0x02151515 }, 176, 198, 352, 2, GT2_FADE_FRAMES, 0,
 };
-#elif GT2_LOCALE_EU
-TitleTransitionRectTemplate g_title_transition_rect_template = { 0x020e427e, 0x02151515, 0x00c600b0, 0x00020160, 0x0000000a };
-#else
-TitleTransitionRectTemplate g_title_transition_rect_template = { 0x020e427e, 0x02151515, 0x00c600b0, 0x00020160, 0x0000000c };
-#endif
-#if GT2_US_GT_MODE
 int g_title_slot_menu_config_0[12] = {
-    26214576, -2145452908, -2145674734, -2145452797, 33554624, 46713032, 33554624,
-    44076152, 65548, 16, -2146791968, 5,
+    26214576,
+    (int)g_global_text_table.error,
+    (int)TITLE_LABEL(0x3e2, 0x3e3, 0x3e1),
+    (int)g_global_text_table.exit_2,
+    33554624, 46713032, 33554624,
+    44076152, 65548, 16, (int)&g_title_small_font_style, 5,
 };
-#elif GT2_EARLY_JP_ARCADE_LAYOUT
-int g_title_slot_menu_config_0[12] = {
-    26214576, -2145460221, -2145672687, -2145460113, 33554624, 46713032, 33554624,
-    44076152, 65548, 16, -2146789928, 5,
-};
-#elif GT2_LOCALE_JP
-int g_title_slot_menu_config_0[12] = {
-    26214576, -2145453324, -2145675134, -2145453213, 33554624, 46713032, 33554624,
-    44076152, 65548, 16, -2146792376, 5,
-};
-#elif GT2_LOCALE_US
-int g_title_slot_menu_config_0[12] = {
-    26214576, -2145453487, -2145675325, -2145453375, 33554624, 46713032, 33554624,
-    44076152, 65548, 16, -2146792568, 5,
-};
-#else
-int g_title_slot_menu_config_0[12] = {
-    26214576, -2145452860, -2145674670, -2145452749, 33554624, 46713032, 33554624,
-    44076152, 65548, 16, -2146791908, 5,
-};
-#endif
-#if GT2_US_GT_MODE
 int g_title_slot_menu_config_1[12] = {
-    26214576, -2145452908, -2145674734, -2145452797, 34374314, 46713032, 41959436,
-    44076152, 65548, 16, -2146791968, 5,
+    26214576,
+    (int)g_global_text_table.error,
+    (int)TITLE_LABEL(0x3e2, 0x3e3, 0x3e1),
+    (int)g_global_text_table.exit_2,
+    34374314, 46713032, 41959436,
+    44076152, 65548, 16, (int)&g_title_small_font_style, 5,
 };
-#elif GT2_EARLY_JP_ARCADE_LAYOUT
-int g_title_slot_menu_config_1[12] = {
-    26214576, -2145460221, -2145672687, -2145460113, 34374314, 46713032, 41959436,
-    44076152, 65548, 16, -2146789928, 5,
-};
-#elif GT2_LOCALE_JP
-int g_title_slot_menu_config_1[12] = {
-    26214576, -2145453324, -2145675134, -2145453213, 34374314, 46713032, 41959436,
-    44076152, 65548, 16, -2146792376, 5,
-};
-#elif GT2_LOCALE_US
-int g_title_slot_menu_config_1[12] = {
-    26214576, -2145453487, -2145675325, -2145453375, 34374314, 46713032, 41959436,
-    44076152, 65548, 16, -2146792568, 5,
-};
-#else
-int g_title_slot_menu_config_1[12] = {
-    26214576, -2145452860, -2145674670, -2145452749, 34374314, 46713032, 41959436,
-    44076152, 65548, 16, -2146791908, 5,
-};
-#endif
-#if GT2_US_GT_MODE
 int g_title_slot_menu_config_2[12] = {
-    26214576, -2145674722, -2145674744, -2145452797, 34374314, 46713032, 41959436,
-    44076152, 65540, 16, -2146791968, 5,
+    26214576,
+    (int)TITLE_LABEL(0x3ee, 0x3ef, 0x3ed),
+    (int)TITLE_LABEL(0x3d8, 0x3d9, 0x3d7),
+    (int)g_global_text_table.exit_2,
+    34374314, 46713032, 41959436,
+    44076152, 65540, 16, (int)&g_title_small_font_style, 5,
 };
-#elif GT2_EARLY_JP_ARCADE_LAYOUT
-int g_title_slot_menu_config_2[12] = {
-    26214576, -2145672675, -2145672697, -2145460113, 34374314, 46713032, 41959436,
-    44076152, 65540, 16, -2146789928, 5,
-};
-#elif GT2_LOCALE_JP
-int g_title_slot_menu_config_2[12] = {
-    26214576, -2145675122, -2145675144, -2145453213, 34374314, 46713032, 41959436,
-    44076152, 65540, 16, -2146792376, 5,
-};
-#elif GT2_LOCALE_US
-int g_title_slot_menu_config_2[12] = {
-    26214576, -2145675313, -2145675335, -2145453375, 34374314, 46713032, 41959436,
-    44076152, 65540, 16, -2146792568, 5,
-};
-#else
-int g_title_slot_menu_config_2[12] = {
-    26214576, -2145674658, -2145674680, -2145452749, 34374314, 46713032, 41959436,
-    44076152, 65540, 16, -2146791908, 5,
-};
-#endif
-#if GT2_US_GT_MODE
 int g_title_slot_menu_config_3[12] = {
-    26214576, -2145452940, -2145452917, -2145452913, 33554624, 46713032, 33554624,
-    44076152, 65548, 16, -2146791968, 5,
+    26214576,
+    (int)g_global_text_table.do_you_want_to_format_2,
+    (int)g_global_text_table.yes,
+    (int)g_global_text_table.no,
+    33554624, 46713032, 33554624,
+    44076152, 65548, 16, (int)&g_title_small_font_style, 5,
 };
-#elif GT2_EARLY_JP_ARCADE_LAYOUT
-int g_title_slot_menu_config_3[12] = {
-    26214576, -2145460253, -2145460230, -2145460226, 33554624, 46713032, 33554624,
-    44076152, 65548, 16, -2146789928, 5,
-};
-#elif GT2_LOCALE_JP
-int g_title_slot_menu_config_3[12] = {
-    26214576, -2145453356, -2145453333, -2145453329, 33554624, 46713032, 33554624,
-    44076152, 65548, 16, -2146792376, 5,
-};
-#elif GT2_LOCALE_US
-int g_title_slot_menu_config_3[12] = {
-    26214576, -2145453519, -2145453496, -2145453492, 33554624, 46713032, 33554624,
-    44076152, 65548, 16, -2146792568, 5,
-};
-#else
-int g_title_slot_menu_config_3[12] = {
-    26214576, -2145452892, -2145452869, -2145452865, 33554624, 46713032, 33554624,
-    44076152, 65548, 16, -2146791908, 5,
-};
-#endif
-#include "title_vec.h"
 struct TitleFade g_title_menu_slider = {
     { 176, 310 }, 0, 2, 15, 0, 0x78a0be, &g_title_large_font_style, 24, 2, -4, 5, 0
 };
@@ -231,101 +119,73 @@ short g_title_save_entry_list[26] = {
     0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
 };
 
-#if GT2_US_GT_MODE
 int g_title_fifth_slot_menu_config[12] = {
-    26214576, -2145453084, -2145674734, -2145452797, 34374314, 46713032, 41959436,
-    44076152, 65548, 16, -2146791968, 5,
+    26214576,
+    (int)g_global_text_table.ok,
+    (int)TITLE_LABEL(0x3e2, 0x3e3, 0x3e1),
+    (int)g_global_text_table.exit_2,
+    34374314, 46713032, 41959436,
+    44076152, 65548, 16, (int)&g_title_small_font_style, 5,
 };
-#elif GT2_EARLY_JP_ARCADE_LAYOUT
-int g_title_fifth_slot_menu_config[12] = {
-    26214576, -2145460404, -2145672687, -2145460113, 34374314, 46713032, 41959436,
-    44076152, 65548, 16, -2146789928, 5,
-};
-#elif GT2_LOCALE_JP
-int g_title_fifth_slot_menu_config[12] = {
-    26214576, -2145453500, -2145675134, -2145453213, 34374314, 46713032, 41959436,
-    44076152, 65548, 16, -2146792376, 5,
-};
-#elif GT2_LOCALE_US
-int g_title_fifth_slot_menu_config[12] = {
-    26214576, -2145453670, -2145675325, -2145453375, 34374314, 46713032, 41959436,
-    44076152, 65548, 16, -2146792568, 5,
-};
-#else
-int g_title_fifth_slot_menu_config[12] = {
-    26214576, -2145453036, -2145674670, -2145452749, 34374314, 46713032, 41959436,
-    44076152, 65548, 16, -2146791908, 5,
-};
-#endif
-static char s_title_progress_meter_template[56] = {
-    0x60, 0x00, 0x4a, 0x01, 0x04, 0x00, 0x18, 0x00, 0x05, 0x00, 0x00, 0x00, 0x0c, 0x50, 0x90, 0x00,
-    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-};
+static TitleProgressMeter s_title_progress_meter_template = { 96, 330, 4, 24, 5, 0x90500c };
 struct TitleLabelStyle g_title_save_entry_label_style = { &g_title_large_font_style, 24, 1, &g_title_small_font_style, 16, 1, 0x50362a, 6, 5 };
 
-static unsigned int (*s_title_menu_handlers[21])() = {
-    (void *)&title_replay_transfer_delay, (void *)&title_confirm_replay_transfer, (void *)&title_check_replay_transfer_cards, (void *)&title_confirm_replay_destination_setup,
-    (void *)&title_replay_format_card, (void *)&title_select_replay_file_block_count, (void *)&title_replay_handle_insufficient_space, (void *)&title_create_replay_file,
-    (void *)&title_write_initial_replay_directory, (void *)&title_copy_read_destination_replay_directory, (void *)&title_copy_read_source_replay_directory, (void *)&title_copy_select_replay_entries,
-    (void *)&title_prepare_replay_copy_plan, (void *)&title_copy_read_replay_entry, (void *)&title_copy_advance_replay_read, (void *)&title_copy_prepare_replay_writes,
-    (void *)&title_copy_write_replay_entry, (void *)&title_copy_advance_replay_write, (void *)&title_copy_write_replay_directory, (void *)&title_copy_handle_replay_completion_prompt,
-    (void *)&title_copy_handle_empty_replay_directory_prompt,
+static TitleReplayHandler s_title_menu_handlers[21] = {
+    title_replay_transfer_delay,
+    title_confirm_replay_transfer,
+    title_check_replay_transfer_cards,
+    title_confirm_replay_destination_setup,
+    title_replay_format_card,
+    title_select_replay_file_block_count,
+    title_replay_handle_insufficient_space,
+    title_create_replay_file,
+    title_write_initial_replay_directory,
+    title_copy_read_destination_replay_directory,
+    title_copy_read_source_replay_directory,
+    title_copy_select_replay_entries,
+    title_prepare_replay_copy_plan,
+    title_copy_read_replay_entry,
+    title_copy_advance_replay_read,
+    title_copy_prepare_replay_writes,
+    title_copy_write_replay_entry,
+    title_copy_advance_replay_write,
+    title_copy_write_replay_directory,
+    title_copy_handle_replay_completion_prompt,
+    title_copy_handle_empty_replay_directory_prompt,
 };
-
-
-int resetMenuSlider();
-void slot_menu_init();
-void initMenuList();
-struct InputStream;
 
 void title_init_menu_controls(void)
 {
-    struct Config { int words[14]; };
-    char *state = (char *)g_title_state;
+    TitleState *state = g_title_state;
 
-    *(__typeof__(g_title_transition_gauge_template) *)(state + 48) = g_title_transition_gauge_template;
-    *(short *)(72 + state) = -1;
-    *(__typeof__(g_title_transition_rect_template) *)(state + 76) = g_title_transition_rect_template;
-    *(short *)(state + 94) = -1;
-    slot_menu_init(state + 96, &g_title_slot_menu_config_0[0], 0);
-    slot_menu_init(state + 248, &g_title_slot_menu_config_1[0], 0);
-    slot_menu_init(state + 400, &g_title_slot_menu_config_2[0], 0);
-    slot_menu_init(state + 552, &g_title_slot_menu_config_3[0], 0);
+    state->toggle_a = g_title_transition_gauge_template;
+    state->toggle_a.mask = -1;
+    state->toggle_b = g_title_transition_rect_template;
+    state->toggle_b.mask = -1;
+    slot_menu_init(state->menu0, &g_title_slot_menu_config_0[0], 0);
+    slot_menu_init(state->menu1, &g_title_slot_menu_config_1[0], 0);
+    slot_menu_init(state->menu2, &g_title_slot_menu_config_2[0], 0);
+    slot_menu_init(state->menu, &g_title_slot_menu_config_3[0], 0);
     resetMenuSlider(&g_title_menu_slider);
-    initMenuList(g_title_save_entry_list, title_save_entry_list_callback, 0);
-    slot_menu_init(state + 704, &g_title_fifth_slot_menu_config[0], 0);
-    *(struct Config *)(state + 860) = *(struct Config *)&s_title_progress_meter_template;
-    *(void **)(state + 36) = &g_title_empty_message;
-    *(void **)(state + 40) = &g_title_empty_message;
+    initMenuList(g_title_save_entry_list, (MenuListCallback)title_save_entry_list_callback, 0);
+    slot_menu_init(state->menu4, &g_title_fifth_slot_menu_config[0], 0);
+    state->meter = s_title_progress_meter_template;
+    state->message_line1 = &g_title_empty_message;
+    state->message_line2 = &g_title_empty_message;
     title_prepare_message_pair_glyphs();
 }
 
-
-struct TitleViewConfig {
-    char *view;
-    void *data;
-    void *context;
-    TitleVec3 *first;
-    TitleVec3 *second;
-    TitleVec3 *third;
-    unsigned short value;
-};
-
-
-unsigned int title_setup_menu_controls(config)
-    struct TitleViewConfig *config;
+unsigned int title_setup_menu_controls(struct TitleSetup *config)
 {
-    char *view = config->view;
-    g_title_primary_font_style = *config->first;
-    g_title_small_font_style = *config->second;
-    g_title_large_font_style = *config->third;
-    *(void **)(8 + view) = config->data;
-    *(void **)(view + 12) = config->context;
-    g_title_state = (TitleState *)view;
-    *(unsigned short *)(view + 44) = config->value;
-    return (unsigned int)(view + 0x246d4);
+    TitleState *view = (TitleState *)config->data;
+    g_title_primary_font_style = *(TitleVec3 *)config->fonts[0];
+    g_title_small_font_style = *(TitleVec3 *)config->fonts[1];
+    g_title_large_font_style = *(TitleVec3 *)config->fonts[2];
+    view->texture = config->textures;
+    view->status = config->state;
+    g_title_state = view;
+    view->key_text_init_value = config->size;
+    return (unsigned int)(view + 1);
 }
 
 void title_start_menu_controls(void)
@@ -334,64 +194,44 @@ void title_start_menu_controls(void)
     title_set_menu_handler(0);
 }
 
-void set_sound_mode(int);
-int menu_alloc_textured_sprite();
 void title_load_selected_global_text(void);
 
-int menu_advance_rect_transition();
-void menu_advance_gauge_transition();
-int slot_menu_update();
-int handleMenuListInput();
-int updateMenuSlider();
-
-unsigned int title_update_menu_controls(input)
-    unsigned *input;
+unsigned int title_update_menu_controls(unsigned int *input)
 {
-    struct Track { char data[148]; short result, pad; };
-    struct State {
-        struct TitleView view;
-        int pad8[3];
-        unsigned field20, field24, field28, pad32;
-        char *first, *second;
-        int pad44;
-        short a[14], b[10];
-        struct Track tracks[4];
-        char last[148];
-        short result, fade, selection;
-    } *s = (struct State *)g_title_state;
+    TitleState *s = g_title_state;
     unsigned done = 0;
     int next;
 
-    s->field28 = 0;
-    s->field20 = 0;
-    s->field24 = 0;
+    s->repeat = 0;
+    s->pressed = 0;
+    s->held = 0;
     if (input) {
-        s->field24 = input[0];
-        s->field20 = input[1];
-        s->field28 = input[3];
+        s->held = input[0];
+        s->pressed = input[1];
+        s->repeat = input[3];
     }
-    menu_advance_gauge_transition(s->a);
-    menu_advance_rect_transition(s->b);
-    s->tracks[0].result = slot_menu_update(s->tracks[0].data, input);
-    s->tracks[1].result = slot_menu_update(s->tracks[1].data, input);
-    s->tracks[2].result = slot_menu_update(s->tracks[2].data, input);
-    s->tracks[3].result = slot_menu_update(s->tracks[3].data, input);
-    s->fade = updateMenuSlider(&g_title_menu_slider, input);
-    s->selection = handleMenuListInput(g_title_save_entry_list, input);
-    s->result = slot_menu_update(s->last, input);
-    next = s->view.handler(1, 0);
+    menu_advance_gauge_transition(&s->toggle_a);
+    menu_advance_rect_transition(&s->toggle_b);
+    s->selection0 = slot_menu_update(s->menu0, input);
+    s->selection1 = slot_menu_update(s->menu1, input);
+    s->selection2 = slot_menu_update(s->menu2, input);
+    s->selection = slot_menu_update(s->menu, input);
+    s->selection_list = updateMenuSlider(&g_title_menu_slider, input);
+    s->selection_slot = handleMenuListInput(g_title_save_entry_list, input);
+    s->selection4 = slot_menu_update(s->menu4, input);
+    next = s->handler(1, 0);
 dispatch:
     if (next != -1) {
         if (next == 22) {
-            short *a = s->a;
-            if (a[12] >= 0) {
-                short *b;
-                a[12] = ~a[2];
-                b = s->b;
-                b[9] = ~b[8];
+            TitleToggleA *gauge = &s->toggle_a;
+            if (gauge->mask >= 0) {
+                TitleToggleB *panel;
+                gauge->mask = ~gauge->cur;
+                panel = &s->toggle_b;
+                panel->mask = ~panel->cur;
             }
-            s->first = &g_title_empty_message;
-            s->second = &g_title_empty_message;
+            s->message_line1 = &g_title_empty_message;
+            s->message_line2 = &g_title_empty_message;
             title_prepare_message_pair_glyphs();
             title_set_menu_handler(-1);
             done = 1;
@@ -404,46 +244,10 @@ out:
     return done;
 }
 
-extern char g_title_transition_gauge_label[];
-extern void initKeyText(void *, int);
-extern void applyFontStyle(void *, void *);
-extern unsigned int menu_interpolate_color(void *, void *, int, int);
-extern unsigned long *gpu_alloc_draw_mode(unsigned long *ot, int mode);
-extern void drawSpacedTextCentered(void *font, char *s, int x, int y, int spacing);
-extern int menu_get_gauge_transition_level(void *arg0);
-extern int drawSpacedText(void *font, char *s, int x, int y, int spacing);
-extern void menu_draw_transition_gauge(void *, void *, int, int);
-extern void menu_draw_centered_transition_rect(void *, void *);
-extern void drawSemiTransparentGradientRect(unsigned long *, void *);
-extern void slot_menu_draw(void *, void *, void *);
-extern void drawMenuSlider(void *, void *, void *);
-extern void draw_ui_list();
-
 void title_draw_menu_controls(void *p)
 {
-    struct Panel {
-        int pad[2];
-        short x, y;
-        int rest[2];
-    };
-    struct State {
-        int pad;
-        void (*callback)(int, void *);
-        int rest[7];
-        void *first, *second;
-        short font, unused;
-        int message[7];
-        struct Panel panel;
-        char items[5][152];
-    } *s = (struct State *)g_title_state;
-    struct MenuSliderTextContext {
-        TitleVec3 font;
-        unsigned int flags;
-        void *draw;
-        unsigned int color;
-        int pad;
-        char mode;
-    } text, *t;
+    TitleState *s = g_title_state;
+    TitleLabelText text, *t;
     struct {
         short x, y, w, h;
         unsigned int top, bottom;
@@ -455,30 +259,30 @@ void title_draw_menu_controls(void *p)
     int shade, mode;
     unsigned char *flag;
 
-    initKeyText(&text, s->font);
+    initKeyText(&text, s->key_text_init_value);
     applyFontStyle(&text.font, &g_title_large_font_style);
     t = &text;
-    t->mode = 1;
+    t->shadow = 1;
     t->flags = (t->flags & ~0x600000) | 0x200000;
     t->draw = p;
     t->color = 0x025c5248;
     flag = (unsigned char *)&g_game_state;
     do { mode = 1; } while (0);
     if (!*flag) {
-        title_draw_centered_wtext((int)p, s->first, 176, 258, 0x02606060);
-        title_draw_centered_wtext((int)p, s->second, 176, 294, 0x02606060);
+        title_draw_centered_wtext((int)p, s->message_line1, 176, 258, 0x02606060);
+        title_draw_centered_wtext((int)p, s->message_line2, 176, 294, 0x02606060);
     } else {
-        drawSpacedTextCentered(t, s->first, 176, 274, mode);
-        drawSpacedTextCentered(t, s->second, 176, 310, mode);
+        drawSpacedTextCentered(t, s->message_line1, 176, 274, mode);
+        drawSpacedTextCentered(t, s->message_line2, 176, 310, mode);
     }
-    shade = menu_get_gauge_transition_level(s->message);
+    shade = menu_get_gauge_transition_level(&s->toggle_a);
     if (shade) {
-        struct Panel *panel = &s->panel;
+        TitleToggleB *panel = &s->toggle_b;
         unsigned int shadeColor = menu_interpolate_color(&black, &color, shade, 128);
-        struct MenuSliderTextContext *label = &text;
+        TitleLabelText *label = &text;
         label->color = shadeColor;
         drawSpacedText(label, g_title_transition_gauge_label, 20, 138, 0);
-        menu_draw_transition_gauge(s->message, p, 16, 122);
+        menu_draw_transition_gauge(&s->toggle_a, p, 16, 122);
         gpu_alloc_draw_mode(p, 544);
         panel->x = 176;
         panel->y = 198;
@@ -501,54 +305,38 @@ void title_draw_menu_controls(void *p)
         drawSemiTransparentGradientRect(layer, &rect);
         gpu_alloc_draw_mode(layer, 512);
     }
-    slot_menu_draw(s->items[0], p, &text);
-    slot_menu_draw(s->items[1], p, &text);
-    slot_menu_draw(s->items[2], p, &text);
-    slot_menu_draw(s->items[3], p, &text);
+    slot_menu_draw(s->menu0, p, &text);
+    slot_menu_draw(s->menu1, p, &text);
+    slot_menu_draw(s->menu2, p, &text);
+    slot_menu_draw(s->menu, p, &text);
     drawMenuSlider(&g_title_menu_slider, p, &text);
     gpu_alloc_draw_mode(p, 32);
     draw_ui_list(g_title_save_entry_list, layer);
-    slot_menu_draw(s->items[4], p, &text);
-    s->callback(2, p);
+    slot_menu_draw(s->menu4, p, &text);
+    s->handler(2, (int)p);
 }
 
 struct TitleRecord {
-#if GT2_US_ARCADE
-    char data[3690];
-#elif GT2_EARLY_JP_ARCADE_LAYOUT
-    char data[3502];
-#else
-    char data[3655];
-#endif
+    char data[GT2_TITLE_TEXT_RECORD_BYTES];
 };
 struct TitleRecord g_title_text_table;
-extern const char g_titleTextResource[];
-extern void load_overlay_with_callback(const char *, void *);
 
-#if GT2_EXTENDED_EVENT_SET
-static void title_load_selected_overlay_record()
+#if GT2_INLINE_TITLE_RECORD_LOAD
+static inline void title_load_selected_overlay_record(void)
+#else
+static void title_load_selected_overlay_record(void)
+#endif
 {
     struct TitleRecord records[8];
     load_overlay_with_callback(g_titleTextResource, records);
     g_title_text_table = records[g_game_state.pad_00];
 }
 
-void title_load_active_record(unsigned int arg1, unsigned int arg2)
+void title_load_active_record(void)
 {
     title_load_selected_overlay_record();
     title_load_selected_global_text();
 }
-#else
-void title_load_active_record(void)
-{
-    struct TitleRecord records[8];
-    load_overlay_with_callback(g_titleTextResource, records);
-    g_title_text_table = records[g_game_state.pad_00];
-    title_load_selected_global_text();
-}
-#endif
-
-#include "sound_driver.h"
 
 typedef struct {
     unsigned char field_0x0;
@@ -578,7 +366,6 @@ void title_init_row_from_style(void *row, void *style)
     dest->field_0x12 = 128;
 }
 
-
 void title_advance_row_animation(struct TitleRowState *row)
 {
     if (row->timer >= 0) {
@@ -588,10 +375,6 @@ void title_advance_row_animation(struct TitleRowState *row)
         row->timer++;
     }
 }
-
-extern unsigned long *gpu_alloc_draw_mode(unsigned long *ot, int mode);
-typedef struct { unsigned int xy, uv_clut, wh; } TitleSpritePrim;
-extern TitleSpritePrim *ot_alloc_sprite(void *, unsigned int);
 
 void title_draw_animated_row(struct TitleRowState *row, void *draw, int arg)
 {
@@ -701,9 +484,6 @@ void title_draw_animated_row(struct TitleRowState *row, void *draw, int arg)
     gpu_alloc_draw_mode(draw, mode | sprite->page);
 }
 
-extern void texture_loader_rasterize_glyph_codes(struct TextureState *state, const unsigned char *entries);
-extern void resetTextureGlyphCache(struct TextureState *state);
-extern unsigned char g_arcade_record_gauge_label_0[];
 static void title_load_reset_slot_label_glyphs(void)
 {
     struct TextureState *state = g_title_overlay_head.work.textures;
@@ -714,8 +494,6 @@ static void title_load_reset_slot_label_glyphs(void)
     }
 }
 
-extern void texture_loader_rasterize_glyph_codes(struct TextureState *state, const unsigned char *entries);
-
 void title_load_rasterize_text_glyphs(unsigned int entries)
 {
     struct TextureState *state = g_title_overlay_head.work.textures;
@@ -724,10 +502,8 @@ void title_load_rasterize_text_glyphs(unsigned int entries)
 }
 
 const int g_title_empty_prompt_text = 0;
-void card_init_game_save_header(void *buffer);
 
-
-void title_load_refresh_prompt_glyphs()
+void title_load_refresh_prompt_glyphs(void)
 {
     if (g_game_state.pad_00 == 0) {
         title_load_reset_slot_label_glyphs();
@@ -735,10 +511,6 @@ void title_load_refresh_prompt_glyphs()
         title_load_rasterize_text_glyphs(g_title_save_load_prompt_line2);
     }
 }
-
-unsigned long * gpu_alloc_draw_mode();
-struct TitleGlyphQuad * enqueueTextureGlyphQuad();
-extern void *findOrAllocateTextureGlyph(void *, int);
 
 void title_load_draw_glyph_text(unsigned int draw, unsigned char *text, int x, int y, int center, unsigned int color)
 {
@@ -754,28 +526,28 @@ void title_load_draw_glyph_text(unsigned int draw, unsigned char *text, int x, i
         x -= width >> 1;
     }
     for (p = text; ; p += 2) {
-        int glyph;
+        struct TextureGlyph *glyph;
         if (!*p)
             break;
         glyph = findOrAllocateTextureGlyph(state, (p[0] << 8) | p[1]);
         if (glyph) {
-            unsigned short *q = (unsigned short *)enqueueTextureGlyphQuad(glyph, draw, color | 0x2000000);
-            q[2] = x;
-            q[3] = y;
-            q[6] = x + 15;
-            q[7] = y;
-            q[10] = x;
-            q[11] = y + 31;
-            q[14] = x + 15;
-            q[15] = y + 31;
-            q[9] = (q[9] & 0xff9f) | 32;
+            struct TitleGlyphQuad *q = enqueueTextureGlyphQuad(glyph, (unsigned int *)draw, color | 0x2000000);
+            q->x0 = x;
+            q->y0 = y;
+            q->x1 = x + 15;
+            q->y1 = y;
+            q->x2 = x;
+            q->y2 = y + 31;
+            q->x3 = x + 15;
+            q->y3 = y + 31;
+            q->tpage = (q->tpage & 0xff9f) | 32;
         }
         x += 12;
     }
     gpu_alloc_draw_mode(draw, 544);
 }
 
-void title_save_load_start(unsigned int arg1, unsigned int arg2, unsigned int arg3)
+void title_save_load_start(void)
 {
 
     *(unsigned int *)&g_title_save_load_state = 0;
@@ -793,8 +565,7 @@ struct Progress {
 };
 struct Progress g_title_card_read_progress = { 96, 320, 4, 24, 5, 0x90500c };
 short g_title_card_read_end_marker[2] = { 0, 0 };
-#if GT2_EARLY_JP_ARCADE_LAYOUT
-extern const char g_title_locale_label_japanese[], g_title_locale_label_america[], g_title_locale_label_english[], g_title_locale_label_france[], g_title_locale_label_german[], g_title_locale_label_italic[], g_title_locale_label_spain[];
+#if !GT2_HAS_LANGUAGE_SPRITES
 char *g_title_language_labels[7] = {
     (char *)g_title_locale_label_japanese, (char *)g_title_locale_label_america, (char *)g_title_locale_label_english, (char *)g_title_locale_label_france,
     (char *)g_title_locale_label_german, (char *)g_title_locale_label_italic, (char *)g_title_locale_label_spain
@@ -802,16 +573,6 @@ char *g_title_language_labels[7] = {
 int g_title_language_list[13] = { 262151, 7, 1572992, 168165380, 9175200, 16, 0, 0, 0, 0, 0, 0, 0 };
 #endif
 
-extern int g_cardTransferProgress;
-extern char g_arcadeRecordLoadingPromptText[], g_arcadeRecordLoadedRecordsPromptText[], g_arcadeRecordInvalidBlockErrorText[], g_arcadeRecordCardReadErrorText[];
-extern int card_has_save_block(), card_start_block_read(), GetCardTransferTotal(), card_poll_operation_status(), card_validate_read_block(), card_restore_game_save();
-extern void battle_progress_init(void *);
-extern void battle_progress_update(void *, int);
-
-#if GT2_LOCALE_EU
-extern void push_page__8BaseMenuP12BaseMenuPage(void *, void *);
-extern struct TitlePageData g_title_load_and_language_pages[2];
-#endif
 unsigned int title_save_load_tick(void)
 {
     short *slots = (short *)g_title_ctx_state;
@@ -874,7 +635,7 @@ unsigned int title_save_load_tick(void)
         title_load_refresh_prompt_glyphs();
         break;
     case 7:
-        set_sound_mode(0);
+        play_menu_sfx(0);
         g_title_save_load_timer = 240;
         g_title_save_load_state = 8;
         g_title_save_load_prompt_line1 = (int)&g_title_empty_prompt_text;
@@ -885,7 +646,7 @@ unsigned int title_save_load_tick(void)
         g_title_save_load_timer--;
         if (input[1] & 0xf00) {
             g_title_save_load_timer = 0;
-            set_sound_mode(1);
+            play_menu_sfx(1);
         }
         if (g_title_save_load_timer) break;
     case 1:
@@ -909,21 +670,9 @@ unsigned int title_save_load_tick(void)
     return result;
 }
 
-
-extern Vec3 g_title_font_1;
-extern char g_title_save_loading_text[];
-extern char g_title_save_loaded_text[];
-extern char g_title_record_state_8_message[];
-extern char g_title_record_state_6_message[];
-extern void level_meter_draw(void *, unsigned int);
-
 void title_save_load_draw(unsigned int *state)
 {
-    struct MenuSliderTextContext {
-        int font[3], flags;
-        unsigned int draw, color;
-        int rest[2];
-    } text, *ctx;
+    TitleLabelText text, *ctx;
     unsigned int color = 0x604610;
     int active = 0;
     unsigned int draw = state[2];
@@ -932,8 +681,8 @@ void title_save_load_draw(unsigned int *state)
     initKeyText(&text, 30);
     ctx = &text;
     ctx->color = color;
-    ctx->draw = draw;
-    applyFontStyle(ctx->font, &g_title_font_1);
+    ctx->draw = (void *)draw;
+    applyFontStyle(&ctx->font, &g_title_font_1);
     switch (g_title_save_load_state) {
     case 3:
         if (!g_game_state.pad_00) {
@@ -992,7 +741,7 @@ void title_save_load_draw(unsigned int *state)
     }
 }
 
-#if GT2_EARLY_JP_ARCADE_LAYOUT
+#if !GT2_HAS_LANGUAGE_SPRITES
 const char g_title_locale_label_japanese[12] = "JAPANESE";
 const char g_title_locale_label_america[8] = "AMERICA";
 const char g_title_locale_label_english[8] = "ENGLISH";
@@ -1000,21 +749,10 @@ const char g_title_locale_label_france[8] = "FRANCE";
 const char g_title_locale_label_german[8] = "GERMAN";
 const char g_title_locale_label_italic[8] = "ITALIC";
 const char g_title_locale_label_spain[8] = "SPAIN";
-extern int g_title_language_list[13];
-extern void startMenuListOpen(short *);
-
-extern char *g_title_language_labels[7];
 
 static int title_language_text_item_event(int event, short *ctx, int index)
 {
-    struct MenuSliderTextContext {
-        TitleVec3 font;
-        unsigned int flags;
-        void *draw;
-        unsigned int color;
-        int pad;
-        char mode;
-    } text, *t;
+    TitleLabelText text, *t;
     int result = 0;
     short *list;
     void *draw;
@@ -1052,13 +790,9 @@ const char title_language_caption[] = "TEST LANGUAGE SEL";
 void title_language_text_start(void)
 {
     short *list = (short *)&g_title_language_list[0];
-    initMenuList(list, title_language_text_item_event, 0);
+    initMenuList(list, (MenuListCallback)title_language_text_item_event, 0);
     startMenuListOpen(list);
 }
-
-extern int g_title_language_list[13];
-extern int g_title_confirmed_list_selection;
-int handleMenuListInput(short *list, void *input);
 
 unsigned int title_language_text_tick(void)
 {
@@ -1071,10 +805,10 @@ unsigned int title_language_text_tick(void)
     case -2:
         break;
     case -3:
-        set_sound_mode(6);
+        play_menu_sfx(6);
         break;
     default:
-        set_sound_mode(3);
+        play_menu_sfx(3);
         *(unsigned char *)&g_title_confirmed_list_selection = selection;
         result = 4;
         break;
@@ -1084,9 +818,9 @@ unsigned int title_language_text_tick(void)
     return result;
 }
 
-void title_language_draw(unsigned int arg1, unsigned int arg2)
+void title_language_draw(void **layer)
 {
-    void *ot = ((void **)arg1)[2];
+    void *ot = layer[2];
     draw_ui_list(&g_title_language_list[0], ot);
 }
 #else
@@ -1152,8 +886,7 @@ int title_language_sprite_item_event(int event, struct TitleListContext *ctx, in
     return result;
 }
 
-extern int g_title_language_menu_list[13];
-#if !GT2_US_ARCADE
+#if GT2_MAP_LANGUAGE_SELECTION
 short g_title_language_id_by_selection[6] = { 2, 3, 5, 4, 6, 0 };
 #endif
 short g_title_language_selection_by_id[8] = { 0, 0, 0, 1, 3, 2, 4, 0 };
@@ -1161,30 +894,29 @@ int g_title_language_menu_list[13] = { 786437, 5, 3276844, 168165391, 5505242, G
 
 #endif
 
-#if GT2_STANDARD_LAYOUT
+#if GT2_HAS_LANGUAGE_SPRITES
 void title_language_sprite_start(void);
-unsigned int title_language_sprite_tick(unsigned int active, unsigned int arg2);
+unsigned int title_language_sprite_tick(unsigned int active, unsigned int unused);
 unsigned int title_language_sprite_draw(unsigned int layer);
 #endif
 
 struct TitlePageData g_title_load_and_language_pages[2] = {
     { title_save_load_start, title_save_load_tick, title_save_load_draw },
-#if GT2_EARLY_JP_ARCADE_LAYOUT
+#if !GT2_HAS_LANGUAGE_SPRITES
     { title_language_text_start, title_language_text_tick, title_language_draw, 0x6e6e6e, title_language_caption }
 #else
     { title_language_sprite_start, title_language_sprite_tick, title_language_sprite_draw }
 #endif
 };
 
-#if GT2_STANDARD_LAYOUT
-extern void startMenuListOpen(short *);
+#if GT2_HAS_LANGUAGE_SPRITES
 
 void title_language_sprite_start(void)
 {
     short *list = (short *)&g_title_language_menu_list[0];
     int i, selection;
 
-    initMenuList(list, title_language_sprite_item_event, 0);
+    initMenuList(list, (MenuListCallback)title_language_sprite_item_event, 0);
     startMenuListOpen(list);
     i = g_game_state.pad_00;
     if (i < 0)
@@ -1203,7 +935,7 @@ void title_wait_draw(void);
 struct TitlePageData g_title_wait_page = { title_wait_start, title_wait_tick, title_wait_draw };
 #endif
 
-#if GT2_EARLY_JP_ARCADE_LAYOUT
+#if !GT2_HAS_LOCALIZED_TITLE_FILES
 TitleSpriteDef g_title_menu_wide_sprite = { 0x12340000, 256, 24, 13 };
 char g_title_menu_row_sprites[6][12] = {
     { 0, 24, 0x35, 0x12, 68, 0, 22, 0, 13 },
@@ -1270,10 +1002,9 @@ unsigned char g_title_menu_row_sprites_mode_6[72] = {
 
 #endif
 
-#if GT2_STANDARD_LAYOUT
-extern void push_page__8BaseMenuP12BaseMenuPage(void *, void *);
+#if GT2_HAS_LANGUAGE_SPRITES
 
-unsigned int title_language_sprite_tick(unsigned int active, unsigned int arg2)
+unsigned int title_language_sprite_tick(unsigned int active, unsigned int unused)
 {
     void *input = (char *)g_title_menu_ptr + 420;
     int result = 0;
@@ -1299,14 +1030,14 @@ unsigned int title_language_sprite_tick(unsigned int active, unsigned int arg2)
     case -1:
         break;
     case -3:
-        set_sound_mode(6);
+        play_menu_sfx(6);
         break;
     default:
         g_title_language_selected_flag = 1;
         --g_title_language_fade_timer[0];
-        set_sound_mode(3);
+        play_menu_sfx(3);
         result = 1;
-#if GT2_US_ARCADE
+#if !GT2_MAP_LANGUAGE_SELECTION
         g_game_state.pad_00 = selection;
 #else
         index = g_title_language_id_by_selection[selection];
@@ -1362,9 +1093,6 @@ typedef struct {
     unsigned short field_0x10;
     unsigned short field_0x12;
 } TitleLanguageSpriteC;
-extern short g_title_language_fade_timer[2];
-extern int g_title_language_menu_list[13];
-void draw_ui_list();
 
 unsigned int title_language_sprite_draw(unsigned int layer)
 {
@@ -1444,14 +1172,6 @@ void title_wait_draw(void)
 }
 #endif
 
-
-#include <sys/types.h>
-#include <libgte.h>
-#include <libgpu.h>
-
-extern void gpu_upload_tim_block_to_rect(u_long *p, RECT *r);
-extern void gpu_dma_sync(void);
-
 void title_upload_tim_image_to_texture_page(u_long *tim, int tpage)
 {
     u_long *p = tim + 2;
@@ -1473,13 +1193,12 @@ short g_title_menu_close_timer = 0;
 short g_title_menu_action_by_row[8] = { -1, 0, 1, 2, 3, 4, 5, -1 };
 short g_title_menu_sprite_index_by_row[8] = { 0, 0, 1, 2, 3, 4, 5, 0 };
 
-
 struct TitleRowStyle g_title_menu_row_style = { 15, 128, 32 };
 short g_title_menu_row_list[26] = {
     8, 36, 3, 0, 128, 24, 4, 2566, 176, 274, TITLE_FPS * 4 / 15, 0, 0, 0, 0, 0,
     0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
 };
-#if GT2_STANDARD_LAYOUT
+#if GT2_HAS_LOCALIZED_TITLE_FILES
 char (*g_title_menu_row_sprites_by_mode[7])[12] = {
     (void *)&g_title_menu_row_sprites_mode_0, (void *)&g_title_menu_row_sprites_mode_1, (void *)&g_title_menu_row_sprites_mode_2, (void *)&g_title_menu_row_sprites_mode_3,
     (void *)&g_title_menu_row_sprites_mode_4, (void *)&g_title_menu_row_sprites_mode_5, (void *)&g_title_menu_row_sprites_mode_6,
@@ -1490,20 +1209,13 @@ unsigned int title_main_menu_tick(unsigned int active);
 unsigned int title_main_menu_draw(unsigned int layer);
 struct TitlePageData g_title_menu_list_page = { title_main_menu_start, title_main_menu_tick, title_main_menu_draw };
 
-extern void initMenuList(short *list, int (*callback)(), int arg);
-
-extern short g_title_menu_action_by_row[8];
-extern short g_title_menu_sprite_index_by_row[8];
-extern struct TitleRowStyle g_title_menu_row_style;
-extern char (*g_title_menu_row_sprites_by_mode[7])[12];
-
 struct TitleRowItem { short *list; void *draw; int pad; short x, y, scale; };
 int title_main_menu_row_event(int event, struct TitleRowItem *item, int index)
 {
     struct TitleRowState *row = &g_title_main_menu_row_states[index];
     int scale = item->scale;
     short *list = item->list;
-#if GT2_EARLY_JP_ARCADE_LAYOUT
+#if !GT2_HAS_LOCALIZED_TITLE_FILES
     extern char g_title_menu_row_sprites[][12];
 #else
     int mode = g_game_state.pad_00;
@@ -1515,7 +1227,7 @@ int title_main_menu_row_event(int event, struct TitleRowItem *item, int index)
     switch (event) {
     case 0:
         title_init_row_from_style(row, &g_title_menu_row_style);
-#if GT2_EARLY_JP_ARCADE_LAYOUT
+#if !GT2_HAS_LOCALIZED_TITLE_FILES
         row->entry = g_title_menu_row_sprites[g_title_menu_sprite_index_by_row[index]];
 #else
         {
@@ -1564,17 +1276,9 @@ void title_main_menu_start(void)
     g_title_menu_close_timer = 16;
     g_title_main_menu_phase = 0;
     g_title_main_menu_open_delay = 16 * TITLE_FPS / 60;
-    initMenuList(g_title_menu_row_list, title_main_menu_row_event, 0);
+    initMenuList(g_title_menu_row_list, (MenuListCallback)title_main_menu_row_event, 0);
     g_title_main_menu_idle_timer = 0;
 }
-
-
-extern short g_title_menu_action_by_row[8];
-extern unsigned char g_overlay_transition_state[];
-extern void startMenuListOpen(short *);
-extern void startMenuListClose(short *);
-extern int handleMenuListInput(short *, void *);
-extern void menu_clamp_selection(short *, int, int);
 
 unsigned int title_main_menu_tick(unsigned int active)
 {
@@ -1628,10 +1332,10 @@ unsigned int title_main_menu_tick(unsigned int active)
         break;
     case -3:
         if (prev != list[3])
-            set_sound_mode(6);
+            play_menu_sfx(6);
         break;
     default:
-        set_sound_mode(3);
+        play_menu_sfx(3);
         startMenuListClose(g_title_menu_row_list);
         g_title_main_menu_phase = 2;
         g_overlay_transition_state[17] = 0;
@@ -1900,9 +1604,11 @@ typedef struct {
     signed char mode;
     short min;
     short limit;
+    short label_x;
+    short value_x;
+    char *label;
+    char **choices;
 } TitleOption;
-
-extern int title_get_option_value(signed char *key);
 
 int title_adjust_option_value(TitleOption *option, int step, int extra)
 {
@@ -1946,7 +1652,6 @@ int title_adjust_option_value(TitleOption *option, int step, int extra)
 
 struct TitleListEntry {
     TitleOption option;
-    short pad[7];
 };
 struct TitleListTable {
     int scale;
@@ -1973,7 +1678,6 @@ struct TitleListItem {
     short y;
     short scale;
 };
-extern void title_draw_option_row(TitleOption *, int, int, int, int, int);
 
 unsigned int g_title_menu_fade_base_color = 0x02000000;
 unsigned int g_title_option_label_color = 38815292;
@@ -1984,80 +1688,43 @@ unsigned int g_title_choice_menu_text_color = 39870560;
 
 unsigned int g_title_option_empty_segment_color = 37494284;
 unsigned int g_title_option_value_color = 41434152;
-extern char g_title_option_default_and_value_format[];
-extern char g_title_option_slider_labels_and_format[];
-extern void initKeyText(void *, int);
-extern void applyFontStyle(void *, void *);
-extern unsigned int menu_interpolate_color(void *, void *, int, int);
-extern void drawTextWithFixedWidthDigits(void *, char *, int, int, int, int, int);
-extern void drawSpacedTextRightAligned(void *, char *, int, int, int);
-extern void drawTextWithFixedWidthDigitsRightAligned(void *, char *, int, int, int, int, int);
-extern char *strcpy(char *, const char *);
-extern int crt_sprintf_gtos_alias(char *, const char *, ...);
 
-void title_draw_option_row(TitleOption *arg1, int draw, int x, int y, int shade, int selected)
+void title_draw_option_row(TitleOption *option, int draw, int x, int y, int shade, int selected)
 {
-    typedef struct {
-        long vx, vy, vz;
-    } Vec3;
-    typedef struct {
-        short x, y, w, h;
-    } TitleRect;
-    extern Vec3 g_title_font_2;
-    extern TitleRect *menu_alloc_clip(void *, unsigned int);
-    struct TitleOptionFull {
-        signed char key;
-        signed char mode;
-        short min;
-        short limit;
-        short label_x;
-        short value_x;
-        short pad_a;
-        char *label;
-        char **choices;
-    };
-    struct TitleText {
-        Vec3 font;
-        unsigned int flags;
-        int draw;
-        unsigned int color;
-        int rest[2];
-    };
-
-    struct TitleText text;
+    TitleLabelText text;
     char buf1[64];
     char buf2[64];
     unsigned int color;
     unsigned int item_color;
-    struct TitleText *ctx;
+    TitleLabelText *ctx;
     int val;
 
     color = g_title_option_label_color;
-    val = title_get_option_value(&((struct TitleOptionFull *)arg1)->key);
+    val = title_get_option_value(&option->key);
     if (selected)
         color = g_title_selected_option_label_color;
 
     initKeyText(&text, 30);
     ctx = &text;
     ctx->flags = (ctx->flags & ~0x600000) | 0x200000;
-    ctx->draw = draw;
+    ctx->draw = (void *)draw;
     applyFontStyle(&ctx->font, &g_title_font_2);
     ctx->color = menu_interpolate_color(&g_title_menu_fade_base_color, &color, shade, 128);
-    drawTextWithFixedWidthDigits(ctx, ((struct TitleOptionFull *)arg1)->label, x + ((struct TitleOptionFull *)arg1)->label_x, y, 1, -2, 0);
+    drawTextWithFixedWidthDigits(ctx, option->label, x + option->label_x, y, 1, -2, 0);
 
-    switch (((struct TitleOptionFull *)arg1)->mode) {
+    switch (option->mode) {
     case 0: {
         int i = 0;
-        struct TitleText *line = ctx;
+        TitleLabelText *line = ctx;
         for (; ; i++) {
             char *str;
-            if (i >= ((struct TitleOptionFull *)arg1)->limit) break;
+            if (i >= option->limit) break;
             item_color = g_title_unselected_choice_color;
-            str = ((struct TitleOptionFull *)arg1)->choices[i];
+            str = option->choices[i];
             if (i == val)
                 item_color = g_title_option_current_choice_color;
             line->color = menu_interpolate_color(&g_title_menu_fade_base_color, &item_color, shade, 128);
-            drawTextWithFixedWidthDigits(line, str, x + ((struct TitleOptionFull *)arg1)->value_x, y, 1, -2, 0);
+            drawTextWithFixedWidthDigits(line, str, x + option->value_x, y, 1, -2, 0);
             x += 60;
         }
         break;
@@ -2065,12 +1732,12 @@ void title_draw_option_row(TitleOption *arg1, int draw, int x, int y, int shade,
     case 1: {
         int i;
         for (i = 0; i < 16; i++) {
-            TitleRect *rect;
+            RECT *rect;
             color = g_title_option_value_color;
             if (i * 16 >= val)
                 color = g_title_option_empty_segment_color;
             rect = menu_alloc_clip((void *)draw, menu_interpolate_color(&g_title_menu_fade_base_color, &color, shade, 128));
-            rect->x = ((struct TitleOptionFull *)arg1)->value_x + x;
+            rect->x = option->value_x + x;
             rect->y = y - 20;
             rect->w = 5;
             rect->h = 20;
@@ -2079,19 +1746,19 @@ void title_draw_option_row(TitleOption *arg1, int draw, int x, int y, int shade,
         break;
     }
     case 2: {
-        TitleRect *rect;
+        RECT *rect;
         int pos;
         int left, right;
 
         color = 0x02785030;
         rect = menu_alloc_clip((void *)draw, menu_interpolate_color(&g_title_menu_fade_base_color, &color, shade, 128));
-        rect->x = ((struct TitleOptionFull *)arg1)->value_x + x;
+        rect->x = option->value_x + x;
         rect->w = 140;
         rect->y = y - 10;
         rect->h = 4;
 
-        pos = x + ((struct TitleOptionFull *)arg1)->value_x;
-        pos += (val - ((struct TitleOptionFull *)arg1)->min) * 140 / (((struct TitleOptionFull *)arg1)->limit - ((struct TitleOptionFull *)arg1)->min);
+        pos = x + option->value_x;
+        pos += (val - option->min) * 140 / (option->limit - option->min);
         left = 0;
         color = 0x02909090;
         rect = menu_alloc_clip((void *)draw, menu_interpolate_color(&g_title_menu_fade_base_color, &color, shade, 128));
@@ -2106,12 +1773,12 @@ void title_draw_option_row(TitleOption *arg1, int draw, int x, int y, int shade,
         else
             right = val * 10;
 
-        drawSpacedTextRightAligned(&text, g_title_option_slider_labels_and_format, x + ((struct TitleOptionFull *)arg1)->value_x + 16, y + 18, 1);
+        drawSpacedTextRightAligned(&text, g_title_option_slider_labels_and_format, x + option->value_x + 16, y + 18, 1);
         crt_sprintf_gtos_alias(buf1, g_title_option_slider_labels_and_format + 10, right);
-        drawTextWithFixedWidthDigitsRightAligned(&text, buf1, x + ((struct TitleOptionFull *)arg1)->value_x + 56, y + 18, 1, -2, 0);
-        drawSpacedTextRightAligned(&text, g_title_option_slider_labels_and_format + 5, x + ((struct TitleOptionFull *)arg1)->value_x + 96, y + 18, 1);
+        drawTextWithFixedWidthDigitsRightAligned(&text, buf1, x + option->value_x + 56, y + 18, 1, -2, 0);
+        drawSpacedTextRightAligned(&text, g_title_option_slider_labels_and_format + 5, x + option->value_x + 96, y + 18, 1);
         crt_sprintf_gtos_alias(buf1, g_title_option_slider_labels_and_format + 10, left);
-        drawTextWithFixedWidthDigitsRightAligned(&text, buf1, x + ((struct TitleOptionFull *)arg1)->value_x + 136, y + 18, 1, -2, 0);
+        drawTextWithFixedWidthDigitsRightAligned(&text, buf1, x + option->value_x + 136, y + 18, 1, -2, 0);
         break;
     }
     case 3:
@@ -2120,7 +1787,7 @@ void title_draw_option_row(TitleOption *arg1, int draw, int x, int y, int shade,
             crt_sprintf_gtos_alias(buf2, g_title_option_default_and_value_format + 9, val);
         color = g_title_option_value_color;
         ctx->color = menu_interpolate_color(&g_title_menu_fade_base_color, &color, shade, 128);
-        drawTextWithFixedWidthDigits(ctx, buf2, x + ((struct TitleOptionFull *)arg1)->value_x, y, 1, -2, 0);
+        drawTextWithFixedWidthDigits(ctx, buf2, x + option->value_x, y, 1, -2, 0);
         break;
     }
 }
@@ -2161,7 +1828,7 @@ int title_option_row_event(int event, struct TitleListItem *item, int index)
                 extra = 1;
             if ((step != 0) | (extra != 0)) {
                 if (title_adjust_option_value(option, step, extra) && step)
-                    set_sound_mode(5);
+                    play_menu_sfx(5);
             }
         }
         break;
@@ -2176,5 +1843,3 @@ int title_option_row_event(int event, struct TitleListItem *item, int index)
     }
     return result;
 }
-
-/* Round the read-only contribution after the compiler's switch tables. */

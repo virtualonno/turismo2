@@ -2,6 +2,7 @@
 
 #define BOOT_BSS __attribute__((section(".bss")))
 
+/* kept: The preceding library BSS ends one word short of the race options; the linker joins units on four-byte boundaries. */
 static unsigned int boot_bss_align_pad BOOT_BSS = 0;
 unsigned char g_race_options[64] BOOT_BSS = { 0 };
 unsigned char g_race_block_base[88672] BOOT_BSS = { 0 };

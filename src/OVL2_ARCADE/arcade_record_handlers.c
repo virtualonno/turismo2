@@ -1,3 +1,4 @@
+#include "save_block.h"
 #include "gt2_config.h"
 #include "gt2_timing.h"
 #include "arcade_hooks.h"
@@ -7,7 +8,7 @@ extern unsigned char g_race_block_base;
 extern struct RecordView *g_record_view;
 extern void applyFontStyle(void *, void *);
 extern void drawSpacedTextCentered(void *, char *, int, int, int);
-extern void set_sound_mode(int);
+extern void play_menu_sfx(int);
 extern void initKeyText(void *, int);
 extern unsigned char g_arcadeRecordDefaultPromptText[], g_arcadeEmptyGarageMessage[], g_arcadeRecordLoadedRecordsPromptText[];
 unsigned char *card_get_saved_best_records(void *, void *);
@@ -41,15 +42,15 @@ int arcade_record_confirm_load(int phase)
         } else {
             switch (confirmationSelection) {
             case -1:
-                set_sound_mode(2);
+                play_menu_sfx(2);
                 nextState = 2;
                 break;
             case 0:
-                set_sound_mode(1);
+                play_menu_sfx(1);
                 nextState = 7;
                 break;
             case 1:
-                set_sound_mode(1);
+                play_menu_sfx(1);
                 nextState = 2;
                 break;
             }
@@ -63,14 +64,9 @@ int arcade_record_confirm_load(int phase)
 }
 
 extern unsigned char g_arcadeRecordCardReadErrorText[], g_arcadeRecordInvalidBlockErrorText[], g_arcadeRecordLoadingPromptText[];
-extern int g_cardTransferProgress;
-extern unsigned int card_start_block_read(void *, int, void *);
-extern unsigned int GetCardTransferTotal();
 extern void menu_reset_meter_slots(void *);
 extern void level_meter_update(void *, int);
 extern void level_meter_draw(void *, unsigned int *);
-extern int card_poll_operation_status(void);
-extern int card_validate_read_block(int, unsigned char *);
 extern void card_copy_saved_best_records(int, unsigned char *);
 
 int arcade_record_read_card_block(int phase, unsigned int *orderingTable)
@@ -112,7 +108,7 @@ int arcade_record_read_card_block(int phase, unsigned int *orderingTable)
         case 0:
             *(short *)(state + 892) = -1;
             cardBlock = *(unsigned char **)(state + 896);
-            if (card_validate_read_block((int)cardBlock, cardBlock)) {
+            if (card_validate_read_block(cardBlock, cardBlock)) {
                 cardBlock = *(unsigned char **)(state + 896);
                 card_copy_saved_best_records((int)cardBlock, cardBlock);
                 nextState = 8;
@@ -162,7 +158,7 @@ int arcade_record_handle_load_result(int phase)
             nextState = 10;
             break;
         case 0:
-            set_sound_mode(1);
+            play_menu_sfx(1);
             nextState = 2;
             break;
         }
@@ -213,7 +209,7 @@ int arcade_record_handle_error_prompt(int phase, unsigned long *orderingTable)
     switch (phase) {
     case 0: {
         unsigned char *errorMenu;
-        set_sound_mode(0);
+        play_menu_sfx(0);
         errorMenu = state + 80;
         slot_menu_open(errorMenu);
         errorMenu[125] = 0;
@@ -229,7 +225,7 @@ int arcade_record_handle_error_prompt(int phase, unsigned long *orderingTable)
             nextState = 10;
             break;
         case 0:
-            set_sound_mode(1);
+            play_menu_sfx(1);
             nextState = 2;
             break;
         }
@@ -281,7 +277,7 @@ int arcade_record_select_card_port(int phase)
             break;
         case 0:
         case 1:
-            set_sound_mode(1);
+            play_menu_sfx(1);
             *(short *)(state + 16) = portSelection;
             nextState = 3;
             break;
@@ -296,7 +292,6 @@ int arcade_record_select_card_port(int phase)
 extern unsigned char g_arcadeRecordUnavailableCardPromptText[];
 
 extern unsigned char g_arcadeRecordCheckingCardPromptText[], g_arcadeRecordCardStatusErrorText[];
-extern unsigned int card_has_save_block(void *, int);
 
 struct ArcadeRecordCardState {
     unsigned char pad_00[12];
@@ -385,7 +380,7 @@ int arcade_record_handle_unavailable_card(int phase)
                 nextState = 10;
                 break;
             case 0:
-                set_sound_mode(1);
+                play_menu_sfx(1);
                 nextState = 2;
                 break;
             }
@@ -409,7 +404,7 @@ int arcade_record_handle_missing_save(int phase)
     switch (phase) {
     case 0: {
         unsigned char *missingSaveMenu;
-        set_sound_mode(0);
+        play_menu_sfx(0);
         missingSaveMenu = state + 80;
         slot_menu_open(missingSaveMenu);
         missingSaveMenu[125] = 0;
@@ -432,7 +427,7 @@ int arcade_record_handle_missing_save(int phase)
             nextState = 10;
             break;
         case 0:
-            set_sound_mode(1);
+            play_menu_sfx(1);
             nextState = 2;
             break;
         }

@@ -19,6 +19,7 @@ bss	group	bss
 
 	include	"OVL1_TITLE/title_buffers.obj"
 	include	"OVL1_TITLE/base_menu.obj"
+	include	"OVL1_TITLE/title_buffers_data.obj"
 	include	"OVL1_TITLE/title_hooks.obj"
 	include	"OVL1_TITLE/title_menu_options.obj"
 	include	"OVL1_TITLE/title_entry_context.obj"

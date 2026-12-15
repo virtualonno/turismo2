@@ -1,4 +1,5 @@
 #include "gt2_config.h"
+#include "gt2_race_config.h"
 #include "arcade_hooks.h"
 #include "arcade_course_spec.h"
 #include "race_game_state.h"
@@ -379,11 +380,7 @@ const char gArcadeCarCode_t2cxr[] = "t2cxr";
 const char gArcadeCarCode_m2a5r[] = "m2a5r";
 const char gArcadeCarCodeS2irr[] = "s2irr";
 const char gArcadeCarCodeEffwr[] = "effwr";
-#if GT2_LOCALE_US
-const char gArcadeCarCodeFp2Regional[] = "fp2xr";
-#else
-const char gArcadeCarCodeFp2Regional[] = "fp2wr";
-#endif
+const char gArcadeCarCodeFp2Regional[] = GT2_ARCADE_FP2_CODE;
 const char gArcadeCarCodeT2rrr[] = "t2rrr";
 const char gArcadeCarCodeNplrr[] = "nplrr";
 const char gArcadeCarCodeA2brr[] = "a2brr";
@@ -540,11 +537,7 @@ void *gArcadeCarCodes4[24] = {
 };
 char gArcadeCarAvailability4[24] = { 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
 char gArcadeCarAvailabilityIndices4[24] = { -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, 6, 17, 13, 5, 2, 7, 15, 16, 10, 9, 19 };
-#if GT2_LOCALE_US
-static short sArcadeCarIndices4[24] = { 36, 37, 38, 39, 41, 42, 43, 62, 45, 46, 47, 48, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61 };
-#else
-static short sArcadeCarIndices4[24] = { 36, 37, 38, 39, 40, 42, 43, 44, 45, 46, 47, 48, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61 };
-#endif
+static short sArcadeCarIndices4[24] = { 36, 37, 38, 39, GT2_ARCADE_GROUP4_CAR_4, 42, 43, GT2_ARCADE_GROUP4_CAR_7, 45, 46, 47, 48, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61 };
 static short sArcadeCarAlternateIndices4[24] = { 31, 19, 28, 9, 22, 31, 20, 15, 28, 5, 12, 21, 24, 31, 31, 19, 19, 19, 6, 9, 12, 22, 18, 36 };
 static char sArcadeCarRatings4[24][3] = {
     { 9, 10, 10 },

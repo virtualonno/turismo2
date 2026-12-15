@@ -12,7 +12,7 @@ typedef struct {
     unsigned int callback;
     unsigned int field_0xc;
 } DrawTask;
-extern void vsync_list_add(void *, void *);
+extern void vsync_list_add(struct VsyncList *list, struct VsyncHook *hook);
 
 void draw_task_init_and_add(DrawTask *task)
 {

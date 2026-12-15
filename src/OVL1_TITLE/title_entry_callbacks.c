@@ -1,6 +1,7 @@
 #include "title_context.h"
 #include "race_game_state.h"
 #include "gt2_config.h"
+#include "gt2_text_layout.h"
 #include "gt2_timing.h"
 #include "title_entry_callbacks.h"
 #include "title_hooks.h"
@@ -184,18 +185,12 @@ void title_record_draw(short *rec, int ot)
 }
 
 struct TitleEntry {
-#if GT2_US_ARCADE
-    char data[1976];
-#elif GT2_EARLY_JP_ARCADE_LAYOUT
-    char data[1909];
-#else
-    char data[1961];
-#endif
+    char data[GT2_GLOBAL_TEXT_RECORD_BYTES];
 };
 struct GlobalText;
 extern struct GlobalText g_global_text_table;
 extern const char g_title_global_text_data[];
-extern void load_overlay_with_callback(const char *, void *);
+extern void load_overlay_with_callback(const char *src, char *dest);
 void title_load_selected_global_text(void)
 {
     struct TitleEntry entries[8];
@@ -204,9 +199,9 @@ void title_load_selected_global_text(void)
 }
 
 const char g_title_global_text_data[] = {
-#if GT2_EARLY_JP_ARCADE_LAYOUT
+#if GT2_HAS_COMPACT_MENU_TEXT
 #include "content/title_global_text_jp_arcade.inc"
-#elif GT2_US_ARCADE
+#elif GT2_HAS_WIDE_MENU_TEXT
 #include "content/title_global_text_us_arcade.inc"
 #else
 #include "content/title_global_text.inc"

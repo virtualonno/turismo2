@@ -1,4 +1,8 @@
+#include "race_block.h"
+#include "menu_draw.h"
 #include "gt2_config.h"
+#include "gt2_volume_ids.h"
+#include "gt2_text_layout.h"
 #include "gt2_timing.h"
 #include "gt2_hud_layout.h"
 #include "race_car_dimensions.h"
@@ -21,13 +25,7 @@ void camera_setup_render_target(void *, void *, void *, int);
 static void race_view_draw_hud(void *);
 static void race_view_render_camera_and_mirror(void *, int);
 struct RaceRecord {
-#if GT2_US_ARCADE
-    unsigned char data[6467];
-#elif GT2_EARLY_JP_ARCADE_LAYOUT
-    unsigned char data[5498];
-#else
-    unsigned char data[6421];
-#endif
+    unsigned char data[GT2_RACE_TEXT_RECORD_BYTES];
 };
 struct RaceRecord g_race_text_table;
 extern unsigned char g_race_block_base;
@@ -35,11 +33,7 @@ extern void volume_read_file(int, void *);
 void race_load_selected_record(void)
 {
     struct RaceRecord records[8];
-#if GT2_EARLY_JP_ARCADE_LAYOUT
-    volume_read_file(6, records);
-#else
-    volume_read_file(8, records);
-#endif
+    volume_read_file(GT2_VOL_RACE_TEXT, records);
     g_race_text_table = records[g_race_block_base];
 }
 
@@ -56,19 +50,19 @@ typedef struct {
 } RaceCarPaletteConfig;
 extern char g_car_resource_workspace[];
 extern char g_race_car_resource_table[];
-int volume_find_pair_by_key();
+void *volume_find_pair_by_key(unsigned int);
 extern void *get_course_entry(int);
-int set_palette_entry_from_rgb555();
-int load_and_relocate_car_model();
-int load_car_model_companion_file();
-int load_wheel_file_by_code();
-int find_character_index_with_modulo_fallback();
-int transfer_texture_page_clut_bank();
-int transfer_texture_page_pixels();
-int place_tim_on_texture_page();
-int blend_masked_clut_256();
-int rgb555_to_rgb888();
-int crt_memcpy();
+unsigned int set_palette_entry_from_rgb555(void *, int, unsigned int);
+void load_and_relocate_car_model(unsigned int, void *, unsigned int);
+void load_car_model_companion_file(unsigned int, void *);
+unsigned int load_wheel_file_by_code(unsigned int, void *);
+unsigned int find_character_index_with_modulo_fallback(void *, unsigned int);
+void transfer_texture_page_clut_bank(void *, unsigned int, unsigned int);
+void transfer_texture_page_pixels(void *, unsigned int);
+unsigned int place_tim_on_texture_page(void *, unsigned int, unsigned int);
+void blend_masked_clut_256(void *, void *, unsigned int, unsigned int);
+unsigned int rgb555_to_rgb888(unsigned int);
+unsigned int crt_memcpy(void *, void *, unsigned int);
 
 void race_prepare_car_render_resources(char *race)
 {
@@ -147,7 +141,6 @@ struct MapSprite {
     unsigned short clut;
     short w, h;
 };
-struct MapRect *menu_alloc_clip(void *ot, unsigned int color);
 struct MapSprite *menu_alloc_textured_sprite(void *ot, unsigned int color);
 
 void race_draw_minimap(char *simulation_state, void *ordering_table, int x, int y, int player_car_index)
@@ -242,11 +235,6 @@ struct SplitCamView {
     unsigned char split;
     unsigned char second_pass;
 };
-struct RaceBlockState {
-    char pad[10];
-    unsigned char state;
-    char rest[0xbf7c - 11];
-};
 static void race_view_render_single_screen(void *);
 struct SplitRaceView;
 static void race_view_render_split_screen(struct SplitRaceView *, int);
@@ -270,8 +258,7 @@ void race_render_frame(struct SplitCamView *view)
     int split;
 
     if (!was_split) {
-        int race_block_index = 1;
-        if (!((struct RaceBlockState *)&g_race_block_base)[race_block_index].state) {
+        if (!race_active_block(&g_race_block_base)->race_type) {
             switch_layout = 0;
             if (view->cam[0].active || view->cam[1].active)
                 switch_layout = 1;
@@ -306,11 +293,10 @@ static __inline__ void *race_view_get_car_hud_data(struct RaceEntries *base, int
 static void race_view_draw_hud(void *view_state)
 {
     struct SplitCamView *view = view_state;
-    int i = 1;
 
     if (view->paused)
         race_pause_menu_draw(view);
-    if (((struct RaceBlockState *)&g_race_block_base)[i].state) {
+    if (race_active_block(&g_race_block_base)->race_type) {
         struct ViewCam *cam = &view->cam[0];
         race_hud_draw_replay_car_name(view, cam->index);
         if (cam->index == 0)
@@ -321,7 +307,7 @@ static void race_view_draw_hud(void *view_state)
     } else {
         struct ViewCam *cam = &view->cam[0];
         char *race_context_base;
-        i = cam->index;
+        int i = cam->index;
         race_context_base = (char *)&g_race_context;
         race_hud_draw_single_view(view_state, race_context_base - i * -2880 + 392, cam);
     }
@@ -345,16 +331,10 @@ extern void matrix_scale_local_axes(void *, int, int, int);
 extern void projection_set_bounds(void *, int, int, int, int, int, int);
 extern void DrawColoredBox(void *ot, int color, void *rect);
 static void race_view_setup_camera_pass(struct RaceViewSources *, char *, int);
-static __inline__ void update_view_sounds(struct RaceEntries *entries, void *cam, int mode)
+static __inline__ void race_render_view_cars(struct RaceEntries *entries, void *cam, int mode)
 {
-    race_update_car_sounds((char *)entries->entries, cam, mode);
+    race_render_cars_and_sprites((char *)entries->entries, cam, mode);
 }
-struct RaceMirrorConditionState {
-    unsigned char pad_00[8];
-    unsigned char field_08;
-    unsigned char pad_09;
-    unsigned char race_block_state;
-};
 
 static void race_view_render_camera_and_mirror(void *view, int camera_index)
 {
@@ -376,12 +356,10 @@ static void race_view_render_camera_and_mirror(void *view, int camera_index)
     struct Camera *mirror;
     int mirror_width, count;
     int *mirror_translation;
-    int race_block_index = 1;
     if (!cam->active && cam->mirror) {
-        unsigned char *race_block_base = &g_race_block_base;
-        struct RaceMirrorConditionState *state = (struct RaceMirrorConditionState *)(race_block_base + race_block_index * 0xbf7c);
-        if (state->race_block_state) {
-            count = state->field_08;
+        struct RaceBlock *state = race_active_block(&g_race_block_base);
+        if (state->race_type) {
+            count = state->frame_interval;
             show_mirror = count >= 2;
         }
     }
@@ -402,11 +380,7 @@ static void race_view_render_camera_and_mirror(void *view, int camera_index)
         mirror->h = 32;
         projection_set_bounds(mirror, -60, 60, 16, -16, mirror_width, 32767);
         work.rect.x = 100;
-#if GT2_VIDEO_PAL
-        work.rect.y = 28;
-#else
-        work.rect.y = 20;
-#endif
+        work.rect.y = GT2_RACE_VIEW_TOP_Y;
         work.rect.w = mirror_width;
         work.rect.h = 32;
         ot_layer_set_clip((struct ViewOtLayer *)((char *)view + 148), &work.rect);
@@ -417,11 +391,11 @@ static void race_view_render_camera_and_mirror(void *view, int camera_index)
         work.rect.h -= 2;
         DrawColoredBox(((struct RaceViewSources *)view)->mirror_ot, 0, &work.rect);
         race_view_setup_camera_pass(view, (char *)mirror, 1);
-        update_view_sounds(&g_race_context, mirror, 1);
+        race_render_view_cars(&g_race_context, mirror, 1);
         race_view_render_scene_pass(view, mirror, 1);
     }
     race_view_setup_camera_pass(view, (char *)cam, 0);
-    update_view_sounds(&g_race_context, cam, 0);
+    race_render_view_cars(&g_race_context, cam, 0);
     race_view_render_scene_pass(view, cam, 0);
 }
 
@@ -616,8 +590,8 @@ void race_music_update_stream(struct RaceStreamView *state)
                 cd_stream_stop();
         } else {
             can_advance_queue = 1;
-            if (current >= 0 && !g_cd_stream_state.pad2[308]) {
-                if (!g_cd_stream_state.active)
+            if (current >= 0 && !g_cd_stream_state.branch_skipped) {
+                if (!g_cd_stream_state.busy)
                     cd_stream_cmd(6);
                 can_advance_queue = 0;
             }
@@ -628,8 +602,8 @@ void race_music_update_stream(struct RaceStreamView *state)
             }
         }
     } else {
-        volatile CdStreamState *stream_state = &g_cd_stream_state;
-        if (stream_state->pad2[307])
+        volatile CdStreamDriverContext *stream_state = &g_cd_stream_state;
+        if (stream_state->playback_mode)
             cd_stream_cmd(2);
     }
 }
@@ -662,7 +636,7 @@ void race_music_request_mode_track(struct RaceStreamView *state)
 
     if (music_entry->music) return;
     race_settings_bytes = &g_race_block_base;
-    music_settings_offset = 0xbf7c;
+    music_settings_offset = RACE_SETUP_OFFSET;
     music_entry->music = race_settings_bytes[music_settings_offset + 8];
     requested_track = -1;
     loop = 0;
@@ -673,7 +647,7 @@ void race_music_request_mode_track(struct RaceStreamView *state)
         case 4: default: requested_track = 14; break;
         }
         race_settings_bytes = &g_race_block_base;
-        music_settings_offset = 0xbf7c;
+        music_settings_offset = RACE_SETUP_OFFSET;
         if (race_settings_bytes[music_settings_offset + 10] != 0 && race_settings_bytes[music_settings_offset + 10] != 3) state->queued = 8;
     }
     if (requested_track >= 0 || loop) race_music_request_track(state, requested_track, 0);

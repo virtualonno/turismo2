@@ -9,8 +9,8 @@ typedef struct ArcadeSlot {
 } ArcadeSlot;
 
 extern void on_pre_update__11psxViewLoop(void *);
-extern int g_arcade_title_ctx_ptr;
-extern void texture_loader_upload_glyph_atlas(void *);
+extern int g_arcade_title_ctx_ptr __attribute__((section(".bss")));
+extern void texture_loader_upload_glyph_atlas(struct TextureState *state);
 
 struct ArcadePreItem {
     char pad_00[33];

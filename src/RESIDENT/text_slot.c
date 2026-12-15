@@ -1,3 +1,5 @@
+#include "menu_draw.h"
+#include "crt_string.h"
 #include "gt2_config.h"
 #include "gt2_timing.h"
 struct SlotStyle {
@@ -15,7 +17,7 @@ struct SlotStyle {
 
 struct SlotItem {
     struct SlotStyle style;
-    int text;
+    char *text;
     unsigned char level;
     unsigned char pad21;
     short timer;
@@ -23,7 +25,7 @@ struct SlotItem {
     short length;
 };
 
-void initTextSlot(struct SlotItem *slot, struct SlotStyle *style, int text)
+void initTextSlot(struct SlotItem *slot, struct SlotStyle *style, char *text)
 {
     slot->style = *style;
     slot->level = 128;
@@ -31,7 +33,6 @@ void initTextSlot(struct SlotItem *slot, struct SlotStyle *style, int text)
     slot->timer = -1;
 }
 
-extern int crt_strlen(int text);
 
 void startTextSlotReveal(struct SlotItem *slot, int duration)
 {
@@ -133,7 +134,6 @@ extern int measureTextSlotWidth(struct TextSlotMeasureItem *, struct FontMeasure
 extern void drawSemiTransparentGradientRect(unsigned long *, void *);
 extern unsigned long *gpu_alloc_draw_mode(unsigned long *ot, int mode);
 extern void drawFontGlyph(void *font, int c, int x, int y);
-extern void *menu_alloc_clip(void *, unsigned int);
 
 void drawTextSlot(void *item, unsigned long *ot, int x, int y, void *fontContext)
 {

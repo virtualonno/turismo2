@@ -155,7 +155,7 @@ int RaceViewLoop::on_update()
     m_frame_count++;
     sim = &ctx->sim;
     if (m_pause_player == 0) {
-#if GT2_EARLY_JP_ARCADE_LAYOUT
+#if !GT2_PAD_TRACKS_CONNECTION
         RacePadInput *p0_in = &pad0->input;
 #else
         int pause_req = 0;
@@ -179,7 +179,7 @@ int RaceViewLoop::on_update()
         if (p0_in->buttons & 0x20000) {
             sim->hud_visible = (sim->hud_visible == 0);
         }
-#if GT2_EARLY_JP_ARCADE_LAYOUT
+#if !GT2_PAD_TRACKS_CONNECTION
         if (p0_in->buttons & 0x10000) {
             if (ctx->exit_flag != 0) {
                 return 0;
@@ -208,7 +208,7 @@ int RaceViewLoop::on_update()
         }
 #endif
         if (m_pause_player != 0) {
-            race_sim_pause(sim);
+            race_suspend_car_audio(sim);
         }
         {
             RaceSessionConfig *cfg2 = get_race_cfg();
@@ -229,10 +229,10 @@ int RaceViewLoop::on_update()
                 RaceContext *ctx2 = get_race_ctx();
                 if (g_race_reset_request != 0) {
                     g_race_reset_request = 0;
-                    race_sound_reset(ctx2->sim.sound_state);
+                    race_reset_recorded_car_playback(ctx2->sim.sound_state);
                 }
             }
-            race_sound_update();
+            race_simulation_step();
             camera_update_viewport(&m_viewport[0]);
             if (cfg2->race_type == 0) {
                 camera_update_viewport(&m_viewport[1]);
@@ -244,7 +244,7 @@ int RaceViewLoop::on_update()
     } else {
         unsigned int p = (unsigned int)(m_pause_player - 1);
         if (!race_pause_menu_update(this, &sim->pad[p])) {
-            race_sim_resume(sim);
+            race_resume_car_audio(sim);
             m_pause_player = 0;
         }
     }
@@ -254,9 +254,9 @@ int RaceViewLoop::on_update()
     race_music_update_stream(this);
     if (m_pause_player == 0) {
         if (m_split_screen == 0) {
-            race_sim_step_1p(sim, &m_viewport[0]);
+            race_update_car_audio_1p(sim, &m_viewport[0]);
         } else {
-            race_sim_step_2p(sim, &m_viewport[0]);
+            race_update_car_audio_2p(sim, &m_viewport[0]);
         }
     }
     return 1;

@@ -36,7 +36,7 @@ unsigned int has_suspension_upgrade_entries(unsigned char *car_state)
     return has_upgrade;
 }
 
-unsigned int has_car_upgrade_entries_at_148c(unsigned char *car_state)
+unsigned int has_turbo_upgrade_entries(unsigned char *car_state)
 {
     unsigned int has_upgrade = 0;
     int i;
@@ -395,7 +395,7 @@ int get_car_setting_values_and_bounds(unsigned char *state, unsigned int setting
                 values->value = ((struct GearSettings *)state)->ratio[i + 1];
                 values->max = max_ratios[i + 1];
                 values->min = min_ratios[i + 1];
-#if GT2_STANDARD_LAYOUT
+#if GT2_EXPAND_GEAR_SLIDER_LIMITS
                 if (values->max < values->value)
                     values->max = values->value;
                 if (values->value < values->min)
@@ -609,7 +609,7 @@ void reset_car_setting_to_defaults(unsigned char *state, unsigned int setting)
     }
 }
 
-static unsigned char s_sound_mode_sample_pairs[10][2] = {
+static unsigned char s_menu_sfx_sample_pairs[10][2] = {
     { 2, 2 },
     { 5, 5 },
     { 6, 6 },
@@ -623,10 +623,10 @@ static unsigned char s_sound_mode_sample_pairs[10][2] = {
 };
 extern void sound_play_panned(unsigned int arg1, unsigned int arg2, unsigned int arg3, unsigned int arg4, unsigned int arg5);
 
-void set_sound_mode(int index)
+void play_menu_sfx(int index)
 {
-    unsigned char left = s_sound_mode_sample_pairs[index][0];
-    unsigned char right = s_sound_mode_sample_pairs[index][1];
+    unsigned char left = s_menu_sfx_sample_pairs[index][0];
+    unsigned char right = s_menu_sfx_sample_pairs[index][1];
 
     if (left == right) {
         sound_play_panned((unsigned int)g_panned_sound_data, right, 64, 0x4000, (unsigned int)-1);
@@ -686,13 +686,7 @@ extern void volume_read_file(unsigned int arg1, unsigned int arg2);
 void initialize_regional_car_table(unsigned int table_base)
 {
     *(unsigned int *)&g_regional_car_table_ptr = table_base;
-#if GT2_JP_GT_MODE
-    volume_read_file(3, table_base);
-#elif GT2_LOCALE_EU
-    volume_read_file(2, table_base);
-#else
-    volume_read_file(1, table_base);
-#endif
+    volume_read_file(GT2_VOL_REGIONAL_CAR_TABLE, table_base);
 }
 
 unsigned int find_car_table_entry_index(unsigned int car_code)
@@ -1413,19 +1407,12 @@ typedef struct {
     unsigned char pad_0x4[20];
     unsigned int packed_vectors;
 } PackedModelVectorSource;
-typedef struct {
-    unsigned int r11_r12;
-    unsigned int r13_r21;
-    unsigned int r22_r23;
-    unsigned int r31_r32;
-    unsigned int r33;
-} PackedGteRotationMatrix;
 
-void transform_packed_model_vectors_to_xy(PackedModelVectorSource *model, PackedGteRotationMatrix *matrix, void *dst)
+void transform_packed_model_vectors_to_xy(PackedModelVectorSource *model, const volatile int matrix[5], void *dst)
 {
     volatile unsigned int *sp = (volatile unsigned int *)0x1f800000;
     int xy_translation = 64;
-    volatile int *word_cursor = (volatile int *)matrix;
+    const volatile int *word_cursor = matrix;
     unsigned int m0, m1;
     int *vectors, *end;
     unsigned char *out = dst;

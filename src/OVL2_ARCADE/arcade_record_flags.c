@@ -1,3 +1,4 @@
+#include "menu_draw.h"
 #include "gt2_config.h"
 #include "gt2_timing.h"
 #include "arcade_record_flags.h"
@@ -56,7 +57,7 @@ void arcade_update_flags(struct ArcadeMovieFlags *flags, signed char *ctx)
     }
 }
 
-void arcade_draw_flags(struct ArcadeMovieFlags *flags)
+void arcade_step_movie_frame(struct ArcadeMovieFlags *flags)
 {
     if (flags->phase == 3 && ((unsigned int)flags->movieInitialized % 2))
         arcade_movie_process_frame(&g_arcade_movie_work);
@@ -122,9 +123,7 @@ void arcade_record_set_swatch_exit_timer(ArcadeRecord *rec)
 }
 
 struct ArcadeOutline { unsigned long color; short x0, y0, x1, y1, x2, y2, x3, y3, x4, y4; };
-extern void drawSemiTransparentGradientRect(unsigned long *ot, struct GradientRect *rect);
-extern struct ArcadeRect *menu_alloc_clip(void *, unsigned int);
-extern struct ArcadeOutline *gpu_alloc_flat_polyline5(unsigned long *, unsigned int);
+extern void *gpu_alloc_flat_polyline5(void *ot, unsigned int color);
 extern unsigned long *gpu_alloc_draw_mode(unsigned long *ot, int mode);
 
 void arcade_record_update_swatch_timer(ArcadeRecord *rec)

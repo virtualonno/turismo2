@@ -8,16 +8,16 @@ typedef struct {
 } CarSpecBoost;
 
 typedef struct {
-    unsigned char lead_padding[45];
+    unsigned char spec_prefix[45];
     unsigned char boost_limit;
-    unsigned char pad2e[330];
+    unsigned char spec_before_boost_curves[330];
     unsigned char primary_boost_rpm;
     unsigned char primary_boost_peak;
     unsigned char primary_boost_response;
     unsigned char secondary_boost_rpm;
     unsigned char secondary_boost_peak;
     unsigned char secondary_boost_response;
-    unsigned char pad17e[30];
+    unsigned char spec_before_boost_modes[30];
     unsigned char primary_boost_mode;
     unsigned char secondary_boost_mode;
 } TurboCarSpec;

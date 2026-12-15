@@ -2,14 +2,14 @@
 
 `OVL5_MOVIE` (`src/OVL5_MOVIE/psx_movie_loop.cpp`, `movie_loop.c`, `movie_player.c`, `movie_ring.c`) is a compact 8.4 KiB overlay that streams 24-bit MDEC full-motion video with hardware CD-XA ADPCM audio (`mode = 0xC0`, `file = 1`, `channel = 7`) from `stream.dat` (`g_movie_base_lba`, indexed by `g_movie_sector_offsets[]` in `src/RESIDENT/timed_state.c`).
 
-## Ring Buffer Geometry and the `GT2_PAL_ARCADE` Split
+## Ring Buffer Geometry and the Europe Arcade Split
 
-Every custom FMV sector carries a 32-byte header (magic `0x0160`, custom type `"IS"` / `0x5349`) followed by **504 words (`2,016` bytes)** of compressed frame bitstream. To keep BSS usage near `~564` KiB while giving Europe's 25 fps opening movie ~20% more per-frame bitrate headroom, `g_movie_ring_buf` (`src/OVL5_MOVIE/psx_movie_loop.cpp`, `include/gt2_race_config.h`) changes its slot split specifically on `europe/arcade` (`SCES-02380`):
+Every custom FMV sector carries a 32-byte header (magic `0x0160`, custom type `"IS"` / `0x5349`) followed by **504 words (`2,016` bytes)** of compressed frame bitstream. To keep BSS usage near `~564` KiB while giving Europe's 25 fps opening movie ~20% more per-frame bitrate headroom, `g_movie_ring_mem` (`src/OVL5_MOVIE/psx_movie_loop.cpp`, `include/gt2_race_config.h`) changes its slot split specifically on `europe/arcade` (`SCES-02380`):
 
 | Build Set | Ring Slots | Max Chunks / Frame (`× 2,016` B) | Slot Size | Total Ring Size |
 | --- | ---: | ---: | ---: | ---: |
 | US Arcade/Sim, JP Arcade/Sim, **Europe Sim (`SCES-12380`)** | `32` | `9` | `18,144` B | `580,608` B (`0x8DC00`) |
-| **Europe Arcade (`SCES-02380`) only** (`GT2_PAL_ARCADE`) | `26` | `11` | `22,176` B | `576,576` B (`0x8CC60`) |
+| **Europe Arcade (`SCES-02380`) only** (`GT2_LOCALE_EU && GT2_DISC_ARCADE`) | `26` | `11` | `22,176` B | `576,576` B (`0x8CC60`) |
 
 Alongside the sector ring, `psx_movie_loop.cpp` statically allocates two 128 KiB ping-pong run-level (RL) MDEC input buffers (`g_movie_rl_buf0` and `g_movie_rl_buf1`) and a 24 KiB slice buffer split into two 12 KiB ping-pong MDECout vertical slice buffers (exact size for a 24-bit 16-pixel-wide × 256-line slice: `256 × 12 × 4 = 12,288` bytes).
 

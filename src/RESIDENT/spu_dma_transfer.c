@@ -1,3 +1,7 @@
+/*
+ * Raw PSX DMA channel 4 (SPU) block transfer (64-byte blocks, 8-byte SPU RAM
+ * address units, SPU_DELAY 0x1F801014 timing register, and optional flush block).
+ */
 #include "gt2_config.h"
 #include "spu_dma_transfer.h"
 
@@ -16,11 +20,7 @@ void spu_start_dma_transfer(void *src, unsigned int spu_address, int size, int r
             spu_control = spu_registers[213] & 0xffcf;
             mode = spu_control | 0x20;
             spu_delay_control = (*spu_delay_register & 0xf0ffffff) | 0x20000000;
-#if GT2_EARLY_JP_ARCADE_LAYOUT
-            dma_block_control = (size << 16) | 16;
-#else
-            dma_block_control = ((size + 1) << 16) | 16;
-#endif
+            dma_block_control = ((size + GT2_SPU_DMA_FLUSH_BLOCK) << 16) | 16;
             if (read_from_spu) {
                 dma_command = 0x1000200;
                 spu_delay_control |= 0x2000000;

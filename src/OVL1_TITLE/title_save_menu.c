@@ -1,3 +1,4 @@
+#include "menu_draw.h"
 #include "gt2_config.h"
 #include "gt2_timing.h"
 #include "race_game_state.h"
@@ -9,17 +10,12 @@
 
 const char g_title_empty_message = 0;
 
-void texture_loader_rasterize_glyph_codes(struct TextureState *state, const unsigned char *entries);
 static void title_prepare_text_glyphs(const unsigned char *entries)
 {
     struct TextureState *texture = g_title_state->texture;
     if (!g_game_state.pad_00)
         texture_loader_rasterize_glyph_codes(texture, entries);
 }
-
-struct TextureGlyph;
-struct TextureGlyph *findOrAllocateTextureGlyph(struct TextureState *state, int code);
-struct TitleGlyphQuad *enqueueTextureGlyphQuad(struct TextureGlyph *glyph, unsigned int *ot, unsigned int color);
 
 /* Center the string using a 12-pixel advance per two-byte code. Missing glyphs still consume their advance. */
 void title_draw_centered_wtext(int ot, unsigned char *text, int x, int y, int color)
@@ -261,7 +257,6 @@ extern TitleVec3 g_title_large_font_style;
 extern char g_title_save_selection_label[];
 #include "title_fade.h"
 extern struct TitleLabelStyle g_title_save_entry_label_style;
-extern int drawSpacedText(TitleLabelText *, char *, int, int, int);
 extern unsigned int menu_interpolate_color(unsigned char *, unsigned char *, int, int);
 extern void drawSemiTransparentGradientRect(unsigned long *, void *);
 extern unsigned long *gpu_alloc_draw_mode(unsigned long *ot, int mode);
@@ -441,7 +436,7 @@ static int title_get_replay_transfer_status_messages(char **line1, char **line2,
     return result;
 }
 
-int title_replay_transfer_delay(int phase)
+int title_replay_transfer_delay(int phase, int unused_ot)
 {
     TitleState *s = g_title_state;
     int next = -1;
@@ -459,7 +454,7 @@ int title_replay_transfer_delay(int phase)
     return next;
 }
 
-void set_sound_mode(int index);
+void play_menu_sfx(int index);
 void slot_menu_open(void *arg);
 void slot_menu_begin_close(void *);
 extern char g_title_card2_status3_prompt_line1[], g_title_card2_status3_prompt_line2[];
@@ -474,7 +469,7 @@ int title_confirm_replay_transfer(int phase, int ot)
     switch (phase) {
     case 0: {
         unsigned char *menu = (unsigned char *)state + 96;
-        set_sound_mode(0);
+        play_menu_sfx(0);
         slot_menu_open(menu);
         menu[125] = 0;
         state->message_line1 = &g_title_empty_message;
@@ -489,7 +484,7 @@ int title_confirm_replay_transfer(int phase, int ot)
             next = 22;
             break;
         case 0:
-            set_sound_mode(1);
+            play_menu_sfx(1);
             next = 2;
             break;
         }
@@ -517,7 +512,7 @@ int title_confirm_replay_transfer(int phase, int ot)
 
 extern char g_title_card_ready_message_pair[];
 
-int title_check_replay_transfer_cards(int phase)
+int title_check_replay_transfer_cards(int phase, int unused_ot)
 {
     TitleState *state = g_title_state;
     int selection = *(short *)(548 + (char *)state);
@@ -559,7 +554,7 @@ int title_check_replay_transfer_cards(int phase)
         }
         switch (state->status[1]) {
         case 3:
-            set_sound_mode(7);
+            play_menu_sfx(7);
             slot_menu_begin_close((char *)state + 400);
             next = 3;
             break;
@@ -578,14 +573,14 @@ int title_check_replay_transfer_cards(int phase)
                 break;
             case 0:
                 if (title_are_replay_transfer_cards_ready(1)) {
-                    set_sound_mode(1);
+                    play_menu_sfx(1);
                     slot_menu_begin_close((char *)state + 400);
                     title_clear_save_selection();
                     next = 9;
                     if (!card_has_replay_file((char *)state + 1164, 1))
                         next = 5;
                 } else {
-                    set_sound_mode(0);
+                    play_menu_sfx(0);
                 }
                 break;
             }
@@ -599,7 +594,7 @@ int title_check_replay_transfer_cards(int phase)
     return next;
 }
 
-int title_confirm_replay_destination_setup(int phase)
+int title_confirm_replay_destination_setup(int phase, int unused_ot)
 {
     TitleState *state = g_title_state;
     int selection = state->selection;
@@ -623,7 +618,7 @@ int title_confirm_replay_destination_setup(int phase)
             switch (selection) {
             case -1:
             case 1: next = 22; break;
-            case 0: set_sound_mode(1); next = 4; break;
+            case 0: play_menu_sfx(1); next = 4; break;
             }
         }
         break;
@@ -631,5 +626,3 @@ int title_confirm_replay_destination_setup(int phase)
     }
     return next;
 }
-
-/* Round the read-only contribution after the compiler's switch tables. */

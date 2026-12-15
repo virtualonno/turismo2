@@ -13,7 +13,7 @@ struct RaceTransformState {
     short shift;
     int rotation[5];
 };
-extern void matrix3x3_shift_left(int *, struct RaceTransformState *, int);
+extern short *matrix3x3_shift_left(short *dst, short *src, int shift);
 void race_setup_sector_gte_transform(struct RaceTransformOrigin *origin, struct RaceTransformState *state)
 {
     void *matrix = state->sourceMatrix;

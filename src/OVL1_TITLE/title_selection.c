@@ -55,7 +55,7 @@ void title_selection_page_init(void)
     set_mode_flag__8BaseMenu((void *)6);
 }
 
-void set_sound_mode(int index);
+void play_menu_sfx(int index);
 
 int title_selection_page_handle_input(void)
 {
@@ -67,11 +67,11 @@ int title_selection_page_handle_input(void)
     case -2:
         break;
     case -3:
-        set_sound_mode(7);
+        play_menu_sfx(7);
         break;
     case -1:
         title_record_start_fade_out((struct TitleRecord *)s_title_choice_menu_record);
-        set_sound_mode(4);
+        play_menu_sfx(4);
         ret = 2;
         break;
     }
@@ -117,12 +117,12 @@ void title_selection_transition_noop(void)
 {
 }
 
-void base_menu_sound_hook(int param);
+void base_menu_stop_cd_stream(int param);
 
 void title_selection_sound_transition_init(int param)
 {
     ((struct TitleEntryContext *)g_title_menu_ptr)->task->state = GT2_FADE_OUT_FRAMES;
-    base_menu_sound_hook(param);
+    base_menu_stop_cd_stream(param);
 }
 
 int title_selection_sound_transition_update(void)

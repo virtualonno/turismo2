@@ -2,6 +2,7 @@
 #include "arcade_entry.h"
 #include "arcade_ring.h"
 #include "boot_volume_key.h"
+#include "cd_stream.h"
 
 struct ArcadeEntryView {
     char pad0[4];
@@ -98,15 +99,10 @@ int arcade_start_buffer_read_if_idle(void *loader, char *buffer, unsigned int of
     }
 }
 
-extern struct StreamDriver g_cd_stream_state;
 extern int cd_stream_poll_completion(void);
 
 int arcade_poll_menu_loader_completion(char *loader)
 {
-    struct StreamStatus {
-        char pad[0x166];
-        volatile unsigned char busy;
-    };
     int result = 0;
 
     switch (loader[1]) {
@@ -120,7 +116,7 @@ int arcade_poll_menu_loader_completion(char *loader)
         loader[0] = 0;
         break;
     default:
-        if (!loader[0] && !((struct StreamStatus *)&g_cd_stream_state)->busy) {
+        if (!loader[0] && !cd_stream_is_busy(&g_cd_stream_state)) {
             loader[1] = 0;
             return 1;
         }
@@ -141,19 +137,13 @@ extern int cd_stream_cmd(int);
 
 int arcade_poll_loader(struct ArcadeLoader *state, int *remaining)
 {
-    struct StreamStatus {
-        char pad[0x54];
-        int remaining;
-        char rest[0x166 - 0x58];
-        unsigned char busy;
-    };
     int result;
 
     *remaining = -1;
     result = 1;
     switch (state->pending) {
     case 1:
-        if (((volatile struct StreamStatus *)&g_cd_stream_state)->busy) {
+        if (cd_stream_is_busy(&g_cd_stream_state)) {
             if (cd_stream_poll_completion() != 1)
                 break;
             state->pending++;
@@ -166,9 +156,9 @@ int arcade_poll_loader(struct ArcadeLoader *state, int *remaining)
             state->pending = 4;
         break;
     case 4: {
-        struct StreamStatus *stream = (struct StreamStatus *)&g_cd_stream_state;
+        CdStreamDriverContext *stream = &g_cd_stream_state;
 
-        *remaining = stream->remaining;
+        *remaining = stream->active.size;
         if (stream->busy)
             break;
         if (cd_stream_get_status()) {
@@ -663,5 +653,3 @@ void arcade_set_selection_from_name(struct ArcadeCarView *view, struct ArcadeCal
     view->phase = 2;
     view->state = 1;
 }
-
-/* Round the section after deferred jump tables and type information. */

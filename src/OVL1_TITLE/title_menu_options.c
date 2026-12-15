@@ -1,18 +1,14 @@
-#include "title_storage.h"
 #include "title_context.h"
 #include "gt2_config.h"
 #include "gt2_timing.h"
 #include "title_fade.h"
 #include "title_setup.h"
 
-
-void *g_title_transition_mode1_state TITLE_BSS;
-void *g_title_transition_mode2_state TITLE_BSS;
-int g_title_third_hook_controls_state TITLE_BSS;
-int g_title_selected_option_index TITLE_BSS;
-short g_title_options_open_delay TITLE_BSS;
-/* Preserves the original 24-byte .bss contribution of this unit. */
-static unsigned int s_title_menu_options_bss_pad TITLE_BSS;
+extern void *g_title_transition_mode1_state;
+extern void *g_title_transition_mode2_state;
+extern int g_title_third_hook_controls_state;
+extern int g_title_selected_option_index;
+extern short g_title_options_open_delay;
 
 typedef struct {
     int pad_0x0[2];
@@ -54,7 +50,7 @@ void title_transition_mode1_enter(void)
 }
 
 extern int card_menu_update();
-extern void set_sound_mode(int index);
+extern void play_menu_sfx(int index);
 extern void push_page__8BaseMenuP12BaseMenuPage(void *menu, void *page);
 extern struct TitlePageData g_title_transition_mode1_next_page_data;
 unsigned int title_transition_mode1_update(int active)
@@ -67,12 +63,12 @@ unsigned int title_transition_mode1_update(int active)
     case 0:
         break;
     case 1:
-        set_sound_mode(4);
+        play_menu_sfx(4);
         result = 2;
         break;
     case 2:
         ((char *)g_title_menu_ptr)[540] = 1;
-        set_sound_mode(3);
+        play_menu_sfx(3);
         push_page__8BaseMenuP12BaseMenuPage((void *)g_title_menu_ptr, &g_title_transition_mode1_next_page_data);
         result = 1;
         break;
@@ -86,7 +82,7 @@ void title_transition_mode1_draw(TitleHolder *h)
 }
 
 int card_menu_update();
-void set_sound_mode(int index);
+void play_menu_sfx(int index);
 extern void startScreenTransitionMode2(void);
 
 void title_transition_mode2_enter(void)
@@ -115,7 +111,7 @@ unsigned int title_transition_mode2_update(unsigned int active, unsigned int arg
     case 0:
         break;
     case 1:
-        set_sound_mode(4);
+        play_menu_sfx(4);
         ret = 2;
         break;
     }
@@ -149,11 +145,11 @@ unsigned int title_third_hook_update(unsigned int active, unsigned int arg2, uns
 
     if (!active)
         data = 0;
-    switch (title_update_menu_controls(data, arg2, arg3, arg4)) {
+    switch (title_update_menu_controls((unsigned int *)data)) {
     case 0:
         break;
     case 1:
-        set_sound_mode(4);
+        play_menu_sfx(4);
         result = 2;
         break;
     }
@@ -276,7 +272,6 @@ extern void startMenuListOpen(short *list);
 extern int handleMenuListInput(short *list, void *input);
 extern void startMenuListClose(short *list);
 
-
 int title_options_update(int active)
 {
     int result = 0;
@@ -285,7 +280,7 @@ int title_options_update(int active)
 
     if (g_title_options_open_delay > 0) {
         if (--g_title_options_open_delay == 0) {
-            set_sound_mode(7);
+            play_menu_sfx(7);
             startMenuListOpen(g_title_options_data);
         }
     }
@@ -294,20 +289,20 @@ int title_options_update(int active)
     sel = handleMenuListInput(g_title_options_data, input);
     switch (sel) {
     case -1:
-        set_sound_mode(4);
+        play_menu_sfx(4);
         startMenuListClose(g_title_options_data);
         result = 2;
         break;
     case -2:
         break;
     case -3:
-        set_sound_mode(6);
+        play_menu_sfx(6);
         break;
     case -4:
-        set_sound_mode(0);
+        play_menu_sfx(0);
         break;
     default:
-        set_sound_mode(3);
+        play_menu_sfx(3);
         startMenuListClose(g_title_options_data);
         g_title_selected_option_index = sel;
         push_page__8BaseMenuP12BaseMenuPage((void *)g_title_menu_ptr, &g_title_option_selection_page_data);

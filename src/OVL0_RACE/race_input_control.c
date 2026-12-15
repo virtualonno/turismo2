@@ -1,3 +1,7 @@
+/*
+ * Race live-controller / replay input-stream codec: quantizes analog throttle
+ * and brake to 4-bit replay nibbles (15 non-zero Q12 levels) and unpacks pad flags.
+ */
 #include "gt2_config.h"
 #include "gt2_timing.h"
 #include "camera_path.h"
@@ -26,6 +30,8 @@ static int race_record_or_play_input_control(struct RaceInputOwner *owner, struc
     if (!playback) {
         flags = 0; steer = 0; throttle = 0; brake = 0;
         buttons = pad->buttons;
+        /* pad->flags: bit 0=analog steer, bit 2=analog throttle, bit 3=analog brake;
+         * packed sample pad_flags: bit 0=steer, bit 1=throttle, bit 2=brake, bit 3=button bit 10. */
         if (pad->flags & 1) { steer = pad->steer; flags = 1; }
         if (pad->flags & 4) { throttle = pad->throttle; flags |= 2; throttle >>= 4; }
         if (pad->flags & 8) { brake = pad->brake; flags |= 4; brake >>= 4; }

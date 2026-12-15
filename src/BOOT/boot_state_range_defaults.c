@@ -3,7 +3,7 @@
 #include "boot_state_range_defaults.h"
 
 extern unsigned char g_race_options[64];
-extern short pad_axis_ranges[2];
+extern short pad_axis_ranges[4];
 
 void boot_clear_state_and_set_range(void)
 {

@@ -1,3 +1,4 @@
+#include "menu_draw.h"
 #include "gt2_config.h"
 #include "gt2_timing.h"
 #include "text_draw.h"
@@ -79,7 +80,6 @@ void menu_draw_fading_horizontal_arrow(void *unused, void *ot, int x, int y, int
 extern unsigned long *allocGradientQuad(unsigned long *ot);
 extern unsigned long *gpu_alloc_draw_mode(unsigned long *ot, int mode);
 typedef struct { short x, y, w, h; } KeyRect;
-extern KeyRect *menu_alloc_clip(void *, unsigned int);
 
 void menu_draw_gradient_box(unsigned long *ot, void *box, int level)
 {
@@ -124,7 +124,7 @@ void menu_advance_rect_transition(short *p)
     }
 }
 
-extern unsigned int menu_interpolate_color(unsigned char *, unsigned char *, int, int);
+extern unsigned int menu_interpolate_color(const unsigned char *start, const unsigned char *end, int step, int total);
 void menu_draw_centered_transition_rect(short *p, void *ot)
 {
     int duration, transitionTime;

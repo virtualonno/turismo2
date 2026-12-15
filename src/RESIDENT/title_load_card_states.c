@@ -1,4 +1,6 @@
+#include "save_block.h"
 #include "gt2_config.h"
+#include "gt2_text_layout.h"
 #include "gt2_timing.h"
 #include "race_game_state.h"
 #include "screen_transition.h"
@@ -12,7 +14,7 @@ extern int card_find_dir_entry(int, char *);
 
 extern unsigned char g_titleLoadContinuePromptText[];
 extern unsigned int g_title_menu_default_line_text[];
-void set_sound_mode(int index);
+void play_menu_sfx(int index);
 void slot_menu_open(void *arg);
 
 extern unsigned char g_titleLoadMode1PromptText[], g_titleLoadGT1PromptText[];
@@ -45,15 +47,15 @@ int title_load_confirm_block_read(int phase)
         } else {
             switch (selection) {
             case -1:
-                set_sound_mode(2);
+                play_menu_sfx(2);
                 next = 2;
                 break;
             case 0:
-                set_sound_mode(1);
+                play_menu_sfx(1);
                 next = 7;
                 break;
             case 1:
-                set_sound_mode(1);
+                play_menu_sfx(1);
                 next = 2;
                 break;
             }
@@ -67,12 +69,9 @@ int title_load_confirm_block_read(int phase)
 }
 
 extern char g_titleCardOperationSecondaryText;
-extern int g_cardTransferProgress;
 extern void menu_reset_meter_slots(void *);
 extern void level_meter_update(void *, int);
 extern void level_meter_draw(void *, int);
-extern int card_poll_operation_status(void);
-extern int card_start_block_read(), GetCardTransferTotal(), card_validate_read_block();
 extern unsigned char *card_get_saved_best_records(void *, void *);
 int title_load_read_block(int phase, int ot)
 {
@@ -115,13 +114,7 @@ int title_load_read_block(int phase, int ot)
                 }
                 break;
             }
-#if GT2_US_ARCADE
-            state->error_text = &g_titleCardOperationSecondaryText + 636;
-#elif GT2_EARLY_JP_ARCADE_LAYOUT
-            state->error_text = &g_titleCardOperationSecondaryText + 633;
-#else
-            state->error_text = &g_titleCardOperationSecondaryText + 635;
-#endif
+            state->error_text = &g_titleCardOperationSecondaryText + GT2_CARD_ERROR_TEXT_OFFSET;
             apply_single_screen_transition();
             next = 1;
             break;
@@ -174,7 +167,7 @@ int title_load_mode_prompt(int phase)
             next = 13;
             break;
         case 0:
-            set_sound_mode(1);
+            play_menu_sfx(1);
             next = 2;
             break;
         }
@@ -194,7 +187,7 @@ int title_load_continue_prompt(int phase)
     switch (phase) {
     case 0: {
         TitleMenuBox *menu;
-        set_sound_mode(0);
+        play_menu_sfx(0);
         menu = &state->menus[5];
         slot_menu_open(menu);
         menu->flag = 1;
@@ -210,7 +203,7 @@ int title_load_continue_prompt(int phase)
             next = 13;
             break;
         case 0:
-            set_sound_mode(1);
+            play_menu_sfx(1);
             next = 2;
             break;
         }
@@ -275,15 +268,15 @@ int title_load_confirm_save_read(int phase)
         } else {
             switch (selection) {
             case -1:
-                set_sound_mode(2);
+                play_menu_sfx(2);
                 next = 2;
                 break;
             case 0:
-                set_sound_mode(1);
+                play_menu_sfx(1);
                 next = 11;
                 break;
             case 1:
-                set_sound_mode(1);
+                play_menu_sfx(1);
                 next = 2;
                 break;
             }
@@ -383,7 +376,7 @@ int title_load_error_prompt(int phase, unsigned int *draw)
     switch (phase) {
     case 0: {
         TitleMenuBox *menu;
-        set_sound_mode(0);
+        play_menu_sfx(0);
         menu = &state->menus[0];
         slot_menu_open(menu);
         menu->flag = 0;
@@ -399,7 +392,7 @@ int title_load_error_prompt(int phase, unsigned int *draw)
             next = 13;
             break;
         case 0:
-            set_sound_mode(1);
+            play_menu_sfx(1);
             next = 2;
             break;
         }
@@ -465,7 +458,7 @@ int title_load_select_card_slot(int phase)
             break;
         case 0:
         case 1:
-            set_sound_mode(1);
+            play_menu_sfx(1);
             state->slot = selection;
             next = 3;
             break;
@@ -483,7 +476,6 @@ static int title_load_find_save_file(void)
 }
 
 extern unsigned char g_arcadeRecordCheckingCardPromptText[], g_arcadeRecordCardStatusErrorText[];
-unsigned int card_has_save_block(unsigned int, int);
 
 int title_load_check_card_and_save(int phase)
 {
@@ -566,7 +558,7 @@ int title_load_card_status_retry_prompt(int phase)
                 next = 13;
                 break;
             case 0:
-                set_sound_mode(1);
+                play_menu_sfx(1);
                 next = 2;
                 break;
             }
@@ -589,7 +581,7 @@ int title_load_save_not_found_prompt(int phase)
     switch (phase) {
     case 0: {
         TitleMenuBox *menu;
-        set_sound_mode(0);
+        play_menu_sfx(0);
         menu = &state->menus[0];
         slot_menu_open(menu);
         menu->flag = 0;
@@ -611,7 +603,7 @@ int title_load_save_not_found_prompt(int phase)
                 next = 13;
                 break;
             case 0:
-                set_sound_mode(1);
+                play_menu_sfx(1);
                 next = 2;
                 break;
             }

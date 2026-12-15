@@ -1,4 +1,5 @@
 #include "gt2_config.h"
+#include "gt2_text_layout.h"
 #include "race_tail_hooks.h"
 #include "race_late_hooks.h"
 #include "race_tail_menu.h"
@@ -18,7 +19,7 @@ extern unsigned int g_race_champion_intro_color, g_race_champion_title_color, g_
 extern Vec3 g_race_font_body;
 extern int drawSpacedTextCentered();
 
-#if GT2_EARLY_JP_ARCADE_LAYOUT
+#if GT2_HAS_EMBEDDED_RACE_LABELS
 extern char g_race_champion_intro_text[], g_race_champion_title_text[];
 extern char g_race_champion_reward_text[], g_race_champion_disc_text[];
 #define CHAMPION_LINE1 g_race_champion_intro_text
@@ -30,15 +31,11 @@ extern char g_race_champion_text_block[];
 #define CHAMPION_LINE1 g_race_champion_text_block
 #define CHAMPION_LINE2 (g_race_champion_text_block + 17)
 #define CHAMPION_LINE3 (g_race_champion_text_block + 45)
-#if GT2_US_ARCADE
-#define CHAMPION_LINE4 (g_race_champion_text_block + 79)
-#else
-#define CHAMPION_LINE4 (g_race_champion_text_block + 78)
-#endif
+#define CHAMPION_LINE4 (g_race_champion_text_block + GT2_CHAMPION_DISC_OFFSET)
 #endif
 
-extern struct RacePage g_race_champion_next_page[];
-extern void set_sound_mode(int index);
+extern RacePage g_race_champion_next_page[1];
+extern void play_menu_sfx(int index);
 extern void push_page__9QuickMenuP12BaseMenuPage(void *menu, void *page);
 
 int race_champion_page_tick(int active_flags)
@@ -56,7 +53,7 @@ int race_champion_page_tick(int active_flags)
     if (s_race_champion_fade_timer[0] > RACE_FADE_FRAMES * 3)
         s_race_champion_fade_timer[0] = RACE_FADE_FRAMES * 3;
     if (s_race_champion_fade_timer[0] >= RACE_FADE_FRAMES * 3 - 4 && (active_flags & 1) && (pad_input->buttons & 0xa00)) {
-        set_sound_mode(3);
+        play_menu_sfx(3);
         s_race_champion_fade_timer[0] = -RACE_FADE_FRAMES;
         push_page__9QuickMenuP12BaseMenuPage(menu, g_race_champion_next_page);
         page_pushed = 1;

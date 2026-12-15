@@ -63,7 +63,7 @@ struct RaceChoicePage { char pad[140]; unsigned long *draw; };
 struct RaceChoiceRect { unsigned int color; short x, y, w, h; };
 extern char race_pause_resume_label[];
 extern char race_pause_quit_label[];
-#if GT2_EARLY_JP_ARCADE_LAYOUT
+#if GT2_HAS_EMBEDDED_RACE_LABELS
 char race_replay_label[] = "REPLAY";
 char race_kids_prize_label[] = "GET KIDS PRIZE!";
 char race_win_label[] = "YOU WIN !!";

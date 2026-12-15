@@ -6,7 +6,7 @@ Gran Turismo 2 uses a single cross-disc save and replay architecture within each
 
 - **Initialization and VSync polling:** `card_manager_init()` (`src/RESIDENT/draw_entry.c`) opens nine `EvMdINTR` PsyQ events (`HwCARD`/`SwCARD`, assembly stubs in `src/RESIDENT/card_events.s`) into `g_card_manager_state` and registers `card_manager_vsync_update()` (`src/RESIDENT/card_vsync.c`) at priority `0xFFFE0000`, alternating polls between Port 1 (`chan = 0`) and Port 2 (`chan = 16`). Active asynchronous transfers are tracked in `g_card_op_state` (`src/RESIDENT/card_op_busy.c`).
 - **Verify-after-write & bad-sector remapping:** every 128-byte sector write in `cardHandleSectorTransferResult()` (`src/RESIDENT/card_sector_transfer.c`) retries up to 10 times and executes a mandatory read-back `crt_memcmp(..., 128)`. On mismatch or write failure, `card_register_bad_sector()` (`src/RESIDENT/runtime_hooks_tail.c`) records the failing sector in PlayStation bad-sector directory slots `16..35` and remaps it to replacement sectors `36+`.
-- **Format helper:** `card_format_slot_step()` (`src/RESIDENT/glyph_and_card_format.c`) formats unformatted cards incrementally via the resident VSync state machine.
+- **Format helper:** `card_begin_format()` installs the `card_format_slot_step` handler (`card_format_step()` in `src/RESIDENT/glyph_and_card_format.c`), formatting unformatted cards incrementally via the resident VSync state machine.
 
 ## Regional Filenames and Unified Cross-Disc Sharing
 

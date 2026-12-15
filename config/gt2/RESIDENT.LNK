@@ -75,7 +75,7 @@ bss	group	bss
 	include	"RESIDENT/display_state.obj"
 	include	"RESIDENT/card_op_busy.obj"
 	include	"RESIDENT/card_sector_transfer.obj"
-	include	"RESIDENT/vector_copy.obj"
+	include	"RESIDENT/font_and_prim_render.obj"
 	include	"RESIDENT/draw_entry.obj"
 	include	"RESIDENT/card_events.obj"
 	include	"RESIDENT/card_vsync.obj"

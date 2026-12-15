@@ -1,4 +1,5 @@
 #include "gt2_config.h"
+#include "gt2_volume_ids.h"
 #include "gt2_race_config.h"
 #include "race_development.h"
 
@@ -68,13 +69,7 @@ extern "C" void race_overlay_run_session(int mode)
     loadFontTexturePage(6);
     race_ctx_clear_reset_flags(&g_race_context);
     g_race_context.exit_flag = mode;
-#if GT2_US_ARCADE
-    race_start_sound_bank_once(&g_race_context, 222);
-#elif GT2_EARLY_JP_ARCADE_LAYOUT
-    race_start_sound_bank_once(&g_race_context, 126);
-#else
-    race_start_sound_bank_once(&g_race_context, 237);
-#endif
+    race_start_sound_bank_once(&g_race_context, GT2_VOL_RACE_SOUND_BANK);
     switch (dispatch = cfg->mode_dispatch) {
     case 0:
         next_overlay = race_run_arcade(mode);

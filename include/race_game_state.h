@@ -114,7 +114,7 @@ struct RaceGameState {
     struct RaceRecordGroup records_1p;
     short record_flag_2p;
     unsigned char pad_10ac2[0x4516];
-    short field_14fd8;
+    short player_car_dirt_q12;
     unsigned char carSettings;
 
 #ifdef __cplusplus

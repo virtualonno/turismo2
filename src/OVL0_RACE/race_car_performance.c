@@ -2,7 +2,7 @@
 #include "race_car_performance.h"
 #include "race_car_data.h"
 
-#if GT2_EARLY_JP_ARCADE_LAYOUT
+#if GT2_HAS_RACE_TIME_SCALE
 extern int g_race_scale_q12;
 
 void race_set_scale_percent(int percent)

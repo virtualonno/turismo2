@@ -1,4 +1,7 @@
+#include "menu_draw.h"
+#include "crt_string.h"
 #include "gt2_config.h"
+#include "gt2_text_layout.h"
 #include "gt2_timing.h"
 #include "gt2_units.h"
 #include "key_box.h"
@@ -88,16 +91,12 @@ struct PanelImage *g_arcade_car_icons_by_region[] = {
     g_arcade_menu_icon_images + 55, g_arcade_menu_icon_images + 60, g_arcade_menu_icon_images + 65
 };
 
-#if GT2_VIDEO_PAL
-#define PANEL_TICKS(n) ((n) * 50 / 60)
-#else
-#define PANEL_TICKS(n) (n)
-#endif
+
 ArcadePanelStyle g_arcade_car_caption_style = {
-    { 0x180, PANEL_TICKS(12), 24, PANEL_TICKS(60), PANEL_TICKS(40), 2, 64, 24 },
+    { 0x180, GT2_PANEL_TICKS(12), 24, GT2_PANEL_TICKS(60), GT2_PANEL_TICKS(40), 2, 64, 24 },
     &g_arcade_caption_font_table, 0xdedec0, 0xffffff
 };
-short g_arcade_car_icon_style[] = { 12, PANEL_TICKS(60), PANEL_TICKS(12), -128, 24, 128 };
+short g_arcade_car_icon_style[] = { 12, GT2_PANEL_TICKS(60), GT2_PANEL_TICKS(12), -128, 24, 128 };
 struct PanelItemStyle {
     short fields[8];
     int colors[3];
@@ -107,19 +106,19 @@ struct PanelItemStyle {
     { 0x0a5ad2, 0xdc640a, 0xbebebe }, &g_arcade_small_font_table
 };
 static ArcadePanelStyle ratingRowCaptionStyle = {
-    { 0x101, PANEL_TICKS(8), 8, PANEL_TICKS(60), PANEL_TICKS(40), 1, 0x161, 11 },
+    { 0x101, GT2_PANEL_TICKS(8), 8, GT2_PANEL_TICKS(60), GT2_PANEL_TICKS(40), 1, 0x161, 11 },
     &g_arcade_small_font_table, 0xdedec0, 0xffffff
 };
 static ArcadePanelStyle carSpecLabelStyle = {
-    { 0x101, PANEL_TICKS(16), 16, PANEL_TICKS(60), PANEL_TICKS(40), 0, 0x161, 11 },
+    { 0x101, GT2_PANEL_TICKS(16), 16, GT2_PANEL_TICKS(60), GT2_PANEL_TICKS(40), 0, 0x161, 11 },
     &g_arcade_small_font_table, 0xdcdcdc, 0xffffff
 };
 static ArcadePanelStyle carSpecValueStyle = {
-    { 0x101, PANEL_TICKS(16), 16, PANEL_TICKS(60), PANEL_TICKS(40), 1, 0x61, 11 },
+    { 0x101, GT2_PANEL_TICKS(16), 16, GT2_PANEL_TICKS(60), GT2_PANEL_TICKS(40), 1, 0x61, 11 },
     &g_arcade_small_font_table, 0xb4a08c, 0xffffff
 };
 ArcadePanelStyle g_arcade_prompt_title_style = {
-    { 0x280, PANEL_TICKS(16), 32, PANEL_TICKS(60), PANEL_TICKS(20), 2, 72, 12 },
+    { 0x280, GT2_PANEL_TICKS(16), 32, GT2_PANEL_TICKS(60), GT2_PANEL_TICKS(20), 2, 72, 12 },
     0, 0x0c70e0, 0xffffff
 };
 
@@ -210,7 +209,7 @@ extern const char arcade_dirt_class[];
 
 
 
-#define ICON_STYLE { 12, PANEL_TICKS(64), PANEL_TICKS(12), 0x8080, 64, 128 }
+#define ICON_STYLE { 12, GT2_PANEL_TICKS(64), GT2_PANEL_TICKS(12), 0x8080, 64, 128 }
 #define ITEM(slot, style, image, value) \
     { 1, 0, -1, (struct PanelIcon *)g_arcade_menu_panel_icons + (slot), style, g_arcade_menu_icon_images + (image), value }
 #define MENU(count, rows, h, x, items, y) \
@@ -284,27 +283,27 @@ ArcadeMenuLayout g_arcade_dirt_menu_list = MENU(3, 3, 63, 20, dirtItem, 140);
 
 #define OPTION_A(n) { g_arcade_option_a_prompt, g_arcade_option_a_choice_0, g_arcade_option_a_choice_1, 0, n, 2, &g_arcade_ui_font_table }
 #define OPTION_B(n) { g_arcade_option_b_prompt, g_arcade_option_b_choice_0, g_arcade_option_b_choice_1, 0, n, 2, &g_arcade_ui_font_table }
-#define CHOICE(n, y) { 0, 12, n, 0, 256, 24, 3, 0, 6, 10, 176, y, PANEL_TICKS(12), 9 }
+#define CHOICE(n, y) { 0, 12, n, 0, 256, 24, 3, 0, 6, 10, 176, y, GT2_PANEL_TICKS(12), 9 }
 
 ArcadeDialog g_arcade_menu_dialog = { 176, 150, 256, 64 };
-short g_arcade_car_selection_rect_transition[] = { 0x4040, 0x40, -1, 0xff, 176, 380, 352, 2, PANEL_TICKS(16) };
+short g_arcade_car_selection_rect_transition[] = { 0x4040, 0x40, -1, 0xff, 176, 380, 352, 2, GT2_PANEL_TICKS(16) };
 short g_arcade_car_selection_rect_transition_progress = 0;
 ArcadeOption g_arcade_primary_choice_config = OPTION_A(8);
 ArcadeOption g_arcade_secondary_choice_config = OPTION_B(9);
 unsigned char g_arcade_primary_choice_option_values[] = { 0, 1, 0, 0 };
 ArcadeChoice g_arcade_menu_choice = CHOICE(11, 120);
 char *g_arcade_menu_strings_2[] = { g_arcade_page_heading_6, g_arcade_menu_strings_2_second_text };
-short g_arcade_two_player_car_selection_transition[] = { 0x4040, 0x40, -1, 0xff, 176, 269, 352, 4, PANEL_TICKS(16) };
+short g_arcade_two_player_car_selection_transition[] = { 0x4040, 0x40, -1, 0xff, 176, 269, 352, 4, GT2_PANEL_TICKS(16) };
 short g_arcade_two_player_car_selection_transition_progress = 0;
 
-ArcadeLabelStyle g_arcade_menu_label_style_1 = { 310, 16, 0x020000aa, 10, 0xc0c0c0, PANEL_TICKS(12), 0 };
-ArcadeLabelStyle g_arcade_menu_label_style_2 = { 310, 16, 0x020a0000, 0xaa0000, 0xc0c0c0, PANEL_TICKS(12), 1 };
+ArcadeLabelStyle g_arcade_menu_label_style_1 = { 310, 16, 0x020000aa, 10, 0xc0c0c0, GT2_PANEL_TICKS(12), 0 };
+ArcadeLabelStyle g_arcade_menu_label_style_2 = { 310, 16, 0x020a0000, 0xaa0000, 0xc0c0c0, GT2_PANEL_TICKS(12), 1 };
 ArcadePanelStyle g_arcade_menu_panel_style_1 = {
-    { 384, PANEL_TICKS(24), 48, PANEL_TICKS(120), PANEL_TICKS(40), 1, 64, 24 },
+    { 384, GT2_PANEL_TICKS(24), 48, GT2_PANEL_TICKS(120), GT2_PANEL_TICKS(40), 1, 64, 24 },
     &g_arcade_caption_font_table, 0xa4a470, 0xd7d7d7
 };
 
-static short pairIconStyle[] = { 12, PANEL_TICKS(64), PANEL_TICKS(12), 0x8080, 32, 64 };
+static short pairIconStyle[] = { 12, GT2_PANEL_TICKS(64), GT2_PANEL_TICKS(12), 0x8080, 32, 64 };
 #define PAIR_ITEM(slot, image, value) \
     { 1, 0, -1, (struct PanelIcon *)g_arcade_pair_panel_icons + (slot), pairIconStyle, g_arcade_menu_icon_images + (image), value }
 ArcadeMenuItem g_arcade_menu_items_1[] = { PAIR_ITEM(0, 6, 0) };
@@ -329,7 +328,7 @@ ArcadeMenuLayout g_arcade_menu_layouts[] = {
     { 6, 4, 3, 0, 128, 31, 10, 0, g_arcade_menu_items_5, 256, 296 }
 };
 ArcadePanelStyle g_arcade_menu_panel_style_2 = {
-    { 384, PANEL_TICKS(12), 24, PANEL_TICKS(120), PANEL_TICKS(40), 1, 200, 24 },
+    { 384, GT2_PANEL_TICKS(12), 24, GT2_PANEL_TICKS(120), GT2_PANEL_TICKS(40), 1, 200, 24 },
     &g_arcade_caption_font_table, 0xa4a470, 0xffffff
 };
 ArcadeDialog g_arcade_menu_dialog_1 = { 96, 156, 128, 64 };
@@ -346,14 +345,14 @@ ArcadeChoice g_arcade_menu_choices[] = { CHOICE(5, 120), CHOICE(5, 120), CHOICE(
 #undef OPTION_B
 
 ArcadeDialog g_arcade_menu_dialog_3 = { 176, 120, 224, 24 };
-ArcadeRecordStyle g_arcade_record_style_1 = { 80, 20, PANEL_TICKS(12), 0, 0x02c20e01, 0x0a14, 0x949494 };
+ArcadeRecordStyle g_arcade_record_style_1 = { 80, 20, GT2_PANEL_TICKS(12), 0, 0x02c20e01, 0x0a14, 0x949494 };
 short g_arcade_record_style_1_extra = 0;
-ArcadeRecordStyle g_arcade_record_style_2 = { 80, 20, PANEL_TICKS(12), 0, 0x02c20e01, 0x0a14, 0x949494 };
+ArcadeRecordStyle g_arcade_record_style_2 = { 80, 20, GT2_PANEL_TICKS(12), 0, 0x02c20e01, 0x0a14, 0x949494 };
 short g_arcade_record_style_2_extra = 0;
-ArcadeRecordStyle g_arcade_record_style_3 = { 100, 20, PANEL_TICKS(12), 0, 0x02000ec2, 0x0a14, 0x949494 };
+ArcadeRecordStyle g_arcade_record_style_3 = { 100, 20, GT2_PANEL_TICKS(12), 0, 0x02000ec2, 0x0a14, 0x949494 };
 short g_arcade_record_style_3_extra = 0;
-ArcadeLabelStyle g_arcade_label_style_1 = { 280, 64, 0x000a0000, 0x241d16, 0xc0c0c0, PANEL_TICKS(12), 1 };
-ArcadeLabelStyle g_arcade_label_style_2 = { 352, 32, 0x0028507a, 0x101352, 0x020202, PANEL_TICKS(12), 0 };
+ArcadeLabelStyle g_arcade_label_style_1 = { 280, 64, 0x000a0000, 0x241d16, 0xc0c0c0, GT2_PANEL_TICKS(12), 1 };
+ArcadeLabelStyle g_arcade_label_style_2 = { 352, 32, 0x0028507a, 0x101352, 0x020202, GT2_PANEL_TICKS(12), 0 };
 #undef PANEL_TICKS
 
 extern void arcade_init_player_choice_panel(ArcadePanelListItem *, void *);
@@ -408,8 +407,6 @@ extern int g_arcade_unavailable_rating_text;
 extern struct ArcadeFontTable g_arcade_small_font_table;
 unsigned long * gpu_alloc_draw_mode();
 void applyFontStyle();
-int drawSpacedText();
-extern void *menu_alloc_clip(void *, unsigned int);
 
 void arcade_draw_rating_row(struct ArcadePanelRow *row, void *ot, int x, int y, unsigned *font, int filledSegments)
 {
@@ -486,13 +483,7 @@ static __inline__ ArcadePanelListItem *panel_item_style(ArcadePanelListItem *ite
 
 static void arcade_init_car_spec_list(ArcadePanelList *p)
 {
-#if GT2_US_ARCADE
-    enum { powerLabel = 14, torqueLabel = 50 };
-#elif GT2_EARLY_JP_ARCADE_LAYOUT
-    enum { powerLabel = 13, torqueLabel = 50 };
-#else
-    enum { powerLabel = 13, torqueLabel = 43 };
-#endif
+    enum { powerLabel = GT2_SPEC_POWER_LABEL, torqueLabel = GT2_SPEC_TORQUE_LABEL };
     carSpecLabelStyle.color = 0xc0c0c0;
     panel_item_style(&p->first[0], &carSpecLabelStyle)->text = g_arcade_car_spec_strings;
     panel_item_style(&p->first[1], &carSpecValueStyle)->text = g_arcade_car_spec_strings;
@@ -507,13 +498,7 @@ static void arcade_init_car_spec_list(ArcadePanelList *p)
 
 static void arcade_format_car_spec_list(ArcadePanelList *p, short *spec, void *font)
 {
-#if GT2_US_ARCADE
-    enum { powerLabel = 14, powerRpmFormat = 28, powerFormat = 44, torqueRangeFormat = 37, torqueLabel = 259 };
-#elif GT2_EARLY_JP_ARCADE_LAYOUT
-    enum { powerLabel = 13, powerRpmFormat = 29, powerFormat = 45, torqueRangeFormat = 37, torqueLabel = 258 };
-#else
-    enum { powerLabel = 13, powerRpmFormat = 27, powerFormat = 38, torqueRangeFormat = 35, torqueLabel = 242 };
-#endif
+    enum { powerLabel = GT2_SPEC_POWER_LABEL, powerRpmFormat = GT2_SPEC_POWER_RPM_FORMAT, powerFormat = GT2_SPEC_POWER_FORMAT, torqueRangeFormat = GT2_SPEC_TORQUE_RANGE_FORMAT, torqueLabel = GT2_SPEC_TORQUE_FORMAT };
     ArcadePanelListItem *item;
     int rawTorque;
     int weight, n, maxLabelWidth, maxValueWidth;
@@ -1085,7 +1070,6 @@ void arcade_init_player_choice_panel(ArcadePanelListItem *captionItem, void *cap
 
 void arcade_start_caption(ArcadePanelListItem *item, int limit)
 {
-    extern int crt_strlen(const char *);
     item->index = 0;
     *(short *)(2 + item->tail) = crt_strlen(item->text);
     *(short *)item->tail = *(short *)(item->data + 2) + *(short *)(item->tail + 2) / (unsigned char)item->data[0];
@@ -1108,7 +1092,6 @@ static void arcade_skip_caption_intro(ArcadeCaptionTimingView *caption)
     caption->timer = duration;
 }
 
-extern int crt_strlen(const char *);
 void arcade_hide_caption(ArcadePanelListItem *item)
 {
     item->index = ~*(short *)(2 + item->data);
@@ -1128,7 +1111,6 @@ void arcade_update_caption(struct PanelCaption *caption)
 
 extern void arcade_draw_gradient(unsigned long *arg1, void *arg2);
 extern void drawFontGlyph(void *font, int c, int x, int y);
-extern void *menu_alloc_clip(void *, unsigned int);
 extern int getGlyphAdvance(void *font, int c, int next);
 
 void arcade_draw_player_choice_panel(void *item, unsigned long *ot, void *fontContext)
@@ -1999,11 +1981,7 @@ void arcade_close_menu_list(listData)
 #define panel ((struct Panel *)listData)
     int i;
 
-#if GT2_VIDEO_PAL
-    panel->field_1c = -54;
-#else
-    panel->field_1c = -65;
-#endif
+    panel->field_1c = -GT2_CAR_INFO_CLOSE_DELAY;
     for (i = 0; i < panel->count; i++) {
         if (i != panel->selected)
             arcade_hide_list_entry(&panel->items[i].entry);
@@ -2026,11 +2004,7 @@ void *arcade_update_menu_list(void *data, void *input)
         short scroll, blink, delay, timer;
     };
 #define p ((struct Panel *)data)
-#if GT2_VIDEO_PAL
-    enum { closeTick = -48, blinkLimit = 50, timerLimit = 37, revealDelay = 5, scrollStep = 6 };
-#else
-    enum { closeTick = -58, blinkLimit = 60, timerLimit = 45, revealDelay = 6, scrollStep = 8 };
-#endif
+    enum { closeTick = -GT2_CAR_INFO_CLOSE_TICK, blinkLimit = GT2_REFRESH_HZ, timerLimit = GT2_TITLE_BLINK_PERIOD, revealDelay = GT2_TENTH_SECOND_FRAMES, scrollStep = GT2_REPLAY_TIMER_TICKS };
     int result = -2;
     int i;
     unsigned int keys;

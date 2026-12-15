@@ -1,0 +1,593 @@
+/*
+ * Arcade top-level mode selection, difficulty level menu (with dormant 4th row),
+ * vehicle class menu, and stack transition countdowns.
+ */
+#include "arcade_hooks_internal.h"
+
+int arcade_update_stack_countdown(struct ArcadeStack *s)
+{
+    struct ArcadeCountdown *p = *(struct ArcadeCountdown **)(456 + (char *)s);
+    int result = 0;
+    if (p->timer > 0 && --p->timer == 0) {
+        if (p->mode == 1) {
+            result = 4;
+        } else {
+            arcade_push_stack_entry(s, (int)g_arcade_countdown_next_entry);
+            result = 1;
+        }
+    }
+    return result;
+}
+
+void arcade_noop_hook(void)
+{
+}
+
+typedef struct {
+    unsigned char pad_0x0[20];
+    unsigned int field_0x14;
+    unsigned int field_0x18;
+} ArcadeMainMenuState;
+
+void arcade_init_main_menu(unsigned int arg1, unsigned int arg2)
+{
+    struct SaveData { char pad[0xbcc4]; char selection[8]; };
+    struct SaveData *save = (struct SaveData *)&g_race_block_base;
+    char *sel = save->selection;
+    int selection;
+    ArcadeMainMenuState *state;
+    unsigned int value;
+
+    selection = sel[0];
+    state = (ArcadeMainMenuState *)*(unsigned int *)(void *)(arg1 + 456);
+    if (selection >= 4) {
+        selection = 0;
+    }
+    state->field_0x14 = GT2_MENU_DELAY_FRAMES;
+    arcade_init_menu_list(&g_arcade_main_menu_list);
+    g_arcade_main_menu_list.selection = selection;
+    if (arg2 == 0) {
+        return;
+    }
+    value = state->field_0x18;
+    g_arcade_main_menu_list.selection = value;
+}
+
+unsigned int arcade_update_main_menu(unsigned int arg1, unsigned int arg2)
+{
+    int *state = *(int **)(456 + arg1);
+    int result = 0;
+    int choice;
+    unsigned char *save;
+    void *input;
+    int offset;
+    if (state[5] > 0 && --state[5] == 0)
+        arcade_open_menu_list(&g_arcade_main_menu_list);
+    input = (void *)(arg1 + 420);
+    if (!arg2)
+        input = 0;
+    choice = (int)arcade_update_menu_list(&g_arcade_main_menu_list, input);
+    switch (choice) {
+    case -4:
+        play_menu_sfx(0);
+        break;
+    case -3:
+        play_menu_sfx(6);
+        break;
+    case -2:
+        break;
+    case -1:
+        play_menu_sfx(4);
+        arcade_close_menu_list(&g_arcade_main_menu_list);
+        result = 2;
+        break;
+    default:
+        save = &g_race_block_base;
+        offset = 0xbcc4;
+        save[offset] = choice;
+        if (choice == 1)
+            g_arcade_main_menu_race_setting = save[6];
+        else
+            g_arcade_main_menu_race_setting = save[3];
+        play_menu_sfx(3);
+        arcade_close_menu_list(&g_arcade_main_menu_list);
+        state[6] = choice;
+        arcade_push_stack_entry((struct ArcadeStack *)arg1, (int)g_arcade_main_menu_stack_entries[choice]);
+        result = 1;
+        break;
+    }
+    return result;
+}
+
+unsigned int arcade_draw_main_menu(unsigned int arg1, unsigned int arg2)
+{
+    unsigned int var1;
+    unsigned int var2;
+    unsigned int var3;
+
+    var1 = *(unsigned int *)(void *)(452 + arg1);
+    var2 = *(unsigned int *)(void *)(arg2 + 8);
+    var3 = arcade_draw_menu_list(&g_arcade_main_menu_list, var2, var1);
+    return var3;
+}
+
+
+void arcade_init_race_menu(unsigned int arg1, unsigned int override)
+{
+    struct SaveData {
+        unsigned char pad[0xbcc4];
+        signed char sel[8];
+    };
+    struct SaveData *save = (struct SaveData *)&g_race_block_base;
+    signed char *sel = save->sel;
+    int selection = sel[1];
+    struct ArcadeCountdown *p = *(struct ArcadeCountdown **)(arg1 + 456);
+    unsigned int result;
+
+    if (selection >= 3)
+        selection = 0;
+    p->timer = GT2_MENU_DELAY_FRAMES;
+    arcade_init_menu_list(&g_arcade_race_menu_list);
+    g_arcade_race_menu_list.selection = selection;
+    if (override) {
+        result = p->mode;
+        g_arcade_race_menu_list.selection = result;
+    }
+}
+
+
+unsigned int arcade_update_race_menu(struct ArcadeStack *s, int active)
+{
+    struct SaveData {
+        unsigned char pad[0xbcc4];
+        signed char sel[8];
+    };
+    struct ArcadeCountdown *p = *(struct ArcadeCountdown **)(456 + (char *)s);
+    int result = 0;
+    int choice;
+    signed char *sel;
+    struct SaveData *save;
+    void *input;
+
+    if (p->timer > 0 && --p->timer == 0)
+        arcade_open_menu_list(&g_arcade_race_menu_list);
+    input = (char *)s + 420;
+    if (!active)
+        input = 0;
+    choice = (int)arcade_update_menu_list(&g_arcade_race_menu_list, input);
+    switch (choice) {
+    case -4:
+        play_menu_sfx(0);
+        break;
+    case -3:
+        play_menu_sfx(6);
+        break;
+    case -2:
+        break;
+    case -1:
+        play_menu_sfx(4);
+        arcade_close_menu_list(&g_arcade_race_menu_list);
+        result = 2;
+        break;
+    default:
+        play_menu_sfx(3);
+        arcade_close_menu_list(&g_arcade_race_menu_list);
+        save = (struct SaveData *)&g_race_block_base;
+        sel = save->sel;
+        p->mode = choice;
+        sel[1] = choice;
+        g_arcade_race_menu_snapshot.mode = g_arcade_race_menu_option_values[choice];
+        switch (choice) {
+        case 0:
+            *(short *)&g_arcade_selected_entry_mode = 0;
+            g_arcade_require_flagged_car = 0;
+            arcade_push_stack_entry(s, (int)&g_arcade_level_menu_entry);
+            break;
+        case 1:
+            *(short *)&g_arcade_selected_entry_mode = 2;
+            g_arcade_require_flagged_car = 1;
+            arcade_push_stack_entry(s, (int)&g_arcade_dirt_menu_entry);
+            break;
+        case 2:
+            *(short *)&g_arcade_selected_entry_mode = 1;
+            g_arcade_require_flagged_car = 0;
+            arcade_push_stack_entry(s, (int)&g_arcade_class_menu_entry);
+            break;
+        }
+        result = 1;
+        g_arcade_race_menu_snapshot.setting = g_arcade_require_flagged_car;
+        break;
+    }
+    return result;
+}
+
+unsigned int arcade_draw_race_menu(unsigned int arg1, unsigned int arg2)
+{
+    unsigned int var1;
+    unsigned int var2;
+    unsigned int var3;
+
+    var1 = *(unsigned int *)(void *)(452 + arg1);
+    var2 = *(unsigned int *)(void *)(arg2 + 8);
+    var3 = arcade_draw_menu_list(&g_arcade_race_menu_list, var2, var1);
+    return var3;
+}
+
+
+void arcade_init_pair_menu(unsigned int arg1)
+{
+    struct SaveData {
+        unsigned char pad[0xbcc4];
+        signed char sel[8];
+    };
+    struct SaveData *save = (struct SaveData *)&g_race_block_base;
+    signed char *sel = save->sel;
+    int selection = sel[5];
+    struct ArcadeCountdown *p = *(struct ArcadeCountdown **)(arg1 + 456);
+
+    if (selection >= 2)
+        selection = 0;
+    p->timer = GT2_MENU_DELAY_FRAMES;
+    arcade_init_menu_list(&g_arcade_pair_menu_list);
+    g_arcade_pair_menu_list.selection = selection;
+}
+
+
+unsigned int arcade_update_pair_menu(unsigned int arg1, unsigned int arg2)
+{
+    struct SaveData { char pad[0xbcc4]; char selection[8]; };
+    struct ArcadeCountdown *p = *(struct ArcadeCountdown **)(456 + arg1);
+    int result = 0;
+    int choice;
+    unsigned int input;
+
+    if (p->timer > 0 && --p->timer == 0)
+        arcade_open_menu_list(&g_arcade_pair_menu_list);
+    input = arg1 + 420;
+    if (!arg2)
+        input = 0;
+    choice = arcade_update_menu_list(&g_arcade_pair_menu_list, input);
+    switch (choice) {
+    case -4:
+        play_menu_sfx(0);
+        break;
+    case -3:
+        play_menu_sfx(6);
+        break;
+    case -2:
+        break;
+    case -1:
+        play_menu_sfx(4);
+        arcade_close_menu_list(&g_arcade_pair_menu_list);
+        result = 2;
+        break;
+    default: {
+        play_menu_sfx(3);
+
+        arcade_close_menu_list(&g_arcade_pair_menu_list);
+        {
+            struct SaveData *save = (struct SaveData *)&g_race_block_base;
+            char *sel = save->selection;
+            sel[5] = choice;
+        }
+        if (choice == 1) {
+            *(unsigned short *)&g_arcade_selected_entry_mode = 4;
+            g_arcade_require_flagged_car = 1;
+        } else {
+            *(unsigned short *)&g_arcade_selected_entry_mode = 3;
+            g_arcade_require_flagged_car = 0;
+        }
+        g_arcade_race_menu_snapshot.mode = 0;
+        g_arcade_race_menu_snapshot.setting = g_arcade_require_flagged_car;
+        arcade_push_stack_entry((struct ArcadeStack *)arg1, (int)&g_arcade_pair_car_selection_entry);
+        result = 1;
+        break;
+    }
+    }
+    return result;
+}
+
+unsigned int arcade_draw_pair_menu(unsigned int arg1, unsigned int arg2)
+{
+    unsigned int var1;
+    unsigned int var2;
+    unsigned int var3;
+
+    var1 = *(unsigned int *)(void *)(452 + arg1);
+    var2 = *(unsigned int *)(void *)(arg2 + 8);
+    var3 = arcade_draw_menu_list(&g_arcade_pair_menu_list, var2, var1);
+    return var3;
+}
+
+void arcade_init_level_menu(char *stack, int restore)
+{
+    struct SaveData { char pad[0xbcc4]; char selection[8]; };
+    struct SaveData *save = (struct SaveData *)&g_race_block_base;
+    char *sel = save->selection;
+    struct ArcadeCountdown *state = *(struct ArcadeCountdown **)(stack + 456);
+    int value;
+    int index = sel[2];
+    if (index >= 4)
+        index = 0;
+    state->timer = GT2_MENU_DELAY_FRAMES;
+    if (arcade_is_fourth_level_available()) {
+        if (index >= 4)
+            index = 0;
+        g_arcade_level_menu_list.count = 4;
+        g_arcade_level_menu_list.rows = 4;
+        g_arcade_level_menu_list.x = 10;
+        g_arcade_level_menu_list.y = 123;
+    } else {
+        if (index >= 3)
+            index = 0;
+        g_arcade_level_menu_list.count = 3;
+        g_arcade_level_menu_list.rows = 3;
+        g_arcade_level_menu_list.x = 20;
+        g_arcade_level_menu_list.y = 150;
+    }
+    arcade_init_menu_list(&g_arcade_level_menu_list);
+    g_arcade_level_menu_list.selection = index;
+    if (restore) {
+        value = g_arcade_race_menu_snapshot.row;
+        g_arcade_level_menu_list.selection = value;
+    }
+}
+
+int arcade_update_level_menu(struct ArcadeStack *stack, int active)
+{
+    struct SaveData { char pad[0xbcc4]; char selection[8]; };
+    struct ArcadeCountdown *state = *(struct ArcadeCountdown **)(456 + (char *)stack);
+    int result = 0;
+    int choice;
+    char *input;
+    if (state->timer > 0 && --state->timer == 0)
+        arcade_open_menu_list(&g_arcade_level_menu_list);
+    input = (char *)stack + 420;
+    if (!active)
+        input = 0;
+    choice = (int)arcade_update_menu_list(&g_arcade_level_menu_list, input);
+    switch (choice) {
+    case -4:
+        play_menu_sfx(0);
+        break;
+    case -3:
+        play_menu_sfx(6);
+        break;
+    case -2:
+        break;
+    case -1:
+        play_menu_sfx(4);
+        arcade_close_menu_list(&g_arcade_level_menu_list);
+        result = 2;
+        break;
+    default:
+        play_menu_sfx(3);
+        g_arcade_race_menu_snapshot.row = choice;
+        {
+            struct SaveData *save = (struct SaveData *)&g_race_block_base;
+            char *sel = save->selection;
+            sel[2] = choice;
+        }
+        arcade_close_menu_list(&g_arcade_level_menu_list);
+        arcade_push_stack_entry(stack, (int)&g_arcade_class_menu_entry);
+        result = 1;
+    }
+    return result;
+}
+
+unsigned int arcade_draw_level_menu(unsigned int arg1, unsigned int arg2)
+{
+    unsigned int var1;
+    unsigned int var2;
+    unsigned int var3;
+
+    var1 = *(unsigned int *)(void *)(452 + arg1);
+    var2 = *(unsigned int *)(void *)(arg2 + 8);
+    var3 = arcade_draw_menu_list(&g_arcade_level_menu_list, var2, var1);
+    return var3;
+}
+
+
+void arcade_init_class_menu(unsigned int arg1)
+{
+    struct SaveData { char pad[0x3c74]; short first; char pad2[0x4026]; short second; char pad3[0x4026]; char selection[8]; };
+    struct SaveData *save = (void *)&g_race_block_base;
+    char *sel = save->selection;
+    int selection = sel[3];
+    struct ArcadeCountdown *state = *(struct ArcadeCountdown **)(arg1 + 456);
+    int count;
+
+    if (selection >= 5)
+        selection = 0;
+    state->timer = GT2_MENU_DELAY_FRAMES;
+    if (arcade_has_flagged_primary_entry()) {
+        g_arcade_class_menu_list.count = count = 6;
+        g_arcade_class_menu_list.items = g_arcade_menu_items_9;
+    } else {
+        if (--selection < 0)
+            selection = 0;
+        g_arcade_class_menu_list.count = count = 5;
+        g_arcade_class_menu_list.items = g_arcade_menu_items_10;
+    }
+    if (selection >= count)
+        selection = count - 1;
+    g_arcade_menu_items_11[0].flags &= 127;
+    if (!((struct SaveData *)&g_race_block_base)->first)
+        g_arcade_menu_items_11[0].flags |= 128;
+    g_arcade_menu_items_11[1].flags &= 127;
+    if (!((struct SaveData *)&g_race_block_base)->second)
+        g_arcade_menu_items_11[1].flags |= 128;
+    arcade_init_menu_list(&g_arcade_class_menu_list);
+    g_arcade_class_menu_list.selection = selection;
+}
+
+int arcade_update_class_menu(struct ArcadeStack *stack, int choice)
+{
+    struct SaveData { char pad[0xbcc4]; char selection[8]; };
+    struct ArcadeCountdown *state = *(struct ArcadeCountdown **)(456 + (char *)stack);
+    int result = 0;
+
+    char *input;
+    if (state->timer > 0 && --state->timer == 0)
+        arcade_open_menu_list(&g_arcade_class_menu_list);
+    input = (char *)stack + 420;
+    if (!choice)
+        input = 0;
+    choice = (int)arcade_update_menu_list(&g_arcade_class_menu_list, input);
+    switch (choice) {
+    case -4:
+        play_menu_sfx(0);
+        break;
+    case -3:
+        play_menu_sfx(6);
+        break;
+    case -2:
+        break;
+    case -1:
+        play_menu_sfx(4);
+        arcade_close_menu_list(&g_arcade_class_menu_list);
+        result = 2;
+        break;
+    case 4:
+    case 5: {
+        struct SaveData *save = (struct SaveData *)&g_race_block_base;
+        char *sel = save->selection;
+        sel[3] = choice;
+        play_menu_sfx(3);
+        g_arcade_race_menu_snapshot.column = choice;
+        g_arcade_race_menu_snapshot.page = choice - 4;
+        arcade_close_menu_list(&g_arcade_class_menu_list);
+        arcade_push_stack_entry(stack, (int)g_arcade_group_car_selection_entry);
+        g_arcade_group_car_selection_entry[4] = (int)g_arcade_menu_strings_2[g_arcade_race_menu_snapshot.page];
+        result = 1;
+        break;
+    }
+    default: {
+        struct SaveData *save = (struct SaveData *)&g_race_block_base;
+        char *sel = save->selection;
+        sel[3] = choice;
+        play_menu_sfx(3);
+        g_arcade_race_menu_snapshot.column = choice;
+        g_arcade_race_menu_snapshot.page = -1;
+        arcade_close_menu_list(&g_arcade_class_menu_list);
+        g_arcade_class_car_selection_entry[3] = g_arcade_class_caption_labels[choice];
+        arcade_push_stack_entry(stack, (int)g_arcade_class_car_selection_entry);
+        result = 1;
+    }
+    }
+    return result;
+}
+
+unsigned int arcade_draw_class_menu(unsigned int arg1, unsigned int arg2)
+{
+    unsigned int var1;
+    unsigned int var2;
+    unsigned int var3;
+
+    var1 = *(unsigned int *)(void *)(452 + arg1);
+    var2 = *(unsigned int *)(void *)(arg2 + 8);
+    var3 = arcade_draw_menu_list(&g_arcade_class_menu_list, var2, var1);
+    return var3;
+}
+
+
+void arcade_init_dirt_menu(unsigned int arg1)
+{
+    struct SaveGarage {
+        short count;
+        unsigned char pad[0x4026];
+    };
+    struct SaveData {
+        unsigned char pad[0x3c74];
+        struct SaveGarage garages[2];
+        signed char sel[8];
+    };
+    struct SaveData *save = (struct SaveData *)&g_race_block_base;
+    signed char *sel = save->sel;
+    int selection = sel[4];
+    struct ArcadeCountdown *p = *(struct ArcadeCountdown **)(arg1 + 456);
+
+    if (selection >= 3) {
+        selection = 0;
+    }
+    p->timer = GT2_MENU_DELAY_FRAMES;
+    g_arcade_menu_items_12[0].flags &= 0x7f;
+    if (save->garages[0].count == 0) {
+        g_arcade_menu_items_12[0].flags |= 0x80;
+    }
+    g_arcade_menu_items_12[1].flags &= 0x7f;
+    if (save->garages[1].count == 0) {
+        g_arcade_menu_items_12[1].flags |= 0x80;
+    }
+    arcade_init_menu_list(&g_arcade_dirt_menu_list);
+    g_arcade_dirt_menu_list.selection = selection;
+}
+
+int arcade_update_dirt_menu(struct ArcadeStack *stack, int choice)
+{
+    struct SaveData { char pad[0xbcc4]; char selection[8]; };
+    struct ArcadeCountdown *state = *(struct ArcadeCountdown **)(456 + (char *)stack);
+    int result = 0;
+
+    char *input;
+    if (state->timer > 0 && --state->timer == 0)
+        arcade_open_menu_list(&g_arcade_dirt_menu_list);
+    input = (char *)stack + 420;
+    if (!choice)
+        input = 0;
+    choice = (int)arcade_update_menu_list(&g_arcade_dirt_menu_list, input);
+    switch (choice) {
+    case -4:
+        play_menu_sfx(0);
+        break;
+    case -3:
+        play_menu_sfx(6);
+        break;
+    case -2:
+        break;
+    case -1:
+        play_menu_sfx(4);
+        arcade_close_menu_list(&g_arcade_dirt_menu_list);
+        result = 2;
+        break;
+    case 4:
+    case 5: {
+        struct SaveData *save = (struct SaveData *)&g_race_block_base;
+        char *sel = save->selection;
+        sel[4] = choice - 3;
+        play_menu_sfx(3);
+        g_arcade_race_menu_snapshot.column = choice;
+        g_arcade_race_menu_snapshot.page = choice - 4;
+        arcade_close_menu_list(&g_arcade_dirt_menu_list);
+        arcade_push_stack_entry(stack, (int)g_arcade_group_car_selection_entry);
+        g_arcade_group_car_selection_entry[4] = (int)g_arcade_menu_strings_2[g_arcade_race_menu_snapshot.page];
+        result = 1;
+        break;
+    }
+    default: {
+        struct SaveData *save = (struct SaveData *)&g_race_block_base;
+        char *sel = save->selection;
+        sel[4] = choice - 6;
+        play_menu_sfx(3);
+        g_arcade_race_menu_snapshot.column = 6;
+        g_arcade_race_menu_snapshot.page = -1;
+        arcade_close_menu_list(&g_arcade_dirt_menu_list);
+        g_arcade_class_car_selection_entry[3] = 0x2084b6;
+        arcade_push_stack_entry(stack, (int)g_arcade_class_car_selection_entry);
+        result = 1;
+    }
+    }
+    return result;
+}
+
+unsigned int arcade_draw_dirt_menu(unsigned int arg1, unsigned int arg2)
+{
+    unsigned int var1;
+    unsigned int var2;
+    unsigned int var3;
+
+    var1 = *(unsigned int *)(void *)(452 + arg1);
+    var2 = *(unsigned int *)(void *)(arg2 + 8);
+    var3 = arcade_draw_menu_list(&g_arcade_dirt_menu_list, var2, var1);
+    return var3;
+}

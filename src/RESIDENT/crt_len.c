@@ -1,6 +1,7 @@
-int crt_strlen(int text)
+#include "crt_string.h"
+int crt_strlen(const char *text)
 {
-    char *p = (char *)text;
+    const char *p = text;
     int len = -1;
     int current_char;
     do {

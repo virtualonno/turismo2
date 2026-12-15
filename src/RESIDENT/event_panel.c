@@ -1,5 +1,7 @@
+#include "menu_draw.h"
 #include "global_text.h"
 #include "gt2_config.h"
+#include "gt2_text_layout.h"
 #include "event_panel.h"
 #include "gradient_rect.h"
 #include "key_box.h"
@@ -15,7 +17,6 @@ struct LevelCalibration { char header[8]; struct LevelRange range[3]; };
 extern struct LevelCalibration pad_level_calibrations[2];
 extern char *crt_strcat(char *dest, const char *src);
 extern int drawTextWithFixedWidthDigits(void *font, char *s, int x, int y, int spacing, int offset, int mode);
-extern KeyRect *menu_alloc_clip(void *orderingTable, unsigned int rgb);
 extern unsigned long *gpu_alloc_draw_mode(unsigned long *ot, int mode);
 
 unsigned int eventPanelDividerColor = 42894418;
@@ -30,9 +31,8 @@ static char *eventPanelLicenseFormats[6] = {
     (void *)&g_global_text_table.s_d, (void *)&g_global_text_table.ia_d, (void *)&g_global_text_table.ib_d, (void *)&g_global_text_table.ic_d,
     (void *)&g_global_text_table.a_d, (void *)&g_global_text_table.b_d,
 };
-extern int drawSpacedText(void *font, char *s, int x, int y, int spacing);
-extern void drawSpacedTextCentered(KeyText *, char *, int, int, int);
-extern int measureTextWithFixedWidthDigits(KeyText *, char *, int, int);
+extern void drawSpacedTextCentered(void *font, char *s, int x, int y, int spacing);
+extern int measureTextWithFixedWidthDigits(void *font, char *s, int spacing, int mode);
 extern int crt_sprintf_gtos_alias(char *, const char *, ...);
 extern int find_course_index(int arg0);
 struct TrackName { char *name; };
@@ -105,17 +105,9 @@ void drawEventPanel(struct MenuDrawStyle *style, unsigned long *ot, KeyText *tex
             drawTextWithFixedWidthDigits(text, buf, x - offset, y + 38, style->bodyStyle, -2, 0);
         }
         if (info->special == 1) {
-#if GT2_EARLY_JP_ARCADE_LAYOUT
-            eventTypeName = g_global_text_table.d_sector + 69;
-#else
-            eventTypeName = g_global_text_table.d_sector + 73;
-#endif
+            eventTypeName = g_global_text_table.d_sector + GT2_EVENT_TYPE_OFFSET_1;
         } else {
-#if GT2_EARLY_JP_ARCADE_LAYOUT
-            eventTypeName = g_global_text_table.d_sector + 78;
-#else
-            eventTypeName = g_global_text_table.d_sector + 89;
-#endif
+            eventTypeName = g_global_text_table.d_sector + GT2_EVENT_TYPE_OFFSET_2;
             switch (info->type) {
             case 6: eventTypeName = g_global_text_table.time_trial; break;
             case 3: eventTypeName = g_global_text_table.license; break;

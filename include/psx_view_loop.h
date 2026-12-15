@@ -1,16 +1,12 @@
 #ifndef PSX_VIEW_LOOP_H
 #define PSX_VIEW_LOOP_H
 #include "gt2_config.h"
+#include "gt2_hud_layout.h"
 
 #include "screen_view_loop.h"
 
-#if GT2_LOCALE_EU
-#define VIEW_SCREEN_HEIGHT_240 256
-#define VIEW_SCREEN_HEIGHT_480 512
-#else
-#define VIEW_SCREEN_HEIGHT_240 240
-#define VIEW_SCREEN_HEIGHT_480 480
-#endif
+#define VIEW_SCREEN_HEIGHT_240 GT2_SCREEN_HEIGHT
+#define VIEW_SCREEN_HEIGHT_480 (2 * GT2_SCREEN_HEIGHT)
 
 struct ViewRect {
     short x;
@@ -89,10 +85,8 @@ public:
     unsigned char m_interlaced;
     unsigned char m_disp_mode;
     unsigned char m_disp_enabled;
-    unsigned char m_pad_25;
     ViewRect m_draw_rect;
     ViewRect m_disp_rect;
-    unsigned short m_pad_36;
     ViewOtPool m_ot_pool;
     ViewPrimBuf m_prim_buf;
     int m_frame_time_start;

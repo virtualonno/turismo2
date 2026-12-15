@@ -1,3 +1,8 @@
+/*
+ * Race 3D vehicle/wheel/sprite rendering, LOD/material selection, SPU car
+ * audio update/suspend/resume wrappers, and race tick-rate control.
+ */
+#include "race_block.h"
 #include "gt2_config.h"
 #include "gt2_timing.h"
 #include <string.h>
@@ -44,21 +49,21 @@ struct CarWheel {
     char pad22[82];
 };
 
-struct SoundPos {
+struct VehicleWheelPos {
     int xy, z;
 };
 
-struct CarPoint {
-    struct SoundPos pos;
+struct CarWheelAnchor {
+    struct VehicleWheelPos pos;
     char pad[8];
 };
 
-struct CarSound {
-    struct CarSound *next;
+struct RaceCarRenderState {
+    struct RaceCarRenderState *next;
     char pad4[8];
     short player;
     char pad14;
-    unsigned char muted;
+    unsigned char hidden;
     char pad16[8];
     short kind;
     char pad26[890];
@@ -66,93 +71,94 @@ struct CarSound {
     char pad920[256];
     struct CarWheel wheels[4];
     char pad1592[6];
-    short boost;
+    short brake_input;
     char pad1600[68];
-    int speed;
+    int dirt_distance;
     char pad1672[316];
-    struct CarPoint points[4];
-    int distance;
-    int volume;
-    VECTOR offset;
+    struct CarWheelAnchor points[4];
+    int camera_distance;
+    int audio_attenuation;
+    VECTOR camera_offset;
     MATRIX matrix;
     MATRIX prev;
     char pad2140[28];
-    int engine;
+    int model_data;
 };
 
-struct SoundView {
+struct RaceRenderView {
     char pad[164];
     MATRIX matrix;
     char pad196[68];
-    unsigned char paused;
+    unsigned char hide_player_car;
     char pad265[3];
     unsigned char player;
 };
 
-struct SoundWheel {
-    struct SoundPos pos;
+struct VehicleWheelRenderPose {
+    struct VehicleWheelPos pos;
     short x, y, z, pad;
 };
 
-struct SoundParams {
-    unsigned char near;
-    unsigned char surface;
-    unsigned char boost;
-    unsigned char on;
-    unsigned char pitch;
-    short level;
-    short voices;
-    int engine;
+struct VehicleRenderParams {
+    unsigned char lod_override;
+    unsigned char material_variant;
+    unsigned char brake_lights;
+    unsigned char draw_shadow;
+    unsigned char gloss_intensity;
+    short clut;
+    short texture_page;
+    int model_data;
     MATRIX matrix;
-    struct SoundWheel wheels[4];
-    MATRIX prev;
+    struct VehicleWheelRenderPose wheels[4];
+    MATRIX prev_matrix;
 };
 
 extern unsigned char g_race_type_selection;
-extern void render_vehicle_model_lod(struct SoundView *, struct SoundParams *, int);
+extern void render_vehicle_model_lod(struct RaceRenderView *, struct VehicleRenderParams *, int);
 
-static void race_update_car_sound_for_view(struct CarSound *car, struct SoundView *view, int replay)
+/* Octagonal L-inf distance approximation (max + 11/32*mid + 1/4*min) for LOD & audio attenuation. */
+static void race_render_car_lod_for_view(struct RaceCarRenderState *car, struct RaceRenderView *view, int replay)
 {
-    struct SoundParams params;
-    struct CarSound *sortedCar, *previousCar;
-    VECTOR *listenerOffset;
-    long *carPosition, *listenerPosition;
+    struct VehicleRenderParams params;
+    struct RaceCarRenderState *sortedCar, *previousCar;
+    VECTOR *cameraOffset;
+    long *carPosition, *cameraPosition;
     unsigned int largestDelta, middleDelta, smallestDelta, swapDelta;
-    int listenerDistance, attenuationScale, useNearAttenuation, distanceVolume;
-    int surface0Count, surface1Count, surface2Count, i, cur, tmp, setting, near;
-    unsigned char dominantSurface, ok;
+    int cameraDistance, attenuationScale, useNearAttenuation, audioAttenuation;
+    int surface0Count, surface1Count, surface2Count, i, cur, tmp, setting, lodOverride;
+    unsigned char materialVariant, ok;
     struct RaceEntry *raceEntry;
     unsigned verticalDelta;
 
     carPosition = car->matrix.t;
-    listenerPosition = view->matrix.t;
-    listenerOffset = &car->offset;
-    listenerOffset->vx = carPosition[0] - listenerPosition[0];
-    listenerOffset->vy = carPosition[1] - listenerPosition[1];
-    listenerOffset->vz = smallestDelta = carPosition[2] - listenerPosition[2];
-    largestDelta = listenerOffset->vx;
-    verticalDelta = listenerOffset->vy;
+    cameraPosition = view->matrix.t;
+    cameraOffset = &car->camera_offset;
+    cameraOffset->vx = carPosition[0] - cameraPosition[0];
+    cameraOffset->vy = carPosition[1] - cameraPosition[1];
+    cameraOffset->vz = smallestDelta = carPosition[2] - cameraPosition[2];
+    largestDelta = cameraOffset->vx;
+    verticalDelta = cameraOffset->vy;
     if ((int)largestDelta < 0) largestDelta = -largestDelta;
     middleDelta = (int)verticalDelta < 0 ? -verticalDelta : verticalDelta;
     if ((int)smallestDelta < 0) smallestDelta = -smallestDelta;
     if (largestDelta < middleDelta) { swapDelta = largestDelta; largestDelta = middleDelta; middleDelta = swapDelta; }
     if (largestDelta < smallestDelta) { swapDelta = largestDelta; largestDelta = smallestDelta; smallestDelta = swapDelta; }
     if (middleDelta < smallestDelta) { swapDelta = middleDelta; middleDelta = smallestDelta; smallestDelta = swapDelta; }
-    listenerDistance = largestDelta + (middleDelta >> 1) + (smallestDelta >> 2);
-    distanceVolume = listenerDistance >> 16;
+    cameraDistance = largestDelta + (middleDelta >> 1) + (smallestDelta >> 2);
+    audioAttenuation = cameraDistance >> 16;
     attenuationScale = 0x80000;
     useNearAttenuation = !g_race_context.entries[0].flag && car->kind < 2;
     if (useNearAttenuation)
         attenuationScale = 0x18000;
-    if (replay && listenerDistance >= 0x640000)
+    if (replay && cameraDistance >= 0x640000)
         return;
     /* Start hardware division early so it overlaps linked-list insertion before mflo. */
-    __asm__ ("div $0, %0, %1" : : "r"(attenuationScale), "r"(distanceVolume + 1));
-    car->distance = listenerDistance;
+    __asm__ ("div $0, %0, %1" : : "r"(attenuationScale), "r"(audioAttenuation + 1));
+    car->camera_distance = cameraDistance;
     if (!replay) {
         previousCar = 0;
         for (sortedCar = g_race_context.sorted; sortedCar; sortedCar = sortedCar->next) {
-            if (listenerDistance < sortedCar->distance)
+            if (cameraDistance < sortedCar->camera_distance)
                 break;
             previousCar = sortedCar;
         }
@@ -162,18 +168,18 @@ static void race_update_car_sound_for_view(struct CarSound *car, struct SoundVie
             previousCar->next = car;
         car->next = sortedCar;
     }
-    __asm__ volatile ("mflo %0" : "=r"(distanceVolume));
-    if (distanceVolume > 16384)
-        distanceVolume = 16384;
-    if (distanceVolume < 1024 && car->kind < 2)
-        distanceVolume = 0;
-    car->volume = distanceVolume;
-    if (car->muted)
+    __asm__ volatile ("mflo %0" : "=r"(audioAttenuation));
+    if (audioAttenuation > 16384)
+        audioAttenuation = 16384;
+    if (audioAttenuation < 1024 && car->kind < 2)
+        audioAttenuation = 0;
+    car->audio_attenuation = audioAttenuation;
+    if (car->hidden)
         return;
     if (car->player != view->player)
         tmp = 0;
     else
-        tmp = view->paused != 0;
+        tmp = view->hide_player_car != 0;
     if (tmp)
         return;
     surface2Count = surface1Count = surface0Count = 0;
@@ -184,18 +190,18 @@ static void race_update_car_sound_for_view(struct CarSound *car, struct SoundVie
         case 2: surface2Count++; break;
         }
     }
-    dominantSurface = 0;
+    materialVariant = 0;
     if (surface0Count < surface1Count) {
-        dominantSurface = 1;
+        materialVariant = 1;
         if (surface1Count < surface2Count)
-            dominantSurface = 2;
+            materialVariant = 2;
     } else if (surface0Count < surface2Count)
-        dominantSurface = 2;
+        materialVariant = 2;
     if (!replay) {
         int player = car->player;
-        near = player == view->player;
+        lodOverride = player == view->player;
         if (car->kind == 1) {
-            cur = car->distance;
+            cur = car->camera_distance;
             if (!race_is_recorded_car_enabled())
                 goto entries;
             ok = g_race_context.enabled;
@@ -207,17 +213,17 @@ static void race_update_car_sound_for_view(struct CarSound *car, struct SoundVie
                 if (race_is_recorded_car_enabled())
                     return;
             case 1:
-            loud:
-                dominantSurface = 3;
-                near = 3;
+            ghost_lod:
+                materialVariant = 3;
+                lodOverride = 3;
                 break;
             case 2:
                 if (cur < 0x30000)
-                    goto loud;
+                    goto ghost_lod;
                 break;
             case 3:
                 if (cur < 0x50000)
-                    goto loud;
+                    goto ghost_lod;
                 break;
             }
             goto done;
@@ -232,21 +238,21 @@ static void race_update_car_sound_for_view(struct CarSound *car, struct SoundVie
             }
         }
     } else
-        near = 3;
+        lodOverride = 3;
 done:
-    params.near = near;
-    params.surface = dominantSurface;
-    params.boost = car->boost != 0;
-    params.on = 1;
-    params.engine = car->engine;
+    params.lod_override = lodOverride;
+    params.material_variant = materialVariant;
+    params.brake_lights = car->brake_input != 0;
+    params.draw_shadow = 1;
+    params.model_data = car->model_data;
     params.matrix = car->matrix;
-    params.prev = car->prev;
-    tmp = (car->speed << 12) / 600000;
+    params.prev_matrix = car->prev;
+    tmp = (car->dirt_distance << 12) / 600000;
     if (tmp >= 4096)
         tmp = 4096;
-    params.pitch = (unsigned int)((4096 - tmp) * 3) >> 7;
-    params.level = 0x7fd7;
-    params.voices = 9;
+    params.gloss_intensity = (unsigned int)((4096 - tmp) * 3) >> 7;
+    params.clut = 0x7fd7;
+    params.texture_page = 9;
     {
         int j;
         j = 0;
@@ -578,7 +584,7 @@ void race_pad_update(char *pad)
     };
     struct PadState {
         char pad0[2];
-#if GT2_EARLY_JP_ARCADE_LAYOUT
+#if !GT2_PAD_TRACKS_CONNECTION
         short type;
         char pad4[8];
 #else
@@ -682,7 +688,7 @@ struct RaceCarList {
     struct RaceCarLink *head;
 };
 
-void race_sim_step_1p(struct RaceSimState *sim, struct RaceViewport *vp)
+void race_update_car_audio_1p(struct RaceSimState *sim, struct RaceViewport *vp)
 {
     struct RaceCarLink *car = ((struct RaceCarList *)sim)->head;
     int carIndex;
@@ -693,7 +699,7 @@ void race_sim_step_1p(struct RaceSimState *sim, struct RaceViewport *vp)
     }
 }
 
-void race_sim_step_2p(struct RaceSimState *sim, struct RaceViewport *vp)
+void race_update_car_audio_2p(struct RaceSimState *sim, struct RaceViewport *vp)
 {
     int playerIndex;
 
@@ -705,7 +711,7 @@ void race_sim_step_2p(struct RaceSimState *sim, struct RaceViewport *vp)
     }
 }
 
-void race_sim_pause(unsigned int sim)
+void race_suspend_car_audio(unsigned int sim)
 {
     int i = 0;
     char *entries = (char *)&g_race_context.entries;
@@ -721,7 +727,7 @@ void race_sim_pause(unsigned int sim)
     }
 }
 
-void race_sim_resume(unsigned int sim)
+void race_resume_car_audio(unsigned int sim)
 {
     int i = 0;
     char *entries = (char *)&g_race_context.entries;
@@ -737,80 +743,67 @@ void race_sim_resume(unsigned int sim)
     }
 }
 
-extern unsigned char g_race_block_base;
 extern void *get_course_entry(int);
 
 struct TrackMeta { char pad[8]; unsigned short flags; };
-struct StartSlot { int words[35]; unsigned char active; unsigned char unk141; unsigned char unk142; unsigned char pad143; int tail[16]; };
-struct StartCfg {
-    char pad0[10];
-    unsigned char mode;
-    char pad11[4];
-    unsigned char flag15;
-    char pad16[74];
-    unsigned char num_cars;
-    char pad91;
-    struct StartSlot slot0;
-    struct StartSlot slot1;
-};
 struct CarSetup448 { unsigned char bytes[448]; };
-static inline int race_slot_active(struct StartSlot *slot)
+static inline int race_slot_active(struct RaceBlockCar *slot)
 {
     return slot->active != 0;
 }
 
 struct RaceSimStartState {
     unsigned char pad_00[23852];
-    char field_5d2c;
-    char field_5d2d;
+    char course_id;
+    char car_count;
 };
 
 void race_sim_start(struct RaceSimStartState *sim)
 {
     struct TrackMeta *meta;
-    struct StartCfg *cfg;
+    struct RaceBlock *cfg;
 
-    meta = (struct TrackMeta *)get_course_entry((unsigned char)sim->field_5d2c);
+    meta = (struct TrackMeta *)get_course_entry((unsigned char)sim->course_id);
     if (meta->flags & 0x20) {
         unsigned char *base = &g_race_block_base;
-        int off = 0xbf7c;
-        ((struct StartCfg *)(base + off))->flag15 = 1;
+        int off = RACE_SETUP_OFFSET;
+        ((struct RaceBlock *)(base + off))->lap_limit = 1;
     }
     {
         unsigned char *base = &g_race_block_base;
-        int offset = 0xbf7c;
-        cfg = (struct StartCfg *)(base + offset);
+        int offset = RACE_SETUP_OFFSET;
+        cfg = (struct RaceBlock *)(base + offset);
     }
-    sim->field_5d2d = cfg->num_cars;
+    sim->car_count = cfg->car_count;
     if (race_is_recorded_car_enabled()) {
         if (!g_race_context.entries[0].flag) {
-            struct StartSlot *slot1 = &cfg->slot1;
+            struct RaceBlockCar *slot1 = &cfg->cars[1];
             if (!slot1->active) {
                 unsigned char *race;
                 int off, off1, off0;
-                *slot1 = cfg->slot0;
+                *slot1 = cfg->cars[0];
                 race = &g_race_block_base;
                 off = 0xc0a8;
-                ((struct StartSlot *)(race + off))->active = 0;
+                ((struct RaceBlockCar *)(race + off))->active = 0;
                 off1 = 0x1519a;
                 off0 = 0x14fda;
                 *(struct CarSetup448 *)(race + off1) = *(struct CarSetup448 *)(race + off0);
             }
-            sim->field_5d2d = 2;
+            sim->car_count = 2;
         }
         {
             unsigned char *base = &g_race_block_base;
             int off = 0xc0a8;
-            ((struct StartSlot *)(base + off))->unk142 = 2;
+            ((struct RaceBlockCar *)(base + off))->control_mode = 2;
         }
     } else {
-        int ok = cfg->num_cars == 1 && race_slot_active(&cfg->slot1);
+        int ok = cfg->car_count == 1 && race_slot_active(&cfg->cars[1]);
         if (ok) {
-            unsigned char mode = cfg->mode;
+            unsigned char mode = cfg->race_type;
             if (mode != 1 && mode != 10) {
-                cfg->slot0.unk141 = 0;
-                cfg->slot1.unk142 = 2;
-                sim->field_5d2d = 2;
+                cfg->cars[0].driver_index = 0;
+                cfg->cars[1].control_mode = 2;
+                sim->car_count = 2;
             }
         }
     }
@@ -820,7 +813,7 @@ extern int g_race_reset_request;
 extern int race_simulation_step_q16;
 void race_reset_lap_log(unsigned int arg1);
 unsigned int init_three_word_record_with_sentinel(unsigned int arg1);
-int pad_source_reset_buttons();
+unsigned int pad_source_reset_buttons(void *source);
 
 static inline void race_set_rate(int mode)
 {
@@ -840,22 +833,21 @@ static inline void race_set_rate(int mode)
 
 void race_sim_post_start(char *sim)
 {
-    struct HookSettings { char pad[8]; unsigned char rate; };
-    struct HookSettings *settings;
+    struct RaceBlock *settings;
     unsigned char *base = &g_race_block_base;
     char *entries;
     int i, offset;
 
-    offset = 0xbf7c;
-    settings = (struct HookSettings *)(base + offset);
-    race_set_rate(settings->rate);
+    offset = RACE_SETUP_OFFSET;
+    settings = (struct RaceBlock *)(base + offset);
+    race_set_rate(settings->frame_interval);
     offset = sizeof(g_race_context.header);
     entries = (char *)&g_race_context + offset;
     if (!((struct RaceEntry *)entries)->flag) {
         unsigned char *race = &g_race_block_base;
-        race_reset_lap_log(race + 0xc5a8);
+        race_reset_lap_log(race + RACE_LAP_LOG_OFFSET);
         race_reset_lap_log(race + 0x10ac0);
-        init_three_word_record_with_sentinel(race + 0xc508);
+        init_three_word_record_with_sentinel(race + RACE_RESULT_OFFSET);
     }
     race_initialize_simulation_session();
     i = 0;
@@ -902,7 +894,7 @@ struct SpriteList;
 struct SpriteViewInput;
 extern void race_draw_projected_sprites(struct SpriteList *list, const struct SpriteViewInput *input);
 
-void race_update_car_sounds(char *sim, struct SoundView *view, int replay)
+void race_render_cars_and_sprites(char *sim, struct RaceRenderView *view, int replay)
 {
     struct RaceEntries *raceContext;
     char *entries;
@@ -917,7 +909,7 @@ void race_update_car_sounds(char *sim, struct SoundView *view, int replay)
         int carOffset = carIndex * 2880 + 388;
         if (carIndex >= ((unsigned char *)entries)[23853])
             break;
-        race_update_car_sound_for_view((struct CarSound *)(sim + carOffset), view, replay);
+        race_render_car_lod_for_view((struct RaceCarRenderState *)(sim + carOffset), view, replay);
     }
     if (!replay)
         race_draw_projected_sprites((struct SpriteList *)raceContext->gap, (const struct SpriteViewInput *)view);
@@ -991,28 +983,17 @@ static inline void race_hook_timing(int mode, int index, int value)
 
 void race_hook_time_gap(int carIndex, int timeGap)
 {
-    struct HookMode { char pad[10]; unsigned char mode; };
     unsigned char *base = &g_race_block_base;
-    int settingsOffset = 0xbf7c;
-    struct HookMode *settings = (struct HookMode *)(base + settingsOffset);
+    int settingsOffset = RACE_SETUP_OFFSET;
+    struct RaceBlock *settings = (struct RaceBlock *)(base + settingsOffset);
 
-    race_hook_timing(settings->mode, carIndex, timeGap);
+    race_hook_timing(settings->race_type, carIndex, timeGap);
 }
 
 void race_hook_noop(int car, int laps_behind)
 {
 }
 
-
-struct RaceEvent {
-    int unknown, mode, value;
-};
-struct RaceEventSettings {
-    char prefix[0xc508];
-    struct RaceEvent event;
-    char pad[0xa0 - sizeof(struct RaceEvent)];
-    short control;
-};
 struct RaceViewLoop;
 extern struct RaceViewLoop *g_current_race_view_loop;
 extern void race_record_completed_lap(void *, int, int, unsigned short, int);
@@ -1030,15 +1011,15 @@ void race_set_timed_car_state(int carIndex, int state)
 
 void race_hook_timing_event(int carIndex, int unused, int eventMode, int eventValue, unsigned short count)
 {
-    struct RaceEventSettings *settings = (struct RaceEventSettings *)&g_race_block_base;
-    struct RaceEvent *event = &settings->event;
+    struct RaceBlock *settings = (struct RaceBlock *)&g_race_block_base;
+    struct RaceTimingEvent *event = &settings[1].result.event;
     struct RaceEntries *raceContext = &g_race_context;
     struct RaceEntry *entries = raceContext->entries;
     void *control;
     event->mode = eventMode;
     event->value = eventValue;
     entries[carIndex].value = -1;
-    control = &settings->control;
+    control = &settings[1].result.lap_control;
     if (eventMode == 1)
         race_record_completed_lap(control, 1, eventValue, count, 0);
     if (!entries->flag) {

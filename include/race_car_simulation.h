@@ -23,7 +23,7 @@ int race_evaluate_car_timer_envelope(int arg1, int *arg2);
 int race_set_car_driving_mode(unsigned char *car, int mode);
 void race_apply_post_finish_driving_mode(void *vehicle);
 int race_is_distance_in_pit_lane(int arg1, int arg2);
-void race_update_car_from_input(unsigned char *car, int arg2, int arg3);
+void race_update_ai_driver_controls(unsigned char *car, int arg2, int arg3);
 int race_setup_course_section20(unsigned int arg1);
 int race_drive_speed_difference_gain_q12(int arg1);
 void race_update_longitudinal_slip_ratios(char *base, int count);

@@ -116,7 +116,7 @@ struct TitleRecord *title_lookup_binding_icon(int id)
 }
 
 struct TitleInput { short first;
-#if GT2_EARLY_JP_ARCADE_LAYOUT
+#if !GT2_PAD_TRACKS_CONNECTION
     short state;
 #else
     unsigned char state;
@@ -301,7 +301,7 @@ static void title_assign_button_binding(struct TitleSelection *sel, int slot, in
     }
 }
 
-extern void set_sound_mode(int index);
+extern void play_menu_sfx(int index);
 
 static int title_update_binding_mode(struct Menu {
     int mode;
@@ -315,19 +315,19 @@ static int title_update_binding_mode(struct Menu {
 
     if (flags & 0x10000) {
         if (keys & ~0x10000)
-            set_sound_mode(0);
+            play_menu_sfx(0);
         return 0;
     }
     switch (menu->mode) {
     case 0:
         if (keys & ~3) {
-            set_sound_mode(0);
+            play_menu_sfx(0);
             result = 0;
         }
         break;
     case 2:
         if (keys & ~15) {
-            set_sound_mode(0);
+            play_menu_sfx(0);
             return 0;
         }
         i = menu->index;
@@ -337,7 +337,7 @@ static int title_update_binding_mode(struct Menu {
             i = 0;
         if (i != menu->index) {
             result = 0;
-            set_sound_mode(5);
+            play_menu_sfx(5);
             menu->index = i;
             if (i == 0) {
                 menu->code = 128;
@@ -350,7 +350,7 @@ static int title_update_binding_mode(struct Menu {
         break;
     case 1:
         if (keys & ~15) {
-            set_sound_mode(0);
+            play_menu_sfx(0);
             return 0;
         }
         i = menu->index;
@@ -360,7 +360,7 @@ static int title_update_binding_mode(struct Menu {
             i = 0;
         if (i != menu->index) {
             result = 0;
-            set_sound_mode(5);
+            play_menu_sfx(5);
             menu->index = i;
             switch (i) {
             case 0:
@@ -403,7 +403,7 @@ static int title_update_paired_binding_preset(struct TitleSelection *sel, TitleS
             code = (unsigned char *)&sel->code;
             if (index == code[1])
                 return result;
-            set_sound_mode(5);
+            play_menu_sfx(5);
             result = 0;
             if (!code[1]) {
                 code[2] = sel->info.data[2];
@@ -461,7 +461,7 @@ int title_handle_selection_buttons(struct TitleSelection *sel, TitleSlotButtons 
     case -1:
         if (pressed & 0xa00) {
             title_restore_default_bindings(sel);
-            set_sound_mode(1);
+            play_menu_sfx(1);
             return 1;
         }
         break;
@@ -490,7 +490,7 @@ int title_handle_selection_buttons(struct TitleSelection *sel, TitleSlotButtons 
             if (pressed & 0x800) key = 11;
         }
         if (key >= 0) {
-            set_sound_mode(1);
+            play_menu_sfx(1);
             title_assign_button_binding(sel, slot, key);
             result = 1;
         }

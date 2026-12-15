@@ -1,7 +1,10 @@
+#include "menu_draw.h"
 #include "gt2_config.h"
+#include "gt2_text_layout.h"
 #include "gt2_timing.h"
 #include <string.h>
 #include "arcade_dispatch.h"
+#include "arcade_race_menu.h"
 #include "race_game_state.h"
 #include "car_prep_entry.h"
 #include "arcade_slot_data.h"
@@ -51,29 +54,8 @@ extern signed char g_arcade_menu_exit_action;
 extern unsigned char g_overlay_transition_state[];
 extern unsigned char g_race_block_base;
 typedef struct {
-    char row, column, mode, pad3;
-    short level, page, slot;
-    char pad10[6];
-    int id;
-    char channel, pad21;
-    short color;
-    char flags, pad25[3];
-    CarRecord record;
-    short pages[2], slots[2];
-    int ids[2];
-    char channels[2];
-    short colors[2];
-    char carFlags[2];
-    char name[256];
-    int course;
-    short option, pad446;
-    CarRecord records[2];
-    int field_712, setting, field_720;
-} ArcadeRaceMenu;
-
-typedef struct {
     int seed1, seed2;
-#if GT2_STANDARD_LAYOUT
+#if GT2_HAS_ROSTER_VARIANT
     short setting;
 #endif
     short mode, count;
@@ -81,27 +63,8 @@ typedef struct {
     struct { int id; short color; } cars[6];
 } ArcadeRoster;
 
-typedef struct {
-    int field_0, value;
-    CarRecord rec;
-    int car_id;
-    char pad[20];
-} ArcadeGarageCar;
 
-typedef struct {
-    int field_0;
-    ArcadeGarageCar cars[100];
-    char pad[20];
-} ArcadeGaragePage;
 
-typedef struct {
-    unsigned char pad_0x0[2];
-    unsigned char field_0x2;
-    unsigned char pad_0x3[713];
-    unsigned int field_0x2cc;
-    unsigned int field_0x2d0;
-} ArcadeRaceMenuSnapshot;
-extern ArcadeRaceMenuSnapshot g_arcade_race_menu_snapshot;
 extern ArcadeRoster g_arcadeRaceRoster;
 extern int g_arcade_race_course_image_ptr, g_arcade_race_uses_garage_car;
 unsigned char g_arcadeRecordDefaultPromptText[] = "";
@@ -118,7 +81,7 @@ const char *g_arcadeRaceCodeTable[][4] = {
     { arcade_event_ids[12], arcade_event_ids[13], arcade_event_ids[14], arcade_event_ids[15] },
 };
 char g_arcadeRaceOptionByRow[] = { 1, 2, 4, 1 };
-#if GT2_EARLY_JP_ARCADE_LAYOUT
+#if GT2_HAS_COMPACT_MENU_TEXT
 unsigned char g_arcadeEmptyGarageMessage[] = "\xa5\xac\xa5\xec\xa1\xbc\xa5\xb8\xa4\xcb\xbc\xd6\xa4\xcf\xa4\xa2\xa4\xea\xa4\xde\xa4\xbb\xa4\xf3\xa1\xa3";
 #endif
 const char g_arcadeTimeTrialRaceCode[] = "ATT";
@@ -304,13 +267,13 @@ static void arcade_build_race_setup(int seed1, int seed2, ArcadeRaceMenu *menu)
         break;
     }
     }
-    ((ArcadeRaceMenu *)&g_arcade_race_menu_snapshot)->record = playerCarRecords[0];
-    ((ArcadeRaceMenu *)&g_arcade_race_menu_snapshot)->records[0] = playerCarRecords[0];
-    ((ArcadeRaceMenu *)&g_arcade_race_menu_snapshot)->records[1] = playerCarRecords[0];
+    g_arcade_race_menu_snapshot.record = playerCarRecords[0];
+    g_arcade_race_menu_snapshot.records[0] = playerCarRecords[0];
+    g_arcade_race_menu_snapshot.records[1] = playerCarRecords[0];
     g_arcade_race_uses_garage_car = usesGarageCar;
     strcpy(g_arcadeRaceRoster.name, menu->name);
     i = 0;
-#if GT2_STANDARD_LAYOUT
+#if GT2_HAS_ROSTER_VARIANT
     g_arcadeRaceRoster.setting = menu->setting;
 #endif
     {
@@ -353,7 +316,7 @@ static void arcade_build_race_setup(int seed1, int seed2, ArcadeRaceMenu *menu)
             roster->cars[type].color = get_car_variant_value_by_code(carId, value);
         }
     }
-    g_arcade_race_course_image_ptr = menu->field_720;
+    g_arcade_race_course_image_ptr = menu->course_image;
 }
 
 static void arcade_load_selected_race_block_record(void);
@@ -398,7 +361,7 @@ void arcade_run_menu_and_dispatch(void)
         break;
     case 1:
         seed = disp_wait_vsync(0);
-        arcade_build_race_setup(next_seeded_random(&seed), next_seeded_random(&seed), (ArcadeRaceMenu *)&g_arcade_race_menu_snapshot);
+        arcade_build_race_setup(next_seeded_random(&seed), next_seeded_random(&seed), &g_arcade_race_menu_snapshot);
         __16ArcadeRacingMenu(menu);
         for (;;) {
             loopStatus = exec__14ScreenViewLoop(menu);
@@ -412,48 +375,35 @@ void arcade_run_menu_and_dispatch(void)
         g_overlay_transition_state[2] = 1;
         raceBlockBase = &g_race_block_base;
         offset = 0xc6c0;
-        *(ArcadeRaceMenuSnapshot *)((unsigned int)(raceBlockBase + offset) & ~3) = g_arcade_race_menu_snapshot;
+        *(ArcadeRaceMenu *)((unsigned int)(raceBlockBase + offset) & ~3) = g_arcade_race_menu_snapshot;
         overlay_return(3);
         overlay_switch_to_entry(0, race_session_overlay_entry, 0);
         break;
     }
 }
-#if GT2_US_ARCADE
-extern const char g_arcadeUsPackedTextRecords[2112];
-#elif GT2_EARLY_JP_ARCADE_LAYOUT
-extern const char g_arcadeEarlyJpPackedTextRecords[1444];
-#else
-extern const char g_arcadeExtendedPackedTextRecords[1948];
-#endif
 
 extern unsigned char g_race_block_base;
-extern unsigned char g_arcade_text_record_buffer[];
 extern void load_overlay_with_callback(const char *src, char *dest);
 
-#if GT2_EXTENDED_EVENT_SET
-#define ARCADE_TEXT_RECORD_SIZE 788
-#define ARCADE_TEXT_SRC g_arcadeExtendedPackedTextRecords
-#define ARCADE_TEXT_DST g_arcade_text_record_buffer
-#define ARCADE_TEXT_INDEX g_race_block_base
-#elif GT2_US_ARCADE
-extern unsigned char g_arcade_text_record_index;
-extern unsigned char g_arcade_us_text_record_buffer[];
-#define ARCADE_TEXT_RECORD_SIZE 816
+#if GT2_HAS_COMPACT_MENU_TEXT
+#define ARCADE_TEXT_SRC g_arcadeEarlyJpPackedTextRecords
+#define ARCADE_TEXT_DST g_arcade_early_jp_text_record_buffer
+#define ARCADE_TEXT_INDEX g_title_confirmed_list_selection
+#elif GT2_HAS_WIDE_MENU_TEXT
 #define ARCADE_TEXT_SRC g_arcadeUsPackedTextRecords
 #define ARCADE_TEXT_DST g_arcade_us_text_record_buffer
 #define ARCADE_TEXT_INDEX g_arcade_text_record_index
 #else
-extern unsigned char g_title_confirmed_list_selection;
-extern unsigned char g_arcade_early_jp_text_record_buffer[];
-#define ARCADE_TEXT_RECORD_SIZE 641
-#define ARCADE_TEXT_SRC g_arcadeEarlyJpPackedTextRecords
-#define ARCADE_TEXT_DST g_arcade_early_jp_text_record_buffer
-#define ARCADE_TEXT_INDEX g_title_confirmed_list_selection
+#define ARCADE_TEXT_SRC g_arcadeExtendedPackedTextRecords
+#define ARCADE_TEXT_DST g_arcade_text_record_buffer
+#define ARCADE_TEXT_INDEX g_race_block_base
 #endif
+extern const char ARCADE_TEXT_SRC[];
+extern unsigned char ARCADE_TEXT_DST[], ARCADE_TEXT_INDEX;
 
 static void arcade_load_selected_race_block_record(void)
 {
-    struct ArcadeTextRecord { char data[ARCADE_TEXT_RECORD_SIZE]; } records[8];
+    struct ArcadeTextRecord { char data[GT2_ARCADE_RECORD_BYTES]; } records[8];
 
     load_overlay_with_callback(ARCADE_TEXT_SRC, (char *)records);
     *(struct ArcadeTextRecord *)ARCADE_TEXT_DST = records[ARCADE_TEXT_INDEX];
@@ -931,8 +881,6 @@ static void arcade_draw_graph_vertical_axis(unsigned int graph, unsigned int ot,
     extern char g_arcade_power_unit_text[], g_arcade_torque_unit_text[];
     extern void applyFontStyle(void *, void *);
     extern int measureSpacedText(void *, char *, int);
-    extern void *menu_alloc_clip(void *, unsigned int);
-    extern int drawSpacedText(void *, char *, int, int, int);
     extern int measureTextWithFixedWidthDigits(void *, char *, int, int);
     extern void drawTextWithFixedWidthDigits(void *, char *, int, int, int, int, int);
     struct Graph {
@@ -1035,9 +983,7 @@ static void arcade_draw_graph_rpm_axis(void *graph, void *ot, void *text)
     extern char g_arcadeRpmAxisUnitText[];
     extern void applyFontStyle(void *, void *);
     extern int measureSpacedText(void *, char *, int);
-    extern void *menu_alloc_clip(void *, unsigned int);
     extern void *gpu_alloc_flat_line_vertices(void *, unsigned int);
-    extern int drawSpacedText(void *, char *, int, int, int);
     struct Graph {
         char mode, duration;
         short x, y, w, h;

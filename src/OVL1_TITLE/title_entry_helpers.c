@@ -1,4 +1,6 @@
+#include "menu_draw.h"
 #include "gt2_config.h"
+#include "gt2_text_layout.h"
 #include "title_bar_style.h"
 #include "vector_copy.h"
 #include "title_text.h"
@@ -65,7 +67,6 @@ extern char g_title_selection_text[];
 extern void initKeyText(TitleText *, int);
 extern void applyFontStyle(Vec3 *d, Vec3 *s);
 extern unsigned int menu_interpolate_color(unsigned char *, unsigned char *, int, int);
-extern int drawSpacedText(TitleText *, char *, int, int, int);
 extern void drawSpacedTextRightAligned(TitleText *, char *, int, int, int);
 void title_draw_labeled_selection(void *context, void *draw, int x, int y, int alpha, char *label, int selection)
 {
@@ -122,11 +123,7 @@ static void title_draw_range_value_rows(int *values, void *draw, int x, int y, i
     text->color = menu_interpolate_color(g_title_bar_base_color, g_title_bar_label_color, alpha, second);
     drawSpacedTextRightAligned(text, g_title_range_row_labels + 7, labelX, y + 20, 1);
     text->color = menu_interpolate_color(g_title_bar_base_color, g_title_bar_label_color, alpha, third);
-#if GT2_EARLY_JP_ARCADE_LAYOUT
-    drawSpacedTextRightAligned(text, g_title_range_row_labels + 11, labelX, y + 40, 1);
-#else
-    drawSpacedTextRightAligned(text, g_title_range_row_labels + 12, labelX, y + 40, 1);
-#endif
+    drawSpacedTextRightAligned(text, g_title_range_row_labels + GT2_TITLE_RANGE_ROW_OFFSET, labelX, y + 40, 1);
     labelX = x + 110;
     crt_sprintf_gtos_alias(buf, title_number_format, values[0] - 128);
     text->color = menu_interpolate_color(g_title_bar_base_color, g_title_bar_value_color, alpha, first);
@@ -144,7 +141,6 @@ void title_draw_marked_value_bar(int *values, void *draw, char *label, int x, in
     typedef struct { short x, y, w, h; } TitleRect;
     extern unsigned long *gpu_alloc_draw_mode(unsigned long *, int);
     extern void DrawColoredBox(void *, int, TitleRect *);
-    extern TitleRect *menu_alloc_clip(void *, unsigned int);
     extern void menu_draw_fading_vertical_arrow(void *, void *, int, int, int, int, int);
 
     TitleRect frame, *rect = &frame;

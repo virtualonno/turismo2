@@ -8,15 +8,16 @@
 #include <libpad.h>
 #include <libpress.h>
 
-extern unsigned int g_race_tick_offset;
+extern int g_race_tick_offset;
 
 /* Initializes the boot tick counter. */
 void boot_init_tick_counter(void)
 {
-    volatile struct RCntReg *tickCounterRegs = (volatile struct RCntReg *)RCNT2_COUNT_ADDR;
-    volatile struct RCntReg *unshiftedCountSource = (volatile struct RCntReg *)RCNT0_COUNT_ADDR;
-    volatile struct RCntReg *shift4CountSource = (volatile struct RCntReg *)RCNT1_COUNT_ADDR;
-    volatile struct RCntReg *shift12CountSource = (volatile struct RCntReg *)(RCNT_REG_BASE + 3 * sizeof(struct RCntReg));
+    volatile struct RCntReg *tickCounterRegs = PSX_ROOT_COUNTER(2);
+    volatile struct RCntReg *unshiftedCountSource = PSX_ROOT_COUNTER(0);
+    volatile struct RCntReg *shift4CountSource = PSX_ROOT_COUNTER(1);
+    /* Boot samples one stride beyond the three root counters. */
+    volatile struct RCntReg *shift12CountSource = PSX_ROOT_COUNTER(3);
 
     tickCounterRegs->mode = 0;
     tickCounterRegs->target = 0xffff;

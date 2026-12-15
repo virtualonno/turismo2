@@ -1,4 +1,6 @@
+#include "menu_draw.h"
 #include "gt2_config.h"
+#include "gt2_text_layout.h"
 #include "title_bar_style.h"
 
 typedef struct { long vx, vy, vz; } Vec3;
@@ -14,7 +16,6 @@ extern char g_title_selection_text[];
 extern void initKeyText(TitleText *, int);
 extern void applyFontStyle(Vec3 *d, Vec3 *s);
 extern unsigned int menu_interpolate_color(unsigned char *, unsigned char *, int, int);
-extern int drawSpacedText(TitleText *, char *, int, int, int);
 extern void drawSpacedTextRightAligned(TitleText *, char *, int, int, int);
 
 void title_draw_bar_alternate_text(void *context, void *draw, int x, int y, int alpha, char *label, int selection)
@@ -68,11 +69,7 @@ static void title_draw_pair_value_rows(int *values, void *draw, int x, int y, in
     text->color = menu_interpolate_color(g_title_bar_base_color, g_title_bar_label_color, alpha, first);
     drawSpacedTextRightAligned(text, g_title_pair_row_labels, labelX, y, 1);
     text->color = menu_interpolate_color(g_title_bar_base_color, g_title_bar_label_color, alpha, second);
-#if GT2_EARLY_JP_ARCADE_LAYOUT
-    drawSpacedTextRightAligned(text, g_title_pair_row_labels + 4, labelX, y + 20, 1);
-#else
-    drawSpacedTextRightAligned(text, g_title_pair_row_labels + 5, labelX, y + 20, 1);
-#endif
+    drawSpacedTextRightAligned(text, g_title_pair_row_labels + GT2_TITLE_PAIR_ROW_OFFSET, labelX, y + 20, 1);
     labelX = x + 110;
     crt_sprintf_gtos_alias(buf, title_number_format, values[0]);
     text->color = menu_interpolate_color(g_title_bar_base_color, g_title_bar_value_color, alpha, first);
@@ -85,7 +82,6 @@ static void title_draw_pair_value_rows(int *values, void *draw, int x, int y, in
 typedef struct { short x, y, w, h; } TitleRect;
 extern unsigned long *gpu_alloc_draw_mode(unsigned long *ot, int mode);
 extern void DrawColoredBox(void *, int, TitleRect *);
-extern TitleRect *menu_alloc_clip(void *, unsigned int);
 extern void menu_draw_fading_vertical_arrow(void *unused, void *ot, int x, int y, int w, int h, int t);
 void title_draw_pair_bar(int *values, void *draw, char *label, int x, int y, int alpha, int cursor, int selection)
 {

@@ -103,7 +103,7 @@ struct PadMapping {
 
 struct PadMappingSource {
     short id;
-#if GT2_EARLY_JP_ARCADE_LAYOUT
+#if !GT2_PAD_TRACKS_CONNECTION
     short type;
 #else
     unsigned char type, connected;
@@ -137,7 +137,7 @@ void pad_port_push_source(struct PadVibSource *src, unsigned port, unsigned mapp
     levels[3] = 0;
     s->mapping_table_address = mapping_table_address;
     s->id = port;
-#if GT2_STANDARD_LAYOUT
+#if GT2_PAD_TRACKS_CONNECTION
     s->type = 0;
     s->connected = 1;
 #endif
@@ -198,7 +198,7 @@ void pad_source_poll(struct PadMappingSource *source)
     ports = &g_pad_ports_state;
     raw = ports->raw[source->id];
     type = raw[1];
-#if GT2_STANDARD_LAYOUT
+#if GT2_PAD_TRACKS_CONNECTION
     type &= 255;
 #endif
     type >>= 4;
@@ -237,7 +237,7 @@ void pad_source_poll(struct PadMappingSource *source)
     default: buttons = type = 0;
     }
     type_unchanged = source->type == type;
-#if GT2_STANDARD_LAYOUT
+#if GT2_PAD_TRACKS_CONNECTION
     source->connected = type != 0;
 #endif
     source->type = type;
@@ -246,7 +246,7 @@ void pad_source_poll(struct PadMappingSource *source)
     read = 0;
     if (map) { read = map->read; update = map->update; }
     if (!read) { pad_buttons_update(&source->buttons, 0); source->flags = 0; }
-#if GT2_EARLY_JP_ARCADE_LAYOUT
+#if !GT2_PAD_TRACKS_CONNECTION
     else read(source, buttons, sample.axis, type_unchanged != 0);
 #else
     else read(source, buttons, sample.axis, type_unchanged);

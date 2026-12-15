@@ -1,4 +1,6 @@
+#include "menu_draw.h"
 #include "gt2_config.h"
+#include "gt2_volume_ids.h"
 #include <string.h>
 #include "arcade_slot_data.h"
 #include "arcade_record_flags.h"
@@ -21,13 +23,8 @@ int arcade_update_menu_asset_pack_read(short *state, char *owner)
 {
     struct ArcadeLoader *loader = (struct ArcadeLoader *)(owner + 548);
     char *dst = (char *)g_arcade_racing_prim_buffer;
-#if GT2_EARLY_JP_ARCADE_LAYOUT
-    unsigned int sector = g_volume_base_lba + volume_file_sector(8);
-    unsigned int size = get_asset_pack_size(8);
-#else
-    unsigned int sector = g_volume_base_lba + volume_file_sector(12);
-    unsigned int size = get_asset_pack_size(12);
-#endif
+    unsigned int sector = g_volume_base_lba + volume_file_sector(GT2_VOL_ARCADE_STREAM);
+    unsigned int size = get_asset_pack_size(GT2_VOL_ARCADE_STREAM);
     int ret = 1;
     int remaining;
 
@@ -66,8 +63,6 @@ void arcade_draw_menu_page(const int ownerAddress, int pageAddress, int drawCont
     extern struct ArcadeFontTable g_arcade_title_font_table;
     extern void applyFontStyle(void *, void *);
     extern int measureSpacedText(void *, char *, int);
-    extern void *menu_alloc_clip(void *, unsigned int);
-    extern int drawSpacedText(void *, char *, int, int, int);
     extern unsigned long *gpu_alloc_draw_mode(unsigned long *, int);
     struct MenuSliderTextContext {
         int font[4];
@@ -189,7 +184,7 @@ void *arcade_construct_menu(void *menu)
 
 /* Per-player car and auxiliary models, file index and menu rendering work area. */
 char g_arcade_car_load_buffers_0[2][0x6000] = { 0 };
-#if GT2_STANDARD_LAYOUT
+#if !GT2_QUIRK_CAR_BUFFERS_IN_BSS
 char g_arcade_car_load_buffers_4[2][0x1000] = { 0 };
 #endif
 char g_arcade_regional_car_table_buffer[0x10000] = { 0 };
@@ -223,13 +218,5 @@ struct PanelImage g_arcade_car_icon_images[] = {
 struct ArcadeStrip g_arcade_car_list_row_strip = { 0x377dc000, 256 | (24 << 16), 15 };
 char g_arcade_title_context_buffer[0xa000] = { 0 };
 
-#if GT2_US_ARCADE
-short g_arcade_page6_pack_by_language[8] = { 23, 26, 25, 20, 21, 22, 24 };
-short g_arcade_page28_pack_by_language[8] = { 15, 16, 15, 15, 15, 15, 15 };
-#elif GT2_EARLY_JP_ARCADE_LAYOUT
-short g_arcade_page6_pack_by_language[8] = { 18, 21, 20, 15, 16, 17, 19 };
-short g_arcade_page28_pack_by_language[8] = { 11, 11, 11, 11, 11, 11, 11 };
-#else
-short g_arcade_page6_pack_by_language[8] = { 28, 31, 30, 25, 26, 27, 29 };
-short g_arcade_page28_pack_by_language[8] = { 18, 21, 20, 15, 16, 17, 19 };
-#endif
+short g_arcade_page6_pack_by_language[8] = GT2_VOL_ARCADE_PAGE6;
+short g_arcade_page28_pack_by_language[8] = GT2_VOL_ARCADE_PAGE28;

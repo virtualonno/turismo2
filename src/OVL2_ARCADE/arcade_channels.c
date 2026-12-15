@@ -13,7 +13,7 @@ void *arcade_dispatch_channel(void *arg, int channel)
     return stride_table_find_row_by_key(target, arg);
 }
 
-int get_car_variant_values_and_codes();
+unsigned int get_car_variant_values_and_codes(unsigned int car_code, void *values_out, void *codes_out);
 
 int arcade_get_table_char(unsigned int table, int index)
 {

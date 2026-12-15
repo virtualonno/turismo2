@@ -1,3 +1,9 @@
+/*
+ * Main per-tick vehicle simulation step: aerodynamics, suspension/motion/heading
+ * integration, massless car-to-car collision impulses, and rubber-banding dt scaling.
+ */
+#include "race_block.h"
+#include "psx_scratchpad.h"
 #include "gt2_config.h"
 #include "gt2_timing.h"
 #include <memory.h>
@@ -103,19 +109,34 @@ void car_record_lap_time(CarLapTimingView *car, unsigned int index, int lap,
     }
 }
 
+static inline int is_wheel_index(int index)
+{
+    return index < 4;
+}
+
+static inline int is_axle_index(int index)
+{
+    return index < 2;
+}
+
+static inline int is_wheel_side(int side)
+{
+    return side < 2;
+}
+
+static inline int is_car_index(int index, int count)
+{
+    return index < count;
+}
+
 static int car_count_wheels_on_invalid_surface(const unsigned char *car)
 {
     int wheel_index = 0;
     int invalid_wheel_count = 0;
-    for (;;) {
-        if (wheel_index < 4) {
-            if (car[1140] >= 2)
-                invalid_wheel_count++;
-            car += 104;
-            wheel_index++;
-        } else {
-            break;
-        }
+    for (; is_wheel_index(wheel_index); ++wheel_index) {
+        if (car[1140] >= 2)
+            invalid_wheel_count++;
+        car += 104;
     }
     return invalid_wheel_count;
 }
@@ -145,26 +166,21 @@ static void car_get_wheel_course_position_range(unsigned char *car, int *out_min
     int wrap_threshold = (length / 8) * 7;
     int wheel_index = 0;
 
-    for (;;) {
-        if (wheel_index < 4) {
-            int pos[3];
-            int course_pos;
-            struct CarPos *car_position = (struct CarPos *)car;
+    for (; is_wheel_index(wheel_index); ++wheel_index) {
+        int pos[3];
+        int course_pos;
+        struct CarPos *car_position = (struct CarPos *)car;
 
-            pos[0] = (*(int *)(1628 + car) + car_position->wheels[wheel_index].x) << 4;
-            pos[1] = (*(int *)(car + 1636) + car_position->wheels[wheel_index].z) << 4;
-            pos[2] = (*(int *)(car + 1632) + car_position->wheels[wheel_index].y) << 4;
-            course_pos = race_interpolate_distance_along_track(&g_race_context, *(int *)(car + 1536), pos);
-            if (course_pos > wrap_threshold)
-                course_pos -= length;
-            if (course_pos < min_pos)
-                min_pos = course_pos;
-            if (course_pos > max_pos)
-                max_pos = course_pos;
-            wheel_index++;
-        } else {
-            break;
-        }
+        pos[0] = (*(int *)(1628 + car) + car_position->wheels[wheel_index].x) << 4;
+        pos[1] = (*(int *)(car + 1636) + car_position->wheels[wheel_index].z) << 4;
+        pos[2] = (*(int *)(car + 1632) + car_position->wheels[wheel_index].y) << 4;
+        course_pos = race_interpolate_distance_along_track(&g_race_context, *(int *)(car + 1536), pos);
+        if (course_pos > wrap_threshold)
+            course_pos -= length;
+        if (course_pos < min_pos)
+            min_pos = course_pos;
+        if (course_pos > max_pos)
+            max_pos = course_pos;
     }
     *out_min = min_pos;
     *out_max = max_pos;
@@ -181,10 +197,6 @@ static void car_check_test_failure_and_stop_zone(unsigned char *car)
         unsigned char pad3[33];
         unsigned char target;
         unsigned char length;
-    };
-    struct RaceModeBlock {
-        unsigned char pad[8];
-        unsigned char rate;
     };
     struct RaceSetup *setup;
     int min_pos, max_pos;
@@ -220,13 +232,8 @@ static void car_check_test_failure_and_stop_zone(unsigned char *car)
         return;
 
     speed = race_compute_speed_from_velocity(*(int *)(car + 1576), *(int *)(car + 1580), *(int *)(car + 1584));
-#if GT2_VIDEO_PAL
-    if (speed >= 1707)
+    if (speed >= GT2_SPEED_TIME_LIMIT)
         return;
-#else
-    if (speed >= 1138)
-        return;
-#endif
 
     if (car_count_wheels_on_invalid_surface(car)) {
         car[0x756] = 4;
@@ -236,22 +243,15 @@ static void car_check_test_failure_and_stop_zone(unsigned char *car)
 
     {
         unsigned char *base = &g_race_block_base;
-        int offset = 0xbf7c;
-        struct RaceModeBlock *block = (struct RaceModeBlock *)(base + offset);
+        int offset = RACE_SETUP_OFFSET;
+        struct RaceBlock *block = (struct RaceBlock *)(base + offset);
         int speed_time_adjustment;
         unsigned int time;
 
-#if GT2_VIDEO_PAL
-        if (block->rate == 1)
-            speed_time_adjustment = speed * 60 / 1707;
+        if (block->frame_interval == 1)
+            speed_time_adjustment = speed * GT2_LAP_TIME_SCALE_HALF / GT2_SPEED_TIME_LIMIT;
         else
-            speed_time_adjustment = speed * 120 / 1707;
-#else
-        if (block->rate == 1)
-            speed_time_adjustment = speed * 50 / 1138;
-        else
-            speed_time_adjustment = speed * 100 / 1138;
-#endif
+            speed_time_adjustment = speed * GT2_LAP_TIME_SCALE_NUM / GT2_SPEED_TIME_LIMIT;
 
         time = g_race_elapsed_time + speed_time_adjustment;
         car[0x756] = 1;
@@ -346,11 +346,11 @@ static void car_update_aerodynamic_forces(unsigned char *car)
     aero_scale = speed * speed >> 12;
     rate = *(short *)(car + 1908);
     if (rate) {
-        *level += rate * *(int *)0x1f800000 >> 16;
+        *level += rate * DRIVE_SCRATCH->dt >> 16;
         if (*level > 4096)
             *level = 4096;
     } else {
-        *level -= *(int *)0x1f800000 / 64;
+        *level -= DRIVE_SCRATCH->dt / 64;
         if (*level < 0)
             *level = 0;
     }
@@ -363,13 +363,10 @@ static void car_update_aerodynamic_forces(unsigned char *car)
     axle_index = 0;
     dst = state;
     src = car;
-    for (;;) {
-        if (axle_index < 2) {
-            *(int *)(dst + 1820) = *(int *)(src + 1088) * aero_scale >> 12;
-            axle_index++;
-            dst += 4;
-            src += 4;
-        } else break;
+    for (; is_axle_index(axle_index); ++axle_index) {
+        *(int *)(dst + 1820) = *(int *)(src + 1088) * aero_scale >> 12;
+        dst += 4;
+        src += 4;
     }
 }
 
@@ -387,14 +384,6 @@ static void car_adjust_wheel_limits(unsigned char *car, int rate, int threshold)
         char pad4[26];
         short amount;
         char tail[6];
-    };
-    struct Scratch {
-        short x, y;
-        char pad[140];
-    };
-    struct Block {
-        char pad[144];
-        struct Scratch entry[8];
     };
     struct Params {
         char pad[510];
@@ -417,7 +406,7 @@ static void car_adjust_wheel_limits(unsigned char *car, int rate, int threshold)
     limits[0] = limits[1] = p->front;
     limits[2] = limits[3] = p->rear;
     if (percent) {
-        v = ((struct Block *)0x1f800000)->entry[p->index].x;
+        v = DRIVE_SCRATCH->cars[p->index].yaw_deficit;
         if (v) {
             v = 4096 - v * percent / 100;
             if (v < 0)
@@ -435,7 +424,7 @@ static void car_adjust_wheel_limits(unsigned char *car, int rate, int threshold)
         }
     }
     if (rate) {
-        int delta = ((struct Block *)0x1f800000)->entry[car[1116]].y;
+        int delta = DRIVE_SCRATCH->cars[car[1116]].lateral_slip;
         delta -= threshold;
         if (delta > 0) {
             struct Wheel *w;
@@ -477,9 +466,9 @@ extern int fixed_mul_q12_low32_trunc(int a, int b);
 
 struct CarTractionWheelView {
     unsigned char pad_00[1128];
-    int field_468;
+    int contact_load;
     unsigned char pad_46c[56];
-    short field_4a4;
+    short slip;
 };
 
 static void car_apply_traction_control(unsigned char *car, int gain, int slip_scale, int grip_bias)
@@ -502,42 +491,29 @@ static void car_apply_traction_control(unsigned char *car, int gain, int slip_sc
     min_slip = 4096;
     threshold = 4096;
 
-    axle = 0;
-    for (;;) {
-        if (axle < 2) {
-            int wheel_base;
-            switch (*drivetrain_type) {
-            case 0:
-            case 5:
-                if (axle == 0)
-                    goto next_axle;
-                break;
-            case 1:
-                if (axle == 1)
-                    goto next_axle;
-                break;
-            }
-            wheel_base = axle * 2;
-            side = 0;
-            for (;;) {
-                if (side < 2) {
-                    int wheel = wheel_base + side;
-                    struct CarTractionWheelView *wheel_state = (struct CarTractionWheelView *)(car + wheel * 104);
-                    int contact = wheel_state->field_468;
-                    int slip = wheel_state->field_4a4;
-                    if (contact != 0 && slip < min_slip) {
-                        min_slip = slip;
-                        threshold = *(short *)(car + axle * 216 + 508);
-                    }
-                    side++;
-                } else {
-                    break;
-                }
-            }
-next_axle:
-            axle++;
-        } else {
+    for (axle = 0; is_axle_index(axle); ++axle) {
+        int wheel_base;
+        switch (*drivetrain_type) {
+        case 0:
+        case 5:
+            if (axle == 0)
+                continue;
             break;
+        case 1:
+            if (axle == 1)
+                continue;
+            break;
+        }
+        wheel_base = axle * 2;
+        for (side = 0; is_wheel_side(side); ++side) {
+            int wheel = wheel_base + side;
+            struct CarTractionWheelView *wheel_state = (struct CarTractionWheelView *)(car + wheel * 104);
+            int contact = wheel_state->contact_load;
+            int slip = wheel_state->slip;
+            if (contact != 0 && slip < min_slip) {
+                min_slip = slip;
+                threshold = *(short *)(car + axle * 216 + 508);
+            }
         }
     }
 
@@ -565,7 +541,7 @@ static int compute_threshold_falloff_q12(int value, int scale, int threshold)
 
 typedef struct {
     unsigned char pad_0x0[1789];
-    unsigned char field_0x6fd;
+    unsigned char full_throttle_latch;
     unsigned char pad_0x6fe[106];
     unsigned char steering_percent;
 } CarSteeringInputState;
@@ -593,10 +569,10 @@ static void car_update_steering_input_state(CarSteeringInputState *car, CarSteer
 
     if (!(input->analog_input_flags & 2)) {
         if ((short)input->pedal_input == 0)
-            car->field_0x6fd = 0;
+            car->full_throttle_latch = 0;
     } else {
         if ((short)input->pedal_input != 4096)
-            car->field_0x6fd = 0;
+            car->full_throttle_latch = 0;
     }
 }
 
@@ -606,7 +582,7 @@ static int s_collision_corner_buffer_index;
 static short s_car_pair_hit_times[6][5];
 static signed char s_car_pair_hit_corners[6][5];
 static signed char s_car_pair_hit_edges[6][5];
-struct RaceSlipParam { unsigned char pad0[36]; short f24; short pad26; };
+struct RaceSlipParam { unsigned char control[36]; short front_grip_weight, setup_scale; };
 extern struct RaceSlipParam g_race_tire_slip_params[4];
 static int race_get_car_playback_status(void);
 extern int eval_engine_curve_clamped(void *, int);
@@ -685,16 +661,7 @@ static void race_update_car_control_inputs(void *cars, int count)
     int i, n, flag = g_race_start_countdown_frames != 0;
     int input[4];
     unsigned int offset;
-    struct Scratch {
-        int step;
-        char pad[140];
-        struct {
-            short first, second;
-            char rest[140];
-        } car[5];
-        int reserved;
-        int slot[6];
-    } *control;
+    struct DriveScratch *control;
 
     i = 0;
     while (1) {
@@ -718,7 +685,7 @@ static void race_update_car_control_inputs(void *cars, int count)
         struct Motion *m;
         if (i >= count) break;
         m = &((struct Entry *)cars)[i].motion;
-        *(int *)((unsigned char *)0x1f800000) = m->step;
+        DRIVE_SCRATCH->dt = m->step;
         car_update_aerodynamic_forces((void *)m);
         i++;
     }
@@ -734,14 +701,14 @@ static void race_update_car_control_inputs(void *cars, int count)
     race_update_tire_wear_and_grip(cars, count);
     race_update_wheel_slip_angles_and_weights(cars, count);
     i = 0;
-    control = (struct Scratch *)0x1f800000;
+    control = DRIVE_SCRATCH;
     offset = 868;
     while (1) {
         struct Motion *m;
         if (i >= count) break;
         race_read_car_input_by_mode(input, &((struct Entry *)cars)[i]);
         m = &((struct Entry *)cars)[i].motion;
-        control->step = m->step;
+        control->dt = m->step;
         m->active = 1;
         switch (m->mode) {
         case 0:
@@ -753,11 +720,11 @@ static void race_update_car_control_inputs(void *cars, int count)
                 for (j = 0; j < 4; j++)
                     m->wheels[j].brake = m->brake;
             } else {
-                race_update_car_from_input(m, (int)input, i);
+                race_update_ai_driver_controls(m, (int)input, i);
             }
             break;
         case 2:
-            race_update_car_from_input(m, 0, i);
+            race_update_ai_driver_controls(m, 0, i);
             break;
         }
         offset += 4;
@@ -800,24 +767,25 @@ static void race_update_car_control_inputs(void *cars, int count)
         }
         j = 0;
         while (1) {
-            short *out;
+            struct ScratchWheelView *out;
             if (j >= 4) break;
-            out = (short *)(((unsigned char *)0x1f800000) + (i * 144 + j * 28));
-            out[15] = gt_cos_tbl[m->wheels[j].angle & 4095];
-            out[14] = gt_sin_tbl[m->wheels[j].angle & 4095];
+            out = (struct ScratchWheelView *)(PSX_SCRATCH(unsigned char) +
+                    (i * sizeof(struct DriveScratchCar) + j * sizeof(struct DriveSlip)));
+            out->wheel.z = gt_cos_tbl[m->wheels[j].angle & 4095];
+            out->wheel.x = gt_sin_tbl[m->wheels[j].angle & 4095];
             j++;
         }
         i++;
     }
     race_update_longitudinal_slip_ratios(cars, count);
-    control = (struct Scratch *)0x1f800000;
+    control = DRIVE_SCRATCH;
     for (n = 0; ; n++) {
         struct Motion *m;
         int angle, rotation, limit, value, steer, speed;
         if (n >= count) break;
         m = &((struct Entry *)cars)[n].motion;
-        control->car[n].first = 0;
-        control->car[n].second = 0;
+        control->cars[n].yaw_deficit = 0;
+        control->cars[n].lateral_slip = 0;
         if (m->forward <= 0)
             continue;
         steer = m->steer;
@@ -830,7 +798,7 @@ static void race_update_car_control_inputs(void *cars, int count)
             speed = fixed_mul_q12_floor64(m->forward, gt_sin_tbl[steer & 4095]);
             limit = ((long long)speed << 12) / (m->length * 25736 >> 12);
             if (limit && rotation < (limit << 7))
-                control->car[n].first = 4096 - ((long long)rotation << 12) / (limit << 7);
+                control->cars[n].yaw_deficit = 4096 - ((long long)rotation << 12) / (limit << 7);
         }
         angle = rotation_atan2_i32(-m->lateral, m->forward);
         if (!angle)
@@ -850,7 +818,7 @@ static void race_update_car_control_inputs(void *cars, int count)
         if (value >= 0) {
             if (value > 4096)
                 value = 4096;
-            control->car[n].second = value;
+            control->cars[n].lateral_slip = value;
         }
     }
     i = 0;
@@ -932,7 +900,6 @@ static void race_update_car_motion_and_orientation(void *cars, int count)
         struct Motion motion;
         char tail[2880 - 44 - sizeof(struct Motion)];
     };
-    struct Scratch { int step; };
     int i, j;
     if (!g_race_start_countdown_frames)
         update_car_suspensions(cars, count);
@@ -942,10 +909,12 @@ static void race_update_car_motion_and_orientation(void *cars, int count)
         if (i >= count)
             break;
         m = &((struct Entry *)cars)[i].motion;
-        ((struct Scratch *)0x1f800000)->step = m->step;
+        DRIVE_SCRATCH->dt = m->step;
         race_update_car_feedback(m);
         i++;
     }
+    /* Retail quirk: Loop 1 writes each car's time-dilated step to scratchpad
+     * 0x1F800000, leaving the last car's step active for every car in Loop 2. */
     i = 0;
     while (1) {
         struct Motion *m;
@@ -963,17 +932,17 @@ static void race_update_car_motion_and_orientation(void *cars, int count)
         if (mode == 1 && race_compute_planar_magnitude(m->vx, m->vz) >= 2276)
             target_heading = rotation_atan2_i32(-m->vx, m->vz);
         accel = (angle_delta(target_heading, m->heading) * spring + m->yaw_rate * -damping) / 4096;
-        delta = fixed_mul_q16_low32_trunc(((struct Scratch *)0x1f800000)->step, (m->last + accel) / 2);
+        delta = fixed_mul_q16_low32_trunc(DRIVE_SCRATCH->dt, (m->last + accel) / 2);
         m->yaw_rate += delta;
         m->last = accel;
-        m->heading += fixed_mul_q16_low32_trunc(m->yaw_rate, ((struct Scratch *)0x1f800000)->step);
+        m->heading += fixed_mul_q16_low32_trunc(m->yaw_rate, DRIVE_SCRATCH->dt);
         m->heading = angle_wrap_signed(m->heading);
         m->yaw_error = angle_delta(m->yaw, m->heading);
         accel = fixed_mul_q12_low32_trunc(angle_delta(m->pitch, m->tilt), 0x14000)
                 - fixed_mul_q12_low32_trunc(m->pitch_rate, 0xa000);
-        delta = fixed_mul_q16_low32_trunc(accel, ((struct Scratch *)0x1f800000)->step);
+        delta = fixed_mul_q16_low32_trunc(accel, DRIVE_SCRATCH->dt);
         m->pitch_rate += delta;
-        m->tilt += fixed_mul_q16_low32_trunc(m->pitch_rate, ((struct Scratch *)0x1f800000)->step);
+        m->tilt += fixed_mul_q16_low32_trunc(m->pitch_rate, DRIVE_SCRATCH->dt);
         m->tilt = angle_wrap_signed(m->tilt);
         m->pitch_error = angle_delta(m->pitch, m->tilt);
         i++;
@@ -1011,13 +980,16 @@ static void race_advance_motion_snapshot(unsigned int);
 static void car_adjust_time_scale_for_gap(struct CarStep *, struct CarStep *);
 static void race_apply_pair_catchup_scales(struct CarStep *, struct CarStep *);
 
-void race_sound_update(void)
+static inline int race_current_mode(void)
 {
-    struct State {
-        char pad[10];
-        unsigned char mode;
-        char rest[0xbf7c - 11];
-    };
+    unsigned char *base = &g_race_block_base;
+    int offset = sizeof(struct RaceBlock);
+    struct RaceBlock *block = (struct RaceBlock *)(base + offset);
+    return block->race_type;
+}
+
+void race_simulation_step(void)
+{
     struct Car {
         char pad[44];
         struct CarStep step;
@@ -1037,17 +1009,9 @@ void race_sound_update(void)
     race_update_car_motion_and_orientation(cars, count);
     race_update_car_progress_and_sector_gaps((unsigned int)cars, count);
     race_advance_elapsed_time();
-    {
-        unsigned char *base = &g_race_block_base;
-        int offset = sizeof(struct State);
-        struct State *block = (struct State *)(base + offset);
-        if (block->mode == 3) {
-            for (i = 0;; i++) {
-                if (i < count)
-                    car_check_test_failure_and_stop_zone((unsigned char *)&cars[i].step);
-                else break;
-            }
-        }
+    if (race_current_mode() == 3) {
+        for (i = 0; is_car_index(i, count); i++)
+            car_check_test_failure_and_stop_zone((unsigned char *)&cars[i].step);
     }
     if (!race_is_recorded_car_enabled()) {
         for (i = 0; i < count; i++)
@@ -1062,33 +1026,22 @@ void race_sound_update(void)
     race_update_car_positions(cars, count);
     if (race_is_recorded_car_enabled() && count == 2)
         race_advance_motion_snapshot(1);
-    {
-        unsigned char *base = &g_race_block_base;
-        int offset = sizeof(struct State);
-        struct State *block = (struct State *)(base + offset);
-        int mode = block->mode;
-        int upper = mode;
-        if (mode == 2) goto paired;
-        if (mode < 3) {
-            if (mode == 0) goto single;
-            return;
-        }
-        if (upper == 4 || upper == 12) {
-        paired:
-            if (!g_race_use_adjacent_rank_catchup) {
-                for (i = 1; i < count; i++)
-                    car_adjust_time_scale_for_gap(&cars[0].step, &cars[i].step);
-            } else {
-                for (i = 0; i < ((signed char *)cars)[1916] - 1; i++)
-                    car_adjust_time_scale_for_gap(&cars[g_race_car_rank_order[i + 1]].step, &cars[g_race_car_rank_order[i]].step);
-                for (i = ((signed char *)cars)[1916]; i < count; i++)
-                    car_adjust_time_scale_for_gap(&cars[g_race_car_rank_order[i - 1]].step, &cars[g_race_car_rank_order[i]].step);
-            }
+    switch (race_current_mode()) {
+    case 2:
+    case 4:
+    case 12:
+        if (!g_race_use_adjacent_rank_catchup) {
+            for (i = 1; i < count; i++)
+                car_adjust_time_scale_for_gap(&cars[0].step, &cars[i].step);
         } else {
-            return;
-        single:
-            race_apply_pair_catchup_scales(&cars[0].step, &cars[1].step);
+            for (i = 0; i < ((signed char *)cars)[1916] - 1; i++)
+                car_adjust_time_scale_for_gap(&cars[g_race_car_rank_order[i + 1]].step, &cars[g_race_car_rank_order[i]].step);
+            for (i = ((signed char *)cars)[1916]; i < count; i++)
+                car_adjust_time_scale_for_gap(&cars[g_race_car_rank_order[i - 1]].step, &cars[g_race_car_rank_order[i]].step);
         }
+        break;
+    case 0:
+        race_apply_pair_catchup_scales(&cars[0].step, &cars[1].step);
     }
 }
 
@@ -1103,17 +1056,17 @@ static unsigned int race_sum_car_record_bytes(unsigned char *data)
 
 struct RaceCarPlaybackData {
     unsigned char pad_00[2];
-    unsigned char field_02;
-    signed char field_03;
+    unsigned char time_offset;
+    signed char time_remainder;
     unsigned char pad_04[4];
-    unsigned char field_08;
+    unsigned char motion_record[216];
 };
 
 struct RaceCarPlaybackSlot {
-    unsigned char field_00;
-    unsigned char field_01;
+    unsigned char playback_mode;
+    unsigned char playback_state;
     unsigned char pad_02[4];
-    unsigned char field_06;
+    unsigned char input_history[828];
 };
 
 unsigned int race_try_load_recorded_car(unsigned char *car)
@@ -1122,18 +1075,18 @@ unsigned int race_try_load_recorded_car(unsigned char *car)
     struct RaceCarPlaybackData *data = (struct RaceCarPlaybackData *)(race_get_session_timing_data());
     unsigned char index, slot;
 
-    state->field_00 = 3;
+    state->playback_mode = 3;
     race_rewind_recorded_car_input();
-    if (!race_sum_car_record_bytes(&data->field_08))
-        state->field_01 = 0;
-    if (!state->field_01)
+    if (!race_sum_car_record_bytes(data->motion_record))
+        state->playback_state = 0;
+    if (!state->playback_state)
         return 0;
 
-    memset(&state->field_06, 0, 828);
-    state->field_01 = 1;
+    memset(state->input_history, 0, sizeof(state->input_history));
+    state->playback_state = 1;
     index = car[0x45e];
     slot = car[0x45c];
-    race_restore_car_motion_record(car, &data->field_08);
+    race_restore_car_motion_record(car, data->motion_record);
     car[0x45e] = index;
     car[0x45c] = slot;
     return 1;
@@ -1240,25 +1193,20 @@ int fixed_mul_q12_trunc(int a, int b);
 
 struct CarInterpolatedPoseView {
     unsigned char pad_00[1540];
-    int field_604;
+    int course_distance;
     unsigned char pad_608[84];
-    int field_65c;
-    int field_660;
+    int position_x;
+    int position_z;
     unsigned char pad_664[4];
-    char field_668;
-    unsigned char pad_669[7];
-    char field_670;
-    unsigned char pad_671[7];
-    char field_678;
-    unsigned char pad_679[7];
-    int field_680;
-    int field_684;
-    int field_688;
-    char field_68c;
-    unsigned char pad_68d[7];
-    char field_694;
-    unsigned char pad_695[7];
-    char field_69c;
+    short forward_axis[4];
+    short side_axis[4];
+    short up_axis[4];
+    int ground_x;
+    int ground_z;
+    int ground_height;
+    short ground_forward[4];
+    short ground_side[4];
+    short ground_up[4];
 };
 
 static void race_interpolate_recorded_car_pose(unsigned int index)
@@ -1290,14 +1238,14 @@ static void race_interpolate_recorded_car_pose(unsigned int index)
     pitch = race_blend_wrapped_angles(current_weight, current_sample->angle[0], next_weight, next_sample->angle[0]);
     roll = race_blend_wrapped_angles(current_weight, current_sample->angle[1], next_weight, next_sample->angle[1]);
     yaw = race_blend_wrapped_angles(current_weight, current_sample->angle[2], next_weight, next_sample->angle[2]);
-    build_orientation_axes_q12(&car->field_668, &car->field_670, &car->field_678, pitch, roll, yaw);
-    car->field_680 = car->field_65c;
-    car->field_684 = car->field_660;
-    car->field_688 = fixed_mul_q12_trunc(current_weight, current_sample->height) + fixed_mul_q12_trunc(next_weight, next_sample->height);
+    build_orientation_axes_q12(car->forward_axis, car->side_axis, car->up_axis, pitch, roll, yaw);
+    car->ground_x = car->position_x;
+    car->ground_z = car->position_z;
+    car->ground_height = fixed_mul_q12_trunc(current_weight, current_sample->height) + fixed_mul_q12_trunc(next_weight, next_sample->height);
     pitch = race_blend_wrapped_angles(current_weight, current_sample->angle[4], next_weight, next_sample->angle[4]);
     roll = race_blend_wrapped_angles(current_weight, current_sample->angle[5], next_weight, next_sample->angle[5]);
-    build_orientation_axes_q12(&car->field_68c, &car->field_694, &car->field_69c, pitch, roll, yaw);
-    car->field_604 = race_blend_course_positions(current_weight, current_sample->distance, next_weight, next_sample->distance);
+    build_orientation_axes_q12(car->ground_forward, car->ground_side, car->ground_up, pitch, roll, yaw);
+    car->course_distance = race_blend_course_positions(current_weight, current_sample->distance, next_weight, next_sample->distance);
 }
 
 static void race_advance_motion_snapshot(unsigned int index)
@@ -1321,10 +1269,6 @@ static void race_advance_motion_snapshot(unsigned int index)
 
 void race_begin_car_recording(char *car, int sample_fraction, int sample_time_offset)
 {
-    struct RaceModeBlock {
-        unsigned char pad[8];
-        unsigned char rate;
-    };
     struct RecordHeader {
         unsigned char active;
         unsigned char mode;
@@ -1339,7 +1283,7 @@ void race_begin_car_recording(char *car, int sample_fraction, int sample_time_of
     };
     struct RecordHeader *header;
     struct RaceRecord *record;
-    struct RaceModeBlock *block;
+    struct RaceBlock *block;
     unsigned int time;
     unsigned char *base;
     int offset;
@@ -1353,9 +1297,9 @@ void race_begin_car_recording(char *car, int sample_fraction, int sample_time_of
     record->field0 = sample_fraction;
     record->field2 = sample_time_offset;
     base = &g_race_block_base;
-    offset = 0xbf7c;
-    block = (struct RaceModeBlock *)(base + offset);
-    time = block->rate == 1 ? g_race_elapsed_time + GT2_LAP_TIME_SCALE_HALF : g_race_elapsed_time + GT2_LAP_TIME_SCALE_NUM;
+    offset = RACE_SETUP_OFFSET;
+    block = (struct RaceBlock *)(base + offset);
+    time = block->frame_interval == 1 ? g_race_elapsed_time + GT2_LAP_TIME_SCALE_HALF : g_race_elapsed_time + GT2_LAP_TIME_SCALE_NUM;
     record->phase = time % 3;
 }
 
@@ -1375,45 +1319,43 @@ void race_begin_car_recording_zero_phase(void *car_motion)
     *(unsigned char *)(void *)(record_address + 3) = 0;
 }
 
+struct RaceSnapshotPair {
+    char data[2][92];
+    short active, pending_start, pending_value, weight;
+    int time_adjustment;
+};
+
 void race_start_recorded_car_playback(char *car, int value, int start_fraction)
 {
-    struct RecordPair {
-        char data[2][92];
-        short active;
-        short f186;
-        short f188;
-        short f190;
-        int f192;
-    };
     unsigned char *state = race_get_session_state();
     struct RaceCarPlaybackData *data = (struct RaceCarPlaybackData *)(race_get_session_timing_data());
-    struct RecordPair *pair = race_get_timing_record_pair();
+    struct RaceSnapshotPair *pair = race_get_timing_record_pair();
     unsigned char index, slot;
     int flag;
 
     struct Snapshot { unsigned char bytes[828]; };
     short step = start_fraction;
 
-    if (!pair->f186) {
+    if (!pair->pending_start) {
         short recorded_fraction = *(short *)data;
         if (step <= recorded_fraction) {
-            pair->f190 = recorded_fraction - step;
+            pair->weight = recorded_fraction - step;
         } else {
             step -= 4096;
-            pair->f190 = recorded_fraction - step;
-            pair->f188 = value;
-            pair->f186 = 2;
+            pair->weight = recorded_fraction - step;
+            pair->pending_value = value;
+            pair->pending_start = 2;
             return;
         }
     } else {
-        value = pair->f188;
-        pair->f186 = 0;
+        value = pair->pending_value;
+        pair->pending_start = 0;
     }
     pair->active = 0;
     index = car[0x45e];
     slot = car[0x45c];
     flag = ((signed char *)car)[0x45d];
-    race_restore_car_motion_record(car, &data->field_08);
+    race_restore_car_motion_record(car, data->motion_record);
     race_capture_motion_snapshot((unsigned int)pair->data[pair->active], (unsigned int)car);
     *(struct Snapshot *)(1116 + car) = *(struct Snapshot *)(state + 6);
     race_capture_motion_snapshot((unsigned int)pair->data[pair->active], (unsigned int)car);
@@ -1424,51 +1366,43 @@ void race_start_recorded_car_playback(char *car, int value, int start_fraction)
     state[0] = 2;
     race_rewind_recorded_car_input();
     race_step_recorded_car_input();
-    pair->f192 = data->field_03 - (unsigned int)g_race_elapsed_time % 3;
-    *(int *)(car + 1920) = (unsigned int)(g_race_elapsed_time + pair->f192 - data->field_02) / 3;
+    pair->time_adjustment = data->time_remainder - (unsigned int)g_race_elapsed_time % 3;
+    *(int *)(car + 1920) = (unsigned int)(g_race_elapsed_time + pair->time_adjustment - data->time_offset) / 3;
 }
 
-void race_sound_reset(unsigned char *car)
+void race_reset_recorded_car_playback(unsigned char *car)
 {
-    struct RecordPair {
-        char data[2][92];
-        short active;
-        short f186;
-        short f188;
-        short f190;
-        int f192;
-    };
     struct RaceCarPlaybackSlot *state = (struct RaceCarPlaybackSlot *)(race_get_session_state());
     struct RaceCarPlaybackData *data = (struct RaceCarPlaybackData *)(race_get_session_timing_data());
-    struct RecordPair *pair = race_get_timing_record_pair();
+    struct RaceSnapshotPair *pair = race_get_timing_record_pair();
     unsigned char index, slot;
     int flag;
 
-    pair->f186 = 0;
-    pair->f188 = 0;
-    pair->f190 = 0;
+    pair->pending_start = 0;
+    pair->pending_value = 0;
+    pair->weight = 0;
     pair->active = 0;
     index = car[0x45e];
     slot = car[0x45c];
     flag = ((signed char *)car)[0x45d];
-    race_restore_car_motion_record(car, &data->field_08);
+    race_restore_car_motion_record(car, data->motion_record);
     race_capture_motion_snapshot((unsigned int)pair->data[pair->active], (unsigned int)car);
     race_capture_motion_snapshot((unsigned int)pair->data[1 - pair->active], (unsigned int)car);
     car[0x45e] = index;
     car[0x45c] = slot;
     car[0x45d] = flag;
-    state->field_00 = 2;
+    state->playback_mode = 2;
     race_rewind_recorded_car_input();
     if (*(short *)(1544 + car) == 0) {
         g_race_elapsed_time = 0;
-        pair->f192 = 0;
+        pair->time_adjustment = 0;
         *(int *)(car + 1920) = 0;
     } else {
         g_race_elapsed_time = 180000;
-        pair->f192 = data->field_03 - (unsigned int)g_race_elapsed_time % 3;
-        *(int *)(car + 1920) = (unsigned int)(g_race_elapsed_time + pair->f192 - data->field_02) / 3;
+        pair->time_adjustment = data->time_remainder - (unsigned int)g_race_elapsed_time % 3;
+        *(int *)(car + 1920) = (unsigned int)(g_race_elapsed_time + pair->time_adjustment - data->time_offset) / 3;
     }
-    state->field_01 = 2;
+    state->playback_state = 2;
 }
 
 extern unsigned int *get_course_entry(int);
@@ -1518,8 +1452,8 @@ void race_update_car_record_snapshots(unsigned int car_address)
 }
 
 struct RaceCarRecordSlotHeader {
-    unsigned char field_00;
-    unsigned char field_01;
+    unsigned char playback_mode;
+    unsigned char playback_state;
 };
 
 void race_clear_car_record_slot(void *record_slot)
@@ -1527,8 +1461,8 @@ void race_clear_car_record_slot(void *record_slot)
     struct RaceCarRecordSlotHeader *state = (struct RaceCarRecordSlotHeader *)(record_slot);
 
     memset(state, 0, 834);
-    state->field_00 = 0;
-    state->field_01 = 0;
+    state->playback_mode = 0;
+    state->playback_state = 0;
 }
 
 void race_reset_car_record_header(void *state)
@@ -1539,17 +1473,13 @@ void race_reset_car_record_header(void *state)
 
 void race_reset_motion_snapshot_pair(void *snapshot_pair)
 {
-    struct RaceState {
-        char data[184];
-        short field_b8, field_ba, field_bc, field_be;
-        int field_c0;
-    } *state = snapshot_pair;
+    struct RaceSnapshotPair *state = snapshot_pair;
 
     memset(state, 0, sizeof(state->data));
-    state->field_b8 = 0;
-    state->field_be = 2048;
-    state->field_ba = 0;
-    state->field_c0 = 0;
+    state->active = 0;
+    state->weight = 2048;
+    state->pending_start = 0;
+    state->time_adjustment = 0;
 }
 
 char g_race_car_collision_cache[6 * 5 * 4 * 20];
@@ -1973,20 +1903,16 @@ void race_resolve_car_collision_impulses(void *cars, int count)
                 }
                 for (k = 0;; k++) {
                     if (k < 3) {
-                        int *out = (int *)0x1f800000 + k;
-                        out[45] = -delta[k];
-                        out[49] = delta[k];
+                        CONTACT_SCRATCH->delta[0][k] = -delta[k];
+                        CONTACT_SCRATCH->delta[1][k] = delta[k];
                     } else {
                         break;
                     }
                 }
-                {
-                    int *out = (int *)0x1f800000;
-                    out[48] = 0;
-                    out[52] = 0;
-                }
-                hit1 = race_car_test_contact((unsigned int)a, (unsigned int)((int *)0x1f800000 + 45), &da, 2);
-                hit2 = race_car_test_contact((unsigned int)b, (unsigned int)((int *)0x1f800000 + 49), &db, 2);
+                CONTACT_SCRATCH->delta[0][3] = 0;
+                CONTACT_SCRATCH->delta[1][3] = 0;
+                hit1 = race_car_test_contact((unsigned int)a, (unsigned int)CONTACT_SCRATCH->delta[0], &da, 2);
+                hit2 = race_car_test_contact((unsigned int)b, (unsigned int)CONTACT_SCRATCH->delta[1], &db, 2);
                 if (hit1) {
                     if (!hit2) {
                         int scale = da;
@@ -2316,20 +2242,14 @@ void race_compute_car_overlap_corrections(unsigned int cars, int count)
 
 unsigned int race_get_mode_rule_class(void)
 {
-    struct RaceStateBlock {
-        unsigned char pad, field_1;
-        unsigned char pad2[2], field_4;
-        unsigned char pad3[4], field_9, mode;
-        char rest[0xbf7c - 11];
-    };
     unsigned int result = 0;
 
     unsigned char mode;
 
     {
-        struct RaceStateBlock *blocks = (struct RaceStateBlock *)&g_race_block_base;
+        struct RaceBlock *blocks = (struct RaceBlock *)&g_race_block_base;
         int i = 1;
-        mode = blocks[i].mode;
+        mode = blocks[i].race_type;
     }
     switch (mode) {
     case 3:
@@ -2337,9 +2257,9 @@ unsigned int race_get_mode_rule_class(void)
         break;
     case 0:
         if (!(*(unsigned short *)(get_course_entry(*(unsigned char *)&g_race_course_id) + 2) & 4)) {
-            struct RaceStateBlock *blocks = (struct RaceStateBlock *)&g_race_block_base;
+            struct RaceBlock *blocks = (struct RaceBlock *)&g_race_block_base;
             int i = 1;
-            if (blocks[i].field_4 == 1)
+            if (blocks[i].split_screen_rule == 1)
                 result = 2;
         }
         break;
@@ -2347,9 +2267,9 @@ unsigned int race_get_mode_rule_class(void)
     case 4:
     case 12:
         if (!(*(unsigned short *)(get_course_entry(*(unsigned char *)&g_race_course_id) + 2) & 4)) {
-            struct RaceStateBlock *blocks = (struct RaceStateBlock *)&g_race_block_base;
+            struct RaceBlock *blocks = (struct RaceBlock *)&g_race_block_base;
             int i = 1;
-            if (blocks[i].field_9 != 1 && blocks[i].field_1 == 1)
+            if (blocks[i].mode_dispatch != 1 && blocks[i].event_rule == 1)
                 result = 2;
         }
         break;
@@ -2361,14 +2281,14 @@ unsigned int car_get_mode_rule_class(void *motion)
 {
     struct Motion {
         char pad[0x45d];
-        signed char field_45d;
+        signed char control_mode;
         char pad2[0x786 - 0x45e];
-        unsigned char field_786;
+        unsigned char driving_mode;
     } *m = motion;
 
-    if (m->field_45d != 0)
+    if (m->control_mode != 0)
         return 0;
-    if (m->field_786 != 0)
+    if (m->driving_mode != 0)
         return 0;
     return race_get_mode_rule_class();
 }
@@ -2377,21 +2297,16 @@ int car_is_eligible_for_mode_3_or_6(void *motion)
 {
     struct Motion {
         char pad[0x45d];
-        signed char field_45d;
+        signed char control_mode;
         char pad2[0x786 - 0x45e];
-        unsigned char field_786;
+        unsigned char driving_mode;
     } *m = motion;
-    struct RaceStateBlock {
-        unsigned char pad[10];
-        unsigned char mode;
-        char rest[0xbf7c - 11];
-    };
     int result = 0;
 
-    if (!m->field_45d && !m->field_786) {
-        struct RaceStateBlock *blocks = (struct RaceStateBlock *)&g_race_block_base;
+    if (!m->control_mode && !m->driving_mode) {
+        struct RaceBlock *blocks = (struct RaceBlock *)&g_race_block_base;
         int i = 1;
-        unsigned char mode = blocks[i].mode;
+        unsigned char mode = blocks[i].race_type;
 
         if (mode == 3 || mode == 6) {
             if (!(*(unsigned short *)(get_course_entry(*(unsigned char *)&g_race_course_id) + 2) & 4))
@@ -2403,14 +2318,9 @@ int car_is_eligible_for_mode_3_or_6(void *motion)
 
 int race_is_outside_modes_3_and_6(void)
 {
-    struct RaceStateBlock {
-        char pad[10];
-        unsigned char mode;
-        char rest[0xbf7c - 11];
-    };
-    struct RaceStateBlock *blocks = (struct RaceStateBlock *)&g_race_block_base;
+    struct RaceBlock *blocks = (struct RaceBlock *)&g_race_block_base;
     int i = 1;
-    unsigned char mode = blocks[i].mode;
+    unsigned char mode = blocks[i].race_type;
 
     if (mode == 6)
         return 0;
@@ -2480,13 +2390,6 @@ int car_probe_corner_wall_hits(unsigned char *car, int *out_hit_time, int *out_h
         unsigned char current;
         struct Corner corners[2][4];
     };
-    struct WallProbe {
-        int x0, z0, pad08;
-        int x1, z1, pad14;
-        short t, pad1a, hit_normal_x, hit_normal_z;
-        short local[6];
-    };
-    struct Scratch { int word; struct WallProbe probes[4]; };
     unsigned i;
     int hit_corner_mask, corner_bit, first_hit_corner;
     short first_hit_time;
@@ -2495,19 +2398,19 @@ int car_probe_corner_wall_hits(unsigned char *car, int *out_hit_time, int *out_h
     i = 0;
     do {
         if (i < 4) {
-            struct Scratch *scratch = (struct Scratch *)0x1f800000;
+            struct ContactScratch *scratch = CONTACT_SCRATCH;
             struct WallProbe *p = &scratch->probes[i];
             p->x0 = ((struct Car *)car)->corners[prev][i].x << 4;
             p->z0 = ((struct Car *)car)->corners[prev][i].z << 4;
-            p->pad08 = 0;
+            p->y0 = 0;
             p->x1 = ((struct Car *)car)->corners[cur][i].x << 4;
             p->z1 = ((struct Car *)car)->corners[cur][i].z << 4;
-            p->pad14 = 0;
+            p->y1 = 0;
             i++;
         } else
             break;
     } while (1);
-    race_find_nearest_track_wall_hits(&g_race_context, *(int *)(0x600 + car), (void *)0x1f800004);
+    race_find_nearest_track_wall_hits(&g_race_context, *(int *)(0x600 + car), WALL_PROBES);
     hit_corner_mask = 0;
     first_hit_time = 4096;
     first_hit_corner = 0;
@@ -2515,7 +2418,7 @@ int car_probe_corner_wall_hits(unsigned char *car, int *out_hit_time, int *out_h
     i = 0;
     do {
         if (i < 4) {
-            short t = ((struct WallProbe *)0x1f800004)[i].t;
+            short t = WALL_PROBES[i].hit.time;
             if (t != 4096) {
                 hit_corner_mask |= corner_bit;
                 if (t < first_hit_time) {
@@ -2533,17 +2436,21 @@ int car_probe_corner_wall_hits(unsigned char *car, int *out_hit_time, int *out_h
     if (!hit_corner_mask)
         return 0;
     else {
-        *(short *)(car + 0x654) = ((struct WallProbe *)0x1f800004)[first_hit_corner].hit_normal_x;
-        *(short *)(car + 0x656) = ((struct WallProbe *)0x1f800004)[first_hit_corner].hit_normal_z;
+        *(short *)(car + 0x654) = WALL_PROBES[first_hit_corner].hit_normal_x;
+        *(short *)(car + 0x656) = WALL_PROBES[first_hit_corner].hit_normal_z;
         return hit_corner_mask;
     }
 }
 
+#if GT2_HAS_RACE_TIME_SCALE
+extern int g_race_scale_q12;
+#define RACE_TIME_SCALE_Q12 g_race_scale_q12
+#else
+#define RACE_TIME_SCALE_Q12 4096
+#endif
+
 void race_configure_gap_time_scaling(int enable)
 {
-#if GT2_EARLY_JP_ARCADE_LAYOUT
-    extern int g_race_scale_q12;
-#endif
     if (enable) {
         unsigned char *setup = (unsigned char *)&g_race_options;
         int base_scale_percent = setup[20];
@@ -2556,11 +2463,7 @@ void race_configure_gap_time_scaling(int enable)
         g_race_max_catchup_boost_q12 = (setup[26] << 12) / 100;
         if (base_scale_percent == 0)
             base_scale_percent = 100;
-#if GT2_EARLY_JP_ARCADE_LAYOUT
-        g_race_base_time_scale_q12 = (base_scale_percent * g_race_scale_q12) / 100;
-#else
-        g_race_base_time_scale_q12 = (base_scale_percent << 12) / 100;
-#endif
+        g_race_base_time_scale_q12 = (base_scale_percent * RACE_TIME_SCALE_Q12) / 100;
     } else {
         g_race_leader_slowdown_start_gap = 0;
         g_race_leader_slowdown_full_gap = 0;
@@ -2568,11 +2471,7 @@ void race_configure_gap_time_scaling(int enable)
         g_race_catchup_start_gap = 0;
         g_race_catchup_full_gap = 0;
         g_race_max_catchup_boost_q12 = 0;
-#if GT2_EARLY_JP_ARCADE_LAYOUT
-        g_race_base_time_scale_q12 = g_race_scale_q12;
-#else
-        g_race_base_time_scale_q12 = 4096;
-#endif
+        g_race_base_time_scale_q12 = RACE_TIME_SCALE_Q12;
     }
 }
 
@@ -2588,11 +2487,8 @@ static void car_set_pair_catchup_scale(struct CarStep *other, struct CarStep *ca
         scale = ((fraction * g_race_max_catchup_boost_q12) >> 12) + 4096;
     } else
         scale = 4096;
-#if GT2_EARLY_JP_ARCADE_LAYOUT
-    {
-        extern int g_race_scale_q12;
-        car->scale = (g_race_scale_q12 * scale) >> 12;
-    }
+#if GT2_HAS_RACE_TIME_SCALE
+    car->scale = (g_race_scale_q12 * scale) >> 12;
 #else
     car->scale = scale;
 #endif
@@ -2636,7 +2532,6 @@ static void car_set_leading_time_scale(struct CarStep *car, int lap_lead, int di
         scale = 4096;
     car->scale = scale;
 }
-
 
 static void car_adjust_time_scale_for_gap(struct CarStep *neighbour, struct CarStep *car)
 {

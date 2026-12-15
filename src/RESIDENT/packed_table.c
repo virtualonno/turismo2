@@ -1,5 +1,6 @@
 #include "resident_boot_common.h"
 #include "gt2_config.h"
+#include "gt2_volume_ids.h"
 #include "packed_table.h"
 #include "stride_table.h"
 #include "table_hook.h"
@@ -20,37 +21,11 @@ unsigned int mode3_table_strides[32] = {
     12, 16, 24, 20, 12, 28, 76, 12, 12, 12, 12, 12, 20, 16, 12, 16,
     12, 36, 76, 12, 12, 32, 16, 12, 4, 64, 8, 16, 16, 8, 156, 96,
 };
-#if GT2_EARLY_JP_ARCADE_LAYOUT
-unsigned short packed_table_file_indices[6][5] = {
-    { 45, 44, 49, 48, 0 },
-    { 0, 0, 0, 0, 0 },
-    { 0, 0, 0, 0, 0 },
-    { 0, 0, 0, 0, 0 },
-    { 0, 0, 0, 0, 0 },
-    { 0, 0, 0, 0, 0 },
-};
-#elif GT2_US_ARCADE
-unsigned short packed_table_file_indices[7][5] = {
-    { 72, 56, 81, 80, 74 },
-    { 88, 87, 90, 91, 89 },
-    { 88, 87, 90, 91, 89 },
-    { 88, 87, 90, 91, 89 },
-    { 88, 87, 90, 91, 89 },
-    { 88, 87, 90, 91, 89 },
-    { 88, 87, 90, 91, 89 },
-};
+#if GT2_HAS_LOCALIZED_CAR_TABLES
+unsigned short packed_table_file_indices[7][5] = GT2_VOL_PACKED_TABLES;
 static unsigned int s_packed_table_file_indices_pad = 0;
 #else
-unsigned short packed_table_file_indices[7][5] = {
-    { 87, 71, 96, 95, 89 },
-    { 103, 102, 105, 106, 104 },
-    { 73, 72, 75, 76, 74 },
-    { 78, 72, 75, 81, 79 },
-    { 83, 72, 75, 86, 84 },
-    { 91, 72, 75, 94, 92 },
-    { 98, 72, 75, 101, 99 },
-};
-static unsigned int s_packed_table_file_indices_pad = 0;
+unsigned short packed_table_file_indices[6][5] = GT2_VOL_PACKED_TABLES;
 #endif
 static unsigned int packed_table_filters[140] = {
     0x04002460U, 0x04002861U, 0x04002c63U, 0x00000000U, 0x0400302eU, 0x00000000U, 0x04402845U, 0x0440404bU,
@@ -270,7 +245,6 @@ void PackedTable_CopyCarSettingsInputFields(int dest, int source)
 }
 
 static void init_expanded_car_record(unsigned int);
-extern void *table_lookup_row(int, int);
 
 void PackedTable_BuildCarSettingsInput(void **dest, unsigned short *source)
 {
@@ -574,7 +548,7 @@ extern unsigned short packed_table_file_indices[][5];
 
 unsigned int load_packed_text_table(unsigned int arg1)
 {
-#if GT2_EARLY_JP_ARCADE_LAYOUT
+#if !GT2_HAS_LOCALIZED_CAR_TABLES
     struct Row { unsigned short field[4]; };
     struct Row *rows = (struct Row *)packed_table_file_indices;
     volume_read_file_alt(rows[g_packed_table_file_set_index].field[3], arg1);
@@ -681,7 +655,7 @@ static int last_loaded_directory_header_word2;
 
 unsigned int load_gtmenu_event_directory(unsigned int arg1)
 {
-#if GT2_EARLY_JP_ARCADE_LAYOUT
+#if !GT2_HAS_LOCALIZED_CAR_TABLES
     volume_read_file_alt(47, arg1);
 #else
     int index = g_race_block_base[0];
@@ -696,7 +670,7 @@ unsigned int load_gtmenu_event_directory(unsigned int arg1)
 
 unsigned int load_car_data_table_directory(unsigned int arg1)
 {
-#if GT2_EARLY_JP_ARCADE_LAYOUT
+#if !GT2_HAS_LOCALIZED_CAR_TABLES
     struct Row { unsigned short field[4]; };
     struct Row *rows = (struct Row *)packed_table_file_indices;
     table_directory_mode = 2;
@@ -717,7 +691,7 @@ unsigned int load_car_data_table_directory(unsigned int arg1)
 
 unsigned int load_mode1_combined_table_directory(unsigned int arg1)
 {
-#if GT2_EARLY_JP_ARCADE_LAYOUT
+#if !GT2_HAS_LOCALIZED_CAR_TABLES
     struct Row { unsigned short field[4]; };
     struct Row *rows = (struct Row *)packed_table_file_indices;
     table_directory_mode = 1;
@@ -737,7 +711,7 @@ unsigned int load_mode1_combined_table_directory(unsigned int arg1)
 
 unsigned int load_mode3_combined_table_directory(unsigned int arg1)
 {
-#if GT2_EARLY_JP_ARCADE_LAYOUT
+#if !GT2_HAS_LOCALIZED_CAR_TABLES
     struct Row { unsigned short field[4]; };
     struct Row *rows = (struct Row *)packed_table_file_indices;
     table_directory_mode = 3;

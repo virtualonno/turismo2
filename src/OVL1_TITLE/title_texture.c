@@ -4,7 +4,6 @@
 #include "title_glyph_quad.h"
 #include "title_texture.h"
 
-void resetTextureGlyphCache(struct TextureState *state);
 
 static void TitleResetTextureGlyphCache(void)
 {

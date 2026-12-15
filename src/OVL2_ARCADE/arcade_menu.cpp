@@ -1,3 +1,5 @@
+#include "gt2_volume_ids.h"
+#include "menu_draw.h"
 #include "arcade_menu.h"
 
 ArcadeMenu::~ArcadeMenu()
@@ -15,7 +17,7 @@ void arcade_clear_state_halfword(unsigned int);
 int arcade_update_menu_asset_pack_read(short *, char *);
 void arcade_draw_menu_page(int, int, int, int);
 int arcade_poll_menu_loader_completion(char *);
-void arcade_draw_flags(void *, unsigned int);
+void arcade_step_movie_frame(void *, unsigned int);
 extern unsigned char g_arcade_car_load_buffer_2_p1[0x8000];
 extern char *g_license_test_table_directory;
 extern signed char g_arcade_menu_exit_action;
@@ -62,34 +64,14 @@ void arcade_menu_set_root_page(ArcadeMenuPageSetup *arg1, unsigned int arg2)
 void ArcadeMenu::on_start()
 {
     typedef struct { char *a, *b; char count, index; } Table;
-#if GT2_US_ARCADE
     enum {
-        pack_a = 18,
-        pack_b = 13,
-        pack_c = 19,
-        pack_d = 12,
-        pack_e = 29,
-        pack_f = 14
+        pack_a = GT2_VOL_ARCADE_PACK_A,
+        pack_b = GT2_VOL_ARCADE_PACK_B,
+        pack_c = GT2_VOL_ARCADE_PACK_C,
+        pack_d = GT2_VOL_ARCADE_PACK_D,
+        pack_e = GT2_VOL_ARCADE_PACK_E,
+        pack_f = GT2_VOL_ARCADE_PACK_F
     };
-#elif GT2_EARLY_JP_ARCADE_LAYOUT
-    enum {
-        pack_a = 13,
-        pack_b = 9,
-        pack_c = 14,
-        pack_d = 8,
-        pack_e = 24,
-        pack_f = 10
-    };
-#else
-    enum {
-        pack_a = 23,
-        pack_b = 13,
-        pack_c = 24,
-        pack_d = 12,
-        pack_e = 34,
-        pack_f = 14
-    };
-#endif
     char *buffers[6];
     int lang = g_race_block_base;
 
@@ -284,22 +266,12 @@ static void arcade_menu_calc_page_rects(void *state, ArcadeCurrentPageClip *firs
     first->field_0x6 = second->field_0x6 = 480;
     if (!transition->reverse) {
         first->field_0x0 = second->field_0x0 = 0;
-#if GT2_VIDEO_PAL
-        first->field_0x2 = transition->step * 200 / 13;
-        second->field_0x2 = (transition->step - 13) * 80 / 13;
-#else
-        first->field_0x2 = transition->step * 200 / 16;
-        second->field_0x2 = (transition->step - 16) * 5;
-#endif
+        first->field_0x2 = transition->step * 200 / GT2_FADE_OUT_FRAMES;
+        second->field_0x2 = (transition->step - GT2_FADE_OUT_FRAMES) * 80 / GT2_FADE_OUT_FRAMES;
     } else {
         first->field_0x0 = second->field_0x0 = 0;
-#if GT2_VIDEO_PAL
-        second->field_0x2 = (13 - transition->step) * 80 / 13;
-        first->field_0x2 = -transition->step * 200 / 13;
-#else
-        second->field_0x2 = (16 - transition->step) * 5;
-        first->field_0x2 = -transition->step * 200 / 16;
-#endif
+        second->field_0x2 = (GT2_FADE_OUT_FRAMES - transition->step) * 80 / GT2_FADE_OUT_FRAMES;
+        first->field_0x2 = -transition->step * 200 / GT2_FADE_OUT_FRAMES;
     }
 }
 
@@ -311,7 +283,6 @@ typedef struct {
 } ArcadeScreenClip;
 extern int g_arcade_frame_counter;
 int ot_layer_set_clip(unsigned int, void *);
-extern void *menu_alloc_clip(void *, unsigned int);
 }
 
 void ArcadeMenu::on_draw()
@@ -337,7 +308,7 @@ void ArcadeMenu::on_draw()
     rect->field_0x0 = 0;
     rect->field_0x2 = 0;
     rect->field_0x6 = 480;
-    arcade_draw_flags(&g_arcade_movie_player_state, (unsigned int)this);
+    arcade_step_movie_frame(&g_arcade_movie_player_state, (unsigned int)this);
     frame = *(unsigned int *)&g_arcade_frame_counter;
 }
 
@@ -355,5 +326,3 @@ void ArcadeMenu::on_end()
 extern "C" void arcade_menu_noop(void)
 {
 }
-
-/* Round the section after deferred jump tables and type information. */

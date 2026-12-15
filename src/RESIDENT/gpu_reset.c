@@ -13,6 +13,6 @@ void gpu_reset(void)
     mask = SetIntrMask(0);
     ((volatile struct DmaPorts *)0x1f801080)->ch[2].chcr = 0x401;
     ((volatile struct DmaPorts *)0x1f801080)->dpcr |= 0x800;
-    ((volatile struct GpuPorts *)0x1f801810)->status = 0;
+    PSX_GPU_PORTS->status = 0;
     SetIntrMask(mask);
 }

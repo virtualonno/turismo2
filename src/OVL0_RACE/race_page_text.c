@@ -5,7 +5,7 @@
 #include "race_tail_menu.h"
 
 extern void formatUnsignedNumber(char *dst, unsigned int val);
-extern void drawTextWithFixedWidthDigitsRightAligned(KeyText *, char *, int, int, int, int, int);
+extern void drawTextWithFixedWidthDigitsRightAligned(void *font, char *s, int x, int y, int spacing, int digitXOffset, int mode);
 
 static void race_draw_faded_result_number(void *draw, int x, int y, unsigned int number, int fade, unsigned int targetColor)
 {
@@ -27,14 +27,14 @@ static void race_draw_faded_result_number(void *draw, int x, int y, unsigned int
 
 extern Vec3 g_race_font_body;
 extern char g_race_prize_gauge_caption[];
-extern void slot_menu_draw(void *, void *, KeyText *);
-extern void slot_button_draw(void *, void *, KeyText *);
+extern void slot_menu_draw(struct SlotMenu *menu, unsigned long *ot, KeyText *keyText);
+extern void slot_button_draw(struct SlotButton *button, unsigned long *ot, KeyText *keyText);
 extern int menu_get_gauge_transition_level(void *arg0);
 extern int drawSpacedTextCentered();
-extern void menu_draw_transition_gauge(void *, void *, int, int);
+extern void menu_draw_transition_gauge(void *gaugeData, unsigned long *draw, int x, int top);
 extern unsigned long *gpu_alloc_draw_mode(unsigned long *ot, int mode);
 extern void race_draw_value_panel(void *, void *, int, int, KeyText *);
-extern void drawTextSlot(void *, void *, int, int, KeyText *);
+extern void drawTextSlot(void *item, unsigned long *ot, int x, int y, void *fontContext);
 
 static inline KeyText *menu_text(TailMenu *menu)
 {

@@ -1,4 +1,6 @@
 #include "gt2_config.h"
+#include "gt2_race_config.h"
+#include "gt2_volume_ids.h"
 #include "menu_race_data.h"
 
 /* The font pack reuses the race data and TIM work area. */
@@ -38,7 +40,7 @@ extern "C" void title_dispatch_race_setup(void)
             {
                 int i;
 
-#if GT2_EARLY_JP_ARCADE_LAYOUT
+#if !GT2_COMPRESSED_LICENSE_FILES
                 volume_read_file(GTMenuLookupValueByName(setup->name), g_title_race_table_buffer);
 #else
                 volume_read_file_alt(GTMenuLookupValueByName(setup->name), (signed char *)g_title_race_table_buffer);
@@ -94,25 +96,17 @@ extern "C" void title_upload_tim_to_texture_page(u_long *tim, int tpage)
 
 extern "C" void initialize_regional_car_table(void *, int);
 
-#if GT2_US_GT_MODE
+#if GT2_DISC_ARCADE
+short g_title_tpage14_tim_indices[8] = GT2_VOL_TITLE_PAGE14;
+#else
 short g_title_tpage14_tim_indices[22] = {
     66, 69, 68, 63, 64, 65, 67, 0, 58, 0, 59, 0, 58, 0, 58, 0, 58, 0, 58, 0, 58, 0,
 };
-#elif GT2_PAL_ARCADE
-short g_title_tpage14_tim_indices[8] = { 66, 69, 68, 63, 64, 65, 67, 0 };
-#elif GT2_EARLY_JP_ARCADE_LAYOUT
-short g_title_tpage14_tim_indices[8] = { 39, 42, 41, 36, 37, 38, 40, 0 };
-#elif GT2_DISC_ARCADE
-short g_title_tpage14_tim_indices[8] = { 51, 54, 53, 48, 49, 50, 52, 0 };
-#else
-short g_title_tpage14_tim_indices[22] = { 66, 69, 68, 63, 64, 65, 67, 0, 58, 0, 59, 0, 58, 0, 58, 0, 58, 0, 58, 0, 58, 0 };
 #endif
 
-#if GT2_STANDARD_LAYOUT
-#if GT2_PAL_ARCADE
-int g_title_tpage6_tim_indices[14] = { 58, 59, 58, 58, 58, 58, 58, 60, 61, 60, 60, 60, 60, 60 };
-#elif GT2_DISC_ARCADE
-int g_title_tpage6_tim_indices[14] = { 43, 44, 43, 43, 43, 43, 43, 45, 46, 45, 45, 45, 45, 45 };
+#if GT2_HAS_LOCALIZED_TITLE_FILES
+#if GT2_DISC_ARCADE
+int g_title_tpage6_tim_indices[14] = GT2_VOL_TITLE_PAGE6_ARCADE;
 #else
 int g_title_tpage6_tim_indices[7] = { 60, 61, 60, 60, 60, 60, 60 };
 #endif
@@ -123,7 +117,7 @@ unsigned char g_title_regional_car_table_buffer[0xc800] = { 0 };
 
 extern "C" void title_initialize_textures_and_car_table(void)
 {
-#if GT2_EARLY_JP_ARCADE_LAYOUT
+#if !GT2_HAS_LOCALIZED_TITLE_FILES
     u_long *tim = g_title_font_pack;
     u_long *clut, *image;
     RECT rect;
@@ -152,11 +146,7 @@ extern "C" void title_initialize_textures_and_car_table(void)
     title_upload_tim_to_texture_page(tim, 30);
     initialize_regional_car_table(g_title_regional_car_table_buffer, sizeof(g_title_regional_car_table_buffer));
 #else
-#if GT2_US_ARCADE
-    title_read_asset_pack(g_title_font_pack, 17);
-#else
-    title_read_asset_pack(g_title_font_pack, 22);
-#endif
+    title_read_asset_pack(g_title_font_pack, GT2_VOL_TITLE_PAGE29);
     title_upload_tim_to_texture_page(g_title_font_pack, 29);
     title_read_asset_pack(g_title_font_pack, 13);
     title_upload_tim_to_texture_page(g_title_font_pack, 30);
@@ -164,7 +154,7 @@ extern "C" void title_initialize_textures_and_car_table(void)
 #endif
 }
 
-#if GT2_EARLY_JP_ARCADE_LAYOUT
+#if !GT2_HAS_LOCALIZED_TITLE_FILES
 extern "C" void title_load_localized_textures(void)
 {
     u_long *tim = g_title_font_pack;
@@ -185,11 +175,7 @@ extern "C" void title_load_localized_textures(void)
 
     title_read_asset_pack(tim, g_title_tpage14_tim_indices[index]);
     title_upload_tim_to_texture_page(tim, 14);
-#if GT2_US_ARCADE
-    volume_read_file_alt(47, (signed char *)tim);
-#else
-    volume_read_file_alt(62, (signed char *)tim);
-#endif
+    volume_read_file_alt(GT2_VOL_TITLE_PAGE12, (signed char *)tim);
     title_upload_tim_to_texture_page(tim, 12);
     volume_read_file_alt(g_title_tpage6_tim_indices[index], (signed char *)tim);
 
@@ -216,11 +202,7 @@ extern "C" void title_load_language_menu_textures(void)
     u_long *clut, *image;
     RECT rect;
 
-#if GT2_US_ARCADE
-    volume_read_file_alt(37, (signed char *)tim);
-#else
-    volume_read_file_alt(47, (signed char *)tim);
-#endif
+    volume_read_file_alt(GT2_VOL_TITLE_CLUT_IMAGE, (signed char *)tim);
     clut = tim + 2;
     rect.x = 384;
     rect.y = 511;
@@ -235,11 +217,7 @@ extern "C" void title_load_language_menu_textures(void)
     rect.h = ((u_short *)image)[5];
     gpu_upload_tim_block_to_rect(image, &rect);
 
-#if GT2_US_ARCADE
-    volume_read_file_alt(38, (signed char *)tim);
-#else
-    volume_read_file_alt(48, (signed char *)tim);
-#endif
+    volume_read_file_alt(GT2_VOL_TITLE_PAGE28, (signed char *)tim);
     title_upload_tim_to_texture_page(tim, 28);
 }
 #endif
@@ -320,15 +298,9 @@ menu:
     gpu_set_display_disable(1);
     switch (((State *)&g_overlay_transition_state)->choice) {
     case 0:
-#if GT2_DISC_ARCADE
-        ((State *)&g_overlay_transition_state)->mode = 1;
-        ((State *)&g_overlay_transition_state)->flag = 1;
-        overlay_return(2);
-#else
-        ((State *)&g_overlay_transition_state)->mode = 4;
-        ((State *)&g_overlay_transition_state)->flag = 3;
-        overlay_return(4);
-#endif
+        ((State *)&g_overlay_transition_state)->mode = GT2_TITLE_START_MODE;
+        ((State *)&g_overlay_transition_state)->flag = GT2_TITLE_START_FLAG;
+        overlay_return(GT2_TITLE_START_OVERLAY);
         goto first;
     case 1:
         ((State *)&g_overlay_transition_state)->mode = 2;
@@ -447,8 +419,6 @@ struct TitleFade {
     short count;
 };
 extern unsigned char g_overlay_transition_state[];
-extern unsigned char g_title_race_table_buffer[];
-extern int g_license_test_table_directory;
 extern "C" int load_mode1_combined_table_directory(void *buffer, int size);
 extern "C" void load_car_info_by_index(int count);
 extern "C" void overlay_switch_to_entry(int, ...);
@@ -473,5 +443,3 @@ extern "C" void title_apply_pad_level_calibrations(const unsigned char *settings
     pad_level_calibrations[0] = *(const LevelCalibration *)(72 + settings);
     pad_level_calibrations[1] = *(const LevelCalibration *)(settings + 154);
 }
-
-/* Round the read-only contribution after the compiler's switch tables. */

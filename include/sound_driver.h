@@ -174,7 +174,6 @@ struct SpuVoiceState {
     unsigned char last_voice;
     unsigned char reverb_configured;
     unsigned char dirty_rev;
-    unsigned char before_rate_padding;
     short rate;
     short scale;
     struct Voice voices[24];

@@ -1,6 +1,7 @@
 #include "boot_course_resources.h"
 #include <strings.h>
 #include "gt2_config.h"
+#include "gt2_volume_ids.h"
 
 char *boot_find_char_before_nul(char *s, int c)
 {
@@ -53,7 +54,12 @@ void boot_build_course_map_index(void)
 }
 
 extern struct { char pad[6]; unsigned short count; } g_course_table;
-extern void volume_read_file(int, void *);
+extern void volume_read_file(unsigned int file_id, unsigned int destination);
+
+static inline int is_course_index(unsigned int index, unsigned int count)
+{
+    return index < count;
+}
 
 /* After indexing course maps, load the resource table and convert each record's first word from a relative offset to an address based at the table header. */
 void boot_init_course_resources(void)
@@ -68,19 +74,9 @@ void boot_init_course_resources(void)
     boot_build_course_map_index();
     base = (unsigned int)&g_course_table;
     hdr = (void *)base;
-#if GT2_EARLY_JP_ARCADE_LAYOUT
-    volume_read_file(4, (void *)base);
-#else
-    volume_read_file(6, (void *)base);
-#endif
-    i = 0;
-    for (;;) {
-        if (i < hdr->count) {
-            unsigned int *p = (unsigned int *)((char *)hdr + 8 + i * 24);
-            *p += base;
-            i++;
-        } else {
-            break;
-        }
+    volume_read_file(GT2_VOL_COURSE_TABLE, (void *)base);
+    for (i = 0; is_course_index(i, hdr->count); ++i) {
+        unsigned int *p = (unsigned int *)((char *)hdr + 8 + i * 24);
+        *p += base;
     }
 }

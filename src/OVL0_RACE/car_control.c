@@ -1,4 +1,6 @@
+#include "psx_scratchpad.h"
 #include "gt2_config.h"
+#include "gt2_units.h"
 #include "car_control.h"
 #include "car_update_time_step.h"
 
@@ -216,14 +218,14 @@ void car_process_control_input(struct CarControl *car, struct CarInput *input, u
         if (digital_steer_target == 0) {
             steer_acceleration -= fixed_mul_q12_low32_trunc(car->steer_angle, race_steer_centering_gain);
         }
-        car->steer_vel += fixed_mul_q16_low32_trunc(steer_acceleration, *(int *)0x1f800000);
+        car->steer_vel += fixed_mul_q16_low32_trunc(steer_acceleration, DRIVE_SCRATCH->dt);
         limited_steer_velocity = car->steer_vel;
         if (limited_steer_velocity > config->steer_rate) {
             limited_steer_velocity = config->steer_rate;
         } else if (limited_steer_velocity < -config->steer_rate) {
             limited_steer_velocity = -config->steer_rate;
         }
-        next_steer = car->steer_angle + fixed_mul_q16_low32_trunc(limited_steer_velocity, *(int *)0x1f800000);
+        next_steer = car->steer_angle + fixed_mul_q16_low32_trunc(limited_steer_velocity, DRIVE_SCRATCH->dt);
         if (digital_steer_target > 0 && next_steer > digital_steer_target) {
             car->steer_angle = digital_steer_target;
             car->steer_vel = 0;
@@ -259,7 +261,7 @@ void car_process_control_input(struct CarControl *car, struct CarInput *input, u
         } else {
             analog_steer_target = -((car->steer_limit_left * shaped_steer_input) >> 12);
         }
-        analog_steer_step = (*(int *)0x1f800000 * 1479) >> 16;
+        analog_steer_step = (DRIVE_SCRATCH->dt * 1479) >> 16;
         current_steer_angle = car->steer_angle;
         if (current_steer_angle < analog_steer_target) {
             current_steer_angle += analog_steer_step;
@@ -375,8 +377,8 @@ void car_set_timed_notice(struct CarControl *car, int notice, int timer)
 void car_prepare_weighted_motion_factors(struct CarScaleEntry *entries, int count)
 {
     int i = 0;
-    unsigned long scratchpad_base = 0x1f800000;
-    int offset = 180;
+    unsigned long scratchpad_base = PSX_SCRATCHPAD_BASE;
+    int offset = sizeof(CONTACT_SCRATCH->dt) + sizeof(CONTACT_SCRATCH->probes);
     for (;;) {
         struct CarFactors *car;
         int *weighted_factors;
@@ -384,16 +386,16 @@ void car_prepare_weighted_motion_factors(struct CarScaleEntry *entries, int coun
         if (i >= count) break;
         weighted_factors = (int *)(offset + scratchpad_base);
         car = &entries[i].car;
-        *(int *)scratchpad_base = car->weight;
+        ((struct ContactScratch *)scratchpad_base)->dt = car->weight;
         for (;;) {
             int weighted_component;
             if (j >= 3) break;
-            weighted_component = fixed_mul_q16_low32_trunc(car->factors[j], *(int *)0x1f800000);
+            weighted_component = fixed_mul_q16_low32_trunc(car->factors[j], DRIVE_SCRATCH->dt);
             weighted_factors[j] = weighted_component;
             j++;
         }
-        weighted_factors[3] = fixed_mul_q16_trunc_shift(car->scale, *(int *)0x1f800000, 7);
-        offset += 16;
+        weighted_factors[3] = fixed_mul_q16_trunc_shift(car->scale, DRIVE_SCRATCH->dt, 7);
+        offset += sizeof(CONTACT_SCRATCH->delta[0]);
         i++;
     }
 }
@@ -405,10 +407,10 @@ void car_compute_scaled_motion_delta(struct CarFactors *car, int *motion_delta, 
         int scaled_component;
         if (i >= 3) break;
         scaled_component = fixed_mul_q12_low32_trunc(value, car->factors[i]);
-        motion_delta[i] = fixed_mul_q16_low32_trunc(scaled_component, *(int *)0x1f800000);
+        motion_delta[i] = fixed_mul_q16_low32_trunc(scaled_component, DRIVE_SCRATCH->dt);
         i++;
     }
-    motion_delta[3] = fixed_mul_q16_trunc_shift(fixed_mul_q12_trunc(value, car->scale), *(int *)0x1f800000, 7);
+    motion_delta[3] = fixed_mul_q16_trunc_shift(fixed_mul_q12_trunc(value, car->scale), DRIVE_SCRATCH->dt, 7);
 }
 
 struct WheelMotion {
@@ -457,11 +459,7 @@ void car_update_local_and_wheel_velocities(struct CarMotion *car)
     car->forward = forward;
     car->lateral = lateral;
 
-#if GT2_LOCALE_US
-    car->speed = fixed_mul_q12_floor64_shift(car->forward < 0 ? -car->forward : car->forward, 0xdfbdd, 12);
-#else
-    car->speed = fixed_mul_q12_floor64_shift(car->forward < 0 ? -car->forward : car->forward, 0x168000, 12);
-#endif
+    car->speed = fixed_mul_q12_floor64_shift(car->forward < 0 ? -car->forward : car->forward, GT2_FORWARD_SPEED_SCALE, 12);
     if (car->maxSpeed < car->speed) car->maxSpeed = car->speed;
     angular_rate = fixed_mul_q12_trunc_shift(car->turn, 25736, 7);
     x[0] = x[1] = -fixed_mul_q12_low32_trunc(car->front, angular_rate);
@@ -575,7 +573,7 @@ void car_update_wheel_spin_and_axle_speeds(struct CarSpinSlot *cars, int count)
                 break;
             }
             wheel = &car->wheels[k];
-            rolling_distance = fixed_mul_q16_floor64(*(int *)0x1f800000, wheel->speed);
+            rolling_distance = fixed_mul_q16_floor64(DRIVE_SCRATCH->dt, wheel->speed);
             spin_angle_delta = fixed_mul_q12_low32_trunc((rolling_distance * cfg->inv_radius[k >> 1]) >> 12, 652);
             next_spin_angle = wheel->spin_angle + spin_angle_delta;
             while (next_spin_angle >= 4096) {

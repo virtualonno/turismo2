@@ -23,7 +23,7 @@ extern "C" int title_choice5_root_update(int active)
     return result;
 }
 
-#if GT2_US_ARCADE
+#if GT2_QUIRK_TIMER_DRAW_IN_PAGE
 extern "C" void title_choice5_root_draw(void)
 {
 }

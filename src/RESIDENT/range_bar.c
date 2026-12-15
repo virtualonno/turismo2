@@ -1,3 +1,4 @@
+#include "menu_draw.h"
 #include "key_box.h"
 
 #include "gradient_rect.h"
@@ -6,7 +7,6 @@ unsigned int g_volume_base_lba;
 struct BarRange { short total, current; };
 extern unsigned int eventPanelBlackColor;
 extern unsigned int menu_interpolate_color(const unsigned char *start, const unsigned char *end, int step, int total);
-extern KeyRect *menu_alloc_clip(void *orderingTable, unsigned int rgb);
 extern unsigned long *gpu_alloc_draw_mode(unsigned long *ot, int mode);
 
 void menu_draw_range_bar(struct BarRange *range, unsigned long *ot, int x, int y, int fade, int start, int span)

@@ -238,9 +238,9 @@ struct SelectionDraw {
     struct SelectionPair entry;
     int callback_data;
 };
-extern void arcade_draw_band(void *, struct PanelBand *);
+extern void arcade_draw_band(void *orderingTable, void *bandRect);
 extern unsigned long *gpu_alloc_draw_mode(unsigned long *ot, int mode);
-extern struct FadeTri *gpu_alloc_flat_triangle(void *, long);
+extern void *gpu_alloc_flat_triangle(void *ot, long color);
 void arcade_selection_draw(struct ArcadeSelection *s, unsigned long *ot)
 {
     int x = s->center_x, y = s->center_y;

@@ -1,3 +1,4 @@
+#include "race_block.h"
 #include <string.h>
 #include <sys/types.h>
 #include <libgte.h>
@@ -61,11 +62,6 @@ struct LightSlot {
     char pad[90];
     struct CarLight light;
     char rest[78];
-};
-struct CarInfo {
-    char pad[54];
-    unsigned char suppress_lights;
-    char rest[27];
 };
 extern unsigned char g_race_block_base;
 extern VECTOR *matrix_rotate_svector_to_vector(VECTOR *, MATRIX *, SVECTOR *);
@@ -196,7 +192,7 @@ void race_car_update_render_pose(struct RaceCarPose *car)
         struct LightSlot *light_slot = (struct LightSlot *)((char *)entry + light_slot_offset);
         struct CarLight *light = &light_slot->light;
         light->mode = 2;
-        if (!((struct CarInfo *)&g_race_block_base)[car_index].suppress_lights && !car->hidden) {
+        if (!((struct RaceProfile *)&g_race_block_base)->players[car_index].suppress_lights && !car->hidden) {
             light_slot->light.angle = car->light_angle;
             light_slot->light.left = car->left_light_level << 4;
             light_slot->light.right = car->right_light_level << 4;

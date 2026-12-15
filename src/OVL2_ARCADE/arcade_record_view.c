@@ -1,3 +1,5 @@
+#include "arcade_rect.h"
+#include "menu_draw.h"
 #include "gt2_config.h"
 #include "gt2_timing.h"
 #include "arcade_hooks.h"
@@ -31,9 +33,9 @@ void arcade_record_pair_view_show(ArcadeRecordView *view, void *record)
     view->record = record;
 }
 
-void arcade_record_pair_view_fade_out(unsigned int view_address)
+void arcade_record_pair_view_fade_out(ArcadeRecordView *view)
 {
-    *(short *)(void *)(2 + view_address) = 0xffff;
+    view->frame = -1;
 }
 
 void arcade_record_pair_view_update(ArcadeRecordView *view)
@@ -77,12 +79,10 @@ void arcade_record_pair_view_draw(ArcadeRecordView *view, unsigned int *ot, KeyT
     drawTextWithFixedWidthDigitsRightAligned(text, value_text, x, y + spacing, 1, -2, 0);
 }
 
-#include "sound_driver.h"
-
-void arcade_lap_record_view_reset(struct Prog *view)
+void arcade_lap_record_view_reset(ArcadeRecordView *view)
 {
-    view->count = 0;
-    view->vol = 0;
+    view->active = 0;
+    view->frame = 0;
 }
 
 void arcade_lap_record_view_show(ArcadeRecordView *view, void *record)
@@ -92,9 +92,9 @@ void arcade_lap_record_view_show(ArcadeRecordView *view, void *record)
     view->record = record;
 }
 
-void arcade_lap_record_view_fade_out(unsigned int view_address)
+void arcade_lap_record_view_fade_out(ArcadeRecordView *view)
 {
-    *(short *)(void *)(2 + view_address) = 0xffff;
+    view->frame = -1;
 }
 
 void arcade_lap_record_view_update(ArcadeRecordView *view)
@@ -112,14 +112,12 @@ struct ArcadeLapRecord {
     int time, splits[4], car;
     char name[1];
 };
-#include "arcade_rect.h"
 extern char arcade_lap_record_missing_text[];
 extern int get_lap_record_split_time(struct ArcadeLapRecord *, int);
 extern char *get_car_variant_trailing_data(int);
 extern void format_lap_record_time(char *, int);
 extern int drawSpacedTextRightAligned(KeyText *, char *, int, int, int);
 extern void drawNumericTextRightAligned(KeyText *, char *, int, int, int, int, int, int);
-extern struct ArcadeRect *menu_alloc_clip(void *, unsigned int);
 extern unsigned long *gpu_alloc_draw_mode(unsigned long *ot, int mode);
 
 int arcade_lap_record_view_get_signed_progress(ArcadeRecordView *view)

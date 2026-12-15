@@ -1,11 +1,12 @@
 #include "gt2_config.h"
+#include "gt2_volume_ids.h"
 #include "title_bytes.h"
 
 extern "C" {
 
 char *g_archive_paths[] = {
     "/.carcolor",
-#if GT2_EARLY_JP_ARCADE_LAYOUT
+#if !GT2_HAS_LOCALIZED_CAR_TABLES
     "/.carinfo",
 #else
     "/.carinfoa",
@@ -18,21 +19,21 @@ char *g_archive_paths[] = {
     "/.crstims.tsd.gz",
     "/.text/data-race.txd",
     "/.usedcar",
-#if GT2_STANDARD_LAYOUT
+#if GT2_HAS_LOCALIZED_CAR_TABLES
     "/.usedcar_jpn",
     "/.usedcar_usa",
 #endif
     "/arcade/arc_carlogo",
     "/arcade/arc_font.tim",
     "/arcade/arc_fontinfo",
-#if GT2_EXTENDED_EVENT_SET
+#if GT2_HAS_EU_ARCADE_ASSETS
     "/arcade/arc_goodies_fr.tim",
     "/arcade/arc_goodies_gr.tim",
     "/arcade/arc_goodies_it.tim",
 #endif
     "/arcade/arc_goodies_jp.tim",
-#if GT2_STANDARD_LAYOUT
-#if GT2_EXTENDED_EVENT_SET
+#if GT2_HAS_LOCALIZED_TITLE_FILES
+#if GT2_HAS_EU_ARCADE_ASSETS
     "/arcade/arc_goodies_sp.tim",
     "/arcade/arc_goodies_uk.tim",
 #endif
@@ -51,7 +52,7 @@ char *g_archive_paths[] = {
     "/arcade/champtim.tim",
     "/arcade/course_map",
     "/arcade/course_mapinfo",
-#if GT2_EARLY_JP_ARCADE_LAYOUT
+#if !GT2_HAS_REGIONAL_DEMOS
     "/arcade/demofile.gmr.gz",
 #else
     "/arcade/demofile_eu.gmr.gz",
@@ -59,7 +60,7 @@ char *g_archive_paths[] = {
     "/arcade/demofile_us.gmr.gz",
 #endif
     "/arcade/game_status_files.gz",
-#if GT2_EXTENDED_EVENT_SET
+#if GT2_HAS_EU_ARCADE_ASSETS
     "/arcade/gt_cur_fr.tim",
     "/arcade/gt_cur_gr.tim",
     "/arcade/gt_cur_it.tim",
@@ -69,18 +70,18 @@ char *g_archive_paths[] = {
     "/arcade/gt_cursor.tim",
     "/arcade/gt_items.tim",
     "/arcade/gtmode_font.tim",
-#if GT2_STANDARD_LAYOUT
+#if GT2_HAS_LANGUAGE_SPRITES
     "/arcade/l-sel.tim.gz",
     "/arcade/langsel.tim.gz",
-#if GT2_EXTENDED_EVENT_SET
+#if GT2_HAS_EU_ARCADE_ASSETS
     "/arcade/license_info_fr",
     "/arcade/license_info_gr",
     "/arcade/license_info_it",
 #endif
 #endif
     "/arcade/license_info_jp",
-#if GT2_STANDARD_LAYOUT
-#if GT2_EXTENDED_EVENT_SET
+#if GT2_HAS_LOCALIZED_TITLE_FILES
+#if GT2_HAS_EU_ARCADE_ASSETS
     "/arcade/license_info_sp",
     "/arcade/license_info_uk",
 #endif
@@ -88,7 +89,7 @@ char *g_archive_paths[] = {
 #endif
     "/arcade/license_tim.tim",
     "/arcade/setting.tim",
-#if GT2_EARLY_JP_ARCADE_LAYOUT
+#if !GT2_HAS_LOCALIZED_TITLE_FILES
     "/arcade/title_arcade.tim.gz",
     "/arcade/title_gtmode.tim.gz",
 #else
@@ -107,7 +108,7 @@ char *g_archive_paths[] = {
     "/arcade/topmenu_panels_us.tim",
     "/bgsobj",
     "/carparam/arcade_data.dat.gz",
-#if GT2_STANDARD_LAYOUT
+#if GT2_HAS_LOCALIZED_CAR_TABLES
     "/carparam/eng_arcade_data.dat.gz",
     "/carparam/eng_gtmode_data.dat.gz",
     "/carparam/eng_gtmode_race.dat.gz",
@@ -127,7 +128,7 @@ char *g_archive_paths[] = {
     "/carparam/gtmode_data.dat.gz",
     "/carparam/gtmode_data_dev.dat.gz",
     "/carparam/gtmode_race.dat.gz",
-#if GT2_STANDARD_LAYOUT
+#if GT2_HAS_LOCALIZED_CAR_TABLES
     "/carparam/ita_arcade_data.dat.gz",
     "/carparam/ita_gtmode_data.dat.gz",
     "/carparam/ita_gtmode_race.dat.gz",
@@ -136,7 +137,7 @@ char *g_archive_paths[] = {
 #endif
     "/carparam/jpn_unistrdb.dat.gz",
     "/carparam/license_data.dat.gz",
-#if GT2_STANDARD_LAYOUT
+#if GT2_HAS_LOCALIZED_CAR_TABLES
     "/carparam/spa_arcade_data.dat.gz",
     "/carparam/spa_gtmode_data.dat.gz",
     "/carparam/spa_gtmode_race.dat.gz",
@@ -151,7 +152,7 @@ char *g_archive_paths[] = {
     "/carwheel",
     "/crsobj",
     "/crstim.arc",
-#if GT2_EARLY_JP_ARCADE_LAYOUT
+#if !GT2_HAS_LOCALIZED_DIRT_FILES
     "/dirt/ia_nn_dirt_2.dgf",
     "/dirt/ia_nn_dirt_3.dgf",
     "/dirt/ia_no_name_dirt.dgf",
@@ -296,15 +297,9 @@ char *g_archive_paths[] = {
     "/gtmenu/usa/gtmenudat.idx",
     "/gtmenu/usa/iconimg.dat.gz",
     "/gtmenu/usa/solodata.dat.gz",
-#if GT2_EARLY_JP_ARCADE_LAYOUT
-    "/license/a_lia00.lgf",
-    "/license/e_lia00.lgf",
-    "/license/i_lia00.lgf",
-#else
-    "/license/a_lia00.lgf.gz",
-    "/license/e_lia00.lgf.gz",
-    "/license/i_lia00.lgf.gz",
-#endif
+    "/license/a_lia00" GT2_VOL_LICENSE_SUFFIX,
+    "/license/e_lia00" GT2_VOL_LICENSE_SUFFIX,
+    "/license/i_lia00" GT2_VOL_LICENSE_SUFFIX,
     "/replay/scea.000",
     "/replay/scea.999",
     "/replay/scee.000",

@@ -4,7 +4,7 @@
 extern unsigned g_volume_base_lba, g_overlay_archive_sector, g_overlay_archive_size;
 extern void *heap_alloc_best_fit(unsigned int size);
 extern void cd_stream_seek_sector(char *, unsigned, unsigned);
-extern unsigned crt_memcpy(void *, const void *, unsigned);
+extern unsigned int crt_memcpy(void *dst, const void *src, unsigned int size);
 
 struct FilePos {
     unsigned sector;

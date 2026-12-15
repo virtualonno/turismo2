@@ -1,4 +1,6 @@
+#include "menu_draw.h"
 #include "gt2_config.h"
+#include "gt2_text_layout.h"
 #include "gt2_race_config.h"
 #include "arcade_racing_menu.h"
 
@@ -156,7 +158,7 @@ void ArcadeRacingMenu::on_start()
     };
     struct State {
         unsigned int input[2];
-#if GT2_EARLY_JP_ARCADE_LAYOUT
+#if !GT2_HAS_ROSTER_VARIANT
         short mode;
         char pad[320];
 #else
@@ -363,7 +365,7 @@ struct ArcadeRacingEntry {
 
 struct ArcadeRacingState {
     unsigned int input[2];
-#if GT2_EARLY_JP_ARCADE_LAYOUT
+#if !GT2_HAS_ROSTER_VARIANT
     short mode;
     unsigned char pad[66];
 #else
@@ -405,12 +407,10 @@ extern char g_arcade_pair_car_selection_heading[];
 
 void initKeyText(ArcadeRacingText *text, int style);
 void applyFontStyle(ArcadeRacingVector *dst, ArcadeRacingVector *src);
-int drawSpacedText(ArcadeRacingText *text, char *str, int x, int y, int align);
 char *get_car_variant_trailing_data(int car);
 void menu_draw_gradient_box(unsigned long *draw, ArcadeRacingBox *box, int alpha);
 unsigned long *gpu_alloc_draw_mode(unsigned long *draw, int mode);
 void DrawRoundedEndBox(unsigned long *draw, ArcadeRacingRect *rect, int alpha);
-ViewRect *menu_alloc_clip(void *draw, unsigned int code);
 void matrix_set_identity(ArcadeRacingMatrix *m);
 void camera_setup_render_target(ArcadeRacingView *view, ArcadeRacingMatrix *m, void *ot, int depth);
 int compute_scaled_front_wheel_height_delta(unsigned char *data);
@@ -434,13 +434,7 @@ struct RacingTransform {
         matrix_translate_local(m, &offset);
     }
 };
-#if GT2_US_ARCADE
-enum { titleOffset = 414 };
-#elif GT2_EARLY_JP_ARCADE_LAYOUT
-enum { titleOffset = 403 };
-#else
-enum { titleOffset = 392 };
-#endif
+enum { titleOffset = GT2_ARCADE_PAIR_TITLE_OFFSET };
 struct RacingTitle {
     static char *get() {
         char *title = g_arcade_pair_car_selection_heading + titleOffset;
@@ -449,7 +443,7 @@ struct RacingTitle {
             break;
         case 6:
             title = g_arcade_pair_car_selection_heading + titleOffset + 19;
-#if GT2_STANDARD_LAYOUT
+#if GT2_HAS_ROSTER_VARIANT
             if (g_arcadeRaceRoster.variant != 0)
                 return g_arcade_pair_car_selection_heading + titleOffset + 36;
 #endif
@@ -478,7 +472,7 @@ void ArcadeRacingMenu::on_draw()
 
     psxViewLoop::on_draw();
     if (((ArcadeRacingLayout *)this)->frame >= 13) {
-        area = menu_alloc_clip(((ArcadeRacingLayout *)this)->ot, 0x140a00);
+        area = (ViewRect *)menu_alloc_clip(((ArcadeRacingLayout *)this)->ot, 0x140a00);
         area->x = 0;
         area->y = 0;
         area->w = 320;
@@ -522,7 +516,7 @@ void ArcadeRacingMenu::on_draw()
                 gpu_alloc_draw_mode(draw, 0);
             }
         }
-        area = menu_alloc_clip(draw, 128);
+        area = (ViewRect *)menu_alloc_clip(draw, 128);
         area->x = 0;
         area->y = 50;
         area->w = 320;
@@ -531,7 +525,7 @@ void ArcadeRacingMenu::on_draw()
         applyFontStyle(&text.font, &g_arcade_caption_font_table);
         text.color = 0xa376f;
         drawSpacedText(&text, RacingTitle::get(), 20, 48, 1);
-        area = menu_alloc_clip(draw, 0x2000000);
+        area = (ViewRect *)menu_alloc_clip(draw, 0x2000000);
         area->x = 0;
         area->y = 0;
         area->w = 320;
@@ -602,7 +596,7 @@ void ArcadeRacingMenu::on_draw()
             arcade_render_car_shadow(&view, &shadow);
         }
     }
-    area = menu_alloc_clip(((ArcadeRacingLayout *)this)->ot, 0x140a00);
+    area = (ViewRect *)menu_alloc_clip(((ArcadeRacingLayout *)this)->ot, 0x140a00);
     area->x = 0;
     area->y = 0;
     area->w = 320;

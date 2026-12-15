@@ -1,6 +1,9 @@
 #ifndef GPU_PORTS_H
 #define GPU_PORTS_H
 
-struct GpuPorts { unsigned data, status; };
+#include "psx_hw.h"
+
+struct GpuPorts { volatile unsigned data, status; };
+#define PSX_GPU_PORTS ((struct GpuPorts *)GPU_DATA_ADDR)
 
 #endif

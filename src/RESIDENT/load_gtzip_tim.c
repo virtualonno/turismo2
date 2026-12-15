@@ -1,4 +1,5 @@
 #include "gt2_config.h"
+#include "gt2_volume_ids.h"
 #include "gt2_race_config.h"
 #include "inflate.h"
 #include "inflate_tables.h"

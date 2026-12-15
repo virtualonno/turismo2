@@ -1,3 +1,4 @@
+#include "car_parts.h"
 #include "gtmenu_storage.h"
 
 struct BattleCarStats g_battle_res_a GTMENU_BSS;
@@ -6,7 +7,7 @@ short g_battle_param_a GTMENU_BSS;
 short g_battle_param_b GTMENU_BSS;
 
 /* The parts loader clears the entire workspace before filling it. */
-int g_gtmenu_car_parts_workspace[0x17e8 / sizeof(int)] GTMENU_BSS;
+CarSource g_gtmenu_car_parts_workspace GTMENU_BSS;
 short g_gtmenu_part34_variant_index GTMENU_BSS;
 short g_gtmenu_event_name_char_index[256] GTMENU_BSS8;
 int g_gtmenu_requested_music_id GTMENU_BSS;

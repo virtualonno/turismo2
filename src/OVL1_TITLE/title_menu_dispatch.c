@@ -25,7 +25,7 @@ typedef struct {
     TitleMenuHandler handler;
 } TitleMenuControl;
 
-extern TitleMenuHandler g_title_menu_handlers[];
+extern TitleMenuHandler g_title_menu_handlers[12];
 
 /* A negative index installs the handler that returns -1. Store the index before calling the selected handler with (0, 0). */
 void title_menu_select_handler(int index)

@@ -1,5 +1,6 @@
 #include "resident_boot_common.h"
 #include "gt2_config.h"
+#include "gt2_timing.h"
 struct TableEntry {
     int key;
     int start_sector_offset;
@@ -62,11 +63,7 @@ extern "C" int cd_stream_play_track(int index, int loop)
     start = entry->start_sector_offset + base;
     end = entry->end_sector_offset + base;
     cd_stream_reset();
-#if GT2_LOCALE_JP
-    unsigned char mode = 192;
-#else
-    unsigned char mode = 64;
-#endif
+    unsigned char mode = GT2_CD_TRACK_MODE;
     unsigned kind = 1;
     level = ((int)(g_race_block_base)[0xB3] << 15) / 255;
     req = (StreamRequest *)&g_cd_stream_state;
@@ -88,7 +85,7 @@ unsigned int cd_stream_get_track_duration_seconds(int index)
     TableEntry *entry = &g_cd_stream_track_table[index];
     int start = entry->start_sector_offset;
     unsigned int count = (unsigned int)(entry->end_sector_offset - start + 74) / 75;
-#if GT2_LOCALE_JP
+#if GT2_CD_DOUBLE_SPEED
     count = (count + 1) / 2;
 #endif
     return count;

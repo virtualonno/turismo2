@@ -14,11 +14,13 @@ Gran Turismo 2 replaces Gran Turismo 1's five self-replacing BIOS `Exec` executa
 | `0x801Fxxxx..0x801FFF00` | Dynamic | Stack (grows down from `0x801FFF00`) | Guarded by `check_stack_heap_gap()` (`src/RESIDENT/runtime_hooks.c`). |
 | `0x1F800000..0x1F8003FF` | `1` KiB | Scratchpad RAM (D-cache) | Shared zero-wait-state arena for the 8 GTE renderers, 6-level affine subdivision stack, Sutherland-Hodgman clipper, and per-tick physics workspaces. |
 
-## The Seven Logical Programs (`47` Distinct Executables)
+## The Eight Logical Programs (`47` Distinct Executables)
+
+Each of the six discs carries `8` logical programs (`BOOT`, `RESIDENT`, and `OVL0_RACE`..`OVL5_MOVIE`) — `48` logical programs total, `47` distinct binaries because Europe's Disc 1 and Disc 2 ship an identical `OVL3_CARPREP.bin`:
 
 | Program | Directory | Role | Routines (US Sim / US Arc / JP Sim / JP Arc / EU Sim / EU Arc) | Own Code Size |
 | --- | --- | --- | --- | ---: |
-| `BOOT` | `src/BOOT/` | Hardware init, splash logos, ISO-9660 & `GT2.VOL`/`GT2.OVL` indexing, initial state defaults | `47 / 47 / 47 / 47 / 47 / 47` | `7.4`–`7.5` KiB |
+| `BOOT` | `src/BOOT/` | Hardware init, splash logos, ISO-9660 & `GT2.VOL`/`GT2.OVL` indexing, initial state defaults | `47 / 47 / 47 / 47 / 47 / 47` | `7.3` KiB |
 | `RESIDENT` | `src/RESIDENT/` + `src/lib/` | Permanent kernel, overlay switcher, streaming/inflate, GTE car renderers, 24-voice SPU engine, memory cards, `CRUNTIME.LIB`, PsyQ 4.6/4.7 | `843 / 842 / 843 / 842 / 843 / 843` (+ `173` lib) | `168.3`–`168.6` KiB |
 | `OVL0_RACE` | `src/OVL0_RACE/` | 30/25 Hz vehicle physics, track collision, AI, HUD, replays, post-race results, track GTE renderers | `728 / 728 / 728 / 727 / 728 / 728` | `293.1`–`294.3` KiB |
 | `OVL1_TITLE` | `src/OVL1_TITLE/` | Title screen, 15 s attract demos, key config, options, EU 5-language picker, autoload & GT1 import | `301 / 300 / 301 / 296 / 301 / 301` | `66.8`–`67.9` KiB |
@@ -33,31 +35,35 @@ Gran Turismo 2 replaces Gran Turismo 1's five self-replacing BIOS `Exec` executa
 | --- | ---: | ---: | ---: | --- | --- |
 | `src/BOOT/` | `20` | `2` | `0` | — | Bootloader, ISO-9660 reader, splash logo sequence, state defaults |
 | `src/RESIDENT/` | `104` | `10` | `15` | `CRUNTIME.LST` | Resident kernel, `CRUNTIME.LIB` (`17` C units), GTE car renderers, 24-voice SPU engine, view loops |
-| `src/OVL0_RACE/` | `34` | `10` | `4` | — | Race loops, vehicle physics, track geometry, AI, HUD, track/object GTE renderers |
-| `src/OVL1_TITLE/` | `37` | `13` | `0` | `2` `.h` | Title screen, attract mode, options, memory card autoload, race setup builders |
-| `src/OVL2_ARCADE/` | `27` | `2` | `0` | — | Arcade Mode menus, 1P/2P dispatch, records, Goodies |
+| `src/OVL0_RACE/` | `47` | `10` | `4` | `3` `.h` | Race loops, vehicle physics, track geometry, AI, HUD, track/object GTE renderers |
+| `src/OVL1_TITLE/` | `38` | `13` | `0` | `2` `.h` | Title screen, attract mode, options, memory card autoload, race setup builders |
+| `src/OVL2_ARCADE/` | `30` | `2` | `0` | `1` `.h` | Arcade Mode menus, 1P/2P dispatch, records, Goodies |
 | `src/OVL3_CARPREP/` | `2` | `0` | `0` | — | Arcade car/opponent selection bridge |
-| `src/OVL4_GTMENU/` | `17` | `2` | `0` | `2` `.h` | GT Mode map, dealerships, garage, tuning, license center, event synthesizer |
+| `src/OVL4_GTMENU/` | `21` | `2` | `0` | `3` `.h` | GT Mode map, dealerships, garage, tuning, license center, event synthesizer |
 | `src/OVL5_MOVIE/` | `3` | `1` | `0` | — | MDEC FMV playback loop and ring buffer |
 | `src/lib/` | `23` | `0` | `40` | `8` `.lst`, `2` `.h` | Decompiled Sony PsyQ 4.6 / 4.7 Runtime Library modules (`63` code units) |
-| `include/` | — | — | — | `234` `.h`, `1` `.inc` | Shared structs, capability macros (`gt2_config.h`, `gt2_units.h`, `gt2_timing.h`), hardware headers |
+| `include/` | — | — | — | `251` `.h`, `1` `.inc` | Shared structs, capability macros (`gt2_config.h`, `gt2_units.h`, `gt2_timing.h`), hardware headers |
 
 ## Native GNU C++ 2.8.1 Polymorphic Hierarchy (`18` Game Classes)
 
-Gran Turismo 2 compiles 40 C++ translation units with `-frtti -fno-exceptions`, structuring its high-level screen loops and menu controllers around `psxViewLoop`:
+Gran Turismo 2 compiles 40 C++ translation units with `-frtti -fno-exceptions`, organizing its 18 polymorphic game classes into two inheritance trees (alongside the 4 `libgcc2` RTTI runtime classes in `src/RESIDENT/rtti_cast.cpp`: `type_info`, `__user_type_info`, `__si_type_info`, `__class_type_info`):
 
-- `psxViewLoop` (`src/RESIDENT/psx_view_loop.cpp`) — VSync hook registration, controller polling, display mode setup
-  - `psxViewLoopDoubleBuffer` (`src/RESIDENT/psx_view_loop_double_buffer.cpp`) — double-buffered `ViewOtPool` & `ViewPrimBuf` frame loop
-    - `ScreenViewLoop` (`src/RESIDENT/screen_view_loop.cpp`) — static screen fade & display base
-    - `RaceViewLoop` (`src/OVL0_RACE/race_menu_loop.cpp`) — 3D race/replay simulation & draw loop
-      - `RaceDevelopment` (`src/OVL0_RACE/race_development.cpp`) — bare-metal developer race harness (unreachable in retail)
-    - `BaseMenu` (`src/OVL1_TITLE/`) — stacked page-controller menu engine
-      - `TitleMenu` (`src/OVL1_TITLE/`) — title screen, options, language select, and autoload flow
-      - `ArcadeMenu` / `ArcadeRacingMenu` (`src/OVL2_ARCADE/arcade_menu.cpp`, `arcade_racing_menu.cpp`) — Arcade Mode car/course/class UI and 3D spinning car preview
-      - `GTMenu` / `GTBattleMenu` (`src/OVL4_GTMENU/gt_menu.cpp`, `gt_battle_menu.cpp`) — GT Mode world map, garage, dealerships, and Event Synthesizer
-    - `QuickMenu` (`src/OVL0_RACE/quick_menu.cpp`, `quick_menu_stack.cpp`) — pre-race, pause, and post-race menu overlay
-    - `psxMovieLoop` (`src/OVL5_MOVIE/psx_movie_loop.cpp`) — MDEC video streaming view loop
-- `RaceMenuLoop` (`src/OVL0_RACE/race_menu_loop.cpp`) — GNU computed-`goto` (`&&label` / `goto *ptr`) state machine orchestrating pre-race -> race -> replay -> results -> retry
+- `ScreenViewLoop` (`src/RESIDENT/screen_view_loop.cpp`) — abstract base screen loop (`_vptr` at `+0x00`)
+  - `psxViewLoop` (`src/RESIDENT/psx_view_loop.cpp`) — VSync hook registration, controller polling, display mode setup
+    - `psxMovieLoop` (`src/OVL5_MOVIE/psx_movie_loop.cpp`) — MDEC video streaming view loop (inherits directly from `psxViewLoop` for custom 24-bit VRAM paging)
+    - `psxViewLoopDoubleBuffer` (`src/RESIDENT/psx_view_loop_double_buffer.cpp`) — double-buffered `ViewOtPool` & `ViewPrimBuf` frame loop
+      - `VendorBootLogo` (`src/BOOT/boot_logo_sequence.cpp`) — regional boot splash logo sequence
+      - `RaceViewLoop` (`src/OVL0_RACE/race_menu_loop.cpp`) — 3D race/replay simulation & draw loop
+        - `RaceDevelopment` (`src/OVL0_RACE/race_development.cpp`) — bare-metal developer race harness (unreachable in retail)
+      - `QuickMenu` (`src/OVL0_RACE/quick_menu.cpp`, `quick_menu_stack.cpp`) — pre-race, pause, and post-race menu overlay
+      - `PreQuickMenuIO` (`src/OVL0_RACE/quick_menu.cpp`) — pre-race I/O and transition view loop
+      - `BaseMenu` (`src/OVL1_TITLE/base_menu.cpp`) — stacked page-controller menu engine for title screen, options, language select, and autoload
+      - `ArcadeMenu` (`src/OVL2_ARCADE/arcade_menu.cpp`) — Arcade Mode car/course/class UI and 3D spinning car preview
+      - `ArcadeRacingMenu` (`src/OVL2_ARCADE/arcade_racing_menu.cpp`) — Arcade Mode pre-race grid and course splash
+      - `GTMenu` (`src/OVL4_GTMENU/gt_menu.cpp`) — GT Mode world map, garage, dealerships, and tuning UI
+      - `GTLoadingMenu` (`src/OVL4_GTMENU/gt_menu.cpp`) — 13-frame GT Mode transition wipe
+      - `GTBattleMenu` (`src/OVL4_GTMENU/gt_battle_menu.cpp`) — Event Synthesizer opponent builder
+- `RaceMenuLoop` (`src/OVL0_RACE/race_menu_loop.cpp`) — GNU computed-`goto` (`&&label` / `goto *ptr`) state machine orchestrating pre-race -> race -> replay -> results -> retry (composing `RaceViewLoop`, `PreQuickMenuIO`, and `QuickMenu` as value members)
   - `ArcadeRaceLoop` (`src/OVL0_RACE/arcade_race_loop.cpp`)
   - `GranTurismoRaceLoop` (`src/OVL0_RACE/gran_turismo_race_loop.cpp`)
 

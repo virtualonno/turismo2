@@ -1,6 +1,7 @@
 #include "resident_boot_common.h"
 #include "global_text.h"
 #include "gt2_config.h"
+#include "gt2_text_layout.h"
 #include "menu_transition_text.h"
 #include "screen_transition.h"
 
@@ -18,20 +19,8 @@ void transition_cache_replay_menu_text(void)
     transition_cache_glyph_codes((unsigned int)(base + 48));
     transition_cache_glyph_codes((unsigned int)(base + 70));
     transition_cache_glyph_codes((unsigned int)(base + 91));
-#if GT2_US_ARCADE
-    transition_cache_glyph_codes((unsigned int)(base + 687));
-    transition_cache_glyph_codes((unsigned int)(base + 670));
-    transition_cache_glyph_codes((unsigned int)(base + 774));
-    transition_cache_glyph_codes((unsigned int)(base + 787));
-#elif GT2_EARLY_JP_ARCADE_LAYOUT
-    transition_cache_glyph_codes((unsigned int)(base + 683));
-    transition_cache_glyph_codes((unsigned int)(base + 660));
-    transition_cache_glyph_codes((unsigned int)(base + 764));
-    transition_cache_glyph_codes((unsigned int)(base + 777));
-#else
-    transition_cache_glyph_codes((unsigned int)(base + 679));
-    transition_cache_glyph_codes((unsigned int)(base + 662));
-    transition_cache_glyph_codes((unsigned int)(base + 765));
-    transition_cache_glyph_codes((unsigned int)(base + 778));
-#endif
+    transition_cache_glyph_codes((unsigned int)(base + GT2_TRANSITION_GLYPH_OFFSET_0));
+    transition_cache_glyph_codes((unsigned int)(base + GT2_TRANSITION_GLYPH_OFFSET_1));
+    transition_cache_glyph_codes((unsigned int)(base + GT2_TRANSITION_GLYPH_OFFSET_2));
+    transition_cache_glyph_codes((unsigned int)(base + GT2_TRANSITION_GLYPH_OFFSET_3));
 }

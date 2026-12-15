@@ -1,97 +1,9 @@
 /* Car preparation overlay: part table loading, RGB555-to-HSV color selection, garage slot updates, and race setup entry construction. */
-#include "car_prep_entry.h"
+#include "game_state.h"
+#include "car_parts.h"
 #include "carprep_init.h"
 #include "packed_table.h"
 #include <string.h>
-
-typedef struct { int w[2]; unsigned char grade; unsigned char b[3]; } Part12;
-typedef struct { int w[2]; unsigned char b[3]; unsigned char grade; } Part12g;
-typedef struct { int w[2]; unsigned char grade; unsigned char b[3]; int x; } Part16;
-typedef struct { int w[2]; unsigned char grade; unsigned char b[3]; int x[2]; } Part20;
-typedef struct { int w[3]; unsigned short s; unsigned char grade; unsigned char b; int x[3]; } Part28;
-typedef struct { int w[2]; unsigned char grade; unsigned char b[3]; int x[5]; } Part32;
-typedef struct { int w[2]; unsigned char grade; unsigned char b[3]; int x[6]; } Part36;
-typedef struct { int w[2]; unsigned char grade; unsigned char b[3]; int x[16]; } Part76;
-typedef struct { int w[6]; } Part24;
-typedef struct { int w[5]; } Part20n;
-typedef struct { int w[19]; } Part76n;
-typedef struct { int w[4]; } Part16n;
-typedef struct { int w[2]; unsigned short s; unsigned short a; unsigned short b; unsigned short c; } Body;
-typedef struct { int w; unsigned short s; unsigned short a; unsigned short b; unsigned short c; } Frame;
-typedef struct { unsigned char b[4]; } Bytes4;
-typedef struct { unsigned char b[8]; } Bytes8;
-typedef struct { unsigned char b[64]; } Bytes64;
-
-typedef struct {
-    CarRecord rec;
-    unsigned char pad_84[2308];
-    Part76 engine[4]; int engine_id[4];
-    Part12 t0[2]; int t0_id[2];
-    Part16 t1[2]; int t1_id[2];
-    Body body[10]; int body_id[10];
-    Bytes4 body_a[10];
-    Bytes64 body_b[10];
-    Bytes8 body_c[10];
-    Frame frame[10]; int frame_id[10];
-    Bytes4 frame_a[10];
-    Bytes64 frame_b[10];
-    Part36 t17[4]; int t17_id[4];
-    Part16 t15[4]; int t15_id[4];
-    Part12 t14[4]; int t14_id[4];
-    Part12 t16[2]; int t16_id[2];
-    Part12 t10[2]; int t10_id[2];
-    Part12 t7[2]; int t7_id[2];
-    Part12 t8[2]; int t8_id[2];
-    Part12 t11[4]; int t11_id[4];
-    Part12 t9[2]; int t9_id[2];
-    Part20 t12[5]; int t12_id[5];
-    Part12 t19[3]; int t19_id[3];
-    Part12 t20[4]; int t20_id[4];
-    Part12g t4[4]; int t4_id[4];
-    Part28 t5[5]; int t5_id[5];
-    Part16 t27[2]; int t27_id[2];
-    Part16 t28[2]; int t28_id[2];
-    Part32 t21[6]; int t21_id[6];
-    Part24 t2; int t2_id;
-    Part20n t3; int t3_id;
-    Part76n t6; int t6_id;
-    Part16n t13; int t13_id;
-    short first_parts[3];
-    short part_3;
-    short part_4;
-    short middle_parts[14];
-    short tuned;
-    short last_parts[7];
-} CarSource;
-
-typedef struct {
-    unsigned short lo;
-    unsigned short hi;
-    unsigned short mid;
-    unsigned char grade;
-} CarSpec;
-
-typedef struct {
-    int car_id;
-    unsigned char pad_04[4];
-    CarRecord rec;
-    unsigned char pad_8c[8];
-    unsigned short spec_lo;
-    unsigned short spec_mid;
-    unsigned short spec_hi;
-    unsigned char pad_9a[10];
-} CarSlot;
-
-typedef struct {
-    int count;
-    CarSlot entries[100];
-    unsigned char pad_4014[20];
-} CarGarageSlot;
-
-typedef struct {
-    unsigned char pad_00[0x3c74];
-    CarGarageSlot slots[4];
-} CarPrepGameState;
 
 typedef struct {
     unsigned char pad[2];
@@ -114,468 +26,45 @@ typedef struct {
 static CarPrepState s_carprep_state_copy;
 static unsigned char s_carprep_work_buffer[0xc8000];
 static CarSource s_carprep_car_source;
-extern CarPrepGameState g_game_state;
+extern GameState g_game_state;
 
-static void carprep_load_part_tables(CarSource *p, int id);
-static void carprep_load_record_parts(CarSource *car, const CarRecord *record);
-void compute_car_performance_summary(CarSource *src, CarSpec *spec);
-int apply_car_part_selection(void *dst, int slot, int val);
-
-static inline CarSlot *get_garage_entry(CarPrepGameState *gs, int a, int b)
+static inline GarageEntry *get_garage_entry(GameState *gs, int a, int b)
 {
-    CarGarageSlot *slot = &gs->slots[a];
+    GarageSlot *slot = &gs->save.garages[a];
     return &slot->entries[b];
 }
 
-static inline int car_part_value(int table, int row, int field)
+#include "car_part_loader.h"
+
+static void carprep_write_slot_specs(GarageEntry *dst, CarSource *src)
 {
-    const unsigned char *part = table_lookup_row(table, row);
-    return part[field];
-}
+    CarPerformanceSummary spec;
+    int tuned;
+    unsigned short hi, lo;
 
-void initialize_car_record_from_id(int id, CarRecord *rec);
-int find_car_part_row_by_kind(int kind, int id, int flag);
-int find_car_table5_row_by_variant(int id, unsigned char n, int *out);
-
-static void carprep_load_part_tables(CarSource *p, int id)
-{
-    CarRecord rec;
-    Part76 *part76;
-    Part12 *part12;
-    Part16 *part16;
-    Part36 *part36;
-    Part20 *part20;
-    Part12g *part12g;
-    Part28 *part28;
-    Part32 *part32;
-    Body *body;
-    Frame *frame;
-    Bytes4 *b4;
-    Bytes8 *b8;
-    Bytes64 *b64;
-    Bytes64 *bb;
-    int n;
-    int grade;
-    int i;
-
-    initialize_car_record_from_id(id, &rec);
-
-    n = rec.fields[7];
-    part76 = table_lookup_row(18, n);
-    grade = part76->grade;
-    p->engine[grade] = *part76;
-    p->engine_id[grade] = n;
-    for (i = 0; i < 3; i++) {
-        n = find_car_part_row_by_kind(35 + i, id, 0);
-        if (n >= 0) {
-            part76 = table_lookup_row(18, n);
-            p->engine[i + 1] = *part76;
-            p->engine_id[i + 1] = n;
-        }
-    }
-
-    n = rec.fields[0];
-    part12 = table_lookup_row(0, n);
-    grade = part12->grade;
-    p->t0[grade] = *part12;
-    p->t0_id[grade] = n;
-    i = 0;
-    while (i < 1) {
-        n = find_car_part_row_by_kind(1 + i, id, 0);
-        if (n >= 0) {
-            part12 = table_lookup_row(0, n);
-            p->t0[i + 1] = *part12;
-            p->t0_id[i + 1] = n;
-        }
-        i++;
-    }
-
-    n = rec.fields[1];
-    part16 = table_lookup_row(1, n);
-    grade = part16->grade;
-    p->t1[grade] = *part16;
-    p->t1_id[grade] = n;
-    for (i = 0; i < 1; i++) {
-        n = find_car_part_row_by_kind(2 + i, id, 0);
-        if (n >= 0) {
-            part16 = table_lookup_row(1, n);
-            p->t1[i + 1] = *part16;
-            p->t1_id[i + 1] = n;
-        }
-    }
-
-    n = rec.fields[9];
-    body = table_lookup_row(22, n);
-    p->body[0] = *body;
-    p->body_id[0] = n;
-    p->body[8] = *body;
-    p->body_id[8] = n;
-    p->body[9] = *body;
-    p->body_id[9] = n;
-    b4 = table_lookup_row(24, body->a);
-    p->body_a[0] = *b4;
-    p->body_a[8] = *b4;
-    p->body_a[9] = *b4;
-    bb = table_lookup_row(25, body->b);
-    p->body_b[0] = *bb;
-    b8 = table_lookup_row(26, body->c);
-    p->body_c[0] = *b8;
-    p->body_c[8] = *b8;
-    p->body_c[9] = *b8;
-    for (i = 0; i < 7; i++) {
-        n = find_car_part_row_by_kind(39 + i, id, 0);
-        if (n >= 0) {
-            body = table_lookup_row(22, n);
-            p->body[i + 1] = *body;
-            p->body_id[i + 1] = n;
-            p->body_a[i + 1] = *(Bytes4 *)table_lookup_row(24, body->a);
-            bb = table_lookup_row(25, body->b);
-            p->body_b[i + 1] = *bb;
-            p->body_c[i + 1] = *(Bytes8 *)table_lookup_row(26, body->c);
-        }
-    }
-
-    n = rec.fields[10];
-    frame = table_lookup_row(23, n);
-    p->frame[0] = *frame;
-    p->frame_id[0] = n;
-    p->frame[8] = *frame;
-    p->frame_id[8] = n;
-    p->frame[9] = *frame;
-    p->frame_id[9] = n;
-    b4 = table_lookup_row(24, frame->a);
-    p->frame_a[0] = *b4;
-    p->frame_a[8] = *b4;
-    p->frame_a[9] = *b4;
-    b64 = table_lookup_row(25, frame->b);
-    p->frame_b[0] = *b64;
-    p->frame_b[8] = *b64;
-    p->frame_b[9] = *b64;
-    for (i = 0; i < 7; i++) {
-        n = find_car_part_row_by_kind(39 + i, id, 0);
-        if (n >= 0) {
-            frame = table_lookup_row(23, n);
-            p->frame[i + 1] = *frame;
-            p->frame_id[i + 1] = n;
-            p->frame_a[i + 1] = *(Bytes4 *)table_lookup_row(24, frame->a);
-            b64 = table_lookup_row(25, frame->b);
-            p->frame_b[i + 1] = *b64;
-        }
-    }
-
-    n = rec.fields[6];
-    part36 = table_lookup_row(17, n);
-    grade = part36->grade;
-    p->t17[grade] = *part36;
-    p->t17_id[grade] = n;
-    for (i = 0; i < 3; i++) {
-        n = find_car_part_row_by_kind(13 + i, id, 0);
-        if (n >= 0) {
-            part36 = table_lookup_row(17, n);
-            p->t17[i + 1] = *part36;
-            p->t17_id[i + 1] = n;
-        }
-    }
-
-    n = rec.fields[20];
-    part16 = table_lookup_row(15, n);
-    grade = part16->grade;
-    p->t15[grade] = *part16;
-    p->t15_id[grade] = n;
-    for (i = 0; i < 3; i++) {
-        n = find_car_part_row_by_kind(3 + i, id, 0);
-        if (n >= 0) {
-            part16 = table_lookup_row(15, n);
-            p->t15[i + 1] = *part16;
-            p->t15_id[i + 1] = n;
-        }
-    }
-
-    n = rec.fields[19];
-    part12 = table_lookup_row(14, n);
-    grade = part12->grade;
-    p->t14[grade] = *part12;
-    p->t14_id[grade] = n;
-    for (i = 0; i < 3; i++) {
-        n = find_car_part_row_by_kind(10 + i, id, 0);
-        if (n >= 0) {
-            part12 = table_lookup_row(14, n);
-            p->t14[i + 1] = *part12;
-            p->t14_id[i + 1] = n;
-        }
-    }
-
-    n = rec.fields[21];
-    part12 = table_lookup_row(16, n);
-    grade = part12->grade;
-    p->t16[grade] = *part12;
-    p->t16_id[grade] = n;
-    for (i = 0; i < 1; i++) {
-        n = find_car_part_row_by_kind(33 + i, id, 0);
-        if (n >= 0) {
-            part12 = table_lookup_row(16, n);
-            p->t16[i + 1] = *part12;
-            p->t16_id[i + 1] = n;
-        }
-    }
-
-    n = rec.fields[16];
-    part12 = table_lookup_row(10, n);
-    grade = part12->grade;
-    p->t10[grade] = *part12;
-    p->t10_id[grade] = n;
-    for (i = 0; i < 1; i++) {
-        n = find_car_part_row_by_kind(6 + i, id, 0);
-        if (n >= 0) {
-            part12 = table_lookup_row(10, n);
-            p->t10[i + 1] = *part12;
-            p->t10_id[i + 1] = n;
-        }
-    }
-
-    n = rec.fields[13];
-    part12 = table_lookup_row(7, n);
-    grade = part12->grade;
-    p->t7[grade] = *part12;
-    p->t7_id[grade] = n;
-    for (i = 0; i < 1; i++) {
-        n = find_car_part_row_by_kind(32 + i, id, 0);
-        if (n >= 0) {
-            part12 = table_lookup_row(7, n);
-            p->t7[i + 1] = *part12;
-            p->t7_id[i + 1] = n;
-        }
-    }
-
-    n = rec.fields[14];
-    part12 = table_lookup_row(8, n);
-    grade = part12->grade;
-    p->t8[grade] = *part12;
-    p->t8_id[grade] = n;
-    for (i = 0; i < 1; i++) {
-        n = find_car_part_row_by_kind(9 + i, id, 0);
-        if (n >= 0) {
-            part12 = table_lookup_row(8, n);
-            p->t8[i + 1] = *part12;
-            p->t8_id[i + 1] = n;
-        }
-    }
-
-    n = rec.fields[17];
-    part12 = table_lookup_row(11, n);
-    grade = part12->grade;
-    p->t11[grade] = *part12;
-    p->t11_id[grade] = n;
-    for (i = 0; i < 3; i++) {
-        n = find_car_part_row_by_kind(29 + i, id, 0);
-        if (n >= 0) {
-            part12 = table_lookup_row(11, n);
-            p->t11[i + 1] = *part12;
-            p->t11_id[i + 1] = n;
-        }
-    }
-
-    n = rec.fields[15];
-    part12 = table_lookup_row(9, n);
-    grade = part12->grade;
-    p->t9[grade] = *part12;
-    p->t9_id[grade] = n;
-    for (i = 0; i < 1; i++) {
-        n = find_car_part_row_by_kind(7 + i, id, 0);
-        if (n >= 0) {
-            part12 = table_lookup_row(9, n);
-            p->t9[i + 1] = *part12;
-            p->t9_id[i + 1] = n;
-        }
-    }
-
-    n = rec.fields[18];
-    part20 = table_lookup_row(12, n);
-    grade = part20->grade;
-    p->t12[grade] = *part20;
-    p->t12_id[grade] = n;
-    for (i = 0; i < 4; i++) {
-        n = find_car_part_row_by_kind(46 + i, id, 0);
-        if (n >= 0) {
-            part20 = table_lookup_row(12, n);
-            p->t12[i + 1] = *part20;
-            p->t12_id[i + 1] = n;
-        }
-    }
-
-    n = rec.fields[23];
-    part12 = table_lookup_row(19, n);
-    grade = part12->grade;
-    p->t19[grade] = *part12;
-    p->t19_id[grade] = n;
-    for (i = 0; i < 2; i++) {
-        n = find_car_part_row_by_kind(16 + i, id, 0);
-        if (n >= 0) {
-            part12 = table_lookup_row(19, n);
-            p->t19[i + 1] = *part12;
-            p->t19_id[i + 1] = n;
-        }
-    }
-
-    n = rec.fields[22];
-    part12 = table_lookup_row(20, n);
-    grade = part12->grade;
-    p->t20[grade] = *part12;
-    p->t20_id[grade] = n;
-    for (i = 0; i < 3; i++) {
-        n = find_car_part_row_by_kind(26 + i, id, 0);
-        if (n >= 0) {
-            part12 = table_lookup_row(20, n);
-            p->t20[i + 1] = *part12;
-            p->t20_id[i + 1] = n;
-        }
-    }
-
-    n = rec.fields[11];
-    part12g = table_lookup_row(4, n);
-    grade = part12g->grade;
-    p->t4[grade] = *part12g;
-    p->t4_id[grade] = n;
-    for (i = 0; i < 3; i++) {
-        n = find_car_part_row_by_kind(18 + i, id, 0);
-        if (n >= 0) {
-            part12g = table_lookup_row(4, n);
-            p->t4[i + 1] = *part12g;
-            p->t4_id[i + 1] = n;
-        }
-    }
-
-    n = rec.fields[12];
-    part28 = table_lookup_row(5, n);
-    grade = part28->grade;
-    p->t5[grade] = *part28;
-    p->t5_id[grade] = n;
-    for (i = 1; ; i++) {
-        int sel;
-
-        if (i >= 5)
-            break;
-        n = find_car_table5_row_by_variant(id, i, &sel);
-        if (n >= 0) {
-            part28 = table_lookup_row(5, n);
-            p->t5[i] = *part28;
-            p->t5_id[i] = n;
-        }
-    }
-
-    n = rec.fields[24];
-    part16 = table_lookup_row(27, n);
-    grade = part16->grade;
-    p->t27[grade] = *part16;
-    p->t27_id[grade] = n;
-    for (i = 0; i < 1; i++) {
-        n = find_car_part_row_by_kind(i, id, 0);
-        if (n >= 0) {
-            part16 = table_lookup_row(27, n);
-            p->t27[i + 1] = *part16;
-            p->t27_id[i + 1] = n;
-        }
-    }
-
-    n = rec.fields[25];
-    part16 = table_lookup_row(28, n);
-    grade = part16->grade;
-    p->t28[grade] = *part16;
-    p->t28_id[grade] = n;
-    for (i = 0; i < 1; i++) {
-        n = find_car_part_row_by_kind(38 + i, id, 0);
-        if (n >= 0) {
-            part16 = table_lookup_row(28, n);
-            p->t28[i + 1] = *part16;
-            p->t28_id[i + 1] = n;
-        }
-    }
-
-    n = rec.fields[8];
-    part32 = table_lookup_row(21, n);
-    grade = part32->grade;
-    p->t21[grade] = *part32;
-    p->t21_id[grade] = n;
-    for (i = 0; i < 5; i++) {
-        n = find_car_part_row_by_kind(21 + i, id, 0);
-        if (n >= 0) {
-            part32 = table_lookup_row(21, n);
-            p->t21[i + 1] = *part32;
-            p->t21_id[i + 1] = n;
-        }
-    }
-
-    n = rec.fields[2];
-    p->t2 = *(Part24 *)table_lookup_row(2, n);
-    p->t2_id = n;
-    n = rec.fields[3];
-    p->t3 = *(Part20n *)table_lookup_row(3, n);
-    p->t3_id = n;
-    n = rec.fields[4];
-    p->t6 = *(Part76n *)table_lookup_row(6, n);
-    p->t6_id = n;
-    n = rec.fields[5];
-    p->t13 = *(Part16n *)table_lookup_row(13, n);
-    p->t13_id = n;
-}
-
-static void carprep_load_record_parts(CarSource *car, const CarRecord *record)
-{
-    car->rec = *record;
-    car->first_parts[0] = car_part_value(18, record->fields[7], 8);
-    car->first_parts[1] = car_part_value(0, record->fields[0], 8);
-    car->first_parts[2] = car_part_value(1, record->fields[1], 8);
-    car->part_3 = car_part_value(22, record->fields[9], 8);
-    car->part_4 = car_part_value(23, record->fields[10], 4);
-    car->middle_parts[1] = car_part_value(17, record->fields[6], 8);
-    car->middle_parts[2] = car_part_value(15, record->fields[20], 8);
-    car->middle_parts[3] = car_part_value(14, record->fields[19], 8);
-    car->middle_parts[4] = car_part_value(16, record->fields[21], 8);
-    car->middle_parts[5] = car_part_value(10, record->fields[16], 8);
-    car->middle_parts[6] = car_part_value(7, record->fields[13], 8);
-    car->middle_parts[7] = car_part_value(8, record->fields[14], 8);
-    car->middle_parts[8] = car_part_value(11, record->fields[17], 8);
-    car->middle_parts[9] = car_part_value(9, record->fields[15], 8);
-    car->middle_parts[10] = car_part_value(12, record->fields[18], 8);
-    car->middle_parts[11] = car_part_value(19, record->fields[23], 8);
-    car->middle_parts[12] = car_part_value(20, record->fields[22], 8);
-    car->middle_parts[13] = car_part_value(4, record->fields[11], 11);
-    car->tuned = car_part_value(5, record->fields[12], 14);
-    car->last_parts[0] = car_part_value(27, record->fields[24], 8);
-    car->last_parts[1] = car_part_value(28, record->fields[25], 8);
-    car->last_parts[2] = car_part_value(21, record->fields[8], 8);
-    car->last_parts[3] = car_part_value(2, record->fields[2], 8);
-    car->last_parts[4] = 0;
-    car->last_parts[5] = 0;
-    car->last_parts[6] = car_part_value(13, record->fields[5], 4);
-}
-
-static void carprep_write_slot_specs(CarSlot *dst, CarSource *src)
-{
-    CarSpec spec;
-    int tuned; unsigned short hi, lo;
-
-    dst->rec = src->rec;
+    dst->setup = src->rec;
     compute_car_performance_summary(src, &spec);
-    hi = dst->spec_hi & 0xc000; dst->spec_hi = hi | spec.hi;
-    dst->spec_mid = spec.mid;
-    lo = dst->spec_lo & 0xe000; dst->spec_lo = lo | spec.lo;
-    dst->spec_lo = (dst->spec_lo & 0x1fff) | (spec.grade << 13);
-    tuned = src->tuned > 0;
-    dst->spec_hi = (dst->spec_hi & 0x7fff) | (tuned << 15);
+    hi = dst->power & 0xc000;
+    dst->power = hi | spec.power;
+    dst->torque = spec.torque;
+    lo = dst->weight_and_drive & 0xe000;
+    dst->weight_and_drive = lo | spec.weight;
+    dst->weight_and_drive = (dst->weight_and_drive & 0x1fff) | (spec.drive << 13);
+    tuned = src->grades.racing_mod > 0;
+    dst->power = (dst->power & 0x7fff) | (tuned << 15);
 }
 
 static void carprep_update_garage_parts(int a, int b, int c)
 {
-    CarSlot *entry = get_garage_entry(&g_game_state, a, b);
+    GarageEntry *entry = get_garage_entry(&g_game_state, a, b);
 
     carprep_clear_work_buffer(&s_carprep_car_source);
-    carprep_load_part_tables(&s_carprep_car_source, entry->car_id);
-    carprep_load_record_parts(&s_carprep_car_source, &entry->rec);
+    load_car_parts_by_grade(&s_carprep_car_source, entry->car_id);
+    load_car_record_grades(&s_carprep_car_source, &entry->setup);
     if (c != 0) {
         apply_car_part_selection(&s_carprep_car_source, 3, 7);
         apply_car_part_selection(&s_carprep_car_source, 4, 7);
-    } else if ((s_carprep_car_source.part_3 == 7) | (s_carprep_car_source.part_4 == 7)) {
+    } else if ((s_carprep_car_source.grades.front_tire == 7) | (s_carprep_car_source.grades.rear_tire == 7)) {
         apply_car_part_selection(&s_carprep_car_source, 3, 0);
         apply_car_part_selection(&s_carprep_car_source, 4, 0);
     }
@@ -617,9 +106,9 @@ char *get_car_variant_trailing_data(int id);
 void build_packed_car_record(void *src, CarRecord *dst);
 void buildCarSettingsFromRecord(CarRecord *rec, void *data);
 
-static inline void *entry_data(CarPrepGameState *gs, int i)
+static inline void *entry_data(GameState *gs, int i)
 {
-    return (char *)gs + (0x14fda + i * 448);
+    return gs->entry_records[i];
 }
 
 static void carprep_rgb555_to_hsv(unsigned short col, short *hsv)
@@ -896,7 +385,7 @@ RaceSetup *carprep_prepare_race_setup(int load, int flag, RaceDef *def, void *ca
         list = picks;
         for (i = 0; ; i++) {
             CarPrepEntry *entry;
-            unsigned char *row;
+            RacingModPart *row;
             int type, color;
 
             if (i >= n)
@@ -936,9 +425,9 @@ RaceSetup *carprep_prepare_race_setup(int load, int flag, RaceDef *def, void *ca
                     break;
                 default:
                     build_packed_car_record_with_overrides(resolve_packed_event_row(pick->model), &entry->rec);
-                    row = table_lookup_row(5, entry->rec.fields[12]);
-                    if (row[14] != 0) {
-                        entry->car_id = *(int *)(row + 8);
+                    row = table_lookup_row(CAR_TABLE_RACING_MOD, entry->rec.fields[12]);
+                    if (row->grade != 0) {
+                        entry->car_id = row->model_id;
                         carprep_select_car_color((CarColorDst *)pick, entry->car_id, color, (int)&seed);
                         entry->value = (char)pick->color_id;
                     }
@@ -990,7 +479,7 @@ CarPrepEntry *carprep_set_list_entry(CarPrepList *list, int i, int type, int gro
 
 #include "arcade_dispatch.h"
 
-static CarPrepEntry *carprep_set_entry_from_source(CarPrepEntryList *list, int i, int type, int group, int flags, CarPrepEntrySource *src, int a, int b)
+static CarPrepEntry *carprep_set_entry_from_source(CarPrepEntryList *list, int i, int type, int group, int flags, GarageEntry *src, int a, int b)
 {
     CarPrepEntry *entry = &list->entries[i];
     CarRecord *rec;
@@ -1002,9 +491,9 @@ static CarPrepEntry *carprep_set_entry_from_source(CarPrepEntryList *list, int i
     }
     entry->group = group;
     entry->flags = flags;
-    entry->car_id = src->car_id;
-    entry->value = src->value;
-    entry->rec = src->rec;
+    entry->car_id = src->model_id;
+    entry->value = src->variant;
+    entry->rec = src->setup;
     rec = &entry->rec;
     ((unsigned char *)rec)[122] |= 0x40;
     strcpy(entry->name, get_car_variant_trailing_data(entry->car_id));
@@ -1020,9 +509,9 @@ static void carprep_load_garage_car_source(int first, int second);
 void race_session_overlay_entry(int);
 void overlay_switch_to_entry(int slot, void (*callback)(int), ...);
 
-static inline CarSlot *carprep_load_car(CarPrepGameState *gs, int a, int b, int c)
+static inline GarageEntry *carprep_load_car(GameState *gs, int a, int b, int c)
 {
-    CarGarageSlot *slot = &gs->slots[a];
+    GarageSlot *slot = &gs->save.garages[a];
     carprep_update_garage_parts(a, b, c);
     return &slot->entries[b];
 }
@@ -1042,7 +531,7 @@ static void carprep_populate_garage_entries(CarPrepState *state)
             a = state->slot_first[i];
             if (a >= 0) {
                 carprep_set_entry_from_source(entries, i, i, i + 3, state->slot_flag[i],
-                              (CarPrepEntrySource *)carprep_load_car(&g_game_state, a, state->slot_second[i], state->force_parts), -1, -1);
+                              carprep_load_car(&g_game_state, a, state->slot_second[i], state->force_parts), -1, -1);
             }
         }
         break;
@@ -1050,17 +539,17 @@ static void carprep_populate_garage_entries(CarPrepState *state)
         a = state->first;
         if (a >= 0) {
             carprep_set_entry_from_source(entries, 0, 0, 3, state->car_flag,
-                          (CarPrepEntrySource *)carprep_load_car(&g_game_state, a, state->second, state->force_parts), a, state->second);
+                          carprep_load_car(&g_game_state, a, state->second, state->force_parts), a, state->second);
         }
         break;
     case 4:
         a = state->first;
         if (a >= 0) {
-            CarGarageSlot *slot = &((CarPrepGameState *)base)->slots[a];
-            CarSlot *entry;
+            GarageSlot *slot = &((GameState *)base)->save.garages[a];
+            GarageEntry *entry;
             carprep_update_garage_parts(a, state->second, state->force_parts);
             entry = &slot->entries[state->second];
-            carprep_set_entry_from_source(list, 0, -1, 3, state->car_flag, (CarPrepEntrySource *)entry, a, state->second);
+            carprep_set_entry_from_source(list, 0, -1, 3, state->car_flag, entry, a, state->second);
         }
         break;
     }
@@ -1070,11 +559,11 @@ static void carprep_load_garage_car_source(int first, int second)
 {
     unsigned long base = (unsigned long)&g_game_state;
     CarSource *dst = (CarSource *)((base + 0xc6c0) & ~3UL);
-    CarSlot *entry = get_garage_entry(&g_game_state, first, second);
+    GarageEntry *entry = get_garage_entry(&g_game_state, first, second);
 
     carprep_clear_work_buffer(dst);
-    carprep_load_part_tables(dst, entry->car_id);
-    carprep_load_record_parts(dst, &entry->rec);
+    load_car_parts_by_grade(dst, entry->car_id);
+    load_car_record_grades(dst, &entry->setup);
 }
 
 void carprep_run_overlay(void)

@@ -1,3 +1,4 @@
+#include "crt_string.h"
 #include "crt_format.h"
 
 typedef struct Block { struct Block *prev, *next; unsigned size, flags; } Block;
@@ -11,7 +12,6 @@ unsigned long long decimalDivisors64[19] = {
 Block *heapFirstBlock = 0;
 unsigned heapTotalBytes = 0;
 
-extern int crt_strlen(int text);
 
 static int emitFormattedString(int (*emit)(int), int flags, int width, int precision, const char *text)
 {
@@ -20,7 +20,7 @@ static int emitFormattedString(int (*emit)(int), int flags, int width, int preci
     int count = 0;
     int length, pad, i;
 
-    length = crt_strlen((int)text);
+    length = crt_strlen(text);
     if (precision >= 0 && precision < length)
         length = precision;
     width -= length;

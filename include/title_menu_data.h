@@ -1,10 +1,7 @@
 #ifndef TITLE_MENU_DATA_H
 #define TITLE_MENU_DATA_H
 
-typedef struct {
-    int words[14];
-} TitleMenuLayout;
-
+#include "menu_display.h"
 
 extern struct TitlePageData g_title_menu_page_data_a;
 extern struct TitlePageData g_title_menu_page_data_b;

@@ -49,7 +49,7 @@ void title_hook_menu_entry_exit_noop(void)
 {
 }
 
-void base_menu_sound_hook();
+void base_menu_stop_cd_stream(int);
 
 void title_init_transition_mode1_next_page(unsigned int arg1)
 {
@@ -57,7 +57,7 @@ void title_init_transition_mode1_next_page(unsigned int arg1)
 
     transition_timer_address = *(unsigned int *)(452 + (char *)*(void * *)&g_title_menu_ptr) + 20;
     *(unsigned int *)(void *)transition_timer_address = GT2_THIRD_SECOND_FRAMES;
-    base_menu_sound_hook(arg1);
+    base_menu_stop_cd_stream(arg1);
 }
 
 int title_update_transition_mode1_next_page(void)
@@ -159,9 +159,9 @@ static void *s_title_hook_menu_pages[4] = {
 static char s_title_hook_row_style[4] = { 0x0e, 0x80, 0x40, 0x00 };
 
 extern void startMenuListOpen(short *list);
-extern int handleMenuListInput(short *list, void *input);
+extern int handleMenuListInput(short *list, unsigned int *input);
 extern void startMenuListClose(short *list);
-extern void set_sound_mode(int index);
+extern void play_menu_sfx(int index);
 
 int title_update_hook_menu(int active)
 {
@@ -185,17 +185,17 @@ int title_update_hook_menu(int active)
     case -4:
         break;
     case -3:
-        set_sound_mode(5);
+        play_menu_sfx(5);
         break;
     case -2:
         break;
     case -1:
-        set_sound_mode(4);
+        play_menu_sfx(4);
         startMenuListClose(g_title_hook_menu_list);
         result = 2;
         break;
     default:
-        set_sound_mode(3);
+        play_menu_sfx(3);
         task->param = sel;
         startMenuListClose(g_title_hook_menu_list);
         push_page__8BaseMenuP12BaseMenuPage((void *)g_title_menu_ptr, s_title_hook_menu_pages[sel]);
@@ -204,8 +204,6 @@ int title_update_hook_menu(int active)
     }
     return result;
 }
-
-/* Round the read-only contribution after the compiler's switch tables. */
 
 #include "vector_copy.h"
 Vec3 g_title_font_0;

@@ -54,20 +54,12 @@ void boot_assign_car_logo_indices(void)
     first = entry;
     for (;;) {
         id = encode_five_character_code(entry->name);
-#if GT2_LOCALE_US
+#if GT2_FILTER_LOGO_SUFFIX_PQ
         switch ((unsigned char)entry->name[5]) {
-        case 'p':
-        case 'q':
-            break;
-        default:
-            key = volume_find_pair_by_key(id);
-            if (key)
-                key->logo = entry->index;
-        }
-#elif GT2_JP_GT_MODE
-        switch ((unsigned char)entry->name[5]) {
+#if GT2_FILTER_LOGO_SUFFIX_NO
         case 'n':
         case 'o':
+#endif
         case 'p':
         case 'q':
             break;

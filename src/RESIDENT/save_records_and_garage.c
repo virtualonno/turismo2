@@ -1,3 +1,7 @@
+/*
+ * Save-game record helpers: packed 4-bit event nibbles, split-credit math,
+ * Arcade course unlock flags, ranked Machine Test tables, and Garage slots.
+ */
 #include "resident_boot_common.h"
 #include "gt2_config.h"
 #include <memory.h>
@@ -106,6 +110,8 @@ void update_progress_flags_and_count(unsigned char *flags, int index, int mask)
     p = &flags[index];
     value = *p | mask;
     *p = value;
+    /* Bits 0..2 mark Easy/Normal/Difficult completion; bits 3..5 count Normal
+     * wins when Difficult is unset and grant bit 2 (Difficult/Reverse) at 5 wins. */
     increment = ((value >> 2) & 1) ^ 1;
     if (increment && mask == 2) {
         count = (*p & 0x38) >> 3;
@@ -226,7 +232,8 @@ struct NameSlots {
     } slots[8];
 };
 
-#if GT2_EXTENDED_EVENT_SET
+/* Bounds-checked Machine Test name writer added on post-NTSC-Arcade builds. */
+#if GT2_BOUNDED_RANKING_SLOTS
 void set_name_slot_text(struct NameSlots *table, unsigned int index, char *name)
 {
     if (index < 8)
@@ -268,7 +275,8 @@ int insert_ranked_record_if_better(void *data, void *entry, int descending)
     struct Ranking { signed char count; struct Record records[8]; } *list = data;
     int i, j, k;
 
-#if GT2_EXTENDED_EVENT_SET
+/* Self-heal Machine Test tables corrupted past 8 entries by NTSC Arcade builds. */
+#if GT2_BOUNDED_RANKING_SLOTS
     if ((unsigned char)list->count > 8)
         list->count = 0;
 #endif
@@ -307,7 +315,7 @@ insert:
     for (k = 6; k >= i; k--)
         list->records[k + 1] = list->records[k];
     list->records[i] = *item;
-#if GT2_NTSC_ARCADE
+#if !GT2_BOUNDED_RANKING_SLOTS
     list->count++;
 #else
     if (list->count < 8)

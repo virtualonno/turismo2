@@ -185,7 +185,6 @@ void engine_init_turbo_curve(TurboCarSpec *car, EngineCurve *eng)
 }
 
 extern int eval_engine_curve_clamped(EngineCurve *curve, int x);
-int fixed_mul_q12_trunc(int a, int b);
 
 typedef struct {
     unsigned char pad00[19];

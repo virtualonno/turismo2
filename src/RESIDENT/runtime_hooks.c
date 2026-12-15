@@ -1,4 +1,5 @@
 #include "gt2_config.h"
+#include "gt2_timing.h"
 #include <sys/types.h>
 #include <libetc.h>
 #include <memory.h>
@@ -10,6 +11,7 @@
 #include "crt_format.h"
 #include "font_glyph.h"
 #include "runtime_hooks.h"
+#include "gpu_ports.h"
 #include "resident_hooks.h"
 
 void gpu_dma_sync(void);
@@ -18,10 +20,7 @@ void gpu_write_gp0_words(unsigned int *src, int count)
 {
     gpu_dma_sync();
     {
-        volatile struct {
-            unsigned int data;
-            unsigned int status;
-        } *gpu = (volatile void *)0x1f801810;
+        struct GpuPorts *gpu = PSX_GPU_PORTS;
 
         gpu->status = 0x04000000;
         do {
@@ -46,7 +45,7 @@ extern unsigned long *g_prim_buf_ptr;
 
 static int s_irq_critical_depth = 0;
 
-#if GT2_EARLY_JP_ARCADE_LAYOUT
+#if GT2_HAS_TINY_FONT
 
 unsigned int g_resident_font_tiny_metrics[685] = {
     0x80000003U, 0x80000000U, 0x80000003U, 0x80000000U, 0x80000003U, 0x80000000U, 0x80000003U, 0x80000000U,
@@ -2114,10 +2113,6 @@ unsigned long *ot_alloc_sprite(unsigned long *ot, unsigned long rgb)
 typedef struct {
     unsigned int packedXY;
     unsigned int packedZ;
-} GteDotProductRow;
-typedef struct {
-    unsigned int packedXY;
-    unsigned int packedZ;
 } GteDotProductVector;
 
 typedef struct {
@@ -2155,7 +2150,7 @@ unsigned int matrix_rotate_svector_to_vector(unsigned int destinationVector, vol
     return destinationVector;
 }
 
-unsigned int gte_svector_dot_q12(GteDotProductRow *row, GteDotProductVector *vector)
+unsigned int gte_svector_dot_q12(const volatile GteDotProductVector *row, const volatile GteDotProductVector *vector)
 {
     unsigned int rowXY;
     unsigned int rowZ;
@@ -2163,10 +2158,10 @@ unsigned int gte_svector_dot_q12(GteDotProductRow *row, GteDotProductVector *vec
     unsigned int vectorZ;
     unsigned int dotProduct;
 
-    rowXY = ((volatile GteDotProductRow *)row)->packedXY;
-    rowZ = ((volatile GteDotProductRow *)row)->packedZ;
-    vectorXY = ((volatile GteDotProductVector *)vector)->packedXY;
-    vectorZ = ((volatile GteDotProductVector *)vector)->packedZ;
+    rowXY = row->packedXY;
+    rowZ = row->packedZ;
+    vectorXY = vector->packedXY;
+    vectorZ = vector->packedZ;
     __asm__ volatile (".set noreorder\n\tctc2 %0, $0\n\tctc2 %1, $1\n\tmtc2 %2, $0\n\tmtc2 %3, $1\n\tnop\n\t.set reorder"
                       : : "r"(rowXY), "r"(rowZ), "r"(vectorXY), "r"(vectorZ));
     __asm__ volatile ("c2 0x486012") /* MVMVA */;
@@ -2424,17 +2419,18 @@ short *matrix3x3_shift_left(short *dst, short *src, int shift)
 {
     short *out = dst;
     short *end = src + 9;
-next_row:
-    {
-        int x = src[0], y = src[1], z = src[2];
-        out[0] = x << shift;
-        do { out[1] = y << shift; } while (0);
-        do { out[2] = z << shift; } while (0);
+    do {
+        const short *srcRow = src;
+        short *outRow = out;
+        int x = *srcRow;
+        int y = *++srcRow;
+        int z = srcRow[1];
+        *outRow++ = x << shift;
+        do { *outRow++ = y << shift; } while (0);
+        do { *outRow = z << shift; } while (0);
         src += 3;
         out += 3;
-    }
-    if (src != end)
-        goto next_row;
+    } while (src != end);
     return dst;
 }
 
@@ -2626,14 +2622,10 @@ int irq_critical_lock(int restore)
 
 static unsigned int frame_timer_update_ticks(void)
 {
-#if GT2_VIDEO_PAL
-    enum { clockScale = 0xa2f7, clockTolerance = 2167 };
-#else
-    enum { clockScale = 0xa17b, clockTolerance = 2152 };
-#endif
+    enum { clockScale = GT2_CLOCK_SCALE, clockTolerance = GT2_CLOCK_TOLERANCE };
     FrameTimerState *state = &s_frame_timer_state;
-    volatile unsigned short *timer1 = (volatile unsigned short *)0x1f801110;
-    volatile unsigned short *timer2 = (volatile unsigned short *)0x1f801120;
+    volatile unsigned short *timer1 = &PSX_ROOT_COUNTER(1)->count;
+    volatile unsigned short *timer2 = &PSX_ROOT_COUNTER(2)->count;
     unsigned int timer1Count, timer2Count, previousTimer1, previousTimer2, expectedTimer2Delta, minimumDelta, maximumDelta, timer2Delta, timer1Delta;
 
     do {
@@ -2698,10 +2690,9 @@ unsigned int frame_timer_sample_delta(void)
 
 void disp_set_origin(unsigned int x, int y)
 {
-    struct GpuPorts { unsigned int data, status; };
     unsigned int row = (unsigned)y << 10;
     unsigned int cmd = x | 0x05000000;
-    ((volatile struct GpuPorts *)0x1f801810)->status = row | cmd;
+    PSX_GPU_PORTS->status = row | cmd;
 }
 
 int cd_stream_cmd();
@@ -2902,8 +2893,7 @@ void ConfigureCdStreamWindow(unsigned char *window, int sectors, int first, int 
 
 void gpu_wait_command_ready(void)
 {
-    struct GpuPorts { unsigned int data, status; };
-    volatile struct GpuPorts *gpu = (volatile struct GpuPorts *)0x1f801810;
+    struct GpuPorts *gpu = PSX_GPU_PORTS;
     unsigned int timeout = 0x2efb44;
     do {
         if (gpu->status & 0x4000000)

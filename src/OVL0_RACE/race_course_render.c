@@ -1,3 +1,4 @@
+#include "psx_scratchpad.h"
 #include "race_entries.h"
 #include "race_prim.h"
 #include "race_state_hooks.h"
@@ -18,14 +19,28 @@ extern int model_lod_find_threshold_index(void *, int);
 extern int SetupModelClipParameters(void *, int, int, int);
 extern unsigned int TestModelBoundsClip(void *, void *, void *);
 
+/* Publish the new packet cursor before reloading the GTE light matrix
+ * that the billboard pass borrowed for the yaw rotation. */
+static inline void race_finish_tree_batch(volatile struct CourseRenderScratch *spad, unsigned char *prim)
+{
+    unsigned int light_matrix_word0, light_matrix_word1;
+    unsigned int light_matrix_word2, light_matrix_word3, light_matrix_word4;
+
+    spad->primitive = prim;
+    light_matrix_word0 = spad->view.light_matrix[0];
+    light_matrix_word1 = spad->view.light_matrix[1];
+    __asm__ volatile ("ctc2 %0, $8" : : "r"(light_matrix_word0));
+    light_matrix_word2 = spad->view.light_matrix[2];
+    __asm__ volatile ("ctc2 %0, $9" : : "r"(light_matrix_word1));
+    light_matrix_word3 = spad->view.light_matrix[3];
+    __asm__ volatile ("ctc2 %0, $10" : : "r"(light_matrix_word2));
+    light_matrix_word4 = spad->view.light_matrix[4];
+    __asm__ volatile ("ctc2 %0, $11" : : "r"(light_matrix_word3));
+    __asm__ volatile ("ctc2 %0, $12" : : "r"(light_matrix_word4));
+}
+
 static void race_render_course_object_list(unsigned int view_context, unsigned int object_list)
 {
-    struct CourseObjectTranslation {
-        int translation_xyz[3];
-    };
-    struct CourseObjectScratchState {
-        int view_state_words[26];
-    };
     struct CourseObjectLodEntry {
         int key;
         unsigned char *part;
@@ -60,7 +75,7 @@ static void race_render_course_object_list(unsigned int view_context, unsigned i
     unsigned int object_index;
     unsigned char *course_base = (unsigned char *)&g_race_context;
     short *sines = gt_sin_tbl;
-    unsigned char *scratch = (unsigned char *)0x1f800000;
+    unsigned char *scratch = PSX_SCRATCH(unsigned char);
 
     for (object_index = 0;; object_index++) {
         unsigned char *object_matrix;
@@ -75,13 +90,13 @@ static void race_render_course_object_list(unsigned int view_context, unsigned i
         if (object_index >= *(unsigned int *)object_list)
             break;
 
-        object_matrix = (unsigned char *)0x1f80009c;
+        object_matrix = (unsigned char *)&COURSE_MEMBER(object.matrix);
         object_instance = (unsigned char *)object_list + (object_index * 28 + 4);
 
-        *(struct CourseObjectTranslation *)0x1f8000b0 = *(struct CourseObjectTranslation *)(object_instance + 16);
+        COURSE_MEMBER(object.matrix.translation) = *(struct CourseObjectTranslation *)(object_instance + 16);
         rotation_angle_z = *(short *)(object_instance + 4);
-        BuildRotationMatrixXYZ((void *)0x1f80009c, -*(short *)(object_instance + 2), *(short *)object_instance, rotation_angle_z);
-        matrix_scale_local_axes((void *)0x1f80009c, *(short *)(object_instance + 8), *(short *)(object_instance + 10), -*(short *)(object_instance + 12));
+        BuildRotationMatrixXYZ(&COURSE_MEMBER(object.matrix), -*(short *)(object_instance + 2), *(short *)object_instance, rotation_angle_z);
+        matrix_scale_local_axes(&COURSE_MEMBER(object.matrix), *(short *)(object_instance + 8), *(short *)(object_instance + 10), -*(short *)(object_instance + 12));
 
         object_lod_scale = *(short *)(object_instance + 14);
         {
@@ -89,10 +104,10 @@ static void race_render_course_object_list(unsigned int view_context, unsigned i
             course_table_base += 0xb534;
             object_model = *(struct CourseObjectModel **)(((struct CourseObjectModelTableView *)course_table_base)->object_model_table + (*(short *)(object_instance + 6) << 2) + 4);
         }
-        *(struct CourseObjectScratchState *)0x1f800000 = *(struct CourseObjectScratchState *)(view_context + 8);
-        matrix_postmultiply_transform((void *)0x1f800000, object_matrix);
+        COURSE_MEMBER(view) = *(struct CourseViewScratch *)(view_context + 8);
+        matrix_postmultiply_transform(COURSE_SCRATCH, object_matrix);
 
-        lod_index = model_lod_find_threshold_index(object_model, model_lod_compute_scaled_distance_squared(object_model, (void *)((unsigned int)scratch | 20), (*(int *)(view_context + 120) << 12) / object_lod_scale));
+        lod_index = model_lod_find_threshold_index(object_model, model_lod_compute_scaled_distance_squared(object_model, (void *)((unsigned int)scratch | sizeof(COURSE_SCRATCH->view.rotation)), (*(int *)(view_context + 120) << 12) / object_lod_scale));
         if (lod_index == -1)
             continue;
 
@@ -107,22 +122,22 @@ static void race_render_course_object_list(unsigned int view_context, unsigned i
         if ((clip_flags & 0x1f) != 0)
             continue;
 
-        *(unsigned int **)0x1f800068 = g_prim_buf_ptr;
-        *(unsigned int **)0x1f80006c = g_prim_buf_end - 2048;
+        COURSE_MEMBER(primitive) = g_prim_buf_ptr;
+        COURSE_MEMBER(primitive_limit) = g_prim_buf_end - 2048;
 
         {
             unsigned short tree_count = *(unsigned short *)(part + 64);
             unsigned char *tree_record = *(unsigned char **)(part + 36);
-            unsigned char *spad = (unsigned char *)0x1f800000;
+            struct CourseRenderScratch *spad = COURSE_SCRATCH;
             if (tree_count != 0) {
                 unsigned int tree_billboard_word;
                 unsigned int tree_record_bytes_or_yaw_sine = (tree_count * 7) << 2;
                 unsigned char *tree_records_end = tree_record + tree_record_bytes_or_yaw_sine;
                 unsigned int packed_negative_yaw_sine;
-                unsigned char *prim = *(unsigned char **)(spad + 104);
+                unsigned char *prim = spad->primitive;
 
-                tree_record_bytes_or_yaw_sine = *(unsigned short *)(spad + 1008);
-                tree_billboard_word = *(unsigned short *)(spad + 1010);
+                tree_record_bytes_or_yaw_sine = (unsigned short)spad->yaw_sine.value;
+                tree_billboard_word = (unsigned short)spad->yaw_cosine.value;
                 packed_negative_yaw_sine = -(tree_record_bytes_or_yaw_sine << 16);
                 __asm__ volatile ("ctc2 %0, $8" : : "r"(tree_billboard_word));
                 __asm__ volatile ("ctc2 %0, $9" : : "r"(packed_negative_yaw_sine));
@@ -147,10 +162,10 @@ static void race_render_course_object_list(unsigned int view_context, unsigned i
                     __asm__ volatile ("nop\n\tnop\n\tc2 0x4be012");
                     tree_base_y = pos >> 16;
                     tree_top_y = tree_base_y + tree_dimensions;
-                    *(short *)(spad + 158) = tree_top_y;
-                    *(short *)(spad + 166) = tree_top_y;
-                    *(short *)(spad + 174) = tree_base_y;
-                    *(short *)(spad + 182) = tree_base_y;
+                    spad->object.corners[0][1] = tree_top_y;
+                    spad->object.corners[1][1] = tree_top_y;
+                    spad->object.corners[2][1] = tree_base_y;
+                    spad->object.corners[3][1] = tree_base_y;
 
                     do {
                         __asm__ volatile ("mfc2 %0, $9" : "=r"(tree_half_width_x));
@@ -160,10 +175,10 @@ static void race_render_course_object_list(unsigned int view_context, unsigned i
                         tree_depth1_or_ot_index = tree_z_or_depth_shift + tree_half_width_z;
                         tree_right_x = pos + tree_half_width_x;
                         pos = tree_z_or_depth_shift - tree_half_width_z;
-                        *(short *)(spad + 156) = rotation_angle_z;
-                        *(short *)(spad + 164) = tree_right_x;
-                        *(short *)(spad + 172) = rotation_angle_z;
-                        *(short *)(spad + 180) = tree_right_x;
+                        spad->object.corners[0][0] = rotation_angle_z;
+                        spad->object.corners[1][0] = tree_right_x;
+                        spad->object.corners[2][0] = rotation_angle_z;
+                        spad->object.corners[3][0] = tree_right_x;
 
                         __asm__ volatile (
                             ".set noreorder\n\t"
@@ -204,12 +219,12 @@ static void race_render_course_object_list(unsigned int view_context, unsigned i
                     );
 
                     do {
-                        ot_base = *(unsigned char **)(spad + 100);
+                        ot_base = spad->view.ordering_table;
                         tree_packet_word_or_flags = 0x09000000;
                         tree_billboard_word = *(unsigned int *)(tree_record + 12);
                         *(unsigned int *)prim = tree_packet_word_or_flags;
                         *(unsigned int *)(prim + 4) = tree_billboard_word;
-                        tree_z_or_depth_shift = *(int *)(spad + 152);
+                        tree_z_or_depth_shift = *(int *)&spad->object_depth_shift;
                     } while (0);
                     __asm__ volatile ("cfc2 %0, $31" : "=r"(fourth_vertex_flags));
                     __asm__ ("swc2 $13, %0" : "=m"(*(unsigned int *)(prim + 24)));
@@ -236,20 +251,7 @@ static void race_render_course_object_list(unsigned int view_context, unsigned i
                     tree_record += 28;
                 } while (tree_record != tree_records_end);
 
-                *(unsigned char *volatile *)(spad + 104) = prim;
-                {
-                    unsigned int light_matrix_word0 = *(volatile unsigned int *)(spad + 44);
-                    unsigned int light_matrix_word1 = *(volatile unsigned int *)(spad + 48);
-                    unsigned int light_matrix_word2, light_matrix_word3, light_matrix_word4;
-                    __asm__ volatile ("ctc2 %0, $8" : : "r"(light_matrix_word0));
-                    light_matrix_word2 = *(volatile unsigned int *)(spad + 52);
-                    __asm__ volatile ("ctc2 %0, $9" : : "r"(light_matrix_word1));
-                    light_matrix_word3 = *(volatile unsigned int *)(spad + 56);
-                    __asm__ volatile ("ctc2 %0, $10" : : "r"(light_matrix_word2));
-                    light_matrix_word4 = *(volatile unsigned int *)(spad + 60);
-                    __asm__ volatile ("ctc2 %0, $11" : : "r"(light_matrix_word3));
-                    __asm__ volatile ("ctc2 %0, $12" : : "r"(light_matrix_word4));
-                }
+                race_finish_tree_batch(spad, prim);
             }
         }
 
@@ -258,10 +260,10 @@ static void race_render_course_object_list(unsigned int view_context, unsigned i
             unsigned char *light_record = *(unsigned char **)(part + 40);
             if (light_count != 0) {
                 unsigned char *light_records_end = light_record + light_count * 20;
-                struct CourseObjectLightQuad *prim = *(struct CourseObjectLightQuad **)0x1f800068;
+                struct CourseObjectLightQuad *prim = COURSE_MEMBER(primitive);
                 int sin_val = sines[256];
                 int cos_val = sines[1280];
-                unsigned char *biased_light_ot_base = *(unsigned char **)0x1f800064 - 32;
+                unsigned char *biased_light_ot_base = COURSE_MEMBER(view.ordering_table) - 32;
                 int zero = 0;
 
 
@@ -269,7 +271,7 @@ static void race_render_course_object_list(unsigned int view_context, unsigned i
 
                 do {
                     int u_left = 128;
-                    int depth_shift = *(unsigned short *)0x1f800098;
+                    int depth_shift = COURSE_MEMBER(object_depth_shift);
                     unsigned int packed_light_xy = *(volatile unsigned int *)light_record;
                     unsigned int packed_light_z_scale = *(unsigned int *)(light_record + 4);
                     unsigned int light_color = *(unsigned int *)(light_record + 16);
@@ -472,7 +474,7 @@ static void race_render_course_object_list(unsigned int view_context, unsigned i
                     light_record += 20;
                 } while (light_record != light_records_end);
 
-                *(struct CourseObjectLightQuad **)0x1f800068 = prim;
+                COURSE_MEMBER(primitive) = prim;
             }
         }
 
@@ -482,7 +484,7 @@ static void race_render_course_object_list(unsigned int view_context, unsigned i
             race_render_clipped_object_part(part);
 
         {
-            unsigned int *next_primitive = *(unsigned int **)0x1f800068;
+            unsigned int *next_primitive = COURSE_MEMBER(primitive);
             g_prim_buf_ptr = (unsigned long *)next_primitive;
         }
     }
@@ -523,9 +525,6 @@ loop:
     course_offsets->b += load_base;
 }
 
-struct CourseRenderScratchState {
-    int view_state_words[26];
-};
 
 struct SectorNode {
     struct SectorNode *next;
@@ -557,9 +556,6 @@ struct PolyGT4 {
 
 struct RaceOffset;
 struct BBox;
-extern short gt_sin_tbl[];
-extern unsigned long *g_prim_buf_ptr;
-extern unsigned int *g_prim_buf_end;
 extern unsigned char g_race_render_options[];
 extern void matrix_to_rot(void *, void *);
 extern void race_render_unclipped_sector_part(void *);
@@ -575,8 +571,8 @@ static inline void render_lights_inline(unsigned char *part)
     unsigned char *light_record = *(unsigned char **)(part + 40);
     if (light_count != 0) {
         unsigned char *light_records_end = light_record + light_count * 20;
-        struct PolyGT4 *prim = *(struct PolyGT4 **)0x1f800068;
-        unsigned char *biased_light_ot_base = *(unsigned char **)0x1f800064 - 32;
+        struct PolyGT4 *prim = COURSE_MEMBER(primitive);
+        unsigned char *biased_light_ot_base = COURSE_MEMBER(view.ordering_table) - 32;
         int sin_val = gt_sin_tbl[256];
         int cos_val = gt_sin_tbl[1280];
         int zero = 0;
@@ -587,7 +583,7 @@ static inline void render_lights_inline(unsigned char *part)
             unsigned int packed_light_xy = *(unsigned int *)light_record;
             unsigned int packed_light_z_scale = *(unsigned int *)(light_record + 4);
             unsigned int light_color = *(unsigned int *)(light_record + 16);
-            unsigned short depth_shift = *(unsigned short *)0x1f80009a;
+            unsigned short depth_shift = COURSE_MEMBER(sector_depth_shift);
             int projection_flags;
             int projected_depth;
 
@@ -751,13 +747,12 @@ static inline void render_lights_inline(unsigned char *part)
             light_record += 20;
         } while (light_record != light_records_end);
 
-        *(struct PolyGT4 **)0x1f800068 = prim;
+        COURSE_MEMBER(primitive) = prim;
     }
 }
 
 unsigned int race_render_course_sectors(unsigned int view_context, unsigned int course_context, unsigned int use_alternate_geometry)
 {
-    struct TreeBillboardYawComponent { short value; };
     struct SectorNode sector_nodes[256];
     volatile unsigned short yaw_info[4];
     unsigned int visible_group_mask;
@@ -784,10 +779,10 @@ unsigned int race_render_course_sectors(unsigned int view_context, unsigned int 
     count = *(unsigned short *)((base) + 66); \
     if (count != 0) { \
         unsigned char *end = p + count * 20; \
-        struct PolyGT4 *prim = *(struct PolyGT4 **)0x1f800068; \
+        struct PolyGT4 *prim = COURSE_MEMBER(primitive); \
         int sin_val = gt_sin_tbl[256]; \
         int cos_val = gt_sin_tbl[1280]; \
-        unsigned char *ot = *(unsigned char **)0x1f800064 - 32; \
+        unsigned char *ot = COURSE_MEMBER(view.ordering_table) - 32; \
         int zero = 0; \
         __asm__ volatile ("ctc2 %0, $28" : : "r"(zero)); \
         do { \
@@ -798,7 +793,7 @@ unsigned int race_render_course_sectors(unsigned int view_context, unsigned int 
             int u_right = 191; \
             int v_bot = 127; \
             unsigned int zw = *(unsigned int *)(p + 4); \
-            unsigned int zshift = *(unsigned short *)0x1f80009a; \
+            unsigned int zshift = COURSE_MEMBER(sector_depth_shift); \
             unsigned int xy = *(volatile unsigned int *)p; \
             unsigned int col = *(unsigned int *)(p + 16); \
             int sector_visibility_mode; \
@@ -950,15 +945,15 @@ unsigned int race_render_course_sectors(unsigned int view_context, unsigned int 
             } \
             p += 20; \
         } while (p != end); \
-        *(struct PolyGT4 **)0x1f800068 = prim; \
+        COURSE_MEMBER(primitive) = prim; \
     } \
 }
 
 #define SET_TREE_XZ(dst, x, z, vx, vz) do { \
     x = (vx); \
     z = (vz); \
-    *(short *)(dst) = x; \
-    *(short *)((dst) + 2) = z; \
+    (dst)[0] = x; \
+    (dst)[1] = z; \
 } while (0)
 
 #define LOAD_TREE_VERTICES(spad, src, pos, tree_y_texture_or_depth2, pz, dx, dz) do { \
@@ -984,40 +979,40 @@ unsigned int race_render_course_sectors(unsigned int view_context, unsigned int 
     ); \
     __asm__ volatile ("mfc2 %0, $9" : "=r"(dx)); \
     __asm__ volatile ("mfc2 %0, $10" : "=r"(dz)); \
-    SET_TREE_XZ(spad + 156, x, z, (pos) - (dx), (pz) + (dz)); \
-    SET_TREE_XZ(spad + 164, x, z, (pos) + (dx), (pz) - (dz)); \
+    SET_TREE_XZ(spad->object.corners[0], x, z, (pos) - (dx), (pz) + (dz)); \
+    SET_TREE_XZ(spad->object.corners[1], x, z, (pos) + (dx), (pz) - (dz)); \
     __asm__ volatile ("lwc2 $0, 156(%0)" : : "r"(spad)); \
     __asm__ volatile ("lwc2 $2, 156(%0)" : : "r"(spad)); \
     __asm__ volatile ("lwc2 $4, 164(%0)" : : "r"(spad)); \
 } while (0)
 
 #define PROJECT_TREE(spad, tree_texture_entry, base, tree_y_texture_or_depth2) do { \
-    (base) = *(unsigned int *)((spad) + 928); \
+    (base) = (spad)->tree_textures; \
     (tree_texture_entry) = (tree_y_texture_or_depth2) >> 16; \
     __asm__ volatile ("c2 0x280030"); \
     (tree_texture_entry) = (base) + ((tree_texture_entry) << 5); \
 } while (0)
 
     course = *(unsigned char **)(course_context + 16);
-    *(struct CourseRenderScratchState *)0x1f800000 = *(struct CourseRenderScratchState *)(view_context + 8);
-    race_swap_matrix_yz_columns((short *)0x1f800000);
-    *(unsigned int *)0x1f8003a0 = *(unsigned int *)(course + 8);
-    race_reset_gte_translation_and_far_color((void *)0x1f800000);
+    COURSE_MEMBER(view) = *(struct CourseViewScratch *)(view_context + 8);
+    race_swap_matrix_yz_columns(COURSE_MEMBER(view.rotation));
+    COURSE_MEMBER(tree_textures) = *(unsigned int *)(course + 8);
+    race_reset_gte_translation_and_far_color(COURSE_SCRATCH);
 
     if (use_alternate_geometry == 0) {
-        *(unsigned int *)0x1f800398 = 1152;
-        *(unsigned int *)0x1f80039c = 2048;
+        COURSE_MEMBER(near_limit) = 1152;
+        COURSE_MEMBER(far_limit) = 2048;
     } else {
-        *(unsigned int *)0x1f800398 = 288;
-        *(unsigned int *)0x1f80039c = 512;
+        COURSE_MEMBER(near_limit) = 288;
+        COURSE_MEMBER(far_limit) = 512;
     }
 
     matrix_to_rot((void *)yaw_info, (void *)(view_context + 164));
     visible_group_mask = 0;
     nearest_sector_node = 0;
     visibility_index = 0;
-    ((struct TreeBillboardYawComponent *)0x1f8003f0)->value = gt_sin_tbl[yaw_info[0] & 4095] >> 1;
-    ((struct TreeBillboardYawComponent *)0x1f8003f2)->value = gt_sin_tbl[(yaw_info[0] & 4095) + 1024] >> 1;
+    COURSE_MEMBER(yaw_sine).value = gt_sin_tbl[yaw_info[0] & 4095] >> 1;
+    COURSE_MEMBER(yaw_cosine).value = gt_sin_tbl[(yaw_info[0] & 4095) + 1024] >> 1;
 
     sector_visibility_list = *(unsigned short **)(*(unsigned char **)(course + (*(int *)(view_context + 160) << 2) + 12) + 160);
     visibility_entry_count = sector_visibility_list[0];
@@ -1035,13 +1030,13 @@ unsigned int race_render_course_sectors(unsigned int view_context, unsigned int 
         sector = *(unsigned char **)(course + ((visibility_entry & 0x3fff) << 2) + 12);
         visibility_entry >>= 14;
         candidate_node->sector = sector;
-        sector_distance = race_approx_offset_distance((const struct RaceOffset *)0x1f800000, (const int *)(sector + 48));
+        sector_distance = race_approx_offset_distance(PSX_SCRATCH(const struct RaceOffset), (const int *)(sector + 48));
         candidate_node->view_distance = sector_distance;
         candidate_node->visibility_mode = visibility_entry;
 
         if (use_alternate_geometry == 0 || sector_distance <= 0x63ffff) {
             visible_group_mask |= *(unsigned int *)(candidate_node->sector + 12);
-            sector_clip_class = race_classify_bbox_clip((struct RaceOffset *)0x1f800000,
+            sector_clip_class = race_classify_bbox_clip(PSX_SCRATCH(struct RaceOffset),
                                  (struct BBox *)(use_alternate_geometry == 0 ? candidate_node->sector + 68 : candidate_node->sector + 108));
             if (sector_clip_class != 2) {
                 struct SectorNode *previous_node;
@@ -1063,8 +1058,8 @@ unsigned int race_render_course_sectors(unsigned int view_context, unsigned int 
         }
     }
 
-    *(unsigned int **)0x1f800068 = g_prim_buf_ptr;
-    *(unsigned int **)0x1f80006c = g_prim_buf_end - 2048;
+    COURSE_MEMBER(primitive) = g_prim_buf_ptr;
+    COURSE_MEMBER(primitive_limit) = g_prim_buf_end - 2048;
 
     current_node = nearest_sector_node;
     for (;;) {
@@ -1078,7 +1073,7 @@ unsigned int race_render_course_sectors(unsigned int view_context, unsigned int 
         sector = current_node->sector;
         sector_visibility_mode = current_node->visibility_mode;
         current_clip_class = current_node->clip_class;
-        race_setup_sector_gte_transform(sector, (void *)0x1f800000);
+        race_setup_sector_gte_transform(sector, COURSE_SCRATCH);
         sector_part_address_or_light_count = (unsigned int)(use_alternate_geometry == 0 ? sector + 164 : *(unsigned char **)(sector + 148));
 
         sector_part = (unsigned char *)sector_part_address_or_light_count;
@@ -1086,17 +1081,17 @@ unsigned int race_render_course_sectors(unsigned int view_context, unsigned int 
             unsigned int light_count;
             unsigned short tree_count = *(unsigned short *)(sector_part + 64);
             unsigned char *tree_record = *(unsigned char **)(sector_part + 36);
-            unsigned char *spad = (unsigned char *)0x1f800000;
+            struct CourseRenderScratch *spad = COURSE_SCRATCH;
             if (tree_count != 0) {
                 unsigned int tree_record_bytes_or_yaw_sine = tree_count << 4;
                 unsigned int tree_billboard_word;
                 unsigned char *tree_records_end = tree_record + tree_record_bytes_or_yaw_sine;
                 unsigned int packed_yaw_sine;
-                unsigned char *prim = *(unsigned char **)(spad + 104);
+                unsigned char *prim = spad->primitive;
 
-                tree_record_bytes_or_yaw_sine = *(unsigned short *)(spad + 1008);
+                tree_record_bytes_or_yaw_sine = (unsigned short)spad->yaw_sine.value;
                 packed_yaw_sine = tree_record_bytes_or_yaw_sine << 16;
-                tree_billboard_word = *(unsigned short *)(spad + 1010);
+                tree_billboard_word = (unsigned short)spad->yaw_cosine.value;
                 __asm__ volatile ("ctc2 %0, $8" : : "r"(tree_billboard_word));
                 __asm__ volatile ("ctc2 %0, $9" : : "r"(packed_yaw_sine));
                 __asm__ volatile ("ctc2 %0, $10" : : "r"(0));
@@ -1136,7 +1131,7 @@ unsigned int race_render_course_sectors(unsigned int view_context, unsigned int 
                         : "r"(spad)
                     );
 
-                    tree_packed_xz_or_ot_base = *(unsigned int *)(spad + 100);
+                    tree_packed_xz_or_ot_base = (unsigned int)spad->view.ordering_table;
                     tree_billboard_word = *(unsigned int *)(tree_record + 12);
                     tree_tag_or_fourth_vertex_flags = 0x09000000;
                     *(unsigned int *)prim = tree_tag_or_fourth_vertex_flags;
@@ -1150,7 +1145,7 @@ unsigned int race_render_course_sectors(unsigned int view_context, unsigned int 
                         int tree_depth_shift;
                         unsigned char *ot_ptr;
                         __asm__ volatile ("mfc2 %0, $19" : "=r"(tree_depth4));
-                        tree_depth_shift = *(unsigned short *)(spad + 154);
+                        tree_depth_shift = spad->sector_depth_shift;
                         tree_depth1_or_ot_index = (tree_depth1_or_ot_index + tree_depth2 + tree_z_or_depth3 + tree_depth4) >> (tree_depth_shift + 5);
                         if (tree_depth1_or_ot_index >= 4096)
                             tree_depth1_or_ot_index = 4095;
@@ -1161,20 +1156,7 @@ unsigned int race_render_course_sectors(unsigned int view_context, unsigned int 
                     tree_record += 16;
                 } while (tree_record != tree_records_end);
 
-                *(unsigned char *volatile *)(spad + 104) = prim;
-                {
-                    unsigned int light_matrix_word0 = *(volatile unsigned int *)(spad + 44);
-                    unsigned int light_matrix_word1 = *(volatile unsigned int *)(spad + 48);
-                    unsigned int light_matrix_word2, light_matrix_word3, light_matrix_word4;
-                    __asm__ volatile ("ctc2 %0, $8" : : "r"(light_matrix_word0));
-                    light_matrix_word2 = *(volatile unsigned int *)(spad + 52);
-                    __asm__ volatile ("ctc2 %0, $9" : : "r"(light_matrix_word1));
-                    light_matrix_word3 = *(volatile unsigned int *)(spad + 56);
-                    __asm__ volatile ("ctc2 %0, $10" : : "r"(light_matrix_word2));
-                    light_matrix_word4 = *(volatile unsigned int *)(spad + 60);
-                    __asm__ volatile ("ctc2 %0, $11" : : "r"(light_matrix_word3));
-                    __asm__ volatile ("ctc2 %0, $12" : : "r"(light_matrix_word4));
-                }
+                race_finish_tree_batch(spad, prim);
             }
 
             RENDER_LIGHTS_LOCAL(sector_part, light_count);
@@ -1188,7 +1170,7 @@ unsigned int race_render_course_sectors(unsigned int view_context, unsigned int 
         current_node = current_node->next;
     }
 
-    g_prim_buf_ptr = *(unsigned long **)0x1f800068;
+    g_prim_buf_ptr = COURSE_MEMBER(primitive);
     return visible_group_mask;
 #undef PROJECT_TREE
 #undef LOAD_TREE_VERTICES
@@ -1237,7 +1219,7 @@ static void race_reset_gte_translation_and_far_color(void *render_scratch)
 }
 
 struct RaceOffset { int pad[8]; int x, y, z; };
-int race_test_vertex_clip_flags();
+int race_test_vertex_clip_flags(void *view, void *vertices, int count);
 
 struct BBoxXZ {
     int x;

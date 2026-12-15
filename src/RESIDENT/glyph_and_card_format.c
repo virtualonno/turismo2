@@ -280,5 +280,5 @@ unsigned long *gpu_alloc_flat_line_vertices(unsigned long *ot, unsigned long rgb
 
 void gpu_set_display_disable(unsigned disableDisplay)
 {
-    ((volatile struct GpuPorts *)0x1f801810)->status = disableDisplay | 0x03000000;
+    PSX_GPU_PORTS->status = disableDisplay | 0x03000000;
 }

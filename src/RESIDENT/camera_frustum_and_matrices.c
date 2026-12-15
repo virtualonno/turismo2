@@ -1,3 +1,4 @@
+#include "menu_draw.h"
 #include <sys/types.h>
 #include <libgte.h>
 #include <libgpu.h>
@@ -5,6 +6,8 @@
 #include "key_box.h"
 #include "matrix.h"
 #include "runtime_hooks.h"
+#include "gpu_ports.h"
+#include "display_state.h"
 
 struct TimBlock {
     int size;
@@ -42,7 +45,6 @@ struct DrawArea {
     struct ViewSettings view;
 };
 
-extern KeyRect *menu_alloc_clip(void *orderingTable, unsigned int rgb);
 
 extern void TransposeMatrix3x3(short [3][3], MATRIX *);
 MatrixRow *MultiplyRotationMatrices3x3(MatrixRow *dst, MatrixRow *left, MatrixRow *right);
@@ -133,10 +135,13 @@ void camera_fill_draw_area(struct DrawArea *area, unsigned int color)
 struct Frustum {
     MATRIX transform;
     long eye[3];
-    short horizontal[3][3], pad_horizontal, vertical[3][3];
+    u_long horizontal[5], vertical[5];
     int center_x, center_y;
     u_short focal, width, height, near_z;
-    char pad[56];
+    char reserved[20];
+    long scaled_t[3];
+    u_long scaled_m[5];
+    short tshift, mshift;
     SVECTOR corners[8 + 1];  /* Eight box corners and the RTPS lookahead. */
 };
 
@@ -212,24 +217,14 @@ static unsigned int ComputeFrustumPointClipMasks(struct Frustum *area, SVECTOR *
     return common | (any << 16);
 }
 
-void matrix_set_translation_xyz(unsigned int arg1, unsigned int arg2, unsigned int arg3, unsigned int shift)
+void matrix_set_translation_xyz(struct Frustum *ctx, unsigned int highest_bit, unsigned int precision, unsigned int shift)
 {
-    struct GteContext {
-        MATRIX transform;
-        long eye[3];
-        u_long horizontal[5];
-        u_long vertical[5];
-        int center_x, center_y;
-        u_short focal, width, height, near_z;
-        char pad[20];
-        long scaled_t[3];
-        u_long scaled_m[5];
-        short tshift, mshift;
-    } *ctx = (struct GteContext *)arg1;
-    int tshift = (int)arg3 - (int)shift;
-    int mshift = (int)arg2 - (int)arg3 - 2;
+    int tshift = (int)precision - (int)shift;
+    int mshift = (int)highest_bit - (int)precision - 2;
     u_long r0, r1;
     int h, ofy, ofx;
+    /* Keep the first load of each packed register group ordered with the COP2 writes. */
+    const volatile struct Frustum *projection = ctx;
 
     if (mshift < 0)
         mshift = 0;
@@ -253,48 +248,46 @@ void matrix_set_translation_xyz(unsigned int arg1, unsigned int arg2, unsigned i
         ctx->scaled_t[1] = ty;
         ctx->scaled_t[2] = tz;
     }
-    matrix3x3_shift_right(ctx->scaled_m, ctx, mshift);
+    matrix3x3_shift_right((short *)ctx->scaled_m, &ctx->transform.m[0][0], mshift);
 
-    /* kept: volatile load preserves projection register allocation and load order */
-    ofx = *(volatile int *)&ctx->center_x;
-    /* kept: volatile load preserves projection register allocation and load order */
-    ofy = *(volatile int *)&ctx->center_y;
+    ofx = projection->center_x;
+    ofy = projection->center_y;
     h = ctx->focal;
     __asm__ volatile ("ctc2 %2, $24\n\tctc2 %1, $25\n\tctc2 %0, $26" : : "r"(h), "r"(ofy), "r"(ofx));
 
-    r1 = ((volatile u_long *)ctx->scaled_t)[0]; r0 = ((volatile u_long *)ctx->scaled_t)[1];
+    r1 = projection->scaled_t[0]; r0 = ctx->scaled_t[1];
     __asm__ volatile ("ctc2 %0, $5" : : "r"(r1));
-    r1 = ((volatile u_long *)ctx->scaled_t)[2];
+    r1 = ctx->scaled_t[2];
     __asm__ volatile ("ctc2 %0, $6" : : "r"(r0));
     __asm__ volatile ("ctc2 %0, $7" : : "r"(r1));
 
-    r0 = ((volatile u_long *)ctx->scaled_m)[0]; r1 = ((volatile u_long *)ctx->scaled_m)[1];
+    r0 = projection->scaled_m[0]; r1 = ctx->scaled_m[1];
     __asm__ volatile ("ctc2 %0, $0" : : "r"(r0));
-    r0 = ((volatile u_long *)ctx->scaled_m)[2];
+    r0 = ctx->scaled_m[2];
     __asm__ volatile ("ctc2 %0, $1" : : "r"(r1));
-    r1 = ((volatile u_long *)ctx->scaled_m)[3];
+    r1 = ctx->scaled_m[3];
     __asm__ volatile ("ctc2 %0, $2" : : "r"(r0));
-    r0 = ((volatile u_long *)ctx->scaled_m)[4];
+    r0 = ctx->scaled_m[4];
     __asm__ volatile ("ctc2 %0, $3" : : "r"(r1));
     __asm__ volatile ("ctc2 %0, $4" : : "r"(r0));
 
-    r0 = ((volatile u_long *)ctx->horizontal)[0]; r1 = ((volatile u_long *)ctx->horizontal)[1];
+    r0 = projection->horizontal[0]; r1 = ctx->horizontal[1];
     __asm__ volatile ("ctc2 %0, $8" : : "r"(r0));
-    r0 = ((volatile u_long *)ctx->horizontal)[2];
+    r0 = ctx->horizontal[2];
     __asm__ volatile ("ctc2 %0, $9" : : "r"(r1));
-    r1 = ((volatile u_long *)ctx->horizontal)[3];
+    r1 = ctx->horizontal[3];
     __asm__ volatile ("ctc2 %0, $10" : : "r"(r0));
-    r0 = ((volatile u_long *)ctx->horizontal)[4];
+    r0 = ctx->horizontal[4];
     __asm__ volatile ("ctc2 %0, $11" : : "r"(r1));
     __asm__ volatile ("ctc2 %0, $12" : : "r"(r0));
 
-    r0 = ((volatile u_long *)ctx->vertical)[0]; r1 = ((volatile u_long *)ctx->vertical)[1];
+    r0 = projection->vertical[0]; r1 = ctx->vertical[1];
     __asm__ volatile ("ctc2 %0, $16" : : "r"(r0));
-    r0 = ((volatile u_long *)ctx->vertical)[2];
+    r0 = ctx->vertical[2];
     __asm__ volatile ("ctc2 %0, $17" : : "r"(r1));
-    r1 = ((volatile u_long *)ctx->vertical)[3];
+    r1 = ctx->vertical[3];
     __asm__ volatile ("ctc2 %0, $18" : : "r"(r0));
-    r0 = ((volatile u_long *)ctx->vertical)[4];
+    r0 = ctx->vertical[4];
     __asm__ volatile ("ctc2 %0, $19" : : "r"(r1));
     __asm__ volatile ("ctc2 %0, $20" : : "r"(r0));
 
@@ -304,10 +297,11 @@ void matrix_set_translation_xyz(unsigned int arg1, unsigned int arg2, unsigned i
 
 void SetupModelClipParameters(unsigned int context, unsigned int scale, unsigned int precision, unsigned int shift)
 {
+    struct Frustum *frustum = (struct Frustum *)context;
     unsigned int result;
 
-    result = matrix_translation_highest_bit_with_margin(context, scale << (precision - shift));
-    matrix_set_translation_xyz(context, result, precision, shift);
+    result = matrix_translation_highest_bit_with_margin(&frustum->transform, scale << (precision - shift));
+    matrix_set_translation_xyz(frustum, result, precision, shift);
 }
 
 unsigned int TestModelBoundsClip(struct Frustum *frustum, SVECTOR *min, SVECTOR *max)
@@ -391,8 +385,6 @@ MatrixRow *MultiplyRotationMatrices3x3(MatrixRow *dst, MatrixRow *left, MatrixRo
     return dst;
 }
 
-#include "display_state.h"
-
 int processTextureRect(RECT *rect, u_short *data, int read)
 {
     int words;
@@ -402,8 +394,8 @@ int processTextureRect(RECT *rect, u_short *data, int read)
     gpu_dma_sync();
     flags[1] = busy;
     {
-        volatile u_long *dma = (volatile u_long *)0x1f801080;
-        volatile u_long *gpu = (volatile u_long *)0x1f801810;
+        struct DmaChReg *dma = PSX_DMA_CHANNELS;
+        struct GpuPorts *gpu = PSX_GPU_PORTS;
         int x, y, w, h, pixels, rem;
         u_long cmd = 0xa0000000;
         u_long mode = 0x04000002;
@@ -420,12 +412,12 @@ int processTextureRect(RECT *rect, u_short *data, int read)
             mode = 0x04000003;
             control = 0x01000200;
         }
-        gpu[1] = 0x04000000;
-        gpu[0] = 0x01000000;
-        gpu[0] = cmd;
-        gpu[0] = x | (y << 16);
+        gpu->status = 0x04000000;
+        gpu->data = 0x01000000;
+        gpu->data = cmd;
+        gpu->data = x | (y << 16);
         do {
-            gpu[0] = w | (h << 16);
+            gpu->data = w | (h << 16);
         } while (0);
         words = (pixels + 1) >> 1;
         rem = words & 15;
@@ -433,19 +425,19 @@ int processTextureRect(RECT *rect, u_short *data, int read)
         if (rem) {
             u_long *p = (u_long *)data;
             if (!read) {
-                do { *gpu = *p++; } while (--rem);
+                do { gpu->data = *p++; } while (--rem);
             } else {
-                do { *p++ = *gpu; } while (--rem);
+                do { *p++ = gpu->data; } while (--rem);
             }
             data = (u_short *)p;
         }
         if (words) {
             rem = (words << 16) | 16;
-            gpu[1] = mode;
+            gpu->status = mode;
             do {
-                dma[8] = (u_long)data;
-                dma[9] = rem;
-                dma[10] = control;
+                dma[DMA_GPU].madr = (u_long)data;
+                dma[DMA_GPU].bcr = rem;
+                dma[DMA_GPU].chcr = control;
             } while (0);
         } else {
             g_display_vsync_state.busy = 0;

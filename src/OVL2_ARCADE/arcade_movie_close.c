@@ -49,7 +49,7 @@ void arcade_movie_process_frame(ArcadeMovie *m)
         m->flag88 = 0;
         movie_player_start_decode(&m->player);
         do {
-        } while (((volatile MoviePlayer *)&m->player)->slice.state != 2);
+        } while (movie_player_slice_state(&m->player) != 2);
         m->flag89 = 1;
     } else if (m->flag87) {
         m->flag87 = 0;

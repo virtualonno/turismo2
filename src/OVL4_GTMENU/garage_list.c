@@ -1,4 +1,6 @@
+#include "menu_draw.h"
 #include "gt2_config.h"
+#include "gt2_hud_layout.h"
 #include "gt2_timing.h"
 #include "gtmenu_credit_format.h"
 #include "garage_list.h"
@@ -21,7 +23,6 @@ extern void drawAnimatedKeyBoxHighlight(void *, RowBox *, int);
 extern unsigned long *gpu_alloc_draw_mode(unsigned long *ot, int mode);
 extern int get_car_variant_value_by_code(int,int);
 extern void menu_draw_gradient_box(void *, RowBox *,int), DrawColoredBox(void *,int,RowRect *);
-extern RowRect *menu_alloc_clip(void *, unsigned int);
 
 extern const char g_gtmenu_display_power_format[];
 extern int crt_sprintf_gtos_alias(char *, const char *, ...);
@@ -155,11 +156,7 @@ static int gtmenu_garage_row_callback(int event, RowContext *ctx, int index)
         textStartX = x - 152;
         pos = textStartX + gtmenu_draw_garage_text_run(draw, flagText, textStartX, y, textColor);
         primaryTextEndX = pos + gtmenu_draw_garage_text_run(draw, primaryCarText, pos, y, textColor);
-#if GT2_EARLY_JP_ARCADE_LAYOUT
-        gtmenu_draw_garage_text_run(draw, secondaryCarText, primaryTextEndX + 8, y, textColor);
-#else
-        gtmenu_draw_garage_text_run(draw, secondaryCarText, primaryTextEndX + 5, y, textColor);
-#endif
+        gtmenu_draw_garage_text_run(draw, secondaryCarText, primaryTextEndX + GT2_GARAGE_SECONDARY_TEXT_GAP, y, textColor);
         box.rect.x = x - 165;
         box.rect.y = y - 9;
         box.rect.w = 9;

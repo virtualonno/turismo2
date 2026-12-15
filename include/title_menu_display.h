@@ -25,23 +25,6 @@ typedef struct {
 
 extern TitleMenuRecord g_title_menu_record_c, g_title_menu_record_a, g_title_menu_record_b;
 
-typedef struct {
-    int word0;
-    unsigned short code;
-    unsigned short reserved_06;
-    int words[4];
-    short index;
-    short reserved;
-} TitleMenuStyle;
-
-typedef struct {
-    unsigned char reserved[125];
-    unsigned char active;
-    unsigned char reserved2[22];
-    short value;
-    unsigned char reserved3[2];
-} TitleMenuItem;
-
 typedef int (*TitleMenuHandler)(int, int);
 
 typedef struct {

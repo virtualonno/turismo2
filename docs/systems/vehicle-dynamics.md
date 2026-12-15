@@ -4,7 +4,7 @@ Gran Turismo 2 steps its full six-car vehicle simulation **once per rendered fra
 
 ## Cadence and Fixed-Point Units
 
-`RaceViewLoop::on_update()` (`src/OVL0_RACE/race_menu_loop.cpp`) calls the top-level physics entry point `race_sound_update()` (`src/OVL0_RACE/car_update_time_step.c`) once per VSync-paced frame (`disp_wait_vsync(m_frame_interval)` in `src/RESIDENT/psx_view_loop.cpp`). Session startup calls `race_set_rate(settings->rate)` (`src/OVL0_RACE/race_hooks.c`), where `GT2_REFRESH_HZ` (`include/gt2_timing.h`) is `60` Hz on NTSC and `50` Hz on PAL. Every retail session builder hardcodes `frame_interval = 2`, leaving the `rate == 1` full-refresh path intact but unused:
+`RaceViewLoop::on_update()` (`src/OVL0_RACE/race_menu_loop.cpp`) calls the top-level physics entry point `race_simulation_step()` (`src/OVL0_RACE/car_update_time_step.c`) once per VSync-paced frame (`disp_wait_vsync(m_frame_interval)` in `src/RESIDENT/psx_view_loop.cpp`). Session startup calls `race_set_rate(settings->rate)` (`src/OVL0_RACE/race_hooks.c`), where `GT2_REFRESH_HZ` (`include/gt2_timing.h`) is `60` Hz on NTSC and `50` Hz on PAL. Every retail session builder hardcodes `frame_interval = 2`, leaving the `rate == 1` full-refresh path intact but unused:
 
 | Codepath | `frame_interval` | Simulation Rate | Base `dt` (`Q16` s) | Elapsed Clock Step (`1/3 ms` units) |
 | --- | ---: | ---: | ---: | --- |
@@ -30,7 +30,7 @@ Fixed-point helpers in `src/RESIDENT/engine_curve.c` (`fixed_mul_q{8,12,16}_trun
 
 ```mermaid
 flowchart TD
-    Tick["race_sound_update()"] --> Inputs["1. race_update_car_control_inputs()"]
+    Tick["race_simulation_step()"] --> Inputs["1. race_update_car_control_inputs()"]
     Inputs --> Dt["Per-car dt dilation, aero/slipstream, engine torque, tire wear & slip"]
     Dt --> Driver["Human pad/replay or AI driver -> Ackermann + toe + damage steering"]
     Driver --> Assists["Longitudinal slip ratios -> TCS + ASM/ABS brake modulation"]
@@ -48,7 +48,7 @@ flowchart TD
 
 - **Unified 4-bit pedal quantization** (`race_record_or_play_input_control()` in `src/OVL0_RACE/race_input_control.c`): analog throttle and brake (`0..255` from DualShock or NeGcon) are right-shifted by `4` into `0..15` nibbles and expanded through `s_pedal_input_scale[16]` (`0, 273, 546, ..., 4096`) during **live play** as well as playback, guaranteeing bit-identical replay parity.
 - **Analog `12.5%` floor** (`car_process_control_input()` in `src/OVL0_RACE/car_control.c`): any non-zero analog pedal is remapped to `((val * 7) >> 3) + 512`, imposing a `512/4096` minimum pedal floor.
-- **Digital ramps** (`race_initialize_simulation_parameters()` in `src/OVL0_RACE/race_car_simulation.c`): digital throttle and brake ramp at `1365/tick` at `30` Hz NTSC (`1638/tick` at `25` Hz PAL; `0.10 s` full throw), while handbrake snaps instantaneously (`4096/tick`).
+- **Digital ramps** (`race_initialize_simulation_parameters()` in `src/OVL0_RACE/car_drivetrain_tires_and_sim_init.c`): digital throttle and brake ramp at `1365/tick` at `30` Hz NTSC (`1638/tick` at `25` Hz PAL; `0.10 s` full throw), while handbrake snaps instantaneously (`4096/tick`).
 
 ### Speed-Sensitive Steering, Countersteer Unlock and Ackermann Geometry
 
@@ -65,7 +65,7 @@ flowchart TD
 ## Engine Torque, Twin-Stage Turbo, Hybrid and CVT
 
 - **Torque curve & pre-baked boost (`build_engine_curve()`, `eval_engine_curve_clamped()` in `src/RESIDENT/engine_curve.c`):** converts each car's 16-point dyno table into `Q12` rev/s and `Q2` N·m, pre-dividing out steady-state boost (`eval_turbo_boost_clamped / engine_calc_turbo_boost`) so runtime spool lag scales *down* from the dyno curve. Linear engine braking scales with `engine_speed`.
-- **Rev limiter (`race_compute_throttle_output()` in `src/OVL0_RACE/race_car_simulation.c`):** `500` RPM hysteresis fuel cut — trips at `max_rpm`, restores below `max_rpm - 500`.
+- **Rev limiter (`race_compute_throttle_output()` in `src/OVL0_RACE/car_transmission_and_engine.c`):** `500` RPM hysteresis fuel cut — trips at `max_rpm`, restores below `max_rpm - 500`.
 - **Dual-stage turbo & blow-off valve (`engine_init_turbo_curve()`, `race_compute_engine_output()`):** models up to two independent turbo stages (`mode 0` concave parabola, `mode 1` quadratic, `mode 2` linear below `peak_rpm`, and `4×` gentler parabolic falloff up to `3 × peak_rpm`). Closed-loop target turbine RPM feeds back the previous tick's boost gain and integrates per-stage spool lag; a blow-off valve arms above `93.75%` throttle and triggers a one-frame audio pulse on lift below `87.5%`.
 - **Hybrid electric (`race_compute_speed_regulated_drive_torque()` in `src/OVL0_RACE/car_wheel_update.c`, `mode == 1`, e.g. Toyota Prius):** combines electric motor torque minus speed-proportional back-EMF with an ICE governor that wakes above `3 km/h`, holds `1,000` RPM up to `10 km/h`, and ramps linearly to `settings->limit` at `130 km/h`.
 - **CVT (`race_compute_variable_ratio_engine_output()`, `mode == 2`):** continuously slews effective ratio between `ratios[2] / ratios[1]` and `1.0` to hold peak-torque RPM.

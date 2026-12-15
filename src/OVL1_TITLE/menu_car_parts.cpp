@@ -1,4 +1,5 @@
 #include "gt2_config.h"
+#include "gt2_text_layout.h"
 #include "menu_race_data.h"
 
 struct TitleFade;
@@ -645,7 +646,7 @@ extern "C" void GTMenuBuildEventSessionConfig(unsigned int arg1, int mode, int f
     }
     if (special) {
         setup->count = 1;
-#if GT2_EARLY_JP_ARCADE_LAYOUT
+#if !GT2_COMPRESSED_LICENSE_FILES
         volume_read_file(GTMenuLookupValueByName((char *)arg1), g_gtmenu_text_table);
 #else
         volume_read_file_alt(GTMenuLookupValueByName((char *)arg1), (signed char *)g_gtmenu_text_table);
@@ -658,11 +659,11 @@ extern "C" void GTMenuBuildEventSessionConfig(unsigned int arg1, int mode, int f
         }
     }
 
-#if GT2_EARLY_JP_ARCADE_LAYOUT
+#if !GT2_GARAGE_ONLY_TIRE_UPDATE
     GTMenu_UpdatePart45Installation(index, 0, special);
 #endif
     if (!mode) {
-#if GT2_STANDARD_LAYOUT
+#if GT2_GARAGE_ONLY_TIRE_UPDATE
         GTMenu_UpdatePart45Installation(index, 0, special);
 #endif
         CarPrepEntrySource *car = (CarPrepEntrySource *)(garage + (index * 164 + 4));
@@ -728,13 +729,7 @@ extern "C" void GTMenuRunAndDispatchSession()
     GTMenuLoadRaceBlockRecord();
     GTMenuBuildEventNameSearchIndex();
     initialize_regional_car_table(g_gtmenu_car_availability_table, 0xc800);
-#if GT2_EARLY_JP_ARCADE_LAYOUT
-    GTMenuLoadCarVariantTextTables(0, g_gtmenu_text_table, 0xc000);
-#elif GT2_LOCALE_JP
-    GTMenuLoadCarVariantTextTables(0, g_gtmenu_text_table, 0xc800);
-#else
-    GTMenuLoadCarVariantTextTables(1, g_gtmenu_text_table, 0xc800);
-#endif
+    GTMenuLoadCarVariantTextTables(GT2_CAR_VARIANT_BYTE_ENCODED, g_gtmenu_text_table, GT2_GTMENU_TEXT_BYTES);
     gtmenu_load_and_filter_car_lists(g_gtmenu_car_list_cycle_counter / 10 % 60, g_gtmenu_car_data_buffer);
     g_license_test_table_directory = load_car_data_table_directory(g_gtmenu_car_data_buffer, 0xc8000);
     g_gtmenu_event_directory = load_gtmenu_event_directory(g_gtmenu_shared_arena, 0x2c4c0);

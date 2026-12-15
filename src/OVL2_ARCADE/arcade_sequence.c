@@ -1,4 +1,5 @@
 #include "gt2_config.h"
+#include "gt2_volume_ids.h"
 #include "arcade_sequence.h"
 #include "sound_driver.h"
 #include <memory.h>
@@ -71,13 +72,7 @@ int set_sound_buffer_state(int value);
 
 void arcade_load_sequence_assets(void)
 {
-#if GT2_US_ARCADE
-    enum { seqData = 220, seqBank = 219 };
-#elif GT2_EARLY_JP_ARCADE_LAYOUT
-    enum { seqData = 124, seqBank = 123 };
-#else
-    enum { seqData = 235, seqBank = 234 };
-#endif
+    enum { seqData = GT2_VOL_ARCADE_SEQ, seqBank = GT2_VOL_ARCADE_SEQ_BANK };
     int saved_sound_buffer_state = sound_buffer_state;
 
     arcade_sequence_init((struct ArcadeSequence *)g_arcade_bgm_sequence, g_arcade_bgm_sequence_buffer, 18432);

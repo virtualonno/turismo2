@@ -1,4 +1,6 @@
+#include "gt2_text_layout.h"
 #include "title_storage.h"
+#include "title_selection_types.h"
 #include "title_context.h"
 #include "gt2_timing.h"
 #include "race_game_state.h"
@@ -12,7 +14,9 @@
 #include "title_texture.h"
 
 
-const unsigned char *g_title_choice_prompt TITLE_BSS;
+struct TitleSelection g_title_player1_selection TITLE_BSS8;
+struct TitleSelection g_title_player2_selection TITLE_BSS8;
+const unsigned char *g_title_choice_prompt TITLE_BSS8;
 struct TitleChoice g_title_slot_choices[16] TITLE_BSS8;
 int g_title_slot_choice_count TITLE_BSS;
 int g_title_range_choice_enabled TITLE_BSS;
@@ -53,39 +57,23 @@ static int title_build_slot_choices(int slot)
         g_title_range_choice_enabled = 1;
         title_set_choice(n, 0, 0, g_title_range_choice_texts);
         n++;
-#if GT2_EARLY_JP_ARCADE_LAYOUT
-        title_set_choice(n, 0, 1, g_title_range_choice_texts + 27);
-#else
-        title_set_choice(n, 0, 1, g_title_range_choice_texts + 33);
-#endif
+        title_set_choice(n, 0, 1, g_title_range_choice_texts + GT2_TITLE_RANGE_SECOND_OFFSET);
         n++;
-#if GT2_EARLY_JP_ARCADE_LAYOUT
-        title_set_choice(n, 0, 2, g_title_range_choice_texts + 61);
-#else
-        title_set_choice(n, 0, 2, g_title_range_choice_texts + 80);
-#endif
+        title_set_choice(n, 0, 2, g_title_range_choice_texts + GT2_TITLE_RANGE_THIRD_OFFSET);
         n++;
     }
     if (title_entry_is_first_slot_enabled(slot)) {
         g_title_first_pair_choice_enabled = 1;
         title_set_choice(n, 1, 0, g_title_first_pair_choice_texts);
         n++;
-#if GT2_EARLY_JP_ARCADE_LAYOUT
-        title_set_choice(n, 1, 1, g_title_first_pair_choice_texts + 38);
-#else
-        title_set_choice(n, 1, 1, g_title_first_pair_choice_texts + 49);
-#endif
+        title_set_choice(n, 1, 1, g_title_first_pair_choice_texts + GT2_TITLE_FIRST_PAIR_OFFSET);
         n++;
     }
     if (title_entry_is_second_slot_enabled(slot)) {
         g_title_second_pair_choice_enabled = 1;
         title_set_choice(n, 2, 0, g_title_second_pair_choice_texts);
         n++;
-#if GT2_EARLY_JP_ARCADE_LAYOUT
-        title_set_choice(n, 2, 1, g_title_second_pair_choice_texts + 35);
-#else
-        title_set_choice(n, 2, 1, g_title_second_pair_choice_texts + 43);
-#endif
+        title_set_choice(n, 2, 1, g_title_second_pair_choice_texts + GT2_TITLE_SECOND_PAIR_OFFSET);
         n++;
     }
     entry = &g_title_slot_choices[n++];
@@ -192,7 +180,7 @@ extern struct PadPorts g_pad_ports_state;
 struct TitlePadState { unsigned int held, pressed, released, repeat; };
 struct TitlePlayer {
     unsigned char pad[2];
-#if GT2_EARLY_JP_ARCADE_LAYOUT
+#if !GT2_PAD_TRACKS_CONNECTION
     short state;
     unsigned char rest[96];
 #else
@@ -207,7 +195,7 @@ struct TitleChoiceContext {
 };
 extern unsigned char g_title_second_range_limit_prompt[];
 void menu_advance_gauge_transition(void *);
-void set_sound_mode(int index);
+void play_menu_sfx(int index);
 
 int title_choice_menu_handle_input(struct TitleChoiceMenu *menu, void *inputState)
 {
@@ -235,7 +223,7 @@ int title_choice_menu_handle_input(struct TitleChoiceMenu *menu, void *inputStat
     if (menu->mode == 3)
         return -1;
     if (player->state != 2) {
-        set_sound_mode(0);
+        play_menu_sfx(0);
         menu->mode = 3;
         return -2;
     }
@@ -256,11 +244,11 @@ int title_choice_menu_handle_input(struct TitleChoiceMenu *menu, void *inputStat
             g_title_range_first_limit = (unsigned short)g_title_range_raw_input;
             menu->mode = 1;
             TitlePrepareChoicePromptGlyphs();
-            set_sound_mode(1);
+            play_menu_sfx(1);
             return -1;
         }
         if (buttons & 0x500) {
-            set_sound_mode(2);
+            play_menu_sfx(2);
             menu->mode = 3;
             return -2;
         }
@@ -271,13 +259,13 @@ int title_choice_menu_handle_input(struct TitleChoiceMenu *menu, void *inputStat
             g_title_range_second_limit = (unsigned short)g_title_range_raw_input;
             title_set_range_limits(menu->range, g_title_range_first_limit, g_title_range_second_limit);
             menu->mode = 2;
-            set_sound_mode(1);
+            play_menu_sfx(1);
             g_title_choice_prompt = (const unsigned char *)g_title_slot_choices[menu->choice].text;
             TitlePrepareChoicePromptGlyphs();
             return -1;
         }
         if (buttons & 0x500) {
-            set_sound_mode(2);
+            play_menu_sfx(2);
             menu->mode = 3;
             return -2;
         }
@@ -312,7 +300,7 @@ int title_choice_menu_handle_input(struct TitleChoiceMenu *menu, void *inputStat
                 case 1: title_set_range_outer_radius(range, width); break;
                 case 2: title_set_range_inner_radius(range, width); break;
                 }
-                set_sound_mode(1);
+                play_menu_sfx(1);
                 break;
             }
             case 1:
@@ -320,14 +308,14 @@ int title_choice_menu_handle_input(struct TitleChoiceMenu *menu, void *inputStat
                 case 0: title_set_pair_endpoint(menu->first, (unsigned short)g_title_first_pair_raw_input); break;
                 case 1: title_set_pair_split(menu->first, (unsigned short)g_title_first_pair_raw_input); break;
                 }
-                set_sound_mode(1);
+                play_menu_sfx(1);
                 break;
             case 2:
                 switch (g_title_slot_choices[menu->choice].index) {
                 case 0: title_set_pair_endpoint(menu->second, (unsigned short)g_title_second_pair_raw_input); break;
                 case 1: title_set_pair_split(menu->second, (unsigned short)g_title_second_pair_raw_input); break;
                 }
-                set_sound_mode(1);
+                play_menu_sfx(1);
                 break;
             }
         }
@@ -353,7 +341,7 @@ int title_choice_menu_handle_input(struct TitleChoiceMenu *menu, void *inputStat
                     title_set_range_inner_radius(values, values[2] + delta);
                     break;
                 }
-                set_sound_mode(5);
+                play_menu_sfx(5);
                 break;
             case 1:
                 switch (g_title_slot_choices[menu->choice].index) {
@@ -366,7 +354,7 @@ int title_choice_menu_handle_input(struct TitleChoiceMenu *menu, void *inputStat
                     title_set_pair_split(values, values[1] + delta);
                     break;
                 }
-                set_sound_mode(5);
+                play_menu_sfx(5);
                 break;
             case 2:
                 switch (g_title_slot_choices[menu->choice].index) {
@@ -379,7 +367,7 @@ int title_choice_menu_handle_input(struct TitleChoiceMenu *menu, void *inputStat
                     title_set_pair_split(values, values[1] + delta);
                     break;
                 }
-                set_sound_mode(5);
+                play_menu_sfx(5);
                 break;
             }
         }
@@ -396,7 +384,7 @@ int title_choice_menu_handle_input(struct TitleChoiceMenu *menu, void *inputStat
         }
         if (menu->choice != choice) {
             menu->choice = choice;
-            set_sound_mode(6);
+            play_menu_sfx(6);
             g_title_choice_prompt = (const unsigned char *)g_title_slot_choices[menu->choice].text;
             TitlePrepareChoicePromptGlyphs();
         }

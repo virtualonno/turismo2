@@ -1,25 +1,22 @@
+/*
+ * Overlay loader and setjmp/longjmp trampoline between RESIDENT and overlays
+ * 0..5 (OVL0_RACE, OVL1_TITLE, OVL2_ARCADE, OVL3_CARPREP, OVL4_GTMENU, OVL5_MOVIE).
+ */
 #include "gt2_config.h"
+#include "gt2_race_config.h"
 #include "overlay_dispatch.h"
 #include "sound_driver.h"
 #include <setjmp.h>
 #include <libapi.h>
 
+/* Default overlay entry addresses indexed by overlay id 0..5. */
 static unsigned int s_overlay_default_entries[6] = {
     0x80012254,
-#if GT2_EARLY_JP_ARCADE_LAYOUT
-    0x800112c0,
-    0x80011748,
-#else
-    0x80011384,
-    0x80011750,
-#endif
+    GT2_TITLE_ENTRY,
+    GT2_ARCADE_ENTRY,
     0x80012c00,
     0x80013628,
-#if GT2_LOCALE_EU
-    0x800114b0,
-#else
-    0x800114b8,
-#endif
+    GT2_MOVIE_ENTRY,
 };
 
 void overlay_switch_to_entry(int, int, ...);

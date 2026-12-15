@@ -1,12 +1,15 @@
 # Constructs the original's bytes need
 
-Across all 16,913 routines in Gran Turismo 2, zero `register` pins and zero empty `asm("")`
-barriers remain. A small set of routines (36 routines, 57 constructs total) retains explicit
-`do { ... } while (0);` scheduling/allocation boundaries, `volatile` loads, `goto` layouts,
-or duplicated/dead branches where every tested plainer form compiles to different bytes under
-GCC 2.8.1 (a negative result about what was tried, not a proof that no plainer C exists).
-Hardware COP2/GTE instructions (`include/psx_hw.h`) and GNU C++ 2.8.1 computed-`goto` tables
-have real machine semantics and are not compiler-steering debt.
+Across all 16,913 routines in Gran Turismo 2, zero `register` variable pins remain; inline
+assembly outside the 18 standalone `.s` units is limited to hardware COP2/GTE and unaligned
+GPU operations (`include/psx_hw.h`), Scratchpad (`0x1f800000`) memory-barrier guards, and
+file-scope singleton entry thunks ([assembly.md](assembly.md)). A small set of routines (36
+routines, 57 audited constructs below) retains explicit `do { ... } while (0);`
+scheduling/allocation boundaries, `volatile` loads, `goto` layouts, or duplicated/dead
+branches where every tested plainer form compiles to different bytes under GCC 2.8.1 (a
+negative result about what was tried, not a proof that no plainer C exists). Hardware COP2/GTE
+instructions (`include/psx_hw.h`) and GNU C++ 2.8.1 computed-`goto` tables have real machine
+semantics and are not compiler-steering debt.
 
 57 constructs in 36 routines: 57 whose cause is established and 0 whose cause is not.
 
@@ -32,7 +35,7 @@ A loop that runs once whose body alone compiles differently; kept because the ta
   GCC 2.8.1 uses the Doppler block's loop nesting to weight register allocation, and removing it changes saved-register assignments and instruction scheduling.
 - `src/OVL0_RACE/track_geometry_queries.c`, `test_track_node_wall_probes`: `do { p = probes; packed_probe_start = *(unsigned int *)&p->lx0; packed_probe_end = *(unsigned int *)&p->lz1; } while (0);`
   GCC 2.8.1's loop-end scheduling dependency keeps the induction-address calculation after both packed probe loads.
-- `src/OVL2_ARCADE/arcade_hooks.c`, `arcade_draw_course_record_row`: `do { raw = row->alternate; } while (0);`
+- `src/OVL2_ARCADE/arcade_record_and_text_menus.c`, `arcade_draw_course_record_row`: `do { raw = row->alternate; } while (0);`
   GCC 2.8.1 retains both loop boundaries during instruction scheduling, preserving the alternate-flag load order and saved-register allocation before applyFontStyle.
 - `src/RESIDENT/camera_frustum_and_matrices.c`, `ClipAndSubmitGouraudPolygon`: `do { src = buf->input; } while (0);`
   Prevents GCC from scheduling pointer arithmetic ahead of saved-register stores.
@@ -46,7 +49,7 @@ A loop that runs once whose body alone compiles differently; kept because the ta
   GCC 2.8.1's loop-weighted allocation preserves command, DMA base, and coordinate registers across the read-command and DMA-store wrappers.
 - `src/RESIDENT/resident_car_settings.c`, `transform_packed_model_vectors_to_xy`: `do { x >>= 22; y >>= 22; } while (0);`
   GCC 2.8.1 schedules the X/Y arithmetic shifts among the lookahead load and output stores instead of after them without the shift wrapper.
-- `src/RESIDENT/resident_hooks.c`, `pack_single_car_replay`: `do { p = pack_aligned_replay_data(p, (unsigned int)(sub + 256), 224); p = pack_input_stream_9948(p, (struct InputStream *)(sub + 480)); } while (0);`
+- `src/RESIDENT/resident_hooks.c`, `pack_single_car_replay`: `do { p = pack_aligned_replay_data(p, (unsigned int)(sub + 256), 224); p = pack_replay_input_stream(p, (struct InputStream *)(sub + 480)); } while (0);`
   GCC 2.8.1's loop-weighted allocation changes the saved registers assigned to the replay base and subrecord.
 - `src/RESIDENT/runtime_hooks.c`, `cache_texture_glyph_4bpp`: `do { rowStrideBytes = stride * 8; } while (0);`
   Removing the wrapper exchanges the stride-load and table-address registers in GCC 2.8.1. Direct multiplication, shift, and loop-increment alternatives all retain 4 register renames.
@@ -64,9 +67,9 @@ A loop that runs once whose body alone compiles differently; kept because the ta
   Structured loops hoist the directory limit and invalid-state constant, changing scheduling and saved-register allocation.
 - `src/RESIDENT/runtime_hooks_tail.c`, `matrix3x3_shift_right`: `do { out[1] = y >> shift; } while (0);`; `do { out[2] = z >> shift; } while (0);`
   GCC 2.8.1 schedules independent shifts ahead of interleaved stores without the wrappers.
-- `src/RESIDENT/vector_copy.c`, `drawKernedString`: `do { nextCharacter = *string++; } while (0);`
+- `src/RESIDENT/font_and_prim_render.c`, `drawKernedString`: `do { nextCharacter = *string++; } while (0);`
   GCC 2.8.1 reverses the allocation priority of current and next characters without the character-fetch wrapper, exchanging $s0 and $s1.
-- `src/RESIDENT/vector_copy.c`, `getGlyphAdvance`: `do { kerningTable = text->kerning; glyphs = text->data->glyphs; } while (0);`
+- `src/RESIDENT/font_and_prim_render.c`, `getGlyphAdvance`: `do { kerningTable = text->kerning; glyphs = text->data->glyphs; } while (0);`
   GCC 2.8.1 interleaves spacing and table loads and reallocates dependent registers without the table-initialization wrapper.
 
 A jump the original takes where every loop and conditional tried compiles differently. (8)
@@ -93,9 +96,9 @@ A statement or declaration that leaves no instruction of its own but decides whi
 
 A test or loop the compiler removes whose presence still shapes the code around it. (5)
 
-- `src/OVL0_RACE/race_hooks.c`, `race_update_car_sound_for_view`: `if (cur < 0x30000) goto loud;`
+- `src/OVL0_RACE/race_hooks.c`, `race_render_car_lod_for_view`: `if (cur < 0x30000) goto ghost_lod;`
   Asynchronous MIPS hardware division overlaps with linked-list insertion before mflo reads the quotient.
-- `src/OVL2_ARCADE/arcade_hooks.c`, `arcade_draw_course_record_row`: `do { alternate = raw != 0; } while (0);`
+- `src/OVL2_ARCADE/arcade_record_and_text_menus.c`, `arcade_draw_course_record_row`: `do { alternate = raw != 0; } while (0);`
   GCC 2.8.1 retains both loop boundaries during instruction scheduling, preserving the alternate-flag load order and saved-register allocation before applyFontStyle.
 - `src/OVL2_ARCADE/arcade_record_view.c`, `arcade_lap_record_view_get_signed_progress`: `return view->frame * 128 / ARCADE_VIEW_FRAMES;`
   GCC 2.8.1 CSE, Flow, Combine, jump2, and DBR delete the dead conditional body while leaving an orphaned sign extension of view->frame in the beq delay slot.

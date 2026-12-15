@@ -1,3 +1,7 @@
+/*
+ * SPU DMA completion callback: clears SPUCNT transfer-mode bits (4..5) so
+ * subsequent manual/DMA SPU RAM transfers start from idle state.
+ */
 #include "sound_driver.h"
 
 __asm__(".text\n"

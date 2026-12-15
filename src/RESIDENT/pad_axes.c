@@ -20,7 +20,7 @@ struct PadAxes {
     unsigned short flags;
     short axis[4];
 };
-extern struct BitMapping pad_analog_button_bit_map[];
+extern unsigned char pad_analog_button_bit_map[32];
 
 void pad_update_buttons_and_axes(struct PadAxes *pad, unsigned buttons, const unsigned short *rawAxes)
 {

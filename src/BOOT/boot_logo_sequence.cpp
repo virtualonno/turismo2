@@ -1,3 +1,4 @@
+#include "menu_draw.h"
 #include <memory.h>
 #include "psx_view_loop_double_buffer.h"
 #include "gt2_timing.h"
@@ -13,7 +14,6 @@ extern BootImage boot_images[];
 extern ViewRect boot_logo_framebuffer_rect;
 extern short boot_logo_clut_rect[], boot_logo_texture_rect[];
 unsigned int *menu_alloc_textured_sprite(unsigned int *, unsigned int);
-ViewRect *menu_alloc_clip(void *, unsigned int);
 void load_overlay_with_callback(const char *src, char *dest);
 void *upload_tim_to_vram(void *, void *, void *);
 int processTextureRect(void *, unsigned short *, int);
@@ -77,6 +77,11 @@ int VendorBootLogo::on_update()
     return m_frame++ < m_duration;
 }
 
+static inline int is_logo_tile(int index)
+{
+    return index < 6;
+}
+
 void VendorBootLogo::on_draw()
 {
     struct Sprite {
@@ -102,39 +107,33 @@ void VendorBootLogo::on_draw()
     if (level >= 96)
         level = 96;
     color = level | (level << 8) | (level << 16);
-    i = 0;
-    for (;;) {
-        if (i < 6) {
-            struct Sprite *sprite = (struct Sprite *)menu_alloc_textured_sprite((unsigned int *)m_ot_layer.ot, color);
-            int shift = m_shifted;
-            int page = 10 + (i << shift);
-            int x = i << 8;
-            int y = 0;
-            int h = 256;
+    for (i = 0; is_logo_tile(i); ++i) {
+        struct Sprite *sprite = (struct Sprite *)menu_alloc_textured_sprite((unsigned int *)m_ot_layer.ot, color);
+        int shift = m_shifted;
+        int page = 10 + (i << shift);
+        int x = i << 8;
+        int y = 0;
+        int h = 256;
 
-            if (i >= 3) {
-                page = 26 + ((i - 3) << shift);
-                x = (i - 3) << 8;
-                y = 256;
-#if GT2_NTSC_ARCADE
-                h = 256 - shift;
+        if (i >= 3) {
+            page = 26 + ((i - 3) << shift);
+            x = (i - 3) << 8;
+            y = 256;
+#if !GT2_CLAMP_LOGO_HEIGHT
+            h = 256 - shift;
 #else
-                h = 255;
+            h = 255;
 #endif
-            }
-            sprite->page = shift ? page | 128 : page;
-            sprite->x = x;
-            sprite->y = y - m_scroll;
-            sprite->u = sprite->v = 0;
-            sprite->clut = 0x7ff0;
-            sprite->w = 256;
-            sprite->h = h;
-            ++i;
-        } else {
-            break;
         }
+        sprite->page = shift ? page | 128 : page;
+        sprite->x = x;
+        sprite->y = y - m_scroll;
+        sprite->u = sprite->v = 0;
+        sprite->clut = 0x7ff0;
+        sprite->w = 256;
+        sprite->h = h;
     }
-    *menu_alloc_clip((unsigned int *)m_ot_layer.ot, 0) = boot_logo_framebuffer_rect;
+    *(ViewRect *)menu_alloc_clip((unsigned int *)m_ot_layer.ot, 0) = boot_logo_framebuffer_rect;
 }
 
 void boot_clear_vram(void)

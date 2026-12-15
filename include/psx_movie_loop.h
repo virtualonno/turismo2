@@ -61,11 +61,7 @@ void play_opening_movie(void);
 void play_ending_movie_0(void);
 void play_ending_movie_1(void);
 void movie_entry_opening(void);
-#if GT2_LOCALE_EU
-void movie_entry_ending(void);
-#else
 void movie_entry_ending(int which);
-#endif
 
 void movie_pad_init(void *pad, int port, void *table);
 void movie_pad_close(void *pad);

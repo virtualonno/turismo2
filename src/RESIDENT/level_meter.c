@@ -1,3 +1,4 @@
+#include "menu_draw.h"
 #include "gt2_config.h"
 #include "gt2_timing.h"
 #include "key_rect.h"
@@ -44,7 +45,6 @@ void level_meter_update(struct LevelMeter *meter, int remaining)
 }
 
 unsigned int menu_interpolate_color(unsigned char *, unsigned char *, int, int);
-KeyRect *menu_alloc_clip(void *ot, unsigned int rgb);
 
 void level_meter_draw(struct LevelMeter *meter, unsigned int *ot)
 {

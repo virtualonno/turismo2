@@ -1,3 +1,4 @@
+#include "psx_scratchpad.h"
 #include "gt2_config.h"
 #include "race_entries.h"
 #include "camera_path.h"
@@ -45,7 +46,7 @@ struct RaceDrive {
 struct RaceProgress {
     char pad[0x370];
     struct RaceDrive drive;
-    char before_f45e[0x45c - 0x370 - sizeof(struct RaceDrive)];
+    char pad_after_drive[0x45c - 0x370 - sizeof(struct RaceDrive)];
     unsigned char id;
     char pad45d;
     unsigned char f45e;
@@ -59,29 +60,29 @@ struct RaceProgress {
     unsigned char f619;
     char pad61a[4];
     short f61e;
-    char before_f658[0x658 - 0x620];
+    char pad_before_dust[0x658 - 0x620];
     unsigned int dust_accumulator;
     int pos[3];
-    char before_f6a4[0x6a4 - 0x668];
+    char before_surface_speed[0x6a4 - 0x668];
     int f6a4;
-    char before_f6fa[0x6fa - 0x6a8];
+    char pad_before_finish[0x6fa - 0x6a8];
     unsigned char f6fa;
     unsigned char f6fb;
     unsigned char finished;
-    char before_f718[0x718 - 0x6fd];
-    unsigned char f718;
-    char before_f738[0x738 - 0x719];
+    char before_road_feedback[0x718 - 0x6fd];
+    unsigned char suppress_road_feedback;
+    char pad_before_impact[0x738 - 0x719];
     unsigned short held_impact_strength;
     char pad73a[4];
     short f73e;
     short impact_strength;
     char before_position[0x750 - 0x742];
     unsigned char position;
-    char before_f757[0x757 - 0x751];
+    char pad_before_feedback[0x757 - 0x751];
     unsigned char engine_feedback_gain;
     unsigned char engine_feedback_pitch;
     unsigned char f759;
-    char before_f762[0x762 - 0x75a];
+    char pad_before_vibration[0x762 - 0x75a];
     unsigned char vibration_strength;
     unsigned char impact_vibration_active;
     char before_flags[0x78d - 0x764];
@@ -240,7 +241,7 @@ void race_update_car_feedback(struct RaceProgress *car)
         if (i >= 4)
             break;
         w = &car->wheel[i];
-        if (!car->f718) {
+        if (!car->suppress_road_feedback) {
             if (w->f4c > 0) {
                 int v = w->f4c / 12;
                 if (v > 4096)
@@ -375,7 +376,7 @@ void race_update_car_feedback(struct RaceProgress *car)
         if (level < g_race_feedback_table.fa6[offroad])
             level = 0;
         if (level != 0) {
-            int t = w->f1e + (*(int *)0x1f800000 * w->speed_scale_q12 >> 16);
+            int t = w->f1e + (DRIVE_SCRATCH->dt * w->speed_scale_q12 >> 16);
             if (t >= g_race_feedback_table.fa8[offroad]) {
                 w->f1e = 0;
             } else {
@@ -388,7 +389,7 @@ void race_update_car_feedback(struct RaceProgress *car)
         w->f1c = level;
     }
 
-    car->dust_accumulator += (unsigned int)(*(int *)0x1f800000 * dust) >> 16;
+    car->dust_accumulator += (unsigned int)(DRIVE_SCRATCH->dt * dust) >> 16;
     if (car->dust_accumulator > 0x75300)
         car->dust_accumulator = 0x75300;
     vib = damper_vib + surface_vib;
@@ -427,7 +428,7 @@ void race_update_car_feedback(struct RaceProgress *car)
         car->engine_feedback_gain = (car->engine_feedback_gain + (scale * gain >> 17)) / 2;
     }
 
-#if GT2_EXTENDED_EVENT_SET
+#if GT2_MUTE_GHOST_CAR
     {
         int quiet = 0;
         if (car->f45e == 2) {
@@ -541,7 +542,7 @@ struct WheelContact {
 void race_prepare_wheel_surface_queries(struct RacePosition *cars, int count)
 {
     int i, j;
-    unsigned long scratch = 0x1f800000;
+    unsigned long scratch = PSX_SCRATCHPAD_BASE;
 
     for (i = 0; ; i++) {
         struct RaceProgress *car;
@@ -586,7 +587,7 @@ void race_query_wheel_surfaces(void *state, int count)
         if (i >= count)
             break;
         row = i * 96 + 4;
-        for (j = 0, wheel = (struct WheelContact *)(row + 0x1f800000); ; ++j) {
+        for (j = 0, wheel = (struct WheelContact *)(row + PSX_SCRATCHPAD_BASE); ; ++j) {
             if (j < 4) {
                 race_query_track_surface(&g_race_context, wheel);
                 ++wheel;
@@ -614,7 +615,7 @@ struct SurfaceSettings {
 void race_apply_wheel_surface_results(struct RacePosition *cars, int count)
 {
     int i, j;
-    unsigned long scratch = 0x1f800000;
+    unsigned long scratch = PSX_SCRATCHPAD_BASE;
     for (i = 0; ; ++i) {
         struct RaceProgress *car;
         int missing, rough, flagged;

@@ -6,14 +6,14 @@
 #include "boot_volume_key.h"
 #include "boot_course_resources.h"
 
-extern unsigned char g_boot_default_byte;
+extern unsigned char g_boot_default_byte __attribute__((section(".sbss")));
 
 void boot_set_default_byte_to_96(void)
 {
     g_boot_default_byte = 96;
 }
 
-extern unsigned char g_overlay_transition_state[];
+extern unsigned char g_overlay_transition_state[32];
 
 void boot_reset_indexed_state(void)
 {

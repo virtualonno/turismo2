@@ -1,4 +1,5 @@
 #include "gt2_config.h"
+#include "gt2_volume_ids.h"
 #include "arcade_race_loop.h"
 
 extern RaceContext g_race_context;
@@ -25,13 +26,7 @@ int ArcadeRaceLoop::step_intro()
     m_retry_flag = 0;
     if (g_game_state.get_config()->race_type == 3) {
         unsigned char *ctx_raw = g_race_context.raw_bytes();
-#if GT2_US_ARCADE
-        const int file = 39;
-#elif GT2_EARLY_JP_ARCADE_LAYOUT
-        const int file = 30;
-#else
-        const int file = 52;
-#endif
+        const int file = GT2_VOL_RALLY_INTRO;
         race_load_arc_data(file, (void *)(((unsigned int)(ctx_raw + 0xca397)) & ~3u));
         g_arcade_dispatch_ctx = race_init_arc_heap(
             (void *)(((unsigned int)(ctx_raw + 0xc0397)) & ~3u), 0x9ff0);
@@ -123,7 +118,7 @@ int ArcadeRaceLoop::step_post_race()
             m_retry_flag = arcade_tt_should_retry();
             break;
         case 3:
-            arcade_rally_prepare(m_first_race != 0);
+            license_test_prepare(m_first_race != 0);
             m_quick_menu.set_menu(&g_menu_arc_rally);
             for (;;) {
                 r = m_quick_menu.exec();

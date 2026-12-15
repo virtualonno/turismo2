@@ -99,7 +99,7 @@ public:
     unsigned char m_pause_player;
     unsigned char m_split_screen;
     unsigned char m_swap_buf;
-    int m_pad_2ec[2];
+    int m_reserved_tail[2];
 };
 
 class RaceMenuLoop {
@@ -148,16 +148,16 @@ void camera_update_viewport(RaceViewport *vp);
 void cd_stream_stop(void);
 void race_sim_end(RaceSimState *sim);
 void race_pad_update(RacePadState *pad);
-void race_sim_pause(RaceSimState *sim);
+void race_suspend_car_audio(RaceSimState *sim);
 void race_replay_step(void *replay);
-void race_sound_reset(void *sound_state);
-void race_sound_update(void);
+void race_reset_recorded_car_playback(void *sound_state);
+void race_simulation_step(void);
 bool race_hud_update(RaceViewLoop *view, RacePadInput *input);
 bool race_pause_menu_update(RaceViewLoop *view, RacePadState *pad);
-void race_sim_resume(RaceSimState *sim);
+void race_resume_car_audio(RaceSimState *sim);
 void race_music_update_stream(RaceViewLoop *view);
-void race_sim_step_1p(RaceSimState *sim, RaceViewport *vp);
-void race_sim_step_2p(RaceSimState *sim, RaceViewport *vp);
+void race_update_car_audio_1p(RaceSimState *sim, RaceViewport *vp);
+void race_update_car_audio_2p(RaceSimState *sim, RaceViewport *vp);
 void race_render_frame(void);
 }
 

@@ -1,4 +1,5 @@
 #include "gt2_config.h"
+#include "gt2_hud_layout.h"
 #include "race_session.h"
 #include <string.h>
 #include "race_entries.h"
@@ -115,13 +116,8 @@ static void camera_set_viewport_projection(struct CameraView *view, int projecti
 {
     short *rect = view->rect;
     int half_height_shift = view->half != 0;
-#if GT2_VIDEO_PAL
-    int height = 256;
-    int half = 121;
-#else
-    int height = 240;
-    int half = 132;
-#endif
+    int height = GT2_SCREEN_HEIGHT;
+    int half = GT2_CAMERA_HALF_HEIGHT;
 
     rect[0] = 0;
     rect[1] = 0;
@@ -744,7 +740,7 @@ int camera_distance(Vec3i *dir)
     return fixed_sqrt(x * x + y * y + z * z, 0);
 }
 
-static __inline__ void vec3_sub_111a8(Vec3i *dst, Vec3i *a, Vec3i *b)
+static __inline__ void camera_vec3_sub(Vec3i *dst, Vec3i *a, Vec3i *b)
 {
     dst->x = a->x - b->x;
     dst->y = a->y - b->y;
@@ -772,7 +768,7 @@ static unsigned int camera_apply_tracking_path_event(unsigned int view_ptr, unsi
 
     camera_sample_path(path, cam_pos);
     view->distance = resolve_track_sector(course->track_nodes, ev->base.sector, cam_pos);
-    vec3_sub_111a8(&target_direction, &setup->matrix.pos, cam_pos);
+    camera_vec3_sub(&target_direction, &setup->matrix.pos, cam_pos);
     target_direction.y += 0xcccc;
     camera_set_rotation_from_direction(&view->matrix, &target_direction);
     start_fov = ev->fov0;
@@ -902,7 +898,7 @@ static unsigned int camera_apply_auto_zoom_path_event(unsigned int view_ptr, uns
 
     camera_sample_path(path, cam_pos);
     view->distance = resolve_track_sector(course->track_nodes, ev->base.sector, cam_pos);
-    vec3_sub_111a8(&target_direction, &setup->matrix.pos, cam_pos);
+    camera_vec3_sub(&target_direction, &setup->matrix.pos, cam_pos);
     target_direction.y += 0xcccc;
     camera_set_rotation_from_direction(&view->matrix, &target_direction);
     fov = camera_distance(&target_direction);

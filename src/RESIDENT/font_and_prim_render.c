@@ -1,9 +1,18 @@
+/*
+ * Resident GPU draw-mode packet allocation, kerned/fixed-advance font rendering,
+ * formatted font printf, and 2D sprite/primitive emission helpers.
+ */
 #include "gt2_config.h"
+#include "gt2_volume_ids.h"
 #include "crt_format.h"
 #include "runtime_hooks.h"
 #include "vector_copy.h"
+#include "bitmap_font.h"
+#include "cd_stream.h"
 #include <sys/types.h>
 #include <libcd.h>
+#include <libgte.h>
+#include <libgpu.h>
 extern unsigned long *g_prim_buf_ptr;
 
 unsigned long *gpu_alloc_draw_mode(unsigned long *ot, int mode)
@@ -27,7 +36,6 @@ void applyFontStyle(Vec3 *destination, Vec3 *source)
     *destination = *source;
 }
 
-extern void drawFontGlyph(void *, int, int, int);
 extern int font_vprintf_put_char(int c);
 
 __asm__(
@@ -43,10 +51,7 @@ __asm__(
 
 static int drawFixedAdvanceGlyph(void *font, int character)
 {
-    struct MenuSliderTextContext {
-        unsigned char pad[8], advance, rest[15];
-        short x, y;
-    } *text = font;
+    struct GlyphText *text = font;
     int x = text->x;
     int step = text->advance;
     int y = text->y;
@@ -69,26 +74,7 @@ next:
     return 0;
 }
 
-#if GT2_EARLY_JP_ARCADE_LAYOUT
-extern unsigned int g_resident_font_tiny_metrics[685];
-extern unsigned int g_resident_font_tiny_glyphs[999];
-#endif
-extern unsigned int g_resident_font_small_metrics[684];
-extern unsigned int g_resident_font_small_glyphs[1849];
-extern unsigned int g_resident_font_medium_metrics[685];
-extern unsigned int g_resident_font_medium_glyphs[2857];
-extern unsigned int g_resident_font_large_metrics[684];
-extern unsigned int g_resident_font_large_glyphs[4481];
-
-struct ResidentBitmapFont {
-    unsigned int *metrics;
-    unsigned int *glyphs;
-    unsigned char width;
-    unsigned char id;
-    unsigned short height;
-};
-
-#if GT2_EARLY_JP_ARCADE_LAYOUT
+#if GT2_HAS_TINY_FONT
 struct ResidentBitmapFont g_resident_font_tiny = {
     g_resident_font_tiny_metrics, g_resident_font_tiny_glyphs, 6, 1, 5,
 };
@@ -106,12 +92,12 @@ struct ResidentBitmapFont race_hud_announcement_font_style = {
 static int defaultFontTexturePage = 255;
 static void *activeFormatFont = 0;
 
-unsigned int fontVPrintf(unsigned int font, unsigned int fmt, unsigned int args, unsigned int arg4, unsigned int arg5, unsigned int arg6)
+unsigned int fontVPrintf(void *font, char *fmt, void *args)
 {
     void *previousFont = activeFormatFont;
     unsigned int result;
 
-    activeFormatFont = (void *)font;
+    activeFormatFont = font;
     result = formatToCallback(font_vprintf_put_char, fmt, args);
     activeFormatFont = previousFont;
     return result;
@@ -119,13 +105,12 @@ unsigned int fontVPrintf(unsigned int font, unsigned int fmt, unsigned int args,
 
 int fontPrintf(void *font, char *fmt, ...)
 {
-    return ((unsigned int (*)())fontVPrintf)(font, fmt, __builtin_next_arg(fmt));
+    return fontVPrintf(font, fmt, __builtin_next_arg(fmt));
 }
 
 int drawKernedString(void *font, const char *string)
 {
-    extern int getGlyphAdvance(void *, int, int);
-    struct MenuSliderTextContext { char pad[24]; short x, y; } *text = font;
+    struct GlyphText *text = font;
     int character;
     int nextCharacter = *string++;
     int x = text->x, y = text->y;
@@ -146,6 +131,7 @@ done:
 
 void applyTextStyle(void *font, int texturePageIndex)
 {
+    struct GlyphText *text = font;
     unsigned int pageColumn;
 
     if (texturePageIndex >= 0) {
@@ -154,35 +140,10 @@ void applyTextStyle(void *font, int texturePageIndex)
         texturePageIndex = *(unsigned char *)&defaultFontTexturePage;
         pageColumn = (unsigned int)texturePageIndex & 15;
     }
-    *(unsigned short *)((char *)font + 12) = (pageColumn << 2) + (((unsigned int)texturePageIndex & 16) << 10);
-    *(unsigned short *)((char *)font + 14) = texturePageIndex;
-    *(unsigned char *)((char *)font + 23) = 0;
+    text->tex.part.clut = (pageColumn << 2) + (((unsigned int)texturePageIndex & 16) << 10);
+    text->tex.part.page = texturePageIndex;
+    ((unsigned char *)&text->color)[3] = 0;
 }
-
-struct Glyph { int right, left; };
-
-enum {
-    GLYPH_WORDS = 256 * 2,
-    FONT_MARKS = 7
-};
-
-union FontData {
-    struct Glyph glyphs[256];
-    unsigned long words[GLYPH_WORDS + FONT_MARKS + 255];
-};
-
-struct GlyphText {
-    union FontData *data;
-    int *kerning;
-    unsigned char advance, spacing;
-    unsigned short pad;
-    union {
-        struct { unsigned short clut, page; } part;
-        unsigned long word;
-    } tex;
-    unsigned long *ot;
-    unsigned long color;
-};
 
 int getGlyphAdvance(void *font, int c, int next)
 {
@@ -261,7 +222,7 @@ void drawFontGlyph(void *font, int c, int x, int y)
     unsigned long rgb, shiftedPacketAddress, clut;
     unsigned long sprite, tex, *ot, link;
 
-    data = ((volatile struct GlyphText *)font)->data;
+    data = ((struct GlyphText *)font)->data;
     do {
         glyph = data->glyphs + (c & 255);
         right = glyph->right;
@@ -318,8 +279,6 @@ void drawFontGlyph(void *font, int c, int x, int y)
     do {
         high = 0x64000000;
         color = rgb ^ high;
-    } while (0);
-    do {
         high = sprite >> 27;
         clut = high & 3;
         __asm__ ("lwl %0, 2(%1)" : "=r"(link) : "r"(ot), "m"(*ot));
@@ -375,23 +334,15 @@ void drawFontGlyph(void *font, int c, int x, int y)
     g_prim_buf_ptr = (unsigned long *)p;
 }
 
-struct FontTextureStreamDriver {
-    char pad[68];
-    unsigned int sector;
-    char pad48[24];
-    unsigned int previous;
-    char pad64[259];
-    unsigned char active;
-};
-
-static struct {
-    unsigned int unk;
-    short x, y, w, h;
+static struct FontTextureUpload {
+    unsigned short *buffer;
+    RECT rect;
     unsigned short page, fieldE, step, left;
-    unsigned int pad14;
+    unsigned int reserved;
 } fontTextureUpload;
 
-static unsigned int font_texture_stream_callback(unsigned int sector, unsigned int unused);
+int processTextureRect(RECT *rect, unsigned short *pixels, int read);
+static int font_texture_stream_callback(unsigned int sector, unsigned int *header);
 __asm__(".text\n"
         ".align 2\n"
         "font_texture_stream_callback:\n"
@@ -399,28 +350,25 @@ __asm__(".text\n"
         "\tmove $5, $4\n"
         "\tlui $4, %hi(g_cd_stream_state)\n"
         "\taddiu $4, $4, %lo(g_cd_stream_state)\n");
-static unsigned int fontTextureStreamCallbackBody(struct FontTextureStreamDriver *driver, unsigned int sector, unsigned int unused)
+static unsigned int fontTextureStreamCallbackBody(CdStreamDriverContext *driver, unsigned int sector, unsigned int unused)
     __asm__(".L_fontTextureStreamCallbackBody_body");
-static unsigned int fontTextureStreamCallbackBody(struct FontTextureStreamDriver *driver, unsigned int sector, unsigned int unused)
+static unsigned int fontTextureStreamCallbackBody(CdStreamDriverContext *driver, unsigned int sector, unsigned int unused)
 {
-    typedef struct { short x, y, w, h; } RECT;
-    typedef unsigned short u_short;
-    extern int processTextureRect(RECT *, u_short *, int);
     unsigned int result = 8;
     unsigned int next = sector + 1;
-    unsigned int current = driver->sector;
-    struct { u_short *buffer; RECT rect; unsigned short page, fieldE, step, left; } *stream = (void *)&fontTextureUpload;
+    unsigned int current = driver->active.start_sector;
+    struct FontTextureUpload *stream = &fontTextureUpload;
 
-    driver->previous = current;
+    driver->sector = current;
     if (sector == current) {
-        driver->sector = next;
+        driver->active.start_sector = next;
         result = 0;
         if (stream->left) {
             CdGetSector(stream->buffer, 512);
             processTextureRect(&stream->rect, stream->buffer, result);
             stream->rect.y += stream->step;
             if (!--stream->left)
-                driver->active = 0;
+                driver->streaming = 0;
         }
     }
     return result;
@@ -430,44 +378,34 @@ static void resetFontTextureUpload(void)
 {
     unsigned int page = fontTextureUpload.page;
 
-    fontTextureUpload.w = 128;
-    fontTextureUpload.h = 8;
+    fontTextureUpload.rect.w = 128;
+    fontTextureUpload.rect.h = 8;
     fontTextureUpload.step = 8;
     fontTextureUpload.fieldE = 32;
     fontTextureUpload.left = 32;
-    fontTextureUpload.x = (page & 15) << 6;
-    fontTextureUpload.y = (page << 4) & 256;
+    fontTextureUpload.rect.x = (page & 15) << 6;
+    fontTextureUpload.rect.y = (page << 4) & 256;
 }
 
 extern unsigned int g_volume_base_lba;
-struct StreamDriver;
-extern struct StreamDriver g_cd_stream_state;
-extern int cd_stream_wait_until_idle(void (*)());
-extern void cd_stream_prepare_buffer_read(int file, int sector, int size, int flags);
 extern unsigned int volume_file_sector(int id);
 extern unsigned int get_asset_pack_size(unsigned int arg1);
 
 void loadFontTexturePage(unsigned int page)
 {
-    unsigned char sectorBuffer[2048];
+    unsigned short sectorBuffer[1024];
     unsigned int sector, size;
-#if GT2_US_ARCADE
-    const int file = 179;
-#elif GT2_EARLY_JP_ARCADE_LAYOUT
-    const int file = 83;
-#else
-    const int file = 194;
-#endif
+    const int file = GT2_VOL_FONT_TEXTURE;
 
     *(unsigned char *)&defaultFontTexturePage = page;
     text_set_page(page);
-    fontTextureUpload.unk = (unsigned int)sectorBuffer;
+    fontTextureUpload.buffer = sectorBuffer;
     fontTextureUpload.page = page;
     resetFontTextureUpload();
     sector = g_volume_base_lba + volume_file_sector(file);
     size = get_asset_pack_size(file);
     cd_stream_prepare_buffer_read(0, sector, size, 0);
-    *(unsigned int (**)(unsigned int, unsigned int))((unsigned char *)&g_cd_stream_state + 0x2c) = (unsigned int (*)(unsigned int, unsigned int))font_texture_stream_callback;
+    g_cd_stream_state.queued.callback = font_texture_stream_callback;
     cd_stream_wait_until_idle(resetFontTextureUpload);
 }
 

@@ -1,4 +1,6 @@
+#include "menu_draw.h"
 #include "gt2_config.h"
+#include "gt2_timing.h"
 #include "arcade_hooks.h"
 #include "arcade_record_menu.h"
 #include "arcade_record_view.h"
@@ -62,7 +64,7 @@ extern char g_arcade_record_gauge_label_0[];
 extern char g_arcade_record_gauge_label_1[];
 
 TitleMenuStyle g_record_style = {
-    { 0x0010009c, GT2_VIDEO_PAL ? 11 : 14, 0x02783618, 0x02000000, 0x02dedede, 0x02000000 },
+    0x0010009c, GT2_GAUGE_FRAMES, 0, { 0x02783618, 0x02000000, 0x02dedede, 0x02000000 },
     0, 0
 };
 unsigned int g_record_item0[] = {
@@ -187,7 +189,6 @@ typedef struct {
 
 extern unsigned char g_race_block_base;
 extern void drawSpacedTextCentered(KeyText *, char *, int, int, int);
-extern int drawSpacedText(KeyText *, char *, int, int, int);
 extern int menu_get_gauge_transition_level(void *arg0);
 extern void menu_draw_transition_gauge(void *arg, unsigned long *draw, int x, int top);
 extern unsigned long *gpu_alloc_draw_mode(unsigned long *ot, int mode);
@@ -225,7 +226,7 @@ dispatch:
         {
             TitleMenuStyle *style = &view->style;
             if (style->index >= 0)
-                style->index = ~(unsigned short)style->words[1];
+                style->index = ~(unsigned short)style->code;
         }
         view->promptLine0 = g_arcadeRecordDefaultPromptText;
         view->promptLine1 = g_arcadeRecordDefaultPromptText;

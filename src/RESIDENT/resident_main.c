@@ -1,4 +1,5 @@
 #include "gt2_config.h"
+#include "gt2_race_config.h"
 #include "overlay_dispatch.h"
 #include "runtime_ctors.h"
 
@@ -9,10 +10,6 @@ int resident_main(void)
     __main();
     boot_initialize_game();
     overlay_dispatch_entry();
-#if GT2_DISC_ARCADE
-    overlay_switch_to_default_entry(5);
-#else
-    overlay_switch_to_default_entry(1);
-#endif
+    overlay_switch_to_default_entry(GT2_RACE_DEFAULT_RETURN);
     return 0;
 }

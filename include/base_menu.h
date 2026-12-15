@@ -1,14 +1,12 @@
+#include "menu_draw.h"
 #ifndef BASE_MENU_H
 #define BASE_MENU_H
 #include "gt2_config.h"
+#include "gt2_timing.h"
 
 #include "psx_view_loop_double_buffer.h"
 
-#if GT2_LOCALE_EU
-#define MENU_TRANS_FRAMES 13
-#else
-#define MENU_TRANS_FRAMES 16
-#endif
+#define MENU_TRANS_FRAMES GT2_FADE_OUT_FRAMES
 
 struct MenuOtLayer {
     short id;
@@ -100,12 +98,12 @@ public:
     short m_trans_timer;
     unsigned int m_last_frame_cnt;
     int m_update_cnt;
-    int m_pad_218;
+    int m_reserved_after_update_count;
     signed char m_flag_21c;
 };
 
 extern "C" {
-void base_menu_sound_hook(int param);
+void base_menu_stop_cd_stream(int param);
 
 extern TitleTextCtx g_title_text_ctx;
 extern TitleFontSlot g_title_font_0;
@@ -129,7 +127,6 @@ void movie_pad_poll(void *state, void *out);
 void pad_source_reset_buttons(void *pad);
 
 void ot_layer_set_rect(MenuOtLayer *layer, ViewRect *rect);
-ViewRect *menu_alloc_clip(void *ot, unsigned int rgb);
 MenuGradQuad *menu_alloc_grad_quad(unsigned int *ot);
 void menu_add_tpage(unsigned int *ot, int tpage);
 void title_text_set_font(TitleTextCtx *ctx, TitleFontSlot *font);

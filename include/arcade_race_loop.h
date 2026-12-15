@@ -104,7 +104,7 @@ void race_load_arc_data(int id, void *dst);
 void *race_init_arc_heap(void *mem, unsigned int size);
 void arcade_tt_prepare(int first_race);
 signed char arcade_tt_should_retry(void);
-void arcade_rally_prepare(int first_race);
+void license_test_prepare(int first_race);
 }
 
 #endif

@@ -4,6 +4,6 @@
 typedef struct { long vx, vy, vz; } Vec3;
 
 
-unsigned int fontVPrintf(unsigned int font, unsigned int fmt, unsigned int args, unsigned int arg4, unsigned int arg5, unsigned int arg6);
+unsigned int fontVPrintf(void *font, char *fmt, void *args);
 int drawKernedString(void *font, const char *s);
 #endif

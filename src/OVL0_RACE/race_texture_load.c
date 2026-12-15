@@ -1,4 +1,5 @@
 #include "gt2_config.h"
+#include "gt2_volume_ids.h"
 #include <sys/types.h>
 #include <libgte.h>
 #include <libgpu.h>
@@ -69,13 +70,7 @@ static void race_load_course_sprite_textures(char *state)
     char *tim;
     RaceTimBlock *tim_block;
     int course_flags, sprite_entry_index, sprite_entry_offset;
-#if GT2_US_ARCADE
-    volume_read_file(94, sprite_pack);
-#elif GT2_EARLY_JP_ARCADE_LAYOUT
-    volume_read_file(52, sprite_pack);
-#else
-    volume_read_file(109, sprite_pack);
-#endif
+    volume_read_file(GT2_VOL_RACE_SPRITES, sprite_pack);
     race_load_sprite_texture_pair(state + 0x450c, sprite_pack);
     tim_offset = sprite_pack[4];
     tim = (char *)sprite_pack + tim_offset;
@@ -162,11 +157,7 @@ static void race_load_randomized_course_textures(char *state, int course_index)
     if (!*profile_name)
         return;
     texture_pack_buffer = state + 0xe5700;
-#if GT2_EARLY_JP_ARCADE_LAYOUT
-    volume_read_file_alt(5, texture_pack_buffer);
-#else
-    volume_read_file_alt(7, texture_pack_buffer);
-#endif
+    volume_read_file_alt(GT2_VOL_RACE_TEXTURES, texture_pack_buffer);
     texture_pack_header = (unsigned short *)texture_pack_buffer;
     profile_cursor = (char *)texture_pack_header + 16;
     matched_profile = 0;

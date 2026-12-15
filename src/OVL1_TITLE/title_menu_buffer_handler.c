@@ -22,7 +22,7 @@ void title_init_menu_buffer_handler(void)
 unsigned int title_update_menu_buffer_handler(unsigned int arg1, unsigned int arg2, unsigned int arg3, unsigned int arg4)
 {
     extern int card_menu_update();
-    extern void set_sound_mode(int);
+    extern void play_menu_sfx(int);
     unsigned int ret = 0;
     unsigned int menu_buffer_addr;
     unsigned int handler_result;
@@ -36,7 +36,7 @@ unsigned int title_update_menu_buffer_handler(unsigned int arg1, unsigned int ar
     case 0:
         break;
     case 1:
-        set_sound_mode(4);
+        play_menu_sfx(4);
         ret = 2;
         break;
     }

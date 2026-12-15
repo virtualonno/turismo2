@@ -1,4 +1,6 @@
+#include "menu_draw.h"
 #include "gt2_config.h"
+#include "gt2_volume_ids.h"
 #include "arcade_race_loop.h"
 
 #include <sys/types.h>
@@ -84,7 +86,7 @@ void QuickMenu::draw_page(BaseMenuPage *page, MenuOtLayer *layer, int alpha, int
         }
         width = title_text_width(ctx, page->title, scale);
         int x = (352 - width) >> 1;
-        clip = menu_alloc_clip(ot, (alpha * 255) >> 7);
+        clip = (ViewRect *)menu_alloc_clip(ot, (alpha * 255) >> 7);
         gray = (alpha * 102) >> 7;
         clip->x = x + 1;
         clip->y = 78;
@@ -312,7 +314,7 @@ void QuickMenu::on_draw()
     }
     ot_layer_set_rect(&m_ot_layer[1], &cur_rect);
     {
-        ViewRect *r = menu_alloc_clip(m_ot_layer[3].ot, 0);
+        ViewRect *r = (ViewRect *)menu_alloc_clip(m_ot_layer[3].ot, 0);
         r->x = 0;
         r->y = 0;
         r->w = 352;
@@ -338,21 +340,11 @@ PreQuickMenuIO::~PreQuickMenuIO()
 
 void PreQuickMenuIO::on_start()
 {
-#if GT2_EARLY_JP_ARCADE_LAYOUT
-    const int image = 9;
-#else
-    const int image = 13;
-#endif
+    const int image = GT2_VOL_QUICK_MENU_IMAGE;
     psxViewLoop::on_start();
     get_asset_pack_size(image);
     u_long *buf = g_car_resource_workspace;
-#if GT2_US_ARCADE
-    get_asset_pack_size(42);
-#elif GT2_EARLY_JP_ARCADE_LAYOUT
-    get_asset_pack_size(32);
-#else
-    get_asset_pack_size(57);
-#endif
+    get_asset_pack_size(GT2_VOL_QUICK_MENU_FIRST_IMAGE);
     setup_display(1);
     prim_buf_init(&m_prim_buf, g_pre_quick_menu_prim_buffer, 0x1002);
     ot_pool_init(&m_ot_pool, g_quick_menu_ot_pool_buffer, 0x13b0);
@@ -457,13 +449,7 @@ void PreQuickMenuIO::on_pre_update()
 
 int PreQuickMenuIO::on_update()
 {
-#if GT2_EARLY_JP_ARCADE_LAYOUT
-    const int menuFile = 10, firstImage = 32, secondImage = 31;
-#elif GT2_US_ARCADE
-    const int menuFile = 14, firstImage = 42, secondImage = 41;
-#else
-    const int menuFile = 14, firstImage = 57, secondImage = 56;
-#endif
+    const int menuFile = GT2_VOL_MENU_FONT, firstImage = GT2_VOL_QUICK_MENU_FIRST_IMAGE, secondImage = GT2_VOL_QUICK_MENU_SECOND_IMAGE;
     int ret = 1;
     unsigned char *buf = g_race_menu_asset_buffer;
     psxViewLoop::on_update();
@@ -540,7 +526,7 @@ void PreQuickMenuIO::on_draw()
 {
     psxViewLoop::on_draw();
     if (m_flag_87 == 0) {
-        ViewRect *r = menu_alloc_clip(m_ot_layer.ot, 0x02080810);
+        ViewRect *r = (ViewRect *)menu_alloc_clip(m_ot_layer.ot, 0x02080810);
         r->w = 320;
         r->x = 0;
         r->y = 0;

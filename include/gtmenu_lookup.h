@@ -1,17 +1,14 @@
 #ifndef GTMENU_LOOKUP_H
 #define GTMENU_LOOKUP_H
 #include "gt2_config.h"
+#include "gt2_text_layout.h"
 
 typedef struct {
     unsigned short key;
     unsigned short pad[3];
 } GtMenuLookupEntry;
 
-#if GT2_EARLY_JP_ARCADE_LAYOUT
-#define GTMENU_TABLE_A_COUNT 265
-#else
-#define GTMENU_TABLE_A_COUNT 267
-#endif
+#define GTMENU_TABLE_A_COUNT GT2_GLYPH_A_COUNT
 
 extern short g_gtmenu_lookup_a[256];
 extern short g_gtmenu_lookup_b[256];

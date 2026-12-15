@@ -46,7 +46,7 @@ static void disp_set_video_mode_body(struct DisplayState *s, int mode)
 #if GT2_VIDEO_PAL
     mode |= 8;
 #endif
-    ((volatile struct GpuPorts *)0x1f801810)->status = mode | 0x08000000;
+    PSX_GPU_PORTS->status = mode | 0x08000000;
     s->mode = mode;
 }
 
@@ -76,7 +76,7 @@ static void disp_set_h_range_body(struct DisplayState *s, int x, int w)
     w += x;
     end = (unsigned)w << 12;
     start = x | 0x06000000;
-    ((volatile struct GpuPorts *)0x1f801810)->status = end | start;
+    PSX_GPU_PORTS->status = end | start;
 }
 
 __asm__(".text\n"
@@ -105,7 +105,7 @@ static void disp_set_v_range_body(struct DisplayState *s, int y, int height)
     height += y;
     end = (unsigned)height << 10;
     start = y | 0x07000000;
-    ((volatile struct GpuPorts *)0x1f801810)->status = end | start;
+    PSX_GPU_PORTS->status = end | start;
 }
 
 __asm__(".text\n"
@@ -118,7 +118,7 @@ static int disp_sync_interlace_body(struct DisplayState *s)
     __asm__(".L_disp_sync_interlace");
 static int disp_sync_interlace_body(struct DisplayState *s)
 {
-    volatile unsigned *stat = (volatile unsigned *)0x1f801814;
+    volatile unsigned *stat = &PSX_GPU_PORTS->status;
     unsigned field = s->field_frame;
     unsigned mask = 0x80000000;
 
@@ -147,7 +147,7 @@ static int disp_wait_vsync_body(volatile struct DisplayState *s, int frames)
         frames = 1;
     }
     if (frames > 0) {
-        s->field_frame = ((volatile struct GpuPorts *)0x1f801810)->status;
+        s->field_frame = PSX_GPU_PORTS->status;
         while (s->count < frames)
             ;
         s->count = 0;
@@ -230,7 +230,6 @@ struct CardDirEntry {
     char name[24];
 };
 
-extern int irq_critical_lock(int);
 static char card_pending_file_name[24];
 extern int card_create_file_step(int, int *, int *);
 int cardHandleSectorTransferResult(int result, int *sector, int *buffer);

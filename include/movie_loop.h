@@ -1,3 +1,4 @@
+#include "cd_stream.h"
 #ifndef MOVIE_LOOP_H
 #define MOVIE_LOOP_H
 
@@ -39,24 +40,11 @@ typedef struct MoviePlayer {
     unsigned long *rl;
 } MoviePlayer;
 
-typedef struct CdStreamFilter {
-    unsigned char loop;
-    unsigned char mode;
-    unsigned char file;
-    unsigned char channel;
-    int start_sector;
-    int end_sector;
-    int (*sector_cb)(int, int);
-} CdStreamFilter;
-
-typedef struct StreamDriver {
-    unsigned char pad0[24];
-    unsigned short flags;
-    unsigned char pad1a[6];
-    CdStreamFilter filter;
-    unsigned char pad2[310];
-    volatile unsigned char active;
-} CdStreamState;
+/* The decoder callback changes this state while the caller waits. */
+static inline unsigned char movie_player_slice_state(const volatile MoviePlayer *m)
+{
+    return m->slice.state;
+}
 
 typedef struct GpuSyncState {
     unsigned char pad0[12];
@@ -64,14 +52,12 @@ typedef struct GpuSyncState {
 } GpuSyncState;
 
 extern GpuSyncState g_gpu_sync_state;
-extern struct StreamDriver g_cd_stream_state;
 extern int g_movie_sector_offsets[];
 extern int g_movie_base_lba;
 
 void *memset(void *, int, unsigned int);
 int irq_critical_lock(int state);
 int cd_stream_cmd(int cmd);
-void cd_stream_stop(void);
 void cd_stream_reset(void);
 int cd_get_sector(void *dst, int size);
 void gpu_dma_sync(void);

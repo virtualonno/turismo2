@@ -1,18 +1,18 @@
 #include "gt2_config.h"
+#include "gt2_text_layout.h"
 #include "gt2_race_config.h"
 
 #define RENDER_WORK __attribute__((section(".bss"), aligned(8)))
 
 /* The language-dependent record copied by the arcade dispatcher. */
-#if GT2_EARLY_JP_ARCADE_LAYOUT
-RENDER_WORK unsigned char g_arcade_early_jp_text_record_buffer[(641 + 15) & ~15];
-#elif GT2_US_ARCADE
-RENDER_WORK unsigned char g_arcade_us_text_record_buffer[816];
+#if GT2_HAS_COMPACT_MENU_TEXT
+#define ARCADE_TEXT_DST g_arcade_early_jp_text_record_buffer
+#elif GT2_HAS_WIDE_MENU_TEXT
+#define ARCADE_TEXT_DST g_arcade_us_text_record_buffer
 #else
-RENDER_WORK unsigned char g_arcade_text_record_buffer[(788 + 15) & ~15];
+#define ARCADE_TEXT_DST g_arcade_text_record_buffer
 #endif
-
-
+RENDER_WORK unsigned char ARCADE_TEXT_DST[(GT2_ARCADE_RECORD_BYTES + 15) & ~15];
 
 /* The racing screen reuses both allocations as its 0x2b000 OT pool. */
 RENDER_WORK unsigned char g_arcade_table_dir_buffer[0xb000];

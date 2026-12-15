@@ -2,7 +2,10 @@
 #define MENU_DISPLAY_H
 
 typedef struct {
-    int words[6];
+    int word0;
+    unsigned short code;
+    unsigned short reserved_06;
+    int words[4];
     short index;
     short reserved;
 } TitleMenuStyle;
@@ -10,7 +13,9 @@ typedef struct {
 typedef struct {
     unsigned char reserved[125];
     unsigned char active;
-    unsigned char reserved2[26];
+    unsigned char reserved2[22];
+    short value;
+    unsigned char reserved3[2];
 } TitleMenuItem;
 
 typedef struct {

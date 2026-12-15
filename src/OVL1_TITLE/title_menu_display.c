@@ -1,5 +1,9 @@
+#include "menu_draw.h"
 #include "race_game_state.h"
 #include "gt2_config.h"
+#include "gt2_volume_ids.h"
+#include "gt2_timing.h"
+#include "gt2_text_layout.h"
 #include "vector_copy.h"
 #include "title_text.h"
 #include "title_menu_display.h"
@@ -15,7 +19,7 @@ extern unsigned char *card_get_saved_best_records(void *, void *);
 
 static TitleMenuStyle s_title_menu_style = {
     1048732,
-    GT2_VIDEO_PAL ? 11 : 14,
+    GT2_GAUGE_FRAMES,
     0,
     { 41432600, 33554432, 48160478, 33554432 },
     0,
@@ -24,11 +28,9 @@ static TitleMenuStyle s_title_menu_style = {
 static TitleMenuLayout s_title_menu_default_layout;
 static unsigned int s_title_menu_item_1_words[], s_title_menu_item_2_words[], s_title_menu_item_3_words[], s_title_menu_item_5_words[], s_title_menu_item_4_words[];
 extern unsigned int g_title_menu_default_line_text[];
-extern void slot_menu_init(TitleMenuItem *, unsigned int *, int);
 
 extern void initKeyText(TitleText *, int);
 extern void applyFontStyle(Vec3 *d, Vec3 *s);
-extern int drawSpacedText(TitleText *, char *, int, int, int);
 extern unsigned long *gpu_alloc_draw_mode(unsigned long *ot, int mode);
 extern void drawSpacedTextCentered(void *font, char *s, int x, int y, int spacing);
 extern void menu_advance_gauge_transition(void *);
@@ -239,8 +241,8 @@ extern void volume_read_file_alt(int, signed char *);
 
 signed char title_load_read_selected_file(signed char *buf)
 {
-#if GT2_EARLY_JP_ARCADE_LAYOUT
-    volume_read_file_alt(25, buf);
+#if !GT2_HAS_LOCALIZED_TITLE_FILES
+    volume_read_file_alt(GT2_VOL_TITLE_LOAD_IMAGE, buf);
 #else
     int i = g_game_state.pad_00;
     volume_read_file_alt(g_title_load_file_indices[i], buf);
@@ -250,58 +252,52 @@ signed char title_load_read_selected_file(signed char *buf)
 
 #include "title_page_data.h"
 extern unsigned char g_arcade_record_gauge_label_0[];
-#if GT2_EARLY_JP_ARCADE_LAYOUT
-#define TITLE_STRING_OFFSET(normal, us, jp) (jp)
-#elif GT2_US_ARCADE
-#define TITLE_STRING_OFFSET(normal, us, jp) (us)
-#else
-#define TITLE_STRING_OFFSET(normal, us, jp) (normal)
-#endif
+
 unsigned int g_title_menu_display_words[12] = {
     0x17c00b0,
-    (unsigned int)(g_arcade_record_gauge_label_0 + TITLE_STRING_OFFSET(347, 354, 355)),
-    (unsigned int)(g_arcade_record_gauge_label_0 + TITLE_STRING_OFFSET(263, 263, 264)),
-    (unsigned int)(g_arcade_record_gauge_label_0 + TITLE_STRING_OFFSET(458, 466, 463)),
+    (unsigned int)(g_arcade_record_gauge_label_0 + GT2_TEXT_OFFSET(347, 354, 355)),
+    (unsigned int)(g_arcade_record_gauge_label_0 + GT2_TEXT_OFFSET(263, 263, 264)),
+    (unsigned int)(g_arcade_record_gauge_label_0 + GT2_TEXT_OFFSET(458, 466, 463)),
     0x20000c0, 0x2c8c8c8, 0x20000c0, 0x2a08c78,
     0x1000c, 0x10, (unsigned int)&g_title_menu_record_a, 0x6
 };
 static unsigned int s_title_menu_item_1_words[12] = {
     0x17c00b0,
-    (unsigned int)(g_arcade_record_gauge_label_0 + TITLE_STRING_OFFSET(184, 184, 185)),
-    (unsigned int)(g_arcade_record_gauge_label_0 + TITLE_STRING_OFFSET(208, 208, 209)),
-    (unsigned int)(g_arcade_record_gauge_label_0 + TITLE_STRING_OFFSET(221, 221, 222)),
+    (unsigned int)(g_arcade_record_gauge_label_0 + GT2_TEXT_OFFSET(184, 184, 185)),
+    (unsigned int)(g_arcade_record_gauge_label_0 + GT2_TEXT_OFFSET(208, 208, 209)),
+    (unsigned int)(g_arcade_record_gauge_label_0 + GT2_TEXT_OFFSET(221, 221, 222)),
     0x20c82aa, 0x2c8c8c8, 0x280400c, 0x2a08c78,
     0x1000c, 0x10, (unsigned int)&g_title_menu_record_a, 0x6
 };
 static unsigned int s_title_menu_item_2_words[12] = {
     0x17c00b0,
-    (unsigned int)(g_arcade_record_gauge_label_0 + TITLE_STRING_OFFSET(234, 234, 235)),
-    (unsigned int)(g_arcade_record_gauge_label_0 + TITLE_STRING_OFFSET(263, 263, 264)),
-    (unsigned int)(g_arcade_record_gauge_label_0 + TITLE_STRING_OFFSET(458, 466, 463)),
+    (unsigned int)(g_arcade_record_gauge_label_0 + GT2_TEXT_OFFSET(234, 234, 235)),
+    (unsigned int)(g_arcade_record_gauge_label_0 + GT2_TEXT_OFFSET(263, 263, 264)),
+    (unsigned int)(g_arcade_record_gauge_label_0 + GT2_TEXT_OFFSET(458, 466, 463)),
     0x20c82aa, 0x2c8c8c8, 0x20c4080, 0x2a08c78,
     0x1000c, 0x10, (unsigned int)&g_title_menu_record_a, 0x6
 };
 static unsigned int s_title_menu_item_3_words[12] = {
     0x17c00b0,
-    (unsigned int)(g_arcade_record_gauge_label_0 + TITLE_STRING_OFFSET(171, 171, 172)),
-    (unsigned int)(g_arcade_record_gauge_label_0 + TITLE_STRING_OFFSET(263, 263, 264)),
-    (unsigned int)(g_arcade_record_gauge_label_0 + TITLE_STRING_OFFSET(458, 466, 463)),
+    (unsigned int)(g_arcade_record_gauge_label_0 + GT2_TEXT_OFFSET(171, 171, 172)),
+    (unsigned int)(g_arcade_record_gauge_label_0 + GT2_TEXT_OFFSET(263, 263, 264)),
+    (unsigned int)(g_arcade_record_gauge_label_0 + GT2_TEXT_OFFSET(458, 466, 463)),
     0x20c82aa, 0x2c8c8c8, 0x280400c, 0x2a08c78,
     0x1000c, 0x10, (unsigned int)&g_title_menu_record_a, 0x6
 };
 static unsigned int s_title_menu_item_5_words[12] = {
     0x17c00b0,
     (unsigned int)TITLE_LABEL(0x7f3, 0x819, 0x820),
-    (unsigned int)(g_arcade_record_gauge_label_0 + TITLE_STRING_OFFSET(263, 263, 264)),
-    (unsigned int)(g_arcade_record_gauge_label_0 + TITLE_STRING_OFFSET(458, 466, 463)),
+    (unsigned int)(g_arcade_record_gauge_label_0 + GT2_TEXT_OFFSET(263, 263, 264)),
+    (unsigned int)(g_arcade_record_gauge_label_0 + GT2_TEXT_OFFSET(458, 466, 463)),
     0x20000c0, 0x2c8c8c8, 0x20000c0, 0x2a08c78,
     0x1000c, 0x10, (unsigned int)&g_title_menu_record_a, 0x6
 };
 static unsigned int s_title_menu_item_4_words[12] = {
     0x17c00b0,
-    (unsigned int)(g_arcade_record_gauge_label_0 + TITLE_STRING_OFFSET(281, 287, 288)),
-    (unsigned int)(g_arcade_record_gauge_label_0 + TITLE_STRING_OFFSET(338, 345, 346)),
-    (unsigned int)(g_arcade_record_gauge_label_0 + TITLE_STRING_OFFSET(342, 349, 350)),
+    (unsigned int)(g_arcade_record_gauge_label_0 + GT2_TEXT_OFFSET(281, 287, 288)),
+    (unsigned int)(g_arcade_record_gauge_label_0 + GT2_TEXT_OFFSET(338, 345, 346)),
+    (unsigned int)(g_arcade_record_gauge_label_0 + GT2_TEXT_OFFSET(342, 349, 350)),
     0x20c82aa, 0x2c8c8c8, 0x280400c, 0x2a08c78,
     0x1000c, 0x10, (unsigned int)&g_title_menu_record_a, 0x6
 };
@@ -316,8 +312,6 @@ TitleMenuHandler g_title_menu_handlers[12] = {
     (void *)&title_load_card_status_retry_prompt, (void *)&title_load_save_not_found_prompt, (void *)&title_load_confirm_block_read, (void *)&title_load_read_block,
     (void *)&title_load_mode_prompt, (void *)&title_load_continue_prompt, (void *)&title_load_confirm_save_read, (void *)&title_load_read_save,
 };
-#if GT2_US_ARCADE
-int g_title_load_file_indices[7] = { 31, 32, 30, 30, 30, 30, 30 };
-#elif GT2_STANDARD_LAYOUT
-int g_title_load_file_indices[7] = { 36, 37, 35, 35, 35, 35, 35 };
+#if GT2_HAS_LOCALIZED_TITLE_FILES
+int g_title_load_file_indices[7] = GT2_VOL_TITLE_LOAD;
 #endif

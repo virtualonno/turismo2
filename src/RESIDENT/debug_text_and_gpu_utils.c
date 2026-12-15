@@ -65,7 +65,7 @@ void gpu_start_linked_list_dma(unsigned int arg1)
     gpu_dma_sync();
     {
         volatile struct DmaPorts *dma = (volatile struct DmaPorts *)0x1f801080;
-        volatile struct GpuPorts *gpu = (volatile struct GpuPorts *)0x1f801810;
+        struct GpuPorts *gpu = PSX_GPU_PORTS;
         dma->channels[2].address = arg1;
         dma->channels[2].block = 0;
         dma->channels[2].control = 0x01000401;
@@ -88,8 +88,8 @@ void ot_clear_dma(unsigned int *ot, int n)
 
 void gpu_wait_idle(void)
 {
-    ((volatile struct GpuPorts *)0x1f801810)->status = 0x02000000;
-    ((volatile struct GpuPorts *)0x1f801810)->status = 0x01000000;
+    PSX_GPU_PORTS->status = 0x02000000;
+    PSX_GPU_PORTS->status = 0x01000000;
 }
 
 int scaleVectorTo13BitMagnitude(Vector3U16 *out, Vector3S32 *in)
@@ -124,7 +124,7 @@ int scaleVectorTo13BitMagnitude(Vector3U16 *out, Vector3S32 *in)
     return shift;
 }
 
-extern int ComputeSquareRoot(int, int);
+extern int ComputeSquareRoot(unsigned x, int fraction);
 
 /* Write a Q12 unit vector and return the input length. */
 int normalize_svector(SVECTOR *dst, const SVECTOR *src)

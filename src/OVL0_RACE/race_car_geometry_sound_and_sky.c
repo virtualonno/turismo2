@@ -1,4 +1,8 @@
+#include "race_block.h"
+#include "psx_scratchpad.h"
 #include "gt2_config.h"
+#include "gt2_hud_layout.h"
+#include "gt2_volume_ids.h"
 #include "race_car_dimensions.h"
 #include "race_entries.h"
 #include "race_prim.h"
@@ -104,9 +108,6 @@ extern void build_front_and_rear_wheel_geometry(void *, void *, void *);
 
 void race_setup_car_wheels(void *car_data)
 {
-    struct RaceBlock {
-        char pad[0xbf7c];
-    };
     struct WheelPos {
         short x;
         short y;
@@ -124,10 +125,8 @@ void race_setup_car_wheels(void *car_data)
     int rear_radius, rear_width, rear_profile_q12;
     int wheel_index;
     int wheel_offset;
-    struct RaceBlock *race_blocks;
-    char *race;
+    struct RaceBlock *race;
     unsigned int car_flags;
-    int race_block_index;
 
     get_default_wheel_geometry_params(*(void **)(2168 + car), front_wheel_params, rear_wheel_params);
 
@@ -163,10 +162,8 @@ void race_setup_car_wheels(void *car_data)
         wheel_index++;
     }
 
-    race_blocks = (struct RaceBlock *)&g_race_block_base;
-    race_block_index = 1;
-    race = (char *)&race_blocks[race_block_index];
-    car_flags = *(unsigned int *)(race + *(short *)(car + 12) * 208 + 100);
+    race = race_active_block(&g_race_block_base);
+    car_flags = race->cars[*(short *)(car + 12)].wheel_flags;
     wheel_offset = race_wheel_offsets_by_car_flags[(car_flags >> 8) & 3];
 
     front_wheel_params[0] = front_radius;
@@ -231,11 +228,11 @@ void race_configure_engine_voice_pair(struct RaceCarVoiceState *engine)
 
 extern unsigned char race_car_effect_sample_ids[];
 extern int race_shared_effect_sound_bank;
-int sound_bank_play_sample();
+int sound_bank_play_sample(void *, int, int, int, int);
 
-void engine_sound_init();
+void engine_sound_init(void *, void *, int, int);
 unsigned int sound_bank_get_sample(unsigned int arg1, unsigned int arg2);
-unsigned int sound_effect_voice_init();
+unsigned int sound_effect_voice_init(void *, unsigned int);
 
 unsigned int race_init_car_voice(voice, banks, mode)
     unsigned char *voice;
@@ -264,10 +261,10 @@ unsigned int race_init_car_voice(voice, banks, mode)
 }
 
 extern int race_car_voice_volume_scale;
-void voice_pan_volume();
+void voice_pan_volume(void *, int, int);
 void engine_sound_set_priority(void *s, unsigned char prio);
-void engine_sound_update();
-void sound_effect_voice_update();
+void engine_sound_update(void *);
+void sound_effect_voice_update(void *, int, int, int, int);
 
 void race_update_car_voice(struct RaceCarVoiceState *voice)
 {
@@ -334,7 +331,7 @@ void race_update_car_voice(struct RaceCarVoiceState *voice)
     }
 }
 
-void engine_sound_stop();
+void engine_sound_stop(void *);
 unsigned int sound_effect_voice_stop(unsigned int arg1);
 
 void race_stop_car_voice(struct RaceCarVoiceState *voice)
@@ -358,8 +355,8 @@ void race_play_car_effect(void *voice, int effect_index, int pan, int level)
     sound_bank_play_sample(&race_shared_effect_sound_bank, race_car_effect_sample_ids[effect_index], pan, level, base_priority);
 }
 
-int sound_bank_init_buffer();
-int sound_bank_load_by_id();
+int sound_bank_init_buffer(void *, void *, int);
+int sound_bank_load_by_id(void *, int, int, int);
 
 void race_start_sound_bank_once(unsigned char *context, int bank_id)
 {
@@ -380,29 +377,10 @@ void race_start_sound_bank_once(unsigned char *context, int bank_id)
 
 extern int sound_buffer_state;
 extern unsigned short race_first_car_sound_bank_id;
-int car_id_to_sound_bank_group_index();
-int sound_bank_load_slot();
-int sound_buffer_restore_state();
-int sound_buffer_init_workspace();
-
-struct RaceCarSound {
-    unsigned char pad0[126];
-    unsigned short car_id;
-    unsigned char sound_variant_index;
-    unsigned char pad1[208 - 129];
-};
-
-struct RaceSoundState {
-    unsigned char pad0[10];
-    unsigned char race_mode;
-    unsigned char pad1[92 - 11];
-    struct RaceCarSound cars[2];
-};
-
-static inline struct RaceSoundState *race_get_sound_state(void *game_state)
-{
-    return (struct RaceSoundState *)((unsigned char *)game_state + 0xbf7c);
-}
+int car_id_to_sound_bank_group_index(unsigned int);
+int sound_bank_load_slot(void *, int, int, int);
+int sound_buffer_restore_state(int);
+int sound_buffer_init_workspace(void *, int);
 
 void race_setup_car_sound_banks(void *sound_context)
 {
@@ -423,17 +401,17 @@ void race_setup_car_sound_banks(void *sound_context)
     sound_buffer_init_workspace(((struct RaceSoundBankContext *)sound_context)->buf, 1024);
     saved_sound_buffer_state = sound_buffer_state;
     car_count = 1;
-    if (race_get_sound_state(&g_race_block_base)->race_mode == 0)
+    if (race_active_block(&g_race_block_base)->race_type == 0)
         car_count = 2;
     first_car_bank_id = race_first_car_sound_bank_id;
     car_index = 0;
     while (1) {
-        struct RaceCarSound *car;
+        struct RaceBlockCar *car;
         int car_bank_id;
         int variant_bank_id;
         if (car_index >= car_count)
             break;
-        car = &race_get_sound_state(&g_race_block_base)->cars[car_index];
+        car = &race_active_block(&g_race_block_base)->cars[car_index];
         car_bank_id = first_car_bank_id + car_id_to_sound_bank_group_index(car->car_id) * 9;
         variant_bank_id = car_bank_id + car->sound_variant_index + 1;
         sound_bank_load_slot(&((struct RaceSoundBankContext *)sound_context)->slots[bank_slot++], car_bank_id, 1, 0);
@@ -441,16 +419,8 @@ void race_setup_car_sound_banks(void *sound_context)
         car_index++;
     }
     if (car_count < 2) {
-#if GT2_EARLY_JP_ARCADE_LAYOUT
-        sound_bank_load_slot(&((struct RaceSoundBankContext *)sound_context)->slots[bank_slot++], 81, 1, 1);
-        sound_bank_load_slot(&((struct RaceSoundBankContext *)sound_context)->slots[bank_slot++], 82, 1, 1);
-#elif GT2_US_ARCADE
-        sound_bank_load_slot(&((struct RaceSoundBankContext *)sound_context)->slots[bank_slot++], 177, 1, 1);
-        sound_bank_load_slot(&((struct RaceSoundBankContext *)sound_context)->slots[bank_slot++], 178, 1, 1);
-#else
-        sound_bank_load_slot(&((struct RaceSoundBankContext *)sound_context)->slots[bank_slot++], 192, 1, 1);
-        sound_bank_load_slot(&((struct RaceSoundBankContext *)sound_context)->slots[bank_slot++], 193, 1, 1);
-#endif
+        sound_bank_load_slot(&((struct RaceSoundBankContext *)sound_context)->slots[bank_slot++], GT2_VOL_SOLO_BANK_A, 1, 1);
+        sound_bank_load_slot(&((struct RaceSoundBankContext *)sound_context)->slots[bank_slot++], GT2_VOL_SOLO_BANK_B, 1, 1);
     }
     sound_buffer_restore_state(saved_sound_buffer_state);
 }
@@ -479,8 +449,8 @@ void race_play_stereo_sound_pair(int pair_index)
 }
 
 static void race_update_row_reveal_task(unsigned char *reveal_task);
-int draw_task_register();
-int draw_task_submit_gpu_commands();
+int draw_task_register(void *);
+int draw_task_submit_gpu_commands(void *, int);
 
 __asm__(".text\n"
         ".align 2\n"
@@ -514,9 +484,8 @@ static void race_remove_row_reveal_task(void *task)
 }
 
 extern unsigned char race_row_reveal_block_flags[];
-extern unsigned char g_race_block_base;
 
-void set_sound_mode();
+void play_menu_sfx(int);
 
 __asm__(".text\n"
         ".align 2\n"
@@ -529,10 +498,7 @@ static void race_update_row_reveal_task(unsigned char *reveal_task)
 static void race_update_row_reveal_task(unsigned char *reveal_task)
 {
     unsigned int gpu_commands[9];
-    struct RowRevealRaceBlock { char pad[0xbf7c]; };
-    struct RowRevealRaceBlock *race_blocks = (struct RowRevealRaceBlock *)&g_race_block_base;
-    int race_block_index = 1;
-    unsigned char *race = (unsigned char *)&race_blocks[race_block_index];
+    struct RaceBlock *race = race_active_block(&g_race_block_base);
     int reveal_blocked;
     int row_index;
 
@@ -541,9 +507,9 @@ static void race_update_row_reveal_task(unsigned char *reveal_task)
         return;
     if (*(unsigned char *)&g_race_context != 0)
         return;
-    if (race[9] != 0)
+    if (race->mode_dispatch != 0)
         return;
-    if (race[10] != 4)
+    if (race->race_type != 4)
         return;
     (*(short *)(reveal_task + 16))++;
     row_index = 0;
@@ -554,14 +520,10 @@ static void race_update_row_reveal_task(unsigned char *reveal_task)
         row_frame = *(short *)(reveal_task + 16) - (row_index + 2) * 40;
         command_word_count = 0;
         row_top_y = 61 + row_index * 24;
-#if GT2_VIDEO_PAL
-        source_row_y = 317 + row_index * 24;
-#else
-        source_row_y = 301 + row_index * 24;
-#endif
+        source_row_y = GT2_SCREEN_HEIGHT + row_top_y;
         row_bottom_y = 83 + row_index * 24;
         if (row_frame == 0)
-            set_sound_mode(1);
+            play_menu_sfx(1);
         if ((unsigned int)row_frame < 16) {
             short *copy_command = (short *)gpu_commands;
             command_word_count = 4;
@@ -660,7 +622,7 @@ struct SkyScratch {
 #define SKY_QUAD_BODY(PRIM_SIZE, XY0, XY1, XY2, XY3) \
     struct { int w0; int w1; unsigned char poly[2][PRIM_SIZE]; } *p = ptr; \
     int buf = race_sky_primitive_buffer_index; \
-    volatile struct SkyScratch *spad = (volatile struct SkyScratch *)0x1f800000; \
+    volatile struct SkyScratch *spad = PSX_SCRATCH(volatile struct SkyScratch); \
     unsigned int *ot = spad->ot; \
     void *end = p + count; \
     if (count != 0) { \
@@ -707,16 +669,18 @@ struct SkyScratch {
     } \
     return p;
 
+/* Select the buffer before loading the mesh count and ordering table
+ * for each triangle batch. */
 static inline void *draw_sky_f3(void *ptr, unsigned char *mesh, int previous_buffer_index)
 {
     struct { int w0; int w1; unsigned char poly[2][20]; } *p = ptr;
     int buf = previous_buffer_index ^ 1;
 
     race_sky_primitive_buffer_index = buf;
-    /* GTE/scratchpad memory barrier before reading 0x1f800000 */
+    /* GTE/scratchpad memory barrier before reading PSX_SCRATCH. */
     __asm__ volatile ("" : : : "memory");
     {
-        volatile struct SkyScratch *spad = (volatile struct SkyScratch *)0x1f800000;
+        volatile struct SkyScratch *spad = PSX_SCRATCH(volatile struct SkyScratch);
         int count = *(unsigned short *)(mesh + 16);
         SKY_TRI_LOOP(8, 12, 16)
     }
@@ -728,10 +692,10 @@ static inline void *draw_sky_g3(void *ptr, unsigned char *mesh)
     struct { int w0; int w1; unsigned char poly[2][28]; } *p = ptr;
     int buf = race_sky_primitive_buffer_index;
 
-    /* GTE/scratchpad memory barrier before reading 0x1f800000 */
+    /* GTE/scratchpad memory barrier before reading PSX_SCRATCH. */
     __asm__ volatile ("" : : : "memory");
     {
-        volatile struct SkyScratch *spad = (volatile struct SkyScratch *)0x1f800000;
+        volatile struct SkyScratch *spad = PSX_SCRATCH(volatile struct SkyScratch);
         int count = *(unsigned short *)(mesh + 20);
         SKY_TRI_LOOP(8, 16, 24)
     }
@@ -743,10 +707,10 @@ static inline void *draw_sky_ft3(void *ptr, unsigned char *mesh)
     struct { int w0; int w1; unsigned char poly[2][32]; } *p = ptr;
     int buf = race_sky_primitive_buffer_index;
 
-    /* GTE/scratchpad memory barrier before reading 0x1f800000 */
+    /* GTE/scratchpad memory barrier before reading PSX_SCRATCH. */
     __asm__ volatile ("" : : : "memory");
     {
-        volatile struct SkyScratch *spad = (volatile struct SkyScratch *)0x1f800000;
+        volatile struct SkyScratch *spad = PSX_SCRATCH(volatile struct SkyScratch);
         int count = *(unsigned short *)(mesh + 24);
         SKY_TRI_LOOP(8, 16, 24)
     }
@@ -758,10 +722,10 @@ static inline void *draw_sky_gt3(void *ptr, unsigned char *mesh)
     struct { int w0; int w1; unsigned char poly[2][40]; } *p = ptr;
     int buf = race_sky_primitive_buffer_index;
 
-    /* GTE/scratchpad memory barrier before reading 0x1f800000 */
+    /* GTE/scratchpad memory barrier before reading PSX_SCRATCH. */
     __asm__ volatile ("" : : : "memory");
     {
-        volatile struct SkyScratch *spad = (volatile struct SkyScratch *)0x1f800000;
+        volatile struct SkyScratch *spad = PSX_SCRATCH(volatile struct SkyScratch);
         int count = *(unsigned short *)(mesh + 28);
         SKY_TRI_LOOP(8, 20, 32)
     }
@@ -773,19 +737,16 @@ static inline void *draw_sky_g4(void *ptr, int count) { SKY_QUAD_BODY(36, 8, 16,
 static inline void *draw_sky_ft4(void *ptr, int count) { SKY_QUAD_BODY(40, 8, 16, 24, 32) }
 static inline void *draw_sky_gt4(void *ptr, int count) { SKY_QUAD_BODY(52, 8, 20, 32, 44) }
 
-static inline int sky_is_replay_hidden(unsigned char *race)
+static inline int sky_is_replay_hidden(struct RaceBlock *race)
 {
-    return !g_split_recording_disabled && race[10] == 0;
+    return !g_split_recording_disabled && race->race_type == 0;
 }
 
 static inline int should_draw_sky_horizon(void)
 {
-    struct RaceBlockSky {
-        char pad[0xbf7c];
-    };
-    struct RaceBlockSky *race_blocks = (struct RaceBlockSky *)&g_race_block_base;
-    unsigned char *race = (unsigned char *)&race_blocks[1];
-    int mode = race[8];
+    struct RaceBlock *blocks = (struct RaceBlock *)&g_race_block_base;
+    struct RaceBlock *race = &blocks[1];
+    int mode = race->frame_interval;
     int draw_horizon = 1;
 
     if (mode < 2)
@@ -795,51 +756,51 @@ static inline int should_draw_sky_horizon(void)
     return draw_horizon;
 }
 
-unsigned int race_draw_sky(ordering_table, arg1, arg2, arg3)
+unsigned int race_draw_sky(ordering_table, view, sky_mesh, skip_polygons)
     void *ordering_table;
-    void *arg1;
-    void *arg2;
-    int arg3;
+    void *view;
+    void *sky_mesh;
+    int skip_polygons;
 {
     struct SkyViewTransformBlock {
         int transform_words[26];
     };
     long sky_rotation[8];
-    struct SkyScratch *sky_scratch = (struct SkyScratch *)0x1f800000;
+    struct SkyScratch *sky_scratch = PSX_SCRATCH(struct SkyScratch);
 
-    *(struct SkyViewTransformBlock *)sky_scratch = *(struct SkyViewTransformBlock *)((unsigned char *)arg1 + 8);
+    *(struct SkyViewTransformBlock *)sky_scratch = *(struct SkyViewTransformBlock *)((unsigned char *)view + 8);
     matrix_set_identity(sky_rotation);
     matrix_rotate_local_y(sky_rotation, 2048);
     matrix_postmultiply_transform(sky_scratch, sky_rotation);
     race_clear_sky_translation(sky_scratch);
     sky_scratch->ot = (unsigned int *)ordering_table;
 
-    if (arg3 == 0) {
-        unsigned int vertex_count = *(unsigned int *)((unsigned char *)arg2 + 12);
-        unsigned char *sky_vertices = (unsigned char *)arg2 + 32;
+    if (skip_polygons == 0) {
+        unsigned int vertex_count = *(unsigned int *)((unsigned char *)sky_mesh + 12);
+        unsigned char *sky_vertices = (unsigned char *)sky_mesh + 32;
         void *polygon_cursor;
         int previous_buffer_index;
 
         sky_scratch->verts = sky_vertices;
         polygon_cursor = sky_vertices + (vertex_count << 3);
         previous_buffer_index = race_sky_primitive_buffer_index;
-        polygon_cursor = draw_sky_f3(polygon_cursor, arg2, previous_buffer_index);
-        polygon_cursor = draw_sky_f4(polygon_cursor, *(unsigned short *)((unsigned char *)arg2 + 18));
-        polygon_cursor = draw_sky_g3(polygon_cursor, arg2);
-        polygon_cursor = draw_sky_g4(polygon_cursor, *(unsigned short *)((unsigned char *)arg2 + 22));
-        polygon_cursor = draw_sky_ft3(polygon_cursor, arg2);
-        polygon_cursor = draw_sky_ft4(polygon_cursor, *(unsigned short *)((unsigned char *)arg2 + 26));
-        polygon_cursor = draw_sky_gt3(polygon_cursor, arg2);
-        polygon_cursor = draw_sky_gt4(polygon_cursor, *(unsigned short *)((unsigned char *)arg2 + 30));
+        polygon_cursor = draw_sky_f3(polygon_cursor, sky_mesh, previous_buffer_index);
+        polygon_cursor = draw_sky_f4(polygon_cursor, *(unsigned short *)((unsigned char *)sky_mesh + 18));
+        polygon_cursor = draw_sky_g3(polygon_cursor, sky_mesh);
+        polygon_cursor = draw_sky_g4(polygon_cursor, *(unsigned short *)((unsigned char *)sky_mesh + 22));
+        polygon_cursor = draw_sky_ft3(polygon_cursor, sky_mesh);
+        polygon_cursor = draw_sky_ft4(polygon_cursor, *(unsigned short *)((unsigned char *)sky_mesh + 26));
+        polygon_cursor = draw_sky_gt3(polygon_cursor, sky_mesh);
+        polygon_cursor = draw_sky_gt4(polygon_cursor, *(unsigned short *)((unsigned char *)sky_mesh + 30));
     }
 
     if (should_draw_sky_horizon()) {
-        race_draw_sky_horizon(sky_scratch->ot + 1, arg1, arg2);
+        race_draw_sky_horizon(sky_scratch->ot + 1, view, sky_mesh);
     }
 }
 
 extern void *menu_alloc_clip(void *, unsigned int);
-int gpu_alloc_flat_quad();
+unsigned long *gpu_alloc_flat_quad(unsigned long *, unsigned long);
 extern void *gpu_alloc_flat_triangle(void *, unsigned int);
 
 static inline void emit_sky_f3(void *ordering_table_entry, unsigned int fill_color, int x0, int y0, int x1, int y1, int x2, int y2)

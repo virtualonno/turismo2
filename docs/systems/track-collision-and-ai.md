@@ -16,7 +16,7 @@ Courses are stored as a doubly linked ring of `TrackNode` sectors (`src/OVL0_RAC
 
 ## Wall and Car-to-Car Collisions
 
-`race_update_car_collisions()` (`src/OVL0_RACE/race_car_simulation.c`) runs a nine-phase pipeline every tick after the pre-race countdown:
+`race_update_car_collisions()` (`src/OVL0_RACE/car_proximity_and_wall_collision.c`) runs a nine-phase pipeline every tick after the pre-race countdown:
 
 ### Swept Four-Corner Wall Probes (`car_update_time_step.c`, `track_geometry_queries.c`)
 
@@ -37,14 +37,14 @@ Courses are stored as a doubly linked ring of `TrackNode` sectors (`src/OVL0_RAC
 
 ## Standings, Deterministic Replays, Ghosts and Cameras
 
-- **Progress & standings (`race_progress.c`, `race_car_simulation.c`):** `interpolate_track_distance()` projects each car onto `Q16` lap distance. `race_update_car_positions()` insertion-sorts `g_race_car_rank_order[6]` by `(adjusted_lap, distance)`, subtracting `1` while the reverse-crossing flag (`car->flags & 2`) is active so backing across start/finish never grants a phantom lap.
+- **Progress & standings (`race_progress.c`, `car_spec_and_init.c`):** `interpolate_track_distance()` projects each car onto `Q16` lap distance. `race_update_car_positions()` insertion-sorts `g_race_car_rank_order[6]` by `(adjusted_lap, distance)`, subtracting `1` while the reverse-crossing flag (`car->flags & 2`) is active so backing across start/finish never grants a phantom lap.
 - **Delta-RLE input stream (`src/OVL0_RACE/input_stream.c`, `src/OVL0_RACE/race_input_control.c`):** replays store controller inputs rather than positions. `input_stream_record()` packs `{pad_flags, buttons, steer, throttle | (brake << 4)}` using a 1-byte header (`repeat & 7`, four dirty field bits `0x08..0x40`, and `0x80` introducing a 1–4 byte prefix varint for `repeat >> 3`). Recording trails `5 s` after finish (`1 s` in license tests).
 - **Sub-frame ghost interpolation (`car_update_time_step.c`):** slot-1 ghosts execute full vehicle physics from their recorded `InputStream`, then `race_interpolate_recorded_car_pose()` blends consecutive motion snapshots (wrapping yaw and lap distance across start/finish) by the start-crossing phase fraction to eliminate flying-lap jitter.
 - **Replay camera paths (`src/OVL0_RACE/camera_path.c`):** matches `(lap % mod, track_pos)` against `CameraEventList` across four camera modes (tracking path with FOV lerp, fixed world camera, car-mounted presets `0..12`, and auto-zoom tracking path computing projection distance from `camera_distance * 13824 / denom`). Paths evaluate piecewise-linear segments or `Q24` cubic splines, while `camera_set_rotation_from_direction()` uses the GTE hardware leading-zero counter (`LZCS`/`LZCR`) to normalize 32-bit direction vectors to 15-bit precision before `fixed_sqrt`.
 
 ## Seven-Line AI Driver and Pit Strategy
 
-Every course provides up to seven `CourseLine` arrays of 40-byte waypoints `(flags, x, y, height, sector, surfaces, distance, radius, pitch, bank, angle)` under `g_race_course_lines` (`src/OVL0_RACE/race_car_simulation.c`):
+Every course provides up to seven `CourseLine` arrays of 40-byte waypoints `(flags, x, y, height, sector, surfaces, distance, radius, pitch, bank, angle)` under `g_race_course_lines` (`src/OVL0_RACE/car_spec_and_init.c`, consumed in `car_course_line_pit_and_ai.c` and `course_line_surface_and_placement.c`):
 
 - `lines[6]` (primary racing line) and `lines[0]` (alternate line).
 - `lines[1]` and `lines[2]` (right and left passing lines, whose meaning dynamically swaps inside regions marked by `lines[5]`).
@@ -66,4 +66,4 @@ Rather than altering horsepower or tire grip, GT2 rubber-bands opponents by scal
 - **Default envelope** (overridable per event in `g_race_options[20..28]`): trailing cars ramp from `1.0×` at `50 m` behind up to **`+10%` faster time** at `100 m` (or `>= 1` lap down); leading cars ramp from `1.0×` at `10 m` ahead down to **`-10%` slower time** at `50 m` (or `>= 1` lap ahead).
 - **Three operating modes:** player-relative (default), adjacent-rank chain (`g_race_use_adjacent_rank_catchup != 0`), and 2-player split-screen catchup (`race_apply_pair_catchup_scales()`, accelerating only the trailing human player when boost is enabled).
 - **Pit-lane exclusion:** cars on pit-lane polygons (`car->flags & 0x10`) have trailing catchup forced back to `1.0×` (`4096`).
-- **Early JP Arcade hook:** `GT2_EARLY_JP_ARCADE_LAYOUT` (`SCPS-10116`) retains a global `g_race_scale_q12` multiplier (`race_set_scale_percent()` in `src/OVL0_RACE/race_car_performance.c`) that was hardcoded to `4096` in all five later discs.
+- **Early JP Arcade hook:** `GT2_HAS_RACE_TIME_SCALE` (`japan/arcade`, `SCPS-10116`) retains a global `g_race_scale_q12` multiplier (`race_set_scale_percent()` in `src/OVL0_RACE/race_car_performance.c`) that was hardcoded to `4096` in all five later discs.

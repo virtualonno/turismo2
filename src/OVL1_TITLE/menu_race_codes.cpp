@@ -1,4 +1,5 @@
 #include "gt2_config.h"
+#include "gt2_volume_ids.h"
 #include "gt2_race_config.h"
 
 struct NamedCode {
@@ -42,13 +43,7 @@ extern "C" int crt_strcmp(const char *, const char *);
 
 extern "C" int GTMenuLookupValueByName(const char *name)
 {
-#if GT2_US_ARCADE
-    enum { default_file = 151 };
-#elif GT2_EARLY_JP_ARCADE_LAYOUT
-    enum { default_file = 55 };
-#else
-    enum { default_file = 166 };
-#endif
+    enum { default_file = GT2_VOL_DEFAULT_RACE };
     int i;
 
     for (i = 0; g_menu_race_file_codes[i].name != 0; i++) {

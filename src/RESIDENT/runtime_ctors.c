@@ -1,7 +1,7 @@
 #include "runtime_ctors.h"
 
 typedef void (*RuntimeLifecycleCallback)(void);
-extern RuntimeLifecycleCallback g_runtime_dtor_list[];
+extern void (*g_runtime_dtor_list[2])(void);
 static void (**nextGlobalDestructor)(void) = &g_runtime_dtor_list[1];
 
 void runGlobalDestructors(void)
@@ -12,7 +12,7 @@ void runGlobalDestructors(void)
     }
 }
 
-extern RuntimeLifecycleCallback g_runtime_ctor_list[];
+extern void (*g_runtime_ctor_list[2])(void);
 static int initialized __attribute__((section(".sbss")));
 
 static void runGlobalConstructors(void)

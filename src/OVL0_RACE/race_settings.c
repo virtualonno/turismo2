@@ -1,4 +1,6 @@
 #include "gt2_config.h"
+#include "gt2_timing.h"
+#include "gt2_text_layout.h"
 #include "race_menu_text.h"
 #include "race_late_hooks.h"
 #include "race_tail_menu.h"
@@ -305,20 +307,20 @@ SettingsPage *g_race_settings_pages_without_turbo[] = {
     &g_race_engine_settings_page, &g_race_exhaust_settings_page, &g_race_misc_settings_page,
 };
 
-struct RaceSettingsPanel g_race_settings_panel = { { 0x4000de, RACE_TIMING(12, 10), 0xc0, 0, 0x909090, 0 }, 0, 0 };
+struct RaceSettingsPanel g_race_settings_panel = { { 0x4000de, GT2_RACE_TIMING(12, 10), 0xc0, 0, 0x909090, 0 }, 0, 0 };
 
 unsigned int g_race_settings_menu_layout[] = {
     4, 5, 0x1a0080, 0xa060004, 0x106010c,
-    RACE_TIMING(0x10008, 0x10006), 0, 0, 0, 0,
+    GT2_RACE_TIMING(0x10008, 0x10006), 0, 0, 0, 0,
     0, 0, 0,
 };
 
 short g_race_settings_bar_layout[14] = {
-    352, 32, RACE_TIMING(8, 6), 0, 0x5ab4, 521, 0xc40, 10, -17220, 188, 0, 0, 0, 0
+    352, 32, GT2_RACE_TIMING(8, 6), 0, 0x5ab4, 521, 0xc40, 10, -17220, 188, 0, 0, 0, 0
 };
 
 struct RaceWidget g_race_settings_text_widget = {
-    { RACE_TIMING(0x280008, 0x280006), 0x40010e, 0x1060082, 0xbff },
+    { GT2_RACE_TIMING(0x280008, 0x280006), 0x40010e, 0x1060082, 0xbff },
     &g_race_font_small,
     { 0x20a50a0, 0x2a0500a, 0x2aeaeae }
 };
@@ -604,23 +606,19 @@ SetupPage *g_race_active_setup_pages[] = {
 
 unsigned int g_race_setup_menu_layout[] = {
     4, 4, 0x240080, 0xa060004, 0xf400c8,
-    RACE_TIMING(0x810008, 0x810006), 0, 0, 0, 0,
+    GT2_RACE_TIMING(0x810008, 0x810006), 0, 0, 0, 0,
     0, 0, 0,
 };
 
 short g_race_setup_bar_layout[14] = {
-    352, 32, RACE_TIMING(8, 6), 0, 0x5ab4, 521, 0xc40, 10, -17220, 188, 0, 0, 0, 0
+    352, 32, GT2_RACE_TIMING(8, 6), 0, 0x5ab4, 521, 0xc40, 10, -17220, 188, 0, 0, 0, 0
 };
 
-struct RaceSettingsPanel g_race_setup_panel = { { 0x4000de, RACE_TIMING(12, 10), 0xc0, 0, 0x909090, 0 }, 0, 0 };
+struct RaceSettingsPanel g_race_setup_panel = { { 0x4000de, GT2_RACE_TIMING(12, 10), 0xc0, 0, 0x909090, 0 }, 0, 0 };
 
 
 extern char g_titleSaveSelectionStatusLabels[];
-#if GT2_EARLY_JP_ARCADE_LAYOUT
-#define PRIZE_TEXT (g_titleSaveSelectionStatusLabels + 48)
-#else
-#define PRIZE_TEXT (g_titleSaveSelectionStatusLabels + 42)
-#endif
+#define PRIZE_TEXT (g_titleSaveSelectionStatusLabels + GT2_PRIZE_TEXT_OFFSET)
 
 extern void call_late_menu(void);
 extern void race_init_settings_menu_page(void);
@@ -661,10 +659,10 @@ RacePage g_race_setup_menu_page = {
 int g_race_result_color_black = 0x2000000;
 
 RaceTextBox g_race_result_body_text_box = {
-    { RACE_TIMING(0xc0640, 0xa0640), RACE_TIMING(0x2d0020, 0x250020), RACE_TIMING(0x18020028, 0x18020021), 97 }, &g_race_font_body, 0x707070, 0xd7d7ff
+    { GT2_RACE_TIMING(0xc0640, 0xa0640), GT2_RACE_TIMING(0x2d0020, 0x250020), GT2_RACE_TIMING(0x18020028, 0x18020021), 97 }, &g_race_font_body, 0x707070, 0xd7d7ff
 };
 int g_race_result_text_layout[] = {
-    0x1c00b4, RACE_TIMING(0xc, 0xa), 0x2401610, 0x10101, 0x949494,
+    0x1c00b4, GT2_RACE_TIMING(0xc, 0xa), 0x2401610, 0x10101, 0x949494,
     0, 0,
 };
 
@@ -681,7 +679,7 @@ char g_race_result_menu_item_offsets[] = { 0, 0, 0, 0, 8, 8, 16, 0 };
 
 unsigned int g_race_result_menu_layout[] = {
     0x40007, 7, 0x200080, 0xa060004, 0xa00030,
-    RACE_TIMING(0x10, 0xd), 0, 0, 0, 0,
+    GT2_RACE_TIMING(0x10, 0xd), 0, 0, 0, 0,
     0, 0, 0,
 };
 
@@ -697,25 +695,14 @@ char g_race_retry_menu_item_offsets[] = { 0, 0, 0, 0, 8, 16, 0, 0 };
 
 unsigned int g_race_retry_menu_layout[] = {
     0x40006, 6, 0x200080, 0xa060004, 0xa00030,
-    RACE_TIMING(0x64, 0x53), 0, 0, 0, 0,
+    GT2_RACE_TIMING(0x64, 0x53), 0, 0, 0, 0,
     0, 0, 0,
 };
 
-#if GT2_EARLY_JP_ARCADE_LAYOUT
-extern char g_race_early_jp_type_1_label[], g_race_early_jp_type_2_label[], g_race_early_jp_type_3_label[];
-char *g_race_type_labels[] = { RACE_TEXT(0x18fe, 0x192c, 0x1544), g_race_early_jp_type_1_label, g_race_early_jp_type_2_label, g_race_early_jp_type_3_label };
-#elif GT2_US_ARCADE
-char *g_race_type_labels[] = {
-    (char *)&g_race_text_table + 0x192c, (char *)&g_race_text_table + 0x18aa, (char *)&g_race_text_table + 0x18b1, (char *)&g_race_text_table + 0x18b8
-};
-#else
 char *g_race_type_labels[] = {
     RACE_TEXT(0x18fe, 0x192c, 0x1544),
-    (char *)&g_race_text_table + 0x187e,
-    (char *)&g_race_text_table + 0x1885,
-    (char *)&g_race_text_table + 0x188c
+    GT2_RACE_TYPE_LABELS
 };
-#endif
 int g_race_result_color_brown = 0x3060;
 int g_race_result_color_olive = 0x2005050;
 int g_race_result_color_dark_gray = 0x2505050;
@@ -735,19 +722,19 @@ RacePage g_race_late_menu_page = {
     call_late_menu, race_update_late_menu_page, race_draw_late_menu_page, 0xf07800, RACE_TEXT(0x3be, 0x3c5, 0x3ad)
 };
 RacePageLabel g_race_prize_auxiliary_label = {
-    0x1018b6, 0x10115, RACE_TEXT(0x297, 0x29a, 0x283), 0x7d7d7d, g_race_page_empty_text, 0x636363, 0, RACE_TIMING(0xc0070, 0xa0070)
+    0x1018b6, 0x10115, RACE_TEXT(0x297, 0x29a, 0x283), 0x7d7d7d, g_race_page_empty_text, 0x636363, 0, GT2_RACE_TIMING(0xc0070, 0xa0070)
 };
 RaceTextBox g_race_prize_text_box = {
-    { RACE_TIMING(0xc0140, 0xa0140), RACE_TIMING(0x500030, 0x420030), RACE_TIMING(0x3002003c, 0x30020032), 0xc8 }, &g_race_font_large, 0xc0c0c0, 0xd7d7d7
+    { GT2_RACE_TIMING(0xc0140, 0xa0140), GT2_RACE_TIMING(0x500030, 0x420030), GT2_RACE_TIMING(0x3002003c, 0x30020032), 0xc8 }, &g_race_font_large, 0xc0c0c0, 0xd7d7d7
 };
 RacePageLabel g_race_prize_heading_label = {
-    0x29c7c66, 0x10101, RACE_TEXT(0xce6, 0xcfd, 0xcbe), 0x737373, g_race_page_empty_text, 0x2165266, 4, RACE_TIMING(0xc0070, 0xa0070)
+    0x29c7c66, 0x10101, RACE_TEXT(0xce6, 0xcfd, 0xcbe), 0x737373, g_race_page_empty_text, 0x2165266, 4, GT2_RACE_TIMING(0xc0070, 0xa0070)
 };
 RacePageLabel g_race_prize_text_label = {
-    0x2105eb6, 0x10101, PRIZE_TEXT, 0x737373, g_race_page_empty_text, 0x2165266, 4, RACE_TIMING(0xc0070, 0xa0070)
+    0x2105eb6, 0x10101, PRIZE_TEXT, 0x737373, g_race_page_empty_text, 0x2165266, 4, GT2_RACE_TIMING(0xc0070, 0xa0070)
 };
 short g_race_prize_bar_layout[14] = {
-    352, 32, RACE_TIMING(16, 13), 0, 0x2828, 40, 0x1414, 20, -16192, 192, 0, 0, 0, 0
+    352, 32, GT2_RACE_TIMING(16, 13), 0, 0x2828, 40, 0x1414, 20, -16192, 192, 0, 0, 0, 0
 };
 
 struct RaceNotice g_race_prize_notice = {

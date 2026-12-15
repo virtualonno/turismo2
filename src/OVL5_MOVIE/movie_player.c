@@ -14,25 +14,25 @@ static inline void (*gpu_set_sync_cb(void (*cb)(void)))(void)
 
 static inline void cd_stream_set_loop(int loop)
 {
-    g_cd_stream_state.filter.loop = loop;
+    g_cd_stream_state.queued.loop = loop;
 }
 
 static inline void cd_stream_set_range(int start, int end)
 {
-    g_cd_stream_state.filter.start_sector = start;
-    g_cd_stream_state.filter.end_sector = end;
+    g_cd_stream_state.queued.start_sector = start;
+    g_cd_stream_state.queued.end_sector = end;
 }
 
 static inline void cd_stream_set_filter(int file, int channel)
 {
-    CdStreamFilter *f = &g_cd_stream_state.filter;
+    CdStreamRequest *f = &g_cd_stream_state.queued;
     f->file = file;
     f->channel = channel;
 }
 
 static inline void cd_stream_set_sector_cb(int (*cb)(int, int))
 {
-    g_cd_stream_state.filter.sector_cb = cb;
+    g_cd_stream_state.queued.callback = (CdSectorCallback)cb;
 }
 
 void movie_player_init(MoviePlayer *m, int is24)
@@ -82,15 +82,15 @@ void movie_player_set_track(MoviePlayer *m, int track)
 
 void movie_player_set_sectors(MoviePlayer *m, int first, int count)
 {
-    CdStreamState *cd;
+    CdStreamDriverContext *cd;
     int end;
 
     cd_stream_reset();
     end = first + count;
     end -= 1;
     cd = &g_cd_stream_state;
-    cd->filter.mode = 0xc0;
-    cd->flags = 0x8000;
+    cd->queued.mode = 0xc0;
+    cd->master = 0x8000;
     cd_stream_set_loop(0);
     cd_stream_set_range(first, end);
     cd_stream_set_filter(1, 7);
@@ -115,7 +115,7 @@ int movie_player_poll_status(MoviePlayer *m)
     if ((unsigned short)m->ring.count == 0) {
         if (m->ring.flags & 4) {
             status = 2;
-        } else if (g_cd_stream_state.active == 0) {
+        } else if (cd_stream_is_busy(&g_cd_stream_state) == 0) {
             status = 3;
         }
     } else if (m->slice.state == 2) {
@@ -186,11 +186,6 @@ void movie_player_vlc_then_decode(MoviePlayer *m, int x, int y)
 int movie_sector_trampoline(int a, int b)
 {
     return movie_sector_cb(g_movie_player, a, b);
-}
-
-static inline unsigned char movie_player_slice_state(const volatile MoviePlayer *m)
-{
-    return m->slice.state;
 }
 
 int movie_sector_cb(MoviePlayer *m, int a, int b)

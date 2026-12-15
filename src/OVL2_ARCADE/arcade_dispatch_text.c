@@ -1,7 +1,7 @@
 #include "gt2_config.h"
 
 /* gzip-compressed data-arcade.txd, expanded into the language records below. */
-#if GT2_US_ARCADE
+#if GT2_HAS_WIDE_MENU_TEXT
 const char g_arcadeUsPackedTextRecords[2112] = {
     31, 139, 8, 8, 254, 74, 82, 56, 2, 3, 100, 97, 116, 97, 45, 97, 114, 99, 97,
     100, 101, 46, 116, 120, 100, 0, 229, 87, 205, 110, 228, 198, 17, 238, 71, 233, 203, 30,
@@ -116,7 +116,7 @@ const char g_arcadeUsPackedTextRecords[2112] = {
     0, 76, 145, 198, 152, 198, 98, 45, 108, 50, 132, 144, 127, 2, 66, 32, 139, 167, 80,
     22, 0, 0,
 };
-#elif GT2_EARLY_JP_ARCADE_LAYOUT
+#elif GT2_HAS_COMPACT_MENU_TEXT
 const char g_arcadeEarlyJpPackedTextRecords[1444] = {
     31, 139, 8, 8, 42, 80, 65, 56, 2, 3, 100, 97, 116, 97, 45, 97, 114, 99, 97,
     100, 101, 46, 116, 120, 100, 0, 229, 151, 189, 114, 220, 54, 16, 199, 241, 40, 104, 92,

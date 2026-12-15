@@ -37,4 +37,16 @@
 #define GT2_FINISH_CREDIT_DIGITS(buf, len) ((buf)[(len)] = 0)
 #endif
 
+#if GT2_LOCALE_US
+#define GT2_FORWARD_SPEED_SCALE 0xdfbdd
+#define GT2_SPEED_HUNDREDTHS(speed) ((speed) * 1000000 / 16093)
+#define GT2_LICENSE_SPEED(speed) ((speed) * 10000 / 16093)
+#define GT2_SPEED_IMAGE_OFFSET 6
+#else
+#define GT2_FORWARD_SPEED_SCALE 0x168000
+#define GT2_SPEED_HUNDREDTHS(speed) ((speed) * 100)
+#define GT2_LICENSE_SPEED(speed) (speed)
+#define GT2_SPEED_IMAGE_OFFSET 0
+#endif
+
 #endif /* GT2_UNITS_H */
