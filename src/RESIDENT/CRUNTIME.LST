@@ -1,0 +1,18 @@
+; C runtime PSYLINK pulls after LIBAPI:A07; no registered SDK module carries these bytes
+crt_init.obj
+crt_cmp.obj
+crt_sprt.obj
+crt_ncpy.obj
+crt_len.obj
+crt_mcpy.obj
+crt_cat.obj
+crt_ncmp.obj
+hp_alloc.obj
+crt_abs.obj
+crt_mcmp.obj
+crt_fmt.obj
+hp_init.obj
+hp_free.obj
+crt_vspr.obj
+hp_split.obj
+hp_merge.obj

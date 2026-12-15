@@ -1,0 +1,36 @@
+; OVL4_GTMENU overlay across all six GT2 builds (0x80010000).
+	org	$80010000
+
+text	group
+bss	group	bss
+	section	.text,text
+	section	.rdata,text
+	section	.data,text
+	section	.sdata,text
+	section	.sbss,bss
+	section	.bss,bss
+
+	include	"OVL4_GTMENU/license_formats.obj"
+	include	"OVL4_GTMENU/menu_name.obj"
+	include	"OVL4_GTMENU/menu_race_entry.obj"
+	include	"OVL4_GTMENU/menu_race_setup.obj"
+	include	"OVL1_TITLE/title_min_max.obj"
+	include	"OVL1_TITLE/menu_race_selection.obj"
+	include	"OVL1_TITLE/menu_car_entries.obj"
+	include	"OVL1_TITLE/menu_car_parts.obj"
+	include	"OVL1_TITLE/menu_font_load.obj"
+	include	"OVL4_GTMENU/gtmenu_overlay_unit.obj"
+	include	"OVL4_GTMENU/gtmenu_screen.obj"
+	include	"OVL4_GTMENU/gtmenu_text.obj"
+	include	"OVL4_GTMENU/gtmenu_tables.obj"
+	include	"OVL4_GTMENU/gtmenu_work.obj"
+	include	"OVL4_GTMENU/gt_menu.obj"
+	include	"OVL4_GTMENU/gt_battle_menu.obj"
+	include	"OVL4_GTMENU/gtmenu_hooks.obj"
+	include	"OVL4_GTMENU/gtmenu_panel_cursor.obj"
+	include	"OVL4_GTMENU/gtmenu_entries.obj"
+	include	"OVL4_GTMENU/gtmenu_lookup.obj"
+	include	"OVL4_GTMENU/gtmenu_credit_format.obj"
+	include	"OVL4_GTMENU/garage_list.obj"
+	include	"OVL4_GTMENU/gtmenu_state_accessor.obj"
+	include	"OVL4_GTMENU/gtmenu_item_list.obj"

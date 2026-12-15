@@ -1,0 +1,50 @@
+# The libraries the executables link, in the order their command file names them, then the kit's other
+# files. A member list names the library's modules written in source, in that list's order (the order
+# the linker breaks a tie between two definitions by). The kit file is the library as Sony shipped it,
+# by its SHA-256: a library built from its members departs from it only where the original's did, and
+# lists its commons as the kit's does (plain, as Sony's 3.6 archives and PSYLIB 1.04; marked by a
+# leading zero byte, as PSYLIB 2.x and Sony's 3.7 LIBGPU). Two links take each library, and both give
+# the executables' SHA-256 in builds.tsv: "source link" says how a link from this tree's library
+# source takes it, the link by which that source was checked, and "build.sh takes" what this tree's
+# build.sh puts in its own link. Where every module the executables take from a library is written in
+# source, the kit file adds nothing and a link may leave it unread. A row naming a release is another
+# release's archive of its library, which neither link reads: each module the executables link is the
+# member of the kit's file or of such an archive that its bytes equal.
+library	member list	kit file	kit sha256	commons listed	source link	release	build.sh takes	defines
+LIBPRESS	src/lib/libpress/LIBPRESS.LST	LIBPRESS.LIB	6ed87fda121f6dfa1a48de964599413cca3480cdb7b28cda438caef35055c159	plain	the kit file, each module of its member list built from source in place of the file's module of that name	-	the kit file as shipped	-
+LIBCARD	src/lib/card/LIBCARD.LST	LIBCARD.LIB	3310af569180c4cd925f10bc2df3d21455d8fc8b2636be56579a6a0c579ec8ba	plain	the kit file, each module of its member list built from source in place of the file's module of that name	-	the kit file as shipped	-
+LIBPAD	src/lib/libpad/LIBPAD.LST	LIBPAD.LIB	211b6285a453b60c92a4dae4c6b35d05bc051fdec7c09c67952ddec081050547	marked	the kit file, each module of its member list built from source in place of the file's module of that name	-	the kit file as shipped	-
+LIBCD	src/lib/cd/LIBCD.LST	LIBCD.LIB	5e21bed04685b5803e694bae1f207de42f139f62f305c42275294658cc9726bf	marked	the kit file, each module of its member list built from source in place of the file's module of that name	-	the kit file as shipped	-
+LIBSPU	-	LIBSPU.LIB	d471f46615137a1f47bcee6c6f2262f8f6954180283f1f2a6488d82e430584b4	marked	the kit file as shipped	-	the kit file as shipped	-
+LIBGPU	-	LIBGPU.LIB	a1ac2f563119dabe1466ed64f6d95c933264f47c986abf13b87a44dc572c8625	marked	the kit file as shipped	-	the kit file as shipped	-
+LIBGTE	src/lib/gte/LIBGTE.LST	LIBGTE.LIB	9f5b43f234c3037acf38180c8e8c85e778e442f3a216b87b07a8f99fbcffcdf3	marked	the kit file, each module of its member list built from source in place of the file's module of that name	-	the kit file as shipped	-
+LIBETC	src/lib/etc/LIBETC.LST	LIBETC.LIB	e92e0051169d92be08abc409adcee6ec47f8c8ab234cf3cf9240c8785ca9244d	marked	the kit file, each module of its member list built from source in place of the file's module of that name	-	the kit file as shipped	-
+LIBAPI	src/lib/api/LIBAPI.LST	LIBAPI.LIB	00fdde1cae2b1ba8affe3f339ea420789fb1726e426d0f1a105b1b0b4d011076	marked	the kit file, each module of its member list built from source in place of the file's module of that name	-	the kit file as shipped	-
+CRUNTIME	src/RESIDENT/CRUNTIME.LST	-	-	plain	only the modules of its member list, built from source: the kit has no such library	-	only the modules of its member list, built from source	-
+LIBC	src/lib/c2/LIBC.LST	LIBC.LIB	9bad4da5c55fdd0a40d734215cdca4962dc0ff383c6d8199fea112448868f46d	plain	the kit file, each module of its member list built from source in place of the file's module of that name	-	the kit file as shipped	-
+LIBSND	-	LIBSND.LIB	d19d56b7254c9f6407ee4a0d3ad27d809410cf5139720e46b395a42fd986f01f	marked	the kit file as shipped	-	the kit file as shipped	-
+LIBC2	-	LIBC2.LIB	487d28bec55982ba213d649b50e6da9a20288baadc25709b5ec9cfbefc2e2ab6	-	not linked	-	-	-
+LIBAPI	-	LIBAPI.LIB	00fdde1cae2b1ba8affe3f339ea420789fb1726e426d0f1a105b1b0b4d011076	marked	not linked: another release, for comparison	4.6	-	SDK_RELEASE=460
+LIBC	-	LIBC.LIB	9bad4da5c55fdd0a40d734215cdca4962dc0ff383c6d8199fea112448868f46d	plain	not linked: another release, for comparison	4.6	-	SDK_RELEASE=460
+LIBC2	-	LIBC2.LIB	487d28bec55982ba213d649b50e6da9a20288baadc25709b5ec9cfbefc2e2ab6	plain	not linked: another release, for comparison	4.6	-	SDK_RELEASE=460
+LIBCARD	-	LIBCARD.LIB	3310af569180c4cd925f10bc2df3d21455d8fc8b2636be56579a6a0c579ec8ba	plain	not linked: another release, for comparison	4.6	-	SDK_RELEASE=460
+LIBCD	-	LIBCD.LIB	5e21bed04685b5803e694bae1f207de42f139f62f305c42275294658cc9726bf	marked	not linked: another release, for comparison	4.6	-	SDK_RELEASE=460
+LIBETC	-	LIBETC.LIB	e92e0051169d92be08abc409adcee6ec47f8c8ab234cf3cf9240c8785ca9244d	marked	not linked: another release, for comparison	4.6	-	SDK_RELEASE=460
+LIBGPU	-	LIBGPU.LIB	a1ac2f563119dabe1466ed64f6d95c933264f47c986abf13b87a44dc572c8625	marked	not linked: another release, for comparison	4.6	-	SDK_RELEASE=460
+LIBGTE	-	LIBGTE.LIB	9f5b43f234c3037acf38180c8e8c85e778e442f3a216b87b07a8f99fbcffcdf3	marked	not linked: another release, for comparison	4.6	-	SDK_RELEASE=460
+LIBPAD	-	LIBPAD.LIB	fc22304a636f2f99dca0417edc81189d77a475a83f7cefc308def8c28d3e63c1	marked	not linked: another release, for comparison	4.6	-	SDK_RELEASE=460
+LIBPRESS	-	LIBPRESS.LIB	6ed87fda121f6dfa1a48de964599413cca3480cdb7b28cda438caef35055c159	plain	not linked: another release, for comparison	4.6	-	SDK_RELEASE=460
+LIBSND	-	LIBSND.LIB	d19d56b7254c9f6407ee4a0d3ad27d809410cf5139720e46b395a42fd986f01f	marked	not linked: another release, for comparison	4.6	-	SDK_RELEASE=460
+LIBSPU	-	LIBSPU.LIB	d471f46615137a1f47bcee6c6f2262f8f6954180283f1f2a6488d82e430584b4	marked	not linked: another release, for comparison	4.6	-	SDK_RELEASE=460
+LIBAPI	-	LIBAPI.LIB	f4c2d61cbe1c55f01f7e0fdfe652a0771fc943f0e95e002ea1069a2774e7c41f	marked	not linked: another release, for comparison	4.7	-	SDK_RELEASE=470
+LIBC	-	LIBC.LIB	8f841cefc030f4956514b2093995efd5620ccf95e65093a48dc0fb940973d72e	plain	not linked: another release, for comparison	4.7	-	SDK_RELEASE=470
+LIBC2	-	LIBC2.LIB	3965220b722b90beb14445ee99591c344c05e338e7e7af2063c19f5fc5853e4f	plain	not linked: another release, for comparison	4.7	-	SDK_RELEASE=470
+LIBCARD	-	LIBCARD.LIB	99b6b3f584836ddf156656f06c4b6d94108b802198dd2c3ef4c177e6376b7a38	plain	not linked: another release, for comparison	4.7	-	SDK_RELEASE=470
+LIBCD	-	LIBCD.LIB	225c25a4566a68924cf1d9b6467ecf5daa1611410cda16c241c606553314f361	marked	not linked: another release, for comparison	4.7	-	SDK_RELEASE=470
+LIBETC	-	LIBETC.LIB	d8d6e5ad670ae6811c261bc2253c1df595a1d461d04282e9cebc8d967c6ddb8a	marked	not linked: another release, for comparison	4.7	-	SDK_RELEASE=470
+LIBGPU	-	LIBGPU.LIB	a52baa4d226b3bcbd64277a3c751929286eda4ab0492d98a2b956a4c0ba28f32	marked	not linked: another release, for comparison	4.7	-	SDK_RELEASE=470
+LIBGTE	-	LIBGTE.LIB	fe3987823fe668f36b572ebceec017f930881c9480eab786e2ca9219573ea48f	marked	not linked: another release, for comparison	4.7	-	SDK_RELEASE=470
+LIBPAD	-	LIBPAD.LIB	211b6285a453b60c92a4dae4c6b35d05bc051fdec7c09c67952ddec081050547	marked	not linked: another release, for comparison	4.7	-	SDK_RELEASE=470
+LIBPRESS	-	LIBPRESS.LIB	3ecae73df3378c8af731bcda3e0272dd60d782e6ca4b23cc6fa9f7cd943b10a3	plain	not linked: another release, for comparison	4.7	-	SDK_RELEASE=470
+LIBSND	-	LIBSND.LIB	561b99b1a17472170408b494caeee5d7213fb5b5a0e0783c8459c783c0f16f84	marked	not linked: another release, for comparison	4.7	-	SDK_RELEASE=470
+LIBSPU	-	LIBSPU.LIB	f6b454af1755e0dc5a6f186b0051f8a66d12f43d0cf79468f3755432f2b593b5	marked	not linked: another release, for comparison	4.7	-	SDK_RELEASE=470

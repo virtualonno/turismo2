@@ -1,0 +1,9 @@
+; LIBPAD: the modules of the library written in source, which join it in the link.
+pdcmd1.obj
+pdcmd2.obj
+pdent2.obj
+pdent4.obj
+pdmaiini.obj
+pddirini.obj
+pddirres.obj
+pdresres.obj

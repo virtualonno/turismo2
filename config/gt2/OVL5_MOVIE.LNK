@@ -1,0 +1,16 @@
+; OVL5_MOVIE overlay across all six GT2 builds (0x80010000).
+	org	$80010000
+
+text	group
+bss	group	bss
+	section	.text,text
+	section	.rdata,text
+	section	.data,text
+	section	.sdata,text
+	section	.sbss,bss
+	section	.bss,bss
+
+	include	"OVL5_MOVIE/movie_player.obj"
+	include	"OVL5_MOVIE/movie_ring.obj"
+	include	"OVL5_MOVIE/movie_loop.obj"
+	include	"OVL5_MOVIE/psx_movie_loop.obj"

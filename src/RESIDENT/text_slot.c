@@ -1,0 +1,649 @@
+#include "gt2_config.h"
+#include "gt2_timing.h"
+struct SlotStyle {
+    unsigned char speed;
+    unsigned char unk1;
+    unsigned short delay;
+    char pad4[6];
+    signed char field_a;
+    unsigned char field_b;
+    short size;
+    int field_10;
+    int attrs;
+    int unk18;
+};
+
+struct SlotItem {
+    struct SlotStyle style;
+    int text;
+    unsigned char level;
+    unsigned char pad21;
+    short timer;
+    short duration;
+    short length;
+};
+
+void initTextSlot(struct SlotItem *slot, struct SlotStyle *style, int text)
+{
+    slot->style = *style;
+    slot->level = 128;
+    slot->text = text;
+    slot->timer = -1;
+}
+
+extern int crt_strlen(int text);
+
+void startTextSlotReveal(struct SlotItem *slot, int duration)
+{
+    short len;
+
+    slot->timer = 0;
+    len = crt_strlen(slot->text);
+    slot->length = len;
+    slot->duration = slot->style.delay + (len / slot->style.speed);
+    if (duration >= 0) {
+        slot->duration = duration;
+    }
+}
+
+void showTextSlotImmediately(struct SlotItem *slot)
+{
+    startTextSlotReveal(slot, -1);
+    slot->timer = slot->duration;
+}
+
+void startTextSlotFadeOut(void *slotData)
+{
+    struct SlotItem *slot = slotData;
+
+    slot->timer = ~slot->style.delay;
+    slot->length = crt_strlen(slot->text);
+}
+
+struct TextSlotStyle {
+    unsigned char speed;
+    unsigned char unk1;
+    unsigned short delay;
+    short unk4;
+    short hold;
+    short unk8;
+    signed char field_a;
+    unsigned char field_b;
+    short size;
+    int field_10;
+    int attrs;
+    int unk18;
+};
+
+struct TextSlotItem {
+    struct TextSlotStyle style;
+    int text;
+    unsigned char level;
+    unsigned char pad21;
+    short timer;
+    short duration;
+    short length;
+};
+
+void updateTextSlotTimer(struct TextSlotItem *slot)
+{
+    if (slot->timer >= 0) {
+        if (++slot->timer >= slot->duration + slot->style.hold) {
+            slot->timer = slot->duration;
+        }
+    } else if (slot->timer < -1) {
+        slot->timer++;
+    }
+}
+
+struct TextSlotMeasureStyle {
+    unsigned char speed;
+    unsigned char unk1;
+    unsigned short delay;
+    short unk4;
+    short hold;
+    short unk8;
+    signed char spacing;
+    unsigned char field_b;
+    short size;
+    void *font_mode;
+    int attrs;
+    int unk18;
+};
+
+struct TextSlotMeasureItem {
+    struct TextSlotMeasureStyle style;
+    const char *text;
+    unsigned char level;
+    unsigned char pad21;
+    short timer;
+    short duration;
+    short length;
+};
+
+struct FontMeasureCtx {
+    char pad0[8];
+    unsigned char digit_width;
+};
+
+extern void applyFontStyle(void *, void *);
+extern int getGlyphAdvance(struct FontMeasureCtx *, int, int);
+
+extern int measureTextSlotWidth(struct TextSlotMeasureItem *, struct FontMeasureCtx *);
+extern void drawSemiTransparentGradientRect(unsigned long *, void *);
+extern unsigned long *gpu_alloc_draw_mode(unsigned long *ot, int mode);
+extern void drawFontGlyph(void *font, int c, int x, int y);
+extern void *menu_alloc_clip(void *, unsigned int);
+
+void drawTextSlot(void *item, unsigned long *ot, int x, int y, void *fontContext)
+{
+    struct DrawFont {
+        char pad[8];
+        unsigned char digit_width;
+        char pad9[3];
+        unsigned int :21;
+        unsigned int mode:2;
+        unsigned long *ot;
+        int color;
+        int unk;
+        unsigned char thick;
+    };
+#define ctx ((struct DrawFont *)fontContext)
+#define slot ((struct TextSlotMeasureItem *)item)
+    struct { short x, y, w, h; int left, right; } grad;
+    int count;
+    unsigned int flags;
+    const char *s;
+    int i, height, span, color, blend, mode, width;
+    int r, g, b, t, u, shadow, ch;
+    unsigned char value;
+    short *rect;
+    s = slot->text;
+    count = slot->timer * slot->style.speed;
+    flags = (unsigned short)slot->style.size;
+#define DELAY ((short)slot->style.delay)
+#define START(n) (((unsigned char *)&slot->style.attrs)[n])
+#define END(n) (((unsigned char *)&slot->style.unk18)[n])
+    applyFontStyle(ctx, slot->style.font_mode);
+    switch (flags & 0x180) {
+    case 0x100:
+        x -= measureTextSlotWidth(slot, fontContext);
+        break;
+    case 0x80:
+        x -= measureTextSlotWidth(slot, fontContext) >> 1;
+        break;
+    }
+    height = ctx->thick ? 2 : 1;
+    if (slot->timer < 0) {
+        if (slot->timer < -1) {
+            int end = DELAY + 1;
+            t = end + slot->timer;
+            width = measureTextSlotWidth(slot, fontContext);
+            shadow = t;
+            shadow = width * shadow / DELAY;
+            span = slot->style.unk4 * t / DELAY;
+            height = (signed char)slot->style.field_b >> 1;
+            u = height - height * t / DELAY;
+            t = DELAY - t;
+            r = START(0) * t / DELAY;
+            g = START(1) * t / DELAY;
+            b = START(2) * t / DELAY;
+            color = r | (g << 8) | (b << 16);
+            grad.x = x + shadow;
+            grad.w = span + width - shadow;
+            grad.y = y - height - u;
+            grad.h = u * 2;
+            grad.left = 0;
+            grad.right = color;
+            drawSemiTransparentGradientRect(ot, &grad);
+            grad.x = x - span;
+            grad.left = color;
+            grad.right = 0;
+            drawSemiTransparentGradientRect(ot, &grad);
+            gpu_alloc_draw_mode(ot, 32);
+        }
+        return;
+    }
+    span = ctx->digit_width;
+    blend = (flags >> 4) & 2;
+    blend <<= 24;
+    mode = flags & 3;
+    i = 0;
+    for (;;) {
+        if (i >= slot->length) return;
+        shadow = flags >> 6;
+        shadow &= 1;
+        if (slot->timer >= slot->duration) {
+            count = 1;
+            t = DELAY;
+            u = slot->style.unk8;
+            shadow = 0;
+            if (flags & 8) {
+                t = slot->timer - slot->duration - i / slot->style.unk1;
+                goto setFade;
+            }
+        } else {
+            t = count / slot->style.speed;
+setFade:
+            u = t;
+        }
+        if (count <= 0)
+            return;
+        if (t > DELAY) {
+            shadow = 0;
+            t = DELAY;
+        }
+        if (t < 0)
+            t = DELAY;
+        t = DELAY - t;
+        if (slot->timer >= slot->duration) {
+            if (u > slot->style.unk8)
+                u = slot->style.unk8;
+            if (u < 0)
+                u = slot->style.unk8;
+            u = slot->style.unk8 - u;
+            b = slot->style.unk8;
+        } else {
+            u = t;
+            b = DELAY;
+        }
+        r = START(0) + (END(0) - START(0)) * u / b;
+        g = START(1) + (END(1) - START(1)) * u / b;
+        b = START(2) + (END(2) - START(2)) * u / b;
+        r = r * slot->level >> 8;
+        g = g * slot->level >> 8;
+        b = b * slot->level >> 8;
+        color = r | (g << 8) | (b << 16);
+        value = *s;
+        ch = (char)value;
+        if (ch == ' ') {
+            width = span + slot->style.spacing;
+        } else {
+            ctx->ot = ot + 1;
+            ctx->color = color | blend;
+            ctx->mode = mode;
+            if (flags & 16) {
+                drawFontGlyph(ctx, (ch & 255) | 256, x, y);
+                width = span;
+            } else if (value >= '0' && value <= '9') {
+                drawFontGlyph(ctx, (ch & 255) | 512, x + ((span + slot->style.spacing) >> 1), y);
+                width = span;
+            } else {
+                drawFontGlyph(ctx, ch & 255, x, y);
+                width = getGlyphAdvance(fontContext, ch, s[1]);
+            }
+            width += slot->style.spacing;
+            if (shadow) {
+                int sg, sb;
+                int semi = 2 << 24;
+                u = r * t / DELAY;
+                sg = g * t / DELAY;
+                sb = b * t / DELAY;
+                shadow = slot->style.unk4 * t / DELAY;
+                ctx->ot = ot;
+                ctx->mode = 1;
+                ctx->color = u | (sg << 8) | (sb << 16) | semi;
+                drawFontGlyph(ctx, (unsigned char)value, x - shadow, y);
+                drawFontGlyph(ctx, (unsigned char)value, x + shadow, y);
+            }
+        }
+        if (flags & 4) {
+            rect = menu_alloc_clip(ot, color << 1);
+            rect[0] = x;
+            rect[1] = y;
+            rect[2] = width;
+            rect[3] = height;
+        }
+        s++;
+        x += width;
+        count--;
+        i++;
+    }
+#undef DELAY
+#undef START
+#undef END
+#undef ctx
+#undef slot
+}
+
+int measureTextSlotWidth(struct TextSlotMeasureItem *slot, struct FontMeasureCtx *ctx)
+{
+    int width = 0;
+    const char *s = slot->text;
+    int digit_width;
+    char c;
+
+    applyFontStyle(ctx, slot->style.font_mode);
+    digit_width = ctx->digit_width;
+    while ((c = *s++) != '\0') {
+        unsigned char ch = c;
+        if (ch >= '0' && ch <= '9') {
+            width += digit_width;
+        } else if (c == ' ') {
+            width += digit_width;
+        } else {
+            width += getGlyphAdvance(ctx, c, *s);
+        }
+        width += slot->style.spacing;
+    }
+    return width;
+}
+
+struct UiAnimState {
+    short count;
+    unsigned short wrap_flags;
+    short page_step;
+    short cursor;
+    char pad8[12];
+    short fade_frames;
+    unsigned short flags;
+    short next_row;
+    short row_timer;
+    short row_delay;
+    unsigned char active;
+    char pad1f;
+    short step;
+    short blink;
+    short fade;
+    short focus;
+    int (*callback)(int, void *, int);
+    int arg;
+};
+
+struct UiAnimEvent {
+    struct UiAnimState *state;
+    unsigned long *ot;
+    unsigned int *input;
+    short x;
+    short y;
+    short bright;
+    short row;
+    unsigned char enabled;
+};
+
+#define LIST_FPS GT2_REFRESH_HZ
+
+#define LIST_ROW_DELAY (LIST_FPS / 10)
+#define LIST_SCROLL_FRAMES (8 * LIST_FPS / 60)
+#define LIST_FOCUS_FRAMES (3 * LIST_FPS / 4)
+#define LIST_CLOSE_FRAMES (65 * LIST_FPS / 60)
+
+void initMenuList(struct UiAnimState *state, int (*callback)(int, void *, int), int arg)
+{
+    struct UiAnimEvent ev;
+    int i;
+
+    ev.state = state;
+    state->focus = -1;
+    state->cursor = 0;
+    state->blink = 0;
+    state->step = 0;
+    state->next_row = 0;
+    state->row_delay = LIST_ROW_DELAY;
+    state->row_timer = LIST_ROW_DELAY;
+    state->fade = 0;
+    state->callback = callback;
+    state->arg = arg;
+    if (!(state->flags & 1)) {
+        for (i = 0; i < state->count; i++) {
+            state->callback(0, &ev, i);
+        }
+    }
+}
+
+void startMenuListOpen(struct UiAnimState *state)
+{
+    struct UiAnimEvent ev;
+
+    ev.state = state;
+    state->row_delay = LIST_ROW_DELAY;
+    state->row_timer = LIST_ROW_DELAY;
+    state->blink = 0;
+    state->step = 0;
+    state->next_row = 0;
+    state->fade = 0;
+    state->focus = 0;
+    state->blink = LIST_FPS / 2;
+    if (!(state->flags & 0x80)) {
+        state->callback(7, &ev, state->cursor);
+    }
+}
+
+/* The unprototyped resident caller passes the list address as an unsigned int. */
+void startMenuListClose(list)
+unsigned int list;
+{
+    struct UiAnimState *state = (struct UiAnimState *)list;
+    struct UiAnimEvent ev;
+    int i;
+
+    ev.state = state;
+    state->focus = -LIST_CLOSE_FRAMES;
+    state->fade = state->fade_frames;
+    if (!(state->flags & 4)) {
+        for (i = 0; i < state->count; i++) {
+            if (i != state->cursor) {
+                state->callback(2, &ev, i);
+            }
+        }
+    }
+}
+
+struct MenuListFadeState {
+    short count;
+    unsigned short wrap_flags;
+    short page_step;
+    short unk6;
+    char pad8[12];
+    short fade_frames;
+    unsigned short flags;
+    short unk18;
+    short unk1a;
+    short unk1c;
+    unsigned char active;
+    char pad1f;
+    short unk20;
+    short unk22;
+    short fade;
+    short focus;
+    int (*callback)(int, void *, int);
+};
+
+int getMenuListFadeLevel(struct MenuListFadeState *state)
+{
+    int fadeFrame;
+
+    if (state->focus < -1) {
+        int t = state->fade_frames - (GT2_REFRESH_HZ - 1);
+        fadeFrame = t - state->focus;
+        if (fadeFrame < 0) {
+            fadeFrame = 0;
+        }
+        if (fadeFrame > state->fade_frames) {
+            fadeFrame = state->fade_frames;
+        }
+    } else {
+        fadeFrame = state->fade;
+    }
+    return (fadeFrame << 7) / state->fade_frames;
+}
+
+int handleMenuListInput(short *list, unsigned int *input)
+{
+    struct UiAnimEvent ev;
+    int result = -2;
+    int prev = 0;
+    int cmd = -1;
+    int i, sel;
+    unsigned int keys;
+
+#define LIST ((struct UiAnimState *)list)
+    ev.state = LIST;
+    ev.input = input;
+    LIST->active = 0;
+    if (!(LIST->flags & 8)) {
+        for (i = 0; i < LIST->count; i++) {
+            LIST->callback(3, &ev, i);
+        }
+    }
+
+    if (LIST->step < 0) {
+        LIST->step++;
+    }
+    if (LIST->step > 0) {
+        LIST->step--;
+    }
+    if (++LIST->blink > LIST_FPS) {
+        LIST->blink = 0;
+    }
+
+    if (LIST->focus < 0) {
+        if (LIST->focus != -1) {
+            LIST->focus++;
+            if (!(LIST->flags & 4) && LIST->focus == 2 - LIST_FPS) {
+                LIST->callback(2, &ev, LIST->cursor);
+            }
+            if (--LIST->fade < 0) {
+                LIST->fade = 0;
+            }
+        }
+    } else {
+        if (++LIST->fade > LIST->fade_frames) {
+            LIST->fade = LIST->fade_frames;
+        }
+        if (++LIST->focus > LIST_FOCUS_FRAMES) {
+            LIST->focus = 0;
+        }
+
+        if (input) {
+            LIST->active = 1;
+            keys = input[1];
+            if (keys & 0x500) {
+                result = -1;
+            } else {
+                sel = LIST->cursor;
+                if (keys & 0xa00) {
+                    result = sel;
+                    if (!LIST->callback(8, &ev, result)) {
+                        result = -4;
+                    }
+                } else {
+                    keys |= input[3];
+                    if (keys & 1) {
+                        prev = sel;
+                        cmd = 5;
+                        if (--sel < 0) {
+                            if (LIST->wrap_flags & 4) {
+                                sel = LIST->count - 1;
+                            } else {
+                                sel = 0;
+                            }
+                        }
+                        if (sel != LIST->cursor) {
+                            result = -3;
+                            LIST->step = -LIST_SCROLL_FRAMES;
+                            LIST->blink = 0;
+                        }
+                    }
+                    if (keys & 2) {
+                        prev = sel;
+                        cmd = 5;
+                        if (++sel >= LIST->count) {
+                            sel = LIST->count - 1;
+                            if (LIST->wrap_flags & 4) {
+                                sel = 0;
+                            }
+                        }
+                        if (sel != LIST->cursor) {
+                            result = -3;
+                            LIST->step = LIST_SCROLL_FRAMES;
+                            LIST->blink = 0;
+                        }
+                    }
+                    if (LIST->wrap_flags & 0x10) {
+                        if (keys & 4) {
+                            cmd = 5;
+                            sel = (prev = sel) - LIST->page_step - 1;
+                            if (sel < 0) {
+                                sel = 0;
+                            }
+                            result = -3;
+                            LIST->step = -LIST_SCROLL_FRAMES;
+                            LIST->blink = 0;
+                        }
+                        if (keys & 8) {
+                            prev = sel;
+                            cmd = 5;
+                            sel = sel + LIST->page_step - 1;
+                            if (sel >= LIST->count) {
+                                sel = LIST->count - 1;
+                            }
+                            result = -3;
+                            LIST->step = LIST_SCROLL_FRAMES;
+                            LIST->blink = 0;
+                        }
+                    }
+                    if (cmd >= 0) {
+                        LIST->callback(cmd, &ev, prev);
+                        LIST->callback(6, &ev, sel);
+                    }
+                    LIST->cursor = sel;
+                }
+            }
+        }
+
+        if (LIST->next_row < LIST->count) {
+            do {
+                if (--LIST->row_timer <= 0) {
+                    if (!(LIST->flags & 2)) {
+                        LIST->callback(1, &ev, LIST->next_row);
+                    }
+                    LIST->row_timer = LIST->row_delay;
+                    LIST->next_row++;
+                }
+            } while ((LIST->next_row < LIST->count) & (LIST->row_timer < 0));
+        }
+    }
+#undef LIST
+    return result;
+}
+
+struct MenuListCursorState {
+    short count;
+    unsigned short wrap_flags;
+    short page_step;
+    short cursor;
+    char pad8[24];
+    short step;
+    short blink;
+    short unk24;
+    short unk26;
+    void (*callback)();
+};
+
+void setMenuListCursor(struct MenuListCursorState *state, int index)
+{
+    struct UiAnimEvent ev;
+    int cursor = state->cursor;
+    int prev = cursor;
+
+    ev.state = (struct UiAnimState *)state;
+    if (index >= state->count) {
+        index = state->count - 1;
+    }
+    if (index < 0) {
+        index = 0;
+    }
+    if (index < cursor) {
+        state->step = -GT2_REPLAY_TIMER_TICKS;
+    }
+    if (index > cursor) {
+        state->step = GT2_REPLAY_TIMER_TICKS;
+    }
+    state->blink = 0;
+    if (index != prev) {
+        state->callback(5, &ev, prev);
+        state->callback(6, &ev, index);
+    }
+    state->cursor = index;
+}

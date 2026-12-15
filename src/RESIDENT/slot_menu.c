@@ -1,0 +1,380 @@
+#include "gt2_config.h"
+#include "gt2_timing.h"
+#include "gradient_rect.h"
+#include "key_box.h"
+#include "race_key_text.h"
+typedef struct Slot { short pad[19]; short itemTimer; } Slot;
+typedef struct SlotSet { Slot slots[3]; short pad78[2]; char sound; char selection; short pad7e[2]; short timer; short delay; unsigned short flags; } SlotSet;
+
+struct SlotItem {
+    char pad[10];
+    signed char field_a;
+    char pad0b[21];
+    unsigned char level;
+    char tail[7];
+};
+struct SlotMenu {
+    short x, y;
+    struct SlotItem items[3];
+    signed char sound;
+    unsigned char selection;
+    short width, height, timer, delay;
+    unsigned short flags;
+    int reserved, colors[2];
+};
+struct SlotMenuSource {
+    short x, y;
+    int items[3];
+    int attrs[2], colors[2];
+    unsigned short flags;
+    signed char field_22;
+    unsigned short field_24;
+    int field_28;
+    signed char sound;
+};
+struct SlotStyle {
+    char pad[11];
+    unsigned char field_b;
+    short size;
+    int field_10, attrs;
+    int color;
+};
+static int s_slot_button_black = 0;
+static struct SlotStyle s_slot_menu_text_style = {
+#if GT2_VIDEO_PAL
+    { 0x80, 0x02, 0x0d, 0x00, 0x20, 0x00, 0x32, 0x00, 0x10, 0x00, 0x02 },
+#else
+    { 0x80, 0x02, 0x10, 0x00, 0x20, 0x00, 0x3c, 0x00, 0x14, 0x00, 0x02 },
+#endif
+    0x01,
+    72,
+    0,
+    815328,
+    0x00ffffff,
+};
+void initTextSlot(struct SlotItem *slot, struct SlotStyle *style, int text);
+static __inline__ void setup_slot(struct SlotItem *item, struct SlotStyle *style, struct SlotMenuSource *src, int value)
+{
+    int field;
+    initTextSlot(item, style, value);
+    field = src->field_22;
+    item->field_a = field;
+}
+struct SlotButton {
+    short x, y;
+    struct SlotItem item;
+    unsigned short flags;
+    unsigned short width, height;
+    short timer;
+    int color, base;
+};
+unsigned int menu_interpolate_color(unsigned char *, unsigned char *, int, int);
+void drawTextSlot(struct SlotItem *, unsigned long *, int, int, KeyText *);
+KeyRect *menu_alloc_clip(void *orderingTable, unsigned int rgb);
+unsigned long *gpu_alloc_draw_mode(unsigned long *ot, int mode);
+void DrawColoredBox(void *, int, KeyRect *);
+void slot_button_draw(struct SlotButton *button, unsigned long *ot, KeyText *keyText)
+{
+    KeyRect box;
+    struct GradientRect gradient;
+    int white, color;
+    enum { fade_frames = GT2_FADE_FRAMES };
+    unsigned long *backgroundOt = ot + 2;
+    int level = 127;
+    int offset = -2;
+    unsigned short flags = button->flags;
+    int left = button->x - (button->width >> 1);
+    int timer, bottom, fade, width;
+    KeyRect *rect;
+    struct SlotItem *item;
+
+    if (flags & 4)
+        offset = -4;
+    timer = button->timer;
+    if (timer < 0) {
+        if (timer < -1) {
+            timer += fade_frames + 1;
+            width = button->width;
+            width -= width * timer / fade_frames;
+            color = menu_interpolate_color((unsigned char *)&button->color, (unsigned char *)&s_slot_button_black, timer, fade_frames);
+            gradient.x = button->x - (width >> 1);
+            gradient.w = width;
+            gradient.y = button->y;
+            gradient.h = button->height;
+            gradient.left = color;
+            gradient.right = color;
+            drawSemiTransparentGradientRect(ot, &gradient);
+            gpu_alloc_draw_mode(ot, 32);
+        }
+        return;
+    }
+    if (timer < fade_frames)
+        level = timer * 127 / fade_frames;
+    bottom = button->y + button->height;
+    color = level | level << 8 | level << 16;
+    box.x = gradient.x = left;
+    box.y = gradient.y = button->y;
+    box.w = gradient.w = button->width;
+    box.h = gradient.h = button->height;
+    DrawColoredBox(ot, color, &box);
+    gradient.left = button->base;
+    gradient.right = s_slot_button_black;
+    drawSemiTransparentGradientRect(backgroundOt, &gradient);
+    gpu_alloc_draw_mode(ot, 512);
+    item = &button->item;
+    item->level = level;
+    drawTextSlot(item, ot, left + (button->width >> 1), bottom + offset, keyText);
+    ot++;
+    fade = 0;
+    if (button->timer >= fade_frames) {
+        fade = fade_frames * 5 - (button->timer - fade_frames) * 4;
+        if (fade < 0)
+            fade = 0;
+    }
+    level = 128;
+    if (flags & 0x80)
+        level = 255;
+    white = level | level << 8 | level << 16;
+    color = menu_interpolate_color((unsigned char *)&button->color, (unsigned char *)&white, fade, fade_frames * 5);
+    timer = fade_frames - button->timer;
+    if (timer < 0)
+        timer = 0;
+    color = menu_interpolate_color((unsigned char *)&color, (unsigned char *)&s_slot_button_black, timer, fade_frames);
+    rect = menu_alloc_clip(ot, color);
+    rect->x = left;
+    rect->y = button->y;
+    rect->w = button->width;
+    rect->h = button->height;
+    gpu_alloc_draw_mode(ot, 544);
+}
+
+void slot_menu_init(struct SlotMenu *menu, struct SlotMenuSource *src, int selected)
+{
+    struct SlotStyle *style;
+    int width, height;
+    int field_24 = src->field_24;
+    int field_28 = src->field_28;
+    menu->x = src->x;
+    menu->y = src->y;
+    switch (src->flags & 6) {
+    case 4: width = 96; height = 24; break;
+    case 2: width = 96; height = 12; break;
+    case 6: width = 128; height = 24; break;
+    case 0: default: width = 80; height = 12; break;
+    }
+    menu->width = width;
+    menu->height = height;
+    style = &s_slot_menu_text_style;
+    style->field_10 = field_28;
+    style->field_b = field_24;
+    style->attrs = src->attrs[0];
+    style->size = 200;
+    if (src->attrs[0] & 0x02000000) style->size = 233;
+    initTextSlot(&menu->items[0], style, src->items[0]);
+    style->attrs = src->attrs[1];
+    style->size = 192;
+    if (src->attrs[1] & 0x02000000) style->size = 225;
+    setup_slot(&menu->items[1], style, src, src->items[1]);
+    setup_slot(&menu->items[2], style, src, src->items[2]);
+    menu->sound = src->sound;
+    menu->selection = selected != 0;
+    menu->flags = src->flags;
+    menu->colors[0] = src->colors[0];
+    menu->colors[1] = src->colors[1];
+    menu->timer = -1;
+    menu->delay = 0;
+}
+
+void startTextSlotReveal(struct SlotItem *slot, int duration);
+
+void slot_menu_open(void *menuData)
+{
+    struct SlotMenu *menu = menuData;
+
+    startTextSlotReveal(&menu->items[0], 60);
+    startTextSlotReveal(&menu->items[1], -1);
+    startTextSlotReveal(&menu->items[2], -1);
+    menu->timer = 0;
+    menu->delay = 0;
+    menu->flags |= 0x80;
+}
+
+void slot_menu_hide(SlotSet *set)
+{
+    set->timer = -1;
+    set->delay = 0;
+    set->slots[0].itemTimer = -1;
+    set->slots[1].itemTimer = -1;
+    set->slots[2].itemTimer = -1;
+}
+
+void startTextSlotFadeOut(void *arg);
+
+void slot_menu_begin_close(SlotSet *set)
+{
+    set->timer = GT2_EXIT_DELAY_FRAMES;
+    startTextSlotFadeOut(&set->slots[0].pad[2]);
+    startTextSlotFadeOut(&set->slots[1].pad[2]);
+    startTextSlotFadeOut(&set->slots[2].pad[2]);
+}
+
+void set_sound_mode(int index);
+void updateTextSlotTimer(void *);
+
+int slot_menu_update(SlotSet *set, unsigned int *input)
+{
+    enum { interval = GT2_FADE_FRAMES };
+    int result = -2;
+    int selection, previous;
+    unsigned int buttons;
+    if (set->timer < 0) {
+        if (set->timer < -1)
+            set->timer++;
+        updateTextSlotTimer(&set->slots[0].pad[2]);
+        return -2;
+    }
+    if (++set->timer >= interval * 6) {
+        set->timer = interval;
+        set->flags &= ~0x80;
+    }
+    if (set->delay > 0)
+        set->delay--;
+    if (input) {
+        buttons = input[1];
+        selection = set->selection;
+        if (buttons & 0x500) {
+            result = -1;
+            if (set->flags & 8)
+                slot_menu_begin_close(set);
+        } else if (buttons & 0xa00) {
+            result = selection;
+            if (set->flags & 8)
+                slot_menu_begin_close(set);
+        } else {
+            previous = selection;
+            if (buttons & 4)
+                selection = 0;
+            if (buttons & 8)
+                selection = 1;
+            if (selection != previous) {
+                result = -3;
+                if (set->timer >= interval)
+                    set->timer = interval;
+                set->delay = interval / 2;
+                set->flags |= 0x80;
+                if (set->sound >= 0)
+                    set_sound_mode(set->sound);
+            }
+            set->selection = selection != 0;
+        }
+    }
+    updateTextSlotTimer(&set->slots[0].pad[2]);
+    updateTextSlotTimer(&set->slots[1].pad[2]);
+    updateTextSlotTimer(&set->slots[2].pad[2]);
+    return result;
+}
+
+static int s_slot_menu_black = 0;
+void slot_menu_draw(struct SlotMenu *menu, unsigned long *ot, KeyText *keyText)
+{
+    enum { slot_fade_frames = GT2_FADE_FRAMES, slot_shrink_frames = GT2_FADE_OUT_FRAMES, slot_slide_frames = GT2_TENTH_SECOND_FRAMES };
+    KeyRect box;
+    struct GradientRect gradient;
+    int white, color;
+    int level = 127, width = 0;
+    int topOffset = -2, bottomOffset = -2;
+    unsigned short flags = menu->flags;
+    unsigned long *backgroundOt = ot + 2;
+    struct SlotItem *item;
+    int frame;
+    int timer, left, right, y, bottom, highlightFade;
+    KeyRect *rect;
+    if (flags & 4) { topOffset = -4; bottomOffset = -4; }
+    frame = menu->timer;
+    if (frame < 0) {
+        if (frame < -1) {
+            timer = frame + slot_shrink_frames + 1;
+            left = menu->x + ((unsigned short)menu->width >> 1);
+            if (!*(signed char *)&menu->selection) left -= (unsigned short)menu->width;
+            width = (unsigned short)menu->width - (unsigned short)menu->width * timer / slot_shrink_frames;
+            color = menu_interpolate_color((unsigned char *)&menu->colors[0], (unsigned char *)&s_slot_menu_black, timer, slot_shrink_frames);
+            gradient.x = left - (width >> 1);
+            gradient.w = width;
+            gradient.y = menu->y;
+            gradient.h = menu->height;
+            gradient.left = color;
+            gradient.right = color;
+            drawSemiTransparentGradientRect(ot, &gradient);
+            gpu_alloc_draw_mode(ot, 32);
+            drawTextSlot(&menu->items[0], ot, menu->x, menu->y + topOffset, keyText);
+        }
+        return;
+    }
+    if (frame < slot_fade_frames) {
+        timer = slot_fade_frames - frame;
+        level = frame * 127 / slot_fade_frames;
+        width = ((unsigned short)menu->width << 1) * timer / slot_fade_frames;
+    }
+    if (flags & 1) width = -width;
+    color = level | level << 8 | level << 16;
+    right = menu->x + width;
+    left = right - (unsigned short)menu->width;
+    y = menu->y;
+    bottom = y + (unsigned short)menu->height;
+    box.y = gradient.y = y;
+    box.w = gradient.w = menu->width;
+    box.h = gradient.h = menu->height;
+    box.x = left;
+    DrawColoredBox(ot, color, &box);
+    box.x = right;
+    DrawColoredBox(ot, color, &box);
+    gradient.left = menu->colors[1];
+    gradient.right = s_slot_menu_black;
+    gradient.x = left;
+    drawSemiTransparentGradientRect(backgroundOt, &gradient);
+    gradient.x = right;
+    drawSemiTransparentGradientRect(backgroundOt, &gradient);
+    gpu_alloc_draw_mode(ot, 512);
+    drawTextSlot(&menu->items[0], ot, menu->x, y + topOffset, keyText);
+    item = &menu->items[1];
+    item->level = level;
+    drawTextSlot(item, ot, left + ((unsigned short)menu->width >> 1), bottom + bottomOffset, keyText);
+    item = &menu->items[2];
+    item->level = level;
+    drawTextSlot(item, ot, right + ((unsigned short)menu->width >> 1), bottom + bottomOffset, keyText);
+    ot++;
+    highlightFade = 0;
+    if (menu->timer >= slot_fade_frames) {
+        highlightFade = slot_fade_frames * 5 - (menu->timer - slot_fade_frames) * 4;
+        if (highlightFade < 0) highlightFade = 0;
+    }
+    level = 128;
+    if (flags & 128) level = 255;
+    white = level | level << 8 | level << 16;
+    color = menu_interpolate_color((unsigned char *)&menu->colors[0], (unsigned char *)&white, highlightFade, slot_fade_frames * 5);
+    timer = slot_fade_frames - menu->timer;
+    if (timer < 0) timer = 0;
+    color = menu_interpolate_color((unsigned char *)&color, (unsigned char *)&s_slot_menu_black, timer, slot_fade_frames);
+    rect = menu_alloc_clip(ot, color);
+    rect->x = left;
+    if (*(signed char *)&menu->selection) rect->x = right;
+    rect->y = y;
+    rect->w = menu->width;
+    rect->h = menu->height;
+    width = (unsigned short)menu->width * menu->delay / slot_slide_frames;
+    if (menu->delay > 0) {
+        gradient.y = y;
+        gradient.w = width;
+        gradient.h = menu->height;
+        gradient.x = right;
+        gradient.left = color;
+        gradient.right = s_slot_menu_black;
+        if (*(signed char *)&menu->selection) {
+            gradient.x = right - width;
+            gradient.left = s_slot_menu_black;
+            gradient.right = color;
+        }
+        drawSemiTransparentGradientRect(ot, &gradient);
+    }
+    gpu_alloc_draw_mode(ot, 544);
+}

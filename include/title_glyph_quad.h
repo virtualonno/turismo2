@@ -1,0 +1,21 @@
+#ifndef TITLE_GLYPH_QUAD_H
+#define TITLE_GLYPH_QUAD_H
+
+/* The packet allocator returns the GPU command following the ordering tag. */
+struct TitleGlyphQuad {
+    unsigned int color;
+    short x0, y0;
+    unsigned char u0, v0;
+    unsigned short clut;
+    short x1, y1;
+    unsigned char u1, v1;
+    unsigned short tpage;
+    short x2, y2;
+    unsigned char u2, v2;
+    unsigned short pad2;
+    short x3, y3;
+    unsigned char u3, v3;
+    unsigned short pad3;
+};
+
+#endif

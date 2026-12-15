@@ -1,0 +1,43 @@
+#ifndef TITLE_FADE_H
+#define TITLE_FADE_H
+
+#include "title_vec.h"
+
+struct TitleFade {
+    short pad[2];
+    short current_value, minimum_value, maximum_value, reserved;
+    int color;
+    TitleVec3 *font;
+    short size, style, x, y, field_1c;
+};
+
+struct TitleLabelStyle {
+    TitleVec3 *heading;
+    short headingSize, headingStyle;
+    TitleVec3 *body;
+    short bodySize, bodyStyle;
+    int color;
+    short x, y;
+};
+
+typedef struct {
+    unsigned int uv_clut;
+    unsigned short w, h;
+    unsigned short tpage;
+} TitleSpriteDef;
+
+struct TitleRowState;
+
+unsigned int title_setup_menu_controls();
+void title_start_menu_controls(void);
+unsigned int title_update_menu_controls();
+void title_draw_menu_controls(void *p);
+void title_init_row_from_style(void *row, void *style);
+void title_advance_row_animation(struct TitleRowState *row);
+void title_draw_animated_row(struct TitleRowState *row, void *draw, int arg);
+
+
+struct TitleRowState;
+
+void title_load_refresh_prompt_glyphs();
+#endif

@@ -1,0 +1,27 @@
+#ifndef ARCADE_MOVIE_CLOSE_H
+#define ARCADE_MOVIE_CLOSE_H
+
+#include "movie_loop.h"
+
+typedef struct ArcadeMovieWork {
+    unsigned long *frames[2];
+    unsigned char frame[2][10080];
+    unsigned long rl[8192];
+    unsigned char slice[2][4608];
+} ArcadeMovieWork;
+
+typedef struct ArcadeMovie {
+    MoviePlayer player;
+    ArcadeMovieWork *work;
+    short track;
+    unsigned char flag86;
+    unsigned char flag87;
+    unsigned char flag88;
+    unsigned char flag89;
+} ArcadeMovie;
+
+void arcade_movie_init(ArcadeMovie *m, int index, ArcadeMovieWork *work);
+void arcade_movie_process_frame(ArcadeMovie *m);
+void arcade_movie_close(MoviePlayer *m);
+
+#endif

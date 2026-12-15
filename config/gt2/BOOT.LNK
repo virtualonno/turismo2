@@ -1,0 +1,33 @@
+; BOOT initial overlay across all six GT2 builds (0x80010000, packed into SC*_* 0x80010000..pc0).
+	org	$80010000
+
+text	group
+bss	group	bss
+	section	.text,text
+	section	.rdata,text
+	section	.data,text
+	section	.sdata,text
+	section	.sbss,bss
+	section	.bss,bss
+	include	"BOOT/boot_overlay_loader.obj"
+	include	"BOOT/boot_archive_path.obj"
+	include	"BOOT/boot_entry_count.obj"
+	include	"BOOT/boot_volume_directory.obj"
+	include	"BOOT/boot_car_info_count.obj"
+	include	"BOOT/boot_game_state_defaults.obj"
+	include	"BOOT/boot_state_range_defaults.obj"
+	include	"BOOT/boot_resource_init.obj"
+	include	"BOOT/boot_hardware.obj"
+	include	"BOOT/boot_logo_sequence.obj"
+	include	"BOOT/boot_logo_images.obj"
+	include	"BOOT/boot_iso_sector_cache.obj"
+	include	"BOOT/boot_iso_root_directory.obj"
+	include	"BOOT/boot_iso_path.obj"
+	include	"BOOT/boot_iso_current_directory.obj"
+	include	"BOOT/boot_disc_index.obj"
+	include	"BOOT/boot_wheel_filename_key.obj"
+	include	"BOOT/boot_decimal_prefix.obj"
+	include	"BOOT/boot_core.obj"
+	include	"BOOT/boot_vehicle_resource_indices.obj"
+	include	"BOOT/boot_course_resources.obj"
+	include	"BOOT/boot_sound_bank.obj"

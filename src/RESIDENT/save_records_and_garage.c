@@ -1,0 +1,996 @@
+#include "resident_boot_common.h"
+#include "gt2_config.h"
+#include <memory.h>
+#include <strings.h>
+#include "car_gear_ratios.h"
+#include "engine_curve.h"
+#include "packed_table.h"
+#include "race_block.h"
+
+int g_race_tick_offset;
+
+struct Entry { unsigned char flag; char pad[35]; };
+struct State { char head[4664]; struct Entry entries[1]; };
+struct NibbleTable { char pad[96]; unsigned char nibbles[1]; };
+struct SlotSet { int id; union { int slots[4]; struct { int pad[3]; short count; } tail; } u; };
+int get_packed_record_nibble(struct NibbleTable *table, int index)
+{
+    unsigned char b = table->nibbles[index / 2];
+
+    if (index & 1)
+        return b >> 4;
+    return b & 0xf;
+}
+
+int update_best_record_nibble(struct NibbleTable *table, int index, int value)
+{
+    int old = get_packed_record_nibble(table, index);
+    int changed = 0;
+    if (index < 0)
+        return changed;
+    if (!value)
+        return 0;
+    if ((!old) | (value < old)) {
+        int pos = index / 2;
+        int b = table->nibbles[pos];
+        if (!(index & 1))
+            b = (b & 0xf0) | value;
+        else
+            b = (b & 15) | (value << 4);
+        table->nibbles[pos] = b;
+        changed = 1;
+    }
+    return changed;
+}
+
+unsigned int record_race_finish_position(unsigned int arg1, unsigned int arg2)
+{
+    unsigned int var1;
+    unsigned int var2;
+    unsigned int var3;
+    unsigned int var4;
+    unsigned int var5;
+    unsigned int var6;
+
+    var1 = arg1 + 80;
+    var2 = arg1 + 84;
+    var3 = *(unsigned int *)(void *)var1 + arg2;
+    var4 = *(unsigned int *)(void *)var2 + 1;
+    *(unsigned int *)(void *)var1 = var3;
+    *(unsigned int *)(void *)var2 = var4;
+    if (arg2 != 1) {
+        var6 = 1;
+    } else {
+        var5 = arg1 + 76;
+        var6 = *(unsigned int *)(void *)var5 + 1;
+        *(unsigned int *)(void *)var5 = var6;
+    }
+    return var6;
+}
+
+void add_split_credits(unsigned int arg1, unsigned int arg2)
+{
+    unsigned int var1;
+    unsigned int var2;
+    unsigned int var3;
+    int var4;
+    unsigned int var5;
+
+    var1 = arg1 + 92;
+    var2 = *(unsigned int *)(void *)var1 + arg2;
+    *(unsigned int *)(void *)var1 = var2;
+    if (var2 < 0x5f5e101) {
+        var5 = var2 > 0x5f5e100;
+    } else {
+        var3 = arg1 + 88;
+        var4 = *(int *)(void *)var3 + 1;
+        *(int *)(void *)var3 = var4;
+        if (var4 < 0) {
+            *(unsigned int *)(void *)var3 = 0x7fffffff;
+        }
+        var5 = *(unsigned int *)(void *)var1 + 0xfa0a1f00;
+        *(unsigned int *)(void *)var1 = var5;
+    }
+}
+
+void update_progress_flags_and_count(unsigned char *flags, int index, int mask)
+{
+    unsigned char *p;
+    int count, increment;
+    unsigned int value;
+
+    if (index < 0)
+        return;
+    if (index >= 32)
+        return;
+    p = &flags[index];
+    value = *p | mask;
+    *p = value;
+    increment = ((value >> 2) & 1) ^ 1;
+    if (increment && mask == 2) {
+        count = (*p & 0x38) >> 3;
+        count++;
+        if (count >= 5) {
+            count = 5;
+            *p |= 4;
+        }
+        *p = (*p & 0xc7) | (count << 3);
+    }
+}
+
+void reset_slot_set(struct SlotSet *set)
+{
+    int i;
+
+    set->id = -1;
+    for (i = 0; i < 4; i++)
+        set->u.slots[i] = -1;
+    set->u.tail.count = 0;
+}
+
+int get_lap_record_split_time(struct SlotSet *set, int i)
+{
+    int end = set->id;
+    int start = 0;
+
+    if (i < 3)
+        end = set->u.slots[i];
+    if (--i >= 0)
+        start = set->u.slots[i];
+    if ((end == -1) & (start != -1))
+        end = set->id;
+    if (end == start)
+        end = -1;
+    if ((end == -1) | (start == -1))
+        return -1;
+    return end - start;
+}
+
+void reset_rank_table(char *table)
+{
+    int i;
+    char *row;
+    int offset;
+
+    table[0] = 0;
+    table[1] = 0;
+    table[2] = 0;
+    i = 0;
+    row = table;
+    offset = 4;
+    do {
+        reset_slot_set((struct SlotSet *)(table + offset));
+        row[104] = 0;
+        row += 12;
+        i++;
+        offset += sizeof(struct SlotSet);
+    } while (i < 5);
+}
+
+static __inline__ unsigned slot_id(const struct SlotSet *set)
+{
+    return set->id;
+}
+
+int find_rank_table_insert_index(unsigned int table_addr, unsigned int set_addr)
+{
+    struct {
+        unsigned char head[4];
+        struct SlotSet sets[5];
+    } *table = (void *)table_addr;
+    const struct SlotSet *set = (void *)set_addr;
+    int i;
+
+    if (!~slot_id(set))
+        return -1;
+    for (i = 0; ; i++) {
+        int size = sizeof(table->sets) / sizeof(table->sets[0]);
+        if (i >= size)
+            break;
+        if (!~slot_id(&table->sets[i]))
+            return i;
+        if (slot_id(&table->sets[i]) > slot_id(set))
+            return i;
+    }
+    return -1;
+}
+
+
+struct RankTable {
+    unsigned char head[4];
+    struct SlotSet sets[5];
+    char names[5][12];
+};
+
+
+void insert_named_rank_entry(struct RankTable *table, struct SlotSet *set, char *name)
+{
+    int pos;
+    int i;
+
+    pos = find_rank_table_insert_index((unsigned int)table, (unsigned int)set);
+    for (i = 3; i >= pos; i--) {
+        strcpy(table->names[i + 1], table->names[i]);
+        table->sets[i + 1] = table->sets[i];
+    }
+    table->sets[pos] = *set;
+    strcpy(table->names[pos], name);
+}
+
+struct NameSlots {
+    int head;
+    struct {
+        int value;
+        int id;
+        char name[12];
+    } slots[8];
+};
+
+#if GT2_EXTENDED_EVENT_SET
+void set_name_slot_text(struct NameSlots *table, unsigned int index, char *name)
+{
+    if (index < 8)
+        strcpy(table->slots[index].name, name);
+}
+#endif
+
+void reset_name_slots(struct NameSlots *table)
+{
+    int i, offset, empty;
+    memset(table, 0, sizeof(*table));
+    i = 0;
+    empty = -1;
+    offset = i;
+loop:
+    if (i < 8) {
+        ((struct NameSlots *)(offset + (unsigned int)table))->slots[0].id = empty;
+        offset += sizeof(table->slots[0]);
+        i++;
+        goto loop;
+    }
+}
+
+struct Record { int id; unsigned int value; int rest[3]; };
+
+static __inline__ int record_id(const struct Record *p)
+{
+    return p->id;
+}
+
+static __inline__ unsigned record_score(const struct Record *p)
+{
+    return p->value;
+}
+
+int insert_ranked_record_if_better(void *data, void *entry, int descending)
+{
+    struct Record *item = entry;
+    struct Ranking { signed char count; struct Record records[8]; } *list = data;
+    int i, j, k;
+
+#if GT2_EXTENDED_EVENT_SET
+    if ((unsigned char)list->count > 8)
+        list->count = 0;
+#endif
+    for (i = 0; ; i++) {
+        int count = list->count;
+        if (i >= count)
+            break;
+        if (record_id(item) == record_id(&list->records[i])) {
+            unsigned int old = record_score(&list->records[i]);
+            unsigned int value = record_score(item);
+            int better = descending ? old < value : value < old;
+            if (!better)
+                return -1;
+            for (j = i + 1; j < list->count; j++)
+                list->records[j - 1] = list->records[j];
+            (list->records + list->count)[-1].value = -1;
+            list->count--;
+            break;
+        }
+    }
+    for (i = 0; ; i++) {
+        int count = list->count;
+        if (i >= count)
+            break;
+        {
+            unsigned int old = record_score(&list->records[i]);
+            unsigned int value = record_score(item);
+            int better = descending ? old < value : value < old;
+            if (better)
+                goto insert;
+        }
+    }
+    if (i >= 8)
+        return -1;
+insert:
+    for (k = 6; k >= i; k--)
+        list->records[k + 1] = list->records[k];
+    list->records[i] = *item;
+#if GT2_NTSC_ARCADE
+    list->count++;
+#else
+    if (list->count < 8)
+        list->count++;
+#endif
+    return i;
+}
+
+void race_reset_lap_log(unsigned int arg1)
+{
+    unsigned int var1;
+    int var2;
+
+    *(unsigned short *)(void *)arg1 = 0;
+    *(unsigned short *)(void *)(arg1 + 2) = 0;
+    *(unsigned short *)(void *)(arg1 + 4) = 0;
+    *(short *)(void *)(arg1 + 6) = -1;
+    reset_slot_set(arg1 + 208);
+    reset_slot_set(arg1 + 228);
+    var2 = 0;
+    var1 = 8;
+    do {
+        reset_slot_set(arg1 + var1);
+        var2 += 1;
+        var1 += 20;
+    } while (var2 < 10);
+    *(unsigned int *)(void *)(arg1 + 248) = 0xffffffff;
+}
+
+struct LapLog {
+    short head;
+    short laps;
+    short kept;
+    short best_lap;
+    struct SlotSet history[10];
+    struct SlotSet best;
+    struct SlotSet current;
+    int last;
+};
+
+int race_get_logged_lap_time(struct LapLog *log, int lap)
+{
+    lap -= log->laps - log->kept;
+    if (lap < 0) {
+        return -1;
+    }
+    return lap < log->kept ? (lap + log->history)->id : -1;
+}
+
+
+void race_record_completed_lap(struct LapLog *log, int lap, int time, unsigned short count, int invalid)
+{
+    int better;
+
+    if (invalid)
+        time = -1;
+    if (log->laps == lap)
+        return;
+    log->current.id = time;
+    log->current.u.tail.count = count;
+    if (++log->kept > 10) {
+        memcpy(&log->history[0], &log->history[1], sizeof(struct SlotSet) * 9);
+        log->kept = 10;
+    }
+    better = 0;
+    log->history[log->kept - 1] = log->current;
+    if (log->current.id != -1)
+        better = (unsigned int)log->current.id < (unsigned int)log->best.id;
+    if (better) {
+        log->best_lap = log->laps;
+        log->best = log->current;
+    }
+    if (++log->laps >= 1000)
+        log->laps = 999;
+    reset_slot_set(&log->current);
+}
+
+char *copy_string_to_second_16byte_field(char *base, const char *src)
+{
+    char *dest = base + 16;
+    memset(dest, 0, 16);
+    return strcpy(dest, src);
+}
+
+extern unsigned int compute_name_key(const unsigned char *s);
+
+struct SessionCourse {
+    char head[32];
+    char course_name[32];
+    int course;
+};
+
+struct CourseEntry {
+    char *name;
+};
+
+int find_course_index(int arg0);
+unsigned short *get_course_entry(int arg1);
+
+void set_session_course_by_key(struct SessionCourse *config, int course)
+{
+    struct CourseEntry *entry;
+
+    config->course = course;
+    entry = (struct CourseEntry *)get_course_entry(find_course_index(course));
+    memset(config->course_name, 0, 32);
+    strcpy(config->course_name, entry->name);
+}
+
+void set_session_course_by_name(struct SessionCourse *config, const unsigned char *text)
+{
+    set_session_course_by_key(config, compute_name_key(text));
+}
+
+unsigned int init_three_word_record_with_sentinel(unsigned int arg1)
+{
+    memset(arg1, 0, 12);
+    *(unsigned int *)(void *)(arg1 + 4) = 0xffffffff;
+    return 0xffffffff;
+}
+
+unsigned int clear_adjusted_values_record(unsigned int arg1)
+{
+    unsigned int var1;
+
+    var1 = memset(arg1, 0, 148);
+    return var1;
+}
+
+struct AdjustedValues { unsigned char padding[136]; signed char values[6]; signed char adjustments[6]; };
+void apply_record_value_adjustments(unsigned int record)
+{
+    struct AdjustedValues *stats;
+    int index;
+
+    stats = (struct AdjustedValues *)record;
+    for (index = 0; index < 6; index++) {
+        stats->values[index] = stats->values[index] + stats->adjustments[index];
+    }
+}
+
+void rank_record_values_descending(char *data, char *order)
+{
+    int i, j, k, pos, value;
+
+    i = 0;
+next:
+    if (i < 6) {
+        value = (data + i)[136];
+        pos = i;
+        j = 0;
+scan:
+        if (j < i) {
+            if ((data + order[j])[136] < value) {
+                k = i;
+                do {
+                    order[k] = order[k - 1];
+                    k--;
+                } while (k > j);
+                pos = j;
+                goto insert;
+            }
+            j++;
+            goto scan;
+        }
+insert:
+        order[pos] = i;
+        i++;
+        goto next;
+    }
+}
+
+unsigned int clear_game_state_block(unsigned int arg1)
+{
+    unsigned int var1;
+
+    var1 = memset(arg1, 0, 0x15a5c);
+    return var1;
+}
+
+void *get_current_course_record(void)
+{
+    int i = 1;
+    int index = find_course_index(((struct RaceBlock *)g_race_block_base)[i].id);
+    int offset = index * 36 + 536;
+    return g_race_block_base + offset;
+}
+
+unsigned int adjust_clamped_eight_digit_total(unsigned int arg1, unsigned int arg2)
+{
+    unsigned int var1;
+    int var2;
+    int var3;
+
+    var1 = arg1 + 0x4014;
+    var2 = *(int *)(void *)var1 + (int)arg2;
+    *(int *)(void *)var1 = var2;
+    if (var2 >= 100000000) {
+        *(unsigned int *)(void *)var1 = 0x5f5e0ff;
+    }
+    var3 = *(int *)(void *)var1;
+    if (var3 < 0) {
+        *(unsigned int *)(void *)var1 = 0;
+    }
+    return var3;
+}
+
+struct RankingEntry { unsigned int key; unsigned int score; unsigned int data[3]; };
+struct RankingTable { signed char count; struct RankingEntry entries[8]; };
+struct RankingList { short count; struct RankingTable tables[100]; };
+unsigned int append_ranking_table(unsigned int listAddress, unsigned int tableAddress)
+{
+    struct RankingList *list;
+
+    list = (struct RankingList *)listAddress;
+    if (list->count >= 100) {
+        return 0;
+    }
+    list->tables[list->count] = *(struct RankingTable *)tableAddress;
+    list->count++;
+    return 1;
+}
+
+struct BitSet { char pad[154]; unsigned char bits[1]; };
+unsigned int GetCarPartOwnershipStatus(struct BitSet *arg1, int arg2)
+{
+    int mask = 1 << (arg2 % 8);
+    return (arg1->bits[arg2 >> 3] & mask) != 0;
+}
+
+struct BitRecord { char pad[144]; int total; char pad2[6]; unsigned char bits[1]; };
+
+int set_record_bit_and_add_to_total(struct BitRecord *rec, int index, int amount)
+{
+    int mask = 1 << (index % 8);
+
+    rec->bits[index >> 3] |= mask;
+    rec->total += amount;
+    return rec->total;
+}
+
+unsigned int set_bitmap_bit_and_get_byte(int bitIndex, unsigned int bitmap)
+{
+    unsigned int mask;
+    unsigned char *byte;
+    unsigned int result;
+
+    mask = 1U << (bitIndex % 8);
+    byte = (unsigned char *)bitmap + (bitIndex >> 3);
+    result = *byte | mask;
+    *byte = result;
+    return result;
+}
+
+typedef struct { int w[1]; } Rec4;
+typedef struct { int w[2]; } Rec8;
+typedef struct { int w[3]; } Rec12;
+typedef struct { int w[4]; } Rec16;
+typedef struct { int w[5]; } Rec20;
+typedef struct { int w[6]; } Rec24;
+typedef struct { int w[7]; } Rec28;
+typedef struct { int w[8]; } Rec32;
+typedef struct { int w[9]; } Rec36;
+typedef struct { int w[16]; } Rec64;
+typedef struct { int w[19]; } Rec76;
+typedef struct {
+    char head[2440];
+    Rec76 part0[4];
+    char pad0[16];
+    Rec12 part1[2];
+    char pad1[8];
+    Rec16 part2[15];
+    Rec4 part3[10];
+    Rec64 part4[10];
+    Rec8 part5[30];
+    Rec4 part6[10];
+    Rec64 part7[10];
+    Rec36 part8[4];
+    char pad8[16];
+    Rec16 part9[5];
+    Rec12 part10[5];
+    char pad10[4];
+    Rec12 part11[2];
+    char pad11[8];
+    Rec12 part12[2];
+    char pad12[8];
+    Rec12 part13[2];
+    char pad13[8];
+    Rec12 part14[2];
+    char pad14[8];
+    Rec12 part15[5];
+    char pad15[4];
+    Rec12 part16[2];
+    char pad16[8];
+    Rec20 part17[6];
+    Rec12 part18[4];
+    Rec12 part19[5];
+    char pad19[4];
+    Rec12 part20[5];
+    char pad20[4];
+    Rec28 part21[5];
+    char pad21[20];
+    Rec16 part22[2];
+    char pad22[8];
+    Rec16 part23[2];
+    char pad23[8];
+    Rec32 part24[6];
+    char pad24[24];
+    Rec24 part25[1];
+    char pad25[4];
+    Rec20 part26[1];
+    char pad26[4];
+    Rec76 part27[1];
+    char pad27[4];
+    Rec16 part28[1];
+    char pad28[4];
+    short index[27];
+} PartData;
+typedef struct {
+    void *head;
+    void *slot[29];
+} PartRefs;
+
+void build_selected_car_part_refs(PartData *parts, PartRefs *refs);
+struct TableInput;
+struct TableOutput;
+extern int buildCarSettingsTable(struct TableInput *in, struct TableOutput *out);
+extern unsigned int calculateGearRatios(void *data, unsigned int target, unsigned int output);
+
+void calculate_selected_car_gear_ratios(void *state, unsigned short *ratios)
+{
+    unsigned char refs[200];
+    unsigned char table[448];
+
+    build_selected_car_part_refs(state, (PartRefs *)refs);
+    buildCarSettingsTable((struct TableInput *)refs, (struct TableOutput *)table);
+    table[426] = 0;
+    calculateGearRatios(table, table[427] * 10, (unsigned int)ratios);
+}
+
+struct GearRatioBoundsState {
+    unsigned char pad_00[123];
+    unsigned char field_7b;
+    unsigned short field_7c;
+    unsigned short field_7e;
+    unsigned short field_80;
+};
+
+void process_gear_ratio_bounds(struct GearRatioBoundsState *state, unsigned short *ratios, unsigned short *min_ratios, unsigned short *max_ratios)
+{
+    unsigned char refs[200];
+    unsigned char table[448];
+    PartData *parts = (PartData *)state;
+    unsigned int front = state->field_7e;
+    unsigned int rear = state->field_80;
+
+    build_selected_car_part_refs(parts, (PartRefs *)refs);
+    ((PartRefs *)refs)->slot[9] = &parts->part3[front];
+    ((PartRefs *)refs)->slot[10] = &parts->part4[front];
+    ((PartRefs *)refs)->slot[11] = &parts->part5[front];
+    ((PartRefs *)refs)->slot[12] = &parts->part6[rear];
+    ((PartRefs *)refs)->slot[13] = &parts->part7[rear];
+    *(unsigned short *)(refs + 140) = state->field_7c;
+    refs[142] = state->field_7b;
+    buildCarSettingsTable((struct TableInput *)refs, (struct TableOutput *)table);
+    table[426] = 0;
+    calculateGearRatios(table, table[427] * 10, (unsigned int)ratios);
+    calculateGearRatioBounds(table[42], (unsigned int)ratios, (unsigned int)min_ratios, (unsigned int)max_ratios);
+}
+
+int check_gear_ratio_settings(struct State *state, int index)
+{
+    return state->entries[index].flag != 0;
+}
+
+struct StateTables {
+    int reserved[418];
+    int group5[268];
+    int group0[10];
+    int group1[10];
+    int group2[42];
+    int group3[230];
+    int group4[216];
+    int group6[20];
+    int group7[16];
+    int group8[10];
+    int group9[8];
+    int group10[8];
+    int group11[8];
+    int group12[14];
+    int group13[10];
+    int group14[27];
+    int group15[14];
+    int group16[15];
+    int group17[16];
+    int group18[39];
+    int group19[13];
+    int group20[10];
+    int group21[50];
+    int group22[1];
+};
+
+void apply_car_part_selection(PartData *parts, int kind, int index)
+{
+    unsigned short ratios[8];
+    int i;
+
+    *(kind + parts->index) = index;
+    switch (kind) {
+    case 0:
+        ((unsigned short *)parts)[9] = ((struct StateTables *)parts)->group0[index];
+        PackedTable_ProcessPartEntry(18, (int)&parts->part0[index], parts);
+        break;
+    case 1:
+        ((unsigned short *)parts)[2] = ((struct StateTables *)parts)->group1[index];
+        break;
+    case 2:
+        ((unsigned short *)parts)[3] = ((struct StateTables *)parts)->group2[index];
+        PackedTable_ProcessPartEntry(1, (int)&parts->part2[index], parts);
+        break;
+    case 3:
+        ((unsigned short *)parts)[11] = ((struct StateTables *)parts)->group3[index];
+        break;
+    case 4:
+        ((unsigned short *)parts)[12] = ((struct StateTables *)parts)->group4[index];
+        break;
+    case 5:
+        ((unsigned short *)parts)[28] = ((struct StateTables *)parts)->group5[index];
+        break;
+    case 6:
+        ((unsigned short *)parts)[8] = ((struct StateTables *)parts)->group6[index];
+        PackedTable_ProcessPartEntry(17, (int)&parts->part8[index], parts);
+        if (check_gear_ratio_settings((struct State *)parts, index)) {
+            calculate_selected_car_gear_ratios(parts, ratios);
+            for (i = 0; i < 8; i++)
+                ((unsigned short *)parts)[30 + i] = ratios[i];
+            ((struct GearRatioBoundsState *)parts)->field_7b = parts->head[78];
+            ((struct GearRatioBoundsState *)parts)->field_7c = ((unsigned short *)parts)[38];
+            ((struct GearRatioBoundsState *)parts)->field_7e = parts->index[3];
+            ((struct GearRatioBoundsState *)parts)->field_80 = parts->index[4];
+        }
+        break;
+    case 7:
+        ((unsigned short *)parts)[22] = ((struct StateTables *)parts)->group7[index];
+        break;
+    case 8:
+        ((unsigned short *)parts)[21] = ((struct StateTables *)parts)->group8[index];
+        break;
+    case 9:
+        ((unsigned short *)parts)[23] = ((struct StateTables *)parts)->group9[index];
+        break;
+    case 10:
+        ((unsigned short *)parts)[18] = ((struct StateTables *)parts)->group10[index];
+        break;
+    case 11:
+        ((unsigned short *)parts)[15] = ((struct StateTables *)parts)->group11[index];
+        break;
+    case 12:
+        ((unsigned short *)parts)[16] = ((struct StateTables *)parts)->group12[index];
+        break;
+    case 13:
+        ((unsigned short *)parts)[20] = ((struct StateTables *)parts)->group15[0];
+        PackedTable_ProcessPartEntry(12, (int)&parts->part17[0], parts);
+        parts->index[15] = 0;
+        parts->index[16] = 0;
+        ((unsigned short *)parts)[25] = ((struct StateTables *)parts)->group16[0];
+        ((unsigned short *)parts)[19] = ((struct StateTables *)parts)->group13[index];
+        break;
+    case 14:
+        ((unsigned short *)parts)[17] = ((struct StateTables *)parts)->group14[index];
+        break;
+    case 15:
+        parts->index[13] = 0;
+        ((unsigned short *)parts)[19] = ((struct StateTables *)parts)->group13[0];
+        ((unsigned short *)parts)[20] = ((struct StateTables *)parts)->group15[index];
+        PackedTable_ProcessPartEntry(12, (int)&parts->part17[index], parts);
+        break;
+    case 16:
+        ((unsigned short *)parts)[25] = ((struct StateTables *)parts)->group16[index];
+        break;
+    case 17:
+        ((unsigned short *)parts)[24] = ((struct StateTables *)parts)->group17[index];
+        break;
+    case 18:
+        ((unsigned short *)parts)[13] = ((struct StateTables *)parts)->group18[index];
+        break;
+    case 19:
+        ((unsigned short *)parts)[14] = ((struct StateTables *)parts)->group19[index];
+        PackedTable_ProcessPartEntry(5, (int)&parts->part21[index], parts);
+        break;
+    case 20:
+        ((unsigned short *)parts)[26] = ((struct StateTables *)parts)->group20[index];
+        PackedTable_ProcessPartEntry(27, (int)&parts->part22[index], parts);
+        break;
+    case 21:
+        ((unsigned short *)parts)[27] = ((struct StateTables *)parts)->group21[index];
+        PackedTable_ProcessPartEntry(28, (int)&parts->part23[index], parts);
+        break;
+    case 22:
+        ((unsigned short *)parts)[10] = ((struct StateTables *)parts)->group22[index];
+        PackedTable_ProcessPartEntry(21, (int)&parts->part24[index], parts);
+        break;
+    }
+}
+
+int get_car_part_group_value(const struct StateTables *state, int kind, int index, int value)
+{
+    switch (kind) {
+    case 0: value = state->group0[index]; break;
+    case 1: value = state->group1[index]; break;
+    case 2: value = state->group2[index]; break;
+    case 3: value = state->group3[index]; break;
+    case 4: value = state->group4[index]; break;
+    case 5: value = state->group5[index]; break;
+    case 6: value = state->group6[index]; break;
+    case 7: value = state->group7[index]; break;
+    case 8: value = state->group8[index]; break;
+    case 9: value = state->group9[index]; break;
+    case 10: value = state->group10[index]; break;
+    case 11: value = state->group11[index]; break;
+    case 12: value = state->group12[index]; break;
+    case 13: value = state->group13[index]; break;
+    case 14: value = state->group14[index]; break;
+    case 15: value = state->group15[index]; break;
+    case 16: value = state->group16[index]; break;
+    case 17: value = state->group17[index]; break;
+    case 18: value = state->group18[index]; break;
+    case 19: value = state->group19[index]; break;
+    case 20: value = state->group20[index]; break;
+    case 21: value = state->group21[index]; break;
+    case 22: value = state->group22[index]; break;
+    }
+    return value;
+}
+
+struct PackedPartSettingsDest;
+
+void build_car_part_refs_with_override(PartData *parts, PartRefs *refs, int kind, int index)
+{
+    unsigned short ratios[8];
+    int i;
+
+    build_selected_car_part_refs(parts, refs);
+    switch (kind) {
+    case -1:
+        break;
+    case 0:
+        refs->slot[7] = &parts->part0[index];
+        PackedTable_ProcessPartReference(18, (int)refs->slot[7], (struct PackedPartSettingsDest *)refs);
+        break;
+    case 1:
+        refs->slot[0] = &parts->part1[index];
+        PackedTable_ProcessPartReference(0, (int)refs->slot[0], (struct PackedPartSettingsDest *)refs);
+        break;
+    case 2:
+        refs->slot[1] = &parts->part2[index];
+        PackedTable_ProcessPartReference(1, (int)refs->slot[1], (struct PackedPartSettingsDest *)refs);
+        break;
+    case 3:
+        refs->slot[9] = &parts->part3[index];
+        refs->slot[10] = &parts->part4[index];
+        refs->slot[11] = &parts->part5[index];
+        break;
+    case 4:
+        refs->slot[12] = &parts->part6[index];
+        refs->slot[13] = &parts->part7[index];
+        break;
+    case 6:
+        refs->slot[6] = &parts->part8[index];
+        PackedTable_ProcessPartReference(17, (int)refs->slot[6], (struct PackedPartSettingsDest *)refs);
+        if (check_gear_ratio_settings((struct State *)parts, index)) {
+            calculate_selected_car_gear_ratios(parts, ratios);
+            for (i = 0; i < 8; i++)
+                ((unsigned short *)refs)[62 + i] = ratios[i];
+        }
+        break;
+    case 7:
+        refs->slot[23] = &parts->part9[index];
+        PackedTable_ProcessPartReference(15, (int)refs->slot[23], (struct PackedPartSettingsDest *)refs);
+        break;
+    case 8:
+        refs->slot[22] = &parts->part10[index];
+        PackedTable_ProcessPartReference(14, (int)refs->slot[22], (struct PackedPartSettingsDest *)refs);
+        break;
+    case 9:
+        refs->slot[24] = &parts->part11[index];
+        PackedTable_ProcessPartReference(16, (int)refs->slot[24], (struct PackedPartSettingsDest *)refs);
+        break;
+    case 10:
+        refs->slot[19] = &parts->part12[index];
+        PackedTable_ProcessPartReference(10, (int)refs->slot[19], (struct PackedPartSettingsDest *)refs);
+        break;
+    case 11:
+        refs->slot[16] = &parts->part13[index];
+        PackedTable_ProcessPartReference(7, (int)refs->slot[16], (struct PackedPartSettingsDest *)refs);
+        break;
+    case 12:
+        refs->slot[17] = &parts->part14[index];
+        PackedTable_ProcessPartReference(8, (int)refs->slot[17], (struct PackedPartSettingsDest *)refs);
+        break;
+    case 13:
+        refs->slot[20] = &parts->part15[index];
+        PackedTable_ProcessPartReference(11, (int)refs->slot[20], (struct PackedPartSettingsDest *)refs);
+        refs->slot[21] = &parts->part17[0];
+        PackedTable_ProcessPartReference(12, (int)refs->slot[21], (struct PackedPartSettingsDest *)refs);
+        refs->slot[26] = &parts->part18[0];
+        PackedTable_ProcessPartReference(19, (int)refs->slot[26], (struct PackedPartSettingsDest *)refs);
+        break;
+    case 14:
+        refs->slot[18] = &parts->part16[index];
+        PackedTable_ProcessPartReference(9, (int)refs->slot[18], (struct PackedPartSettingsDest *)refs);
+        break;
+    case 15:
+        refs->slot[21] = &parts->part17[index];
+        PackedTable_ProcessPartReference(12, (int)refs->slot[21], (struct PackedPartSettingsDest *)refs);
+        refs->slot[20] = &parts->part15[0];
+        PackedTable_ProcessPartReference(21, (int)&parts->part24[0], (struct PackedPartSettingsDest *)refs);
+        break;
+    case 16:
+        refs->slot[26] = &parts->part18[index];
+        PackedTable_ProcessPartReference(19, (int)refs->slot[26], (struct PackedPartSettingsDest *)refs);
+        break;
+    case 17:
+        refs->slot[25] = &parts->part19[index];
+        PackedTable_ProcessPartReference(20, (int)refs->slot[25], (struct PackedPartSettingsDest *)refs);
+        break;
+    case 18:
+        refs->slot[14] = &parts->part20[index];
+        PackedTable_ProcessPartReference(4, (int)refs->slot[14], (struct PackedPartSettingsDest *)refs);
+        break;
+    case 19:
+        refs->slot[15] = &parts->part21[index];
+        PackedTable_ProcessPartReference(5, (int)refs->slot[15], (struct PackedPartSettingsDest *)refs);
+        break;
+    case 20:
+        refs->slot[27] = &parts->part22[index];
+        PackedTable_ProcessPartReference(27, (int)refs->slot[27], (struct PackedPartSettingsDest *)refs);
+        break;
+    case 21:
+        refs->slot[28] = &parts->part23[index];
+        PackedTable_ProcessPartReference(28, (int)refs->slot[28], (struct PackedPartSettingsDest *)refs);
+        break;
+    case 22:
+        refs->slot[8] = &parts->part24[index];
+        PackedTable_ProcessPartReference(21, (int)refs->slot[8], (struct PackedPartSettingsDest *)refs);
+        break;
+    }
+}
+
+void build_selected_car_part_refs(PartData *parts, PartRefs *refs)
+{
+    int i;
+
+    PackedTable_CopyCarSettingsInputFields((int)refs, (int)parts);
+    refs->slot[7] = &parts->part0[parts->index[0]];
+    refs->slot[0] = &parts->part1[parts->index[1]];
+    refs->slot[1] = &parts->part2[parts->index[2]];
+    refs->slot[6] = &parts->part8[parts->index[6]];
+    refs->slot[23] = &parts->part9[parts->index[7]];
+    refs->slot[22] = &parts->part10[parts->index[8]];
+    refs->slot[24] = &parts->part11[parts->index[9]];
+    refs->slot[19] = &parts->part12[parts->index[10]];
+    refs->slot[16] = &parts->part13[parts->index[11]];
+    refs->slot[17] = &parts->part14[parts->index[12]];
+    refs->slot[20] = &parts->part15[parts->index[13]];
+    refs->slot[18] = &parts->part16[parts->index[14]];
+    refs->slot[21] = &parts->part17[parts->index[15]];
+    refs->slot[26] = &parts->part18[parts->index[16]];
+    refs->slot[25] = &parts->part19[parts->index[17]];
+    refs->slot[14] = &parts->part20[parts->index[18]];
+    refs->slot[15] = &parts->part21[parts->index[19]];
+    refs->slot[27] = &parts->part22[parts->index[20]];
+    refs->slot[28] = &parts->part23[parts->index[21]];
+    refs->slot[8] = &parts->part24[parts->index[22]];
+    refs->slot[2] = &parts->part25[parts->index[23]];
+    refs->slot[3] = &parts->part26[parts->index[24]];
+    refs->slot[4] = &parts->part27[parts->index[25]];
+    refs->slot[5] = &parts->part28[parts->index[26]];
+    i = parts->index[3];
+    refs->slot[9] = &parts->part3[i];
+    refs->slot[10] = &parts->part4[i];
+    refs->slot[11] = &parts->part5[i];
+    i = parts->index[4];
+    refs->slot[12] = &parts->part6[i];
+    refs->slot[13] = &parts->part7[i];
+}

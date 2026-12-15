@@ -1,0 +1,77 @@
+#include "gt2_config.h"
+
+struct BgmTrack {
+    const char *name;
+    int start;
+    int end;
+};
+
+struct BgmTrack g_music_data_table[21] = {
+#if GT2_LOCALE_US
+    { "Apollo 440 - Cold Rock the Mic", 2, 19574 },
+    { "Garbage - I Think I'm Paranoid", 16407, 32735 },
+    { "Rob Zombie - \"Dragula\" Remix", 1, 20261 },
+    { "Soul Coughing", 19574, 35414 },
+    { "Stone Temple Pilots - Sex Type Thing", 3, 16407 },
+    { "The Crystal Method - Now Is The Time", 0, 25188 },
+    { "ohira_01", 35414, 39602 },
+    { "ohira_02", 20261, 32065 },
+    { "ohira_03", 25188, 34776 },
+    { "ohira_05", 34776, 39520 },
+    { "ohira_06", 40390, 40914 },
+    { "ohira_07", 39520, 40388 },
+    { "ohira_08", 40388, 41036 },
+    { "ohira_09", 39602, 40390 },
+    { "ohira_10", 40914, 41402 },
+    { "ohira_11", 41392, 41632 },
+    { "ohira_13", 41036, 41392 },
+    { "ohira_14", 37599, 41459 },
+    { "ohira_15", 32735, 37599 },
+    { "ohira_16", 38805, 41433 },
+    { "ohira_18", 32065, 38805 },
+#elif GT2_LOCALE_JP
+    { "M01J", 5, 34877 },
+    { "M03J", 2, 37530 },
+    { "M04J", 4, 35244 },
+    { "M05J", 1, 41401 },
+    { "M07J", 0, 46904 },
+    { "M08J", 3, 36035 },
+    { "ohira_01", 33342, 41718 },
+    { "ohira_02", 6, 23614 },
+    { "ohira_03", 7, 19183 },
+    { "ohira_05", 32663, 42151 },
+    { "ohira_06", 39067, 40115 },
+    { "ohira_07", 36035, 37771 },
+    { "ohira_08", 37771, 39067 },
+    { "ohira_09", 37530, 39106 },
+    { "ohira_10", 39106, 40082 },
+    { "ohira_11", 40115, 40595 },
+    { "ohira_13", 40082, 40794 },
+    { "ohira_14", 34877, 42597 },
+    { "ohira_15", 23614, 33342 },
+    { "ohira_16", 35244, 40500 },
+    { "ohira_18", 19183, 32663 },
+#else
+    { "Alex Grifford - BIG DOG", 1, 25801 },
+    { "Ash - Death Trip21", 19923, 38619 },
+    { "Everything But The Girl - Blame", 0, 29800 },
+    { "Fatboy Slim In Heaven GT2 Remix", 2, 25270 },
+    { "ManSun - Take It Easy", 3, 19923 },
+    { "Stereophonics - Bartender & The Theif", 25270, 38250 },
+    { "ohira_01", 39388, 43576 },
+    { "ohira_02", 25801, 37605 },
+    { "ohira_03", 29800, 39388 },
+    { "ohira_05", 38619, 43363 },
+    { "ohira_06", 45092, 45616 },
+    { "ohira_07", 43576, 44444 },
+    { "ohira_08", 44444, 45092 },
+    { "ohira_09", 44345, 45133 },
+    { "ohira_10", 45133, 45621 },
+    { "ohira_11", 45621, 45861 },
+    { "ohira_13", 45616, 45972 },
+    { "ohira_14", 43114, 46974 },
+    { "ohira_15", 38250, 43114 },
+    { "ohira_16", 43363, 45991 },
+    { "ohira_18", 37605, 44345 },
+#endif
+};

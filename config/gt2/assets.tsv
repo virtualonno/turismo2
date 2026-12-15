@@ -1,0 +1,31 @@
+# The arrays the source includes whose bytes this tree does not hold: the original's own data. Each
+# row is one executable that holds them, at its address, of its size, in its section; the bytes'
+# SHA-256 is the same in every executable that holds them. The include named holds the array's
+# initializer: the bytes as elements of the layout given, in order, comma-separated.
+include	symbol	unit	program	address	size	section	sha256	format	layout
+content/title_title_text.inc	g_titleTextResource	src/OVL1_TITLE/title_state.c	OVL1_TITLE	0x80021104	6861	.rdata	0793a429ad4fc821891cd7a830b672cc301601b2ac028e102f5abfff110aa9de	bytes	u8 little-endian
+content/title_title_text.inc	g_titleTextResource	src/OVL1_TITLE/title_state.c	OVL1_TITLE_JP_SIM	0x80021124	6861	.rdata	0793a429ad4fc821891cd7a830b672cc301601b2ac028e102f5abfff110aa9de	bytes	u8 little-endian
+content/title_title_text.inc	g_titleTextResource	src/OVL1_TITLE/title_state.c	OVL1_TITLE_EU_SIM	0x80021170	6861	.rdata	0793a429ad4fc821891cd7a830b672cc301601b2ac028e102f5abfff110aa9de	bytes	u8 little-endian
+content/title_title_text.inc	g_titleTextResource	src/OVL1_TITLE/title_state.c	OVL1_TITLE_EU_ARCADE	0x80021190	6861	.rdata	0793a429ad4fc821891cd7a830b672cc301601b2ac028e102f5abfff110aa9de	bytes	u8 little-endian
+content/title_global_text.inc	g_title_global_text_data	src/OVL1_TITLE/title_entry_callbacks.c	OVL1_TITLE	0x80022D80	4015	.rdata	fedd3ba3e1ce0640593dd7e7308a51353f3b408abf3e02caecd0c78919297710	bytes	u8 little-endian
+content/title_global_text.inc	g_title_global_text_data	src/OVL1_TITLE/title_entry_callbacks.c	OVL1_TITLE_JP_SIM	0x80022DA0	4015	.rdata	fedd3ba3e1ce0640593dd7e7308a51353f3b408abf3e02caecd0c78919297710	bytes	u8 little-endian
+content/title_global_text.inc	g_title_global_text_data	src/OVL1_TITLE/title_entry_callbacks.c	OVL1_TITLE_EU_SIM	0x80022DEC	4015	.rdata	fedd3ba3e1ce0640593dd7e7308a51353f3b408abf3e02caecd0c78919297710	bytes	u8 little-endian
+content/title_global_text.inc	g_title_global_text_data	src/OVL1_TITLE/title_entry_callbacks.c	OVL1_TITLE_EU_ARCADE	0x80022E0C	4015	.rdata	fedd3ba3e1ce0640593dd7e7308a51353f3b408abf3e02caecd0c78919297710	bytes	u8 little-endian
+content/title_title_text_us_arcade.inc	g_titleTextResource	src/OVL1_TITLE/title_state.c	OVL1_TITLE_US_ARCADE	0x800210CC	6889	.rdata	b3a4d2ce90a6280e67ec657b537afb3e20b78bc7390dbf575b9463a52c405ff0	bytes	u8 little-endian
+content/title_global_text_us_arcade.inc	g_title_global_text_data	src/OVL1_TITLE/title_entry_callbacks.c	OVL1_TITLE_US_ARCADE	0x80022D64	4106	.rdata	eb2a2ab563fe22d216f8bf2711da565e8fa0d576870115d939fce2dcfeb05ce0	bytes	u8 little-endian
+content/title_title_text_jp_arcade.inc	g_titleTextResource	src/OVL1_TITLE/title_state.c	OVL1_TITLE_JP_ARCADE	0x80020D3C	5338	.rdata	0246880dfe16f819de8d6261bd9298d9baffec26e0fc7f284bf0394ed6f65dcb	bytes	u8 little-endian
+content/title_global_text_jp_arcade.inc	g_title_global_text_data	src/OVL1_TITLE/title_entry_callbacks.c	OVL1_TITLE_JP_ARCADE	0x8002240C	3605	.rdata	556bacb9bf5b04c7ce5eb60483a1bc21994a73bfdf9786da6a88a7f006d4da87	bytes	u8 little-endian
+content/boot_notice.inc	boot_notice	src/BOOT/boot_logo_images.c	BOOT	0x80011DF8	136244	.data	35a5606e0d07200e1765ea0464fee40ae7e720ff09be897b4d5a979b015b522d	bytes	u8 little-endian
+content/boot_notice.inc	boot_notice	src/BOOT/boot_logo_images.c	BOOT_US_ARCADE	0x80011DF0	136244	.data	35a5606e0d07200e1765ea0464fee40ae7e720ff09be897b4d5a979b015b522d	bytes	u8 little-endian
+content/boot_notice.inc	boot_notice	src/BOOT/boot_logo_images.c	BOOT_JP_SIM	0x80011DF4	136244	.data	35a5606e0d07200e1765ea0464fee40ae7e720ff09be897b4d5a979b015b522d	bytes	u8 little-endian
+content/boot_notice.inc	boot_notice	src/BOOT/boot_logo_images.c	BOOT_JP_ARCADE	0x80011DD0	136244	.data	35a5606e0d07200e1765ea0464fee40ae7e720ff09be897b4d5a979b015b522d	bytes	u8 little-endian
+content/boot_logo_scea.inc	boot_logo_scea	src/BOOT/boot_logo_images.c	BOOT	0x8003322C	2930	.data	133963a6a3fe1ebe7add1a1ef956571777a5da3cbf46c1cb2e41aa3c3dd169d8	bytes	u8 little-endian
+content/boot_logo_scea.inc	boot_logo_scea	src/BOOT/boot_logo_images.c	BOOT_US_ARCADE	0x80033224	2930	.data	133963a6a3fe1ebe7add1a1ef956571777a5da3cbf46c1cb2e41aa3c3dd169d8	bytes	u8 little-endian
+content/boot_logo_scei.inc	boot_logo_scei	src/BOOT/boot_logo_images.c	BOOT_JP_SIM	0x80033228	2640	.data	4077a290e4e44756af4888535bb607557692bf68c71da26cbe220af9d866f541	bytes	u8 little-endian
+content/boot_logo_scei.inc	boot_logo_scei	src/BOOT/boot_logo_images.c	BOOT_JP_ARCADE	0x80033204	2640	.data	4077a290e4e44756af4888535bb607557692bf68c71da26cbe220af9d866f541	bytes	u8 little-endian
+content/boot_logo_pdi.inc	boot_logo_pdi	src/BOOT/boot_logo_images.c	BOOT_JP_SIM	0x80033C78	5232	.data	2aabc5fc42f41c257ea48eace741a3aed124493ed0055213075db1495554ded1	bytes	u8 little-endian
+content/boot_logo_pdi.inc	boot_logo_pdi	src/BOOT/boot_logo_images.c	BOOT_JP_ARCADE	0x80033C54	5232	.data	2aabc5fc42f41c257ea48eace741a3aed124493ed0055213075db1495554ded1	bytes	u8 little-endian
+content/boot_notice_eu.inc	boot_notice_eu	src/BOOT/boot_logo_images.c	BOOT_EU_SIM	0x80011DD8	129300	.data	f4a605238958c970c9e8ec9ef1a36fb2ab853ac83a8b046056411411c3cd2b4b	bytes	u8 little-endian
+content/boot_notice_eu.inc	boot_notice_eu	src/BOOT/boot_logo_images.c	BOOT_EU_ARCADE	0x80011DD0	129300	.data	f4a605238958c970c9e8ec9ef1a36fb2ab853ac83a8b046056411411c3cd2b4b	bytes	u8 little-endian
+content/boot_logo_scee.inc	boot_logo_scee	src/BOOT/boot_logo_images.c	BOOT_EU_SIM	0x800316EC	2822	.data	df2285876014d998dc42cd1e5af864ae21130e938acfaa1f40e3dfdceaafe61f	bytes	u8 little-endian
+content/boot_logo_scee.inc	boot_logo_scee	src/BOOT/boot_logo_images.c	BOOT_EU_ARCADE	0x800316E4	2822	.data	df2285876014d998dc42cd1e5af864ae21130e938acfaa1f40e3dfdceaafe61f	bytes	u8 little-endian

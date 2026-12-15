@@ -1,0 +1,50 @@
+; OVL2_ARCADE overlay across all six GT2 builds (0x80010000).
+	org	$80010000
+
+text	group
+bss	group	bss
+	section	.text,text
+	section	.rdata,text
+	section	.data,text
+	section	.sdata,text
+	section	.sbss,bss
+	section	.bss,bss
+
+	include	"OVL2_ARCADE/arcade_channels.obj"
+	include	"OVL1_TITLE/title_min_max.obj"
+	include	"OVL1_TITLE/menu_race_selection.obj"
+	include	"OVL1_TITLE/menu_car_entries.obj"
+	include	"OVL2_ARCADE/arcade_dispatch.obj"
+	include	"OVL2_ARCADE/arcade_dispatch_text.obj"
+	include	"OVL1_TITLE/menu_font_load.obj"
+	include	"OVL1_TITLE/menu_font_upload.obj"
+	include	"OVL2_ARCADE/arcade_menu_support.obj"
+	include	"OVL2_ARCADE/arcade_menu.obj"
+	include	"OVL2_ARCADE/arcade_racing_menu.obj"
+	include	"OVL2_ARCADE/arcade_menu_pre_update.obj"
+	include	"OVL2_ARCADE/arcade_entry.obj"
+	include	"OVL2_ARCADE/arcade_car_loader.obj"
+	include	"OVL2_ARCADE/arcade_timer_presets.obj"
+	include	"OVL2_ARCADE/arcade_record_pair.obj"
+	include	"OVL2_ARCADE/arcade_ring.obj"
+	include	"OVL2_ARCADE/arcade_pair_state.obj"
+	include	"OVL2_ARCADE/arcade_record_view.obj"
+	include	"OVL2_ARCADE/arcade_list.obj"
+	include	"OVL2_ARCADE/arcade_slot_data.obj"
+	include	"OVL2_ARCADE/arcade_record_flags.obj"
+	include	"OVL2_ARCADE/arcade_car_info.obj"
+	include	"OVL2_ARCADE/arcade_panel_caption.obj"
+	include	"OVL2_ARCADE/arcade_selection.obj"
+	include	"OVL2_ARCADE/arcade_entries_and_courses_us_arcade.obj"
+	include	"OVL2_ARCADE/arcade_entry_modes.obj"
+	include	"OVL2_ARCADE/arcade_hooks.obj"
+	include	"RESIDENT/screen_transition.obj"
+	include	"OVL2_ARCADE/arcade_record_handlers.obj"
+	include	"OVL2_ARCADE/arcade_record_menu.obj"
+	include	"OVL2_ARCADE/arcade_sequence.obj"
+	include	"OVL5_MOVIE/movie_player.obj"
+	include	"OVL5_MOVIE/movie_ring.obj"
+	include	"OVL5_MOVIE/movie_loop.obj"
+	include	"OVL2_ARCADE/arcade_movie_close.obj"
+	include	"OVL2_ARCADE/arcade_work.obj"
+	include	"OVL2_ARCADE/arcade_render_work.obj"

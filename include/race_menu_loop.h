@@ -1,0 +1,164 @@
+#ifndef RACE_MENU_LOOP_H
+#define RACE_MENU_LOOP_H
+
+#include "psx_view_loop_double_buffer.h"
+#include "race_game_state.h"
+
+struct RaceOtLayer {
+    unsigned short id;
+    unsigned short count;
+    unsigned int words[3];
+
+    void set(int i, int c)
+    {
+        id = i;
+        count = c;
+    }
+};
+
+struct RaceViewport {
+    unsigned char pad_00[156];
+    void *pad_ptr;
+    unsigned char pad_a0[99];
+    unsigned char split_flag;
+    unsigned char pad_104[12];
+
+    void set_pad(void *p) { pad_ptr = p; }
+    void set_split(unsigned char s) { split_flag = s; }
+};
+
+struct RacePadInput {
+    unsigned int raw0;
+    unsigned int buttons;
+    unsigned char pad_08[64];
+};
+
+struct RacePadState {
+    unsigned char pad_00[3];
+    unsigned char connected;
+    unsigned char pad_04[100];
+    RacePadInput input;
+};
+
+struct RaceSimState {
+    unsigned char pad_00[24];
+    unsigned char replay_flag;
+    unsigned char pad_19;
+    unsigned short countdown_total;
+    unsigned short countdown_cur;
+    unsigned short elapsed_frames;
+    unsigned char pad_20[4];
+    RacePadState pad[2];
+    unsigned char pad_184[44];
+    unsigned char sound_state[17236];
+    int replay_frame_reset;
+    struct {
+        unsigned char pad[6170];
+        short pause_lock;
+        unsigned char tail[4];
+    } replay_data;
+    int step_scale;
+    unsigned char pad_5d2c[2];
+    unsigned char hud_visible;
+    unsigned char pad_5d2f;
+};
+
+struct RaceContext {
+    unsigned char exit_flag;
+    unsigned char pad_01[3];
+    RaceSimState sim;
+    unsigned char pad_5d34[0xca397 - 0x5d34];
+    unsigned char arc_data_end;
+    unsigned char pad_ca398[0x11d700 - 0xca398];
+    unsigned char course_assets_loaded;
+    unsigned char retry_reset_flag;
+    unsigned char sound_bank_started;
+
+    unsigned char *raw_bytes() { return &exit_flag; }
+    unsigned char *get_retry_reset_flag() { return &retry_reset_flag; }
+};
+
+class RaceViewLoop : public psxViewLoopDoubleBuffer {
+public:
+    RaceViewLoop();
+    virtual ~RaceViewLoop();
+    virtual void on_start();
+    virtual void on_end();
+    virtual int on_update();
+    virtual void begin_draw();
+    virtual void on_draw();
+    virtual void run_race(int mode);
+
+    int m_start_tick;
+    RaceOtLayer m_ot_layer[5];
+    RaceViewport m_viewport[2];
+    unsigned short m_frame_count;
+    unsigned char m_initialized;
+    unsigned char m_flag_2e7;
+    unsigned char m_race_mode;
+    unsigned char m_pause_player;
+    unsigned char m_split_screen;
+    unsigned char m_swap_buf;
+    int m_pad_2ec[2];
+};
+
+class RaceMenuLoop {
+public:
+    int m_mode;
+    RaceViewLoop *m_view_loop;
+    int m_default_action;
+
+    RaceMenuLoop(RaceViewLoop *view_loop, int mode);
+    virtual ~RaceMenuLoop();
+    void exec();
+    int resolve_state(int next);
+    virtual void on_start();
+    virtual void run();
+    virtual void on_end();
+    virtual int step_intro();
+    virtual int step_pre_race();
+    virtual int step_post_race();
+    virtual int step_results();
+    virtual int step_setup_normal();
+    virtual int step_race_normal();
+    virtual int step_finish_normal();
+    virtual int step_setup_alt();
+    virtual int step_race_alt();
+    virtual int step_finish_alt();
+};
+
+extern "C" {
+void movie_pad_close(void *pad);
+void race_ctx_bind_view(RaceContext *ctx, RaceViewLoop *view);
+void race_sim_init_once(RaceSimState *sim, int replay);
+void race_set_course_index_from_second_block_id(RaceContext *ctx);
+void race_init_row_reveal_task(void);
+void race_music_init_and_adjust_countdown(RaceViewLoop *view);
+void race_sim_start(RaceSimState *sim);
+void race_ctx_setup_cars(RaceContext *ctx);
+void race_load_course_assets_once(RaceContext *ctx);
+void race_replay_reset(void *replay);
+void race_sim_post_start(RaceSimState *sim);
+void camera_init_viewport(RaceViewport *vp, int index);
+void race_pause_menu_reset(RaceViewLoop *view);
+void race_hud_init(RaceViewLoop *view);
+void race_remove_row_reveal_task(void);
+void race_pad_open(RacePadState *pad, int port);
+void camera_update_viewport(RaceViewport *vp);
+void cd_stream_stop(void);
+void race_sim_end(RaceSimState *sim);
+void race_pad_update(RacePadState *pad);
+void race_sim_pause(RaceSimState *sim);
+void race_replay_step(void *replay);
+void race_sound_reset(void *sound_state);
+void race_sound_update(void);
+bool race_hud_update(RaceViewLoop *view, RacePadInput *input);
+bool race_pause_menu_update(RaceViewLoop *view, RacePadState *pad);
+void race_sim_resume(RaceSimState *sim);
+void race_music_update_stream(RaceViewLoop *view);
+void race_sim_step_1p(RaceSimState *sim, RaceViewport *vp);
+void race_sim_step_2p(RaceSimState *sim, RaceViewport *vp);
+void race_render_frame(void);
+}
+
+#endif

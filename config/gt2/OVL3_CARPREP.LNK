@@ -1,0 +1,14 @@
+; OVL3_CARPREP overlay across all six GT2 builds (0x80010000).
+	org	$80010000
+
+text	group
+bss	group	bss
+	section	.text,text
+	section	.rdata,text
+	section	.data,text
+	section	.sdata,text
+	section	.sbss,bss
+	section	.bss,bss
+
+	include	"OVL3_CARPREP/carprep_init.obj"
+	include	"OVL3_CARPREP/carprep_setup.obj"

@@ -1,0 +1,824 @@
+#include "resident_boot_common.h"
+#include "gt2_config.h"
+#include "packed_table.h"
+#include "stride_table.h"
+#include "table_hook.h"
+#include <memory.h>
+
+struct TableDirectory;
+unsigned int car_data_table_strides[31] = {
+    12, 16, 24, 20, 12, 28, 76, 12, 12, 12, 12, 12, 20, 16, 12, 16,
+    12, 36, 76, 12, 12, 32, 16, 12, 4, 64, 8, 16, 16, 8, 72,
+};
+unsigned int gtmenu_event_table_strides[3] = { 156, 96, 128 };
+unsigned int mode1_table_strides[34] = {
+    12, 16, 24, 20, 12, 28, 76, 12, 12, 12, 12, 12, 20, 16, 12, 16,
+    12, 36, 76, 12, 12, 32, 16, 12, 4, 64, 8, 16, 16, 8, 156, 96,
+    60, 60,
+};
+unsigned int mode3_table_strides[32] = {
+    12, 16, 24, 20, 12, 28, 76, 12, 12, 12, 12, 12, 20, 16, 12, 16,
+    12, 36, 76, 12, 12, 32, 16, 12, 4, 64, 8, 16, 16, 8, 156, 96,
+};
+#if GT2_EARLY_JP_ARCADE_LAYOUT
+unsigned short packed_table_file_indices[6][5] = {
+    { 45, 44, 49, 48, 0 },
+    { 0, 0, 0, 0, 0 },
+    { 0, 0, 0, 0, 0 },
+    { 0, 0, 0, 0, 0 },
+    { 0, 0, 0, 0, 0 },
+    { 0, 0, 0, 0, 0 },
+};
+#elif GT2_US_ARCADE
+unsigned short packed_table_file_indices[7][5] = {
+    { 72, 56, 81, 80, 74 },
+    { 88, 87, 90, 91, 89 },
+    { 88, 87, 90, 91, 89 },
+    { 88, 87, 90, 91, 89 },
+    { 88, 87, 90, 91, 89 },
+    { 88, 87, 90, 91, 89 },
+    { 88, 87, 90, 91, 89 },
+};
+static unsigned int s_packed_table_file_indices_pad = 0;
+#else
+unsigned short packed_table_file_indices[7][5] = {
+    { 87, 71, 96, 95, 89 },
+    { 103, 102, 105, 106, 104 },
+    { 73, 72, 75, 76, 74 },
+    { 78, 72, 75, 81, 79 },
+    { 83, 72, 75, 86, 84 },
+    { 91, 72, 75, 94, 92 },
+    { 98, 72, 75, 101, 99 },
+};
+static unsigned int s_packed_table_file_indices_pad = 0;
+#endif
+static unsigned int packed_table_filters[140] = {
+    0x04002460U, 0x04002861U, 0x04002c63U, 0x00000000U, 0x0400302eU, 0x00000000U, 0x04402845U, 0x0440404bU,
+    0x0400585fU, 0x04005c5eU, 0x00000000U, 0x04001012U, 0x0400197eU, 0x04001d7fU, 0x0410280eU, 0x04103010U,
+    0x0410385aU, 0x04004057U, 0x04004458U, 0x04004859U, 0x04004c5cU, 0x00000000U, 0x0110205aU, 0x00002859U,
+    0x00000000U, 0x00003057U, 0x00003459U, 0x04003c62U, 0x04004888U, 0x04005489U, 0x04105814U, 0x04106016U,
+    0x0410680cU, 0x00000000U, 0x0480313eU, 0x0400d9aeU, 0x0400dc5dU, 0x0400e013U, 0x0400e432U, 0x0400e831U,
+    0x0460ec34U, 0x04012c56U, 0x00000000U, 0x00000000U, 0x02602434U, 0x03002832U, 0x00000000U, 0x00000000U,
+    0x00000000U, 0x02602434U, 0x03002832U, 0x00000000U, 0x0400242dU, 0x04002979U, 0x04002d78U, 0x0400317aU,
+    0x0400357cU, 0x0400397bU, 0x04003d7dU, 0x03004032U, 0x03004431U, 0x04004dacU, 0x00000000U, 0x04001d19U,
+    0x0400208aU, 0x04002451U, 0x0400282cU, 0x04002c64U, 0x04003065U, 0x0400342bU, 0x04003982U, 0x04003d83U,
+    0x00000000U, 0x0000242cU, 0x0000282bU, 0x00002c64U, 0x00000000U, 0x0000242cU, 0x0000282bU, 0x00002c64U,
+    0x00003065U, 0x04003433U, 0x00000000U, 0x0000242cU, 0x00002864U, 0x00002c65U, 0x00000000U, 0x0400242aU,
+    0x04702818U, 0x04106828U, 0x040081aaU, 0x040085abU, 0x00000000U, 0x04002c6cU, 0x0400386dU, 0x04005516U,
+    0x04006117U, 0x0400659eU, 0x0400699fU, 0x04006da0U, 0x040071a1U, 0x04007c6eU, 0x0400887aU, 0x04008d8cU,
+    0x0400918dU, 0x04009470U, 0x0400987cU, 0x0400a873U, 0x0400b475U, 0x0400c477U, 0x0400d079U, 0x0400e07fU,
+    0x0400ec81U, 0x0400fc83U, 0x04010885U, 0x0401186fU, 0x0401287bU, 0x00000000U, 0x00000000U, 0x00000000U,
+    0x04003184U, 0x04003586U, 0x04004188U, 0x04004d8aU, 0x04005985U, 0x04005d87U, 0x04006989U, 0x0400758bU,
+    0x00000000U, 0x04002da4U, 0x040031a2U, 0x04003da3U, 0x00000000U, 0x040029a5U, 0x04002da6U, 0x00000000U,
+    0x00000000U, 0x00000000U, 0x00000000U, 0x00000000U,
+};
+
+unsigned int packed_table_words[19] = {
+    67109266, 67110291, 67111316, 67112341, 67113366, 67114391, 67115416, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0,
+};
+struct TableDirectory *g_car_data_table_directory = 0;
+struct TableDirectory *override_table_directory = 0;
+void *g_combined_table_directory = 0;
+int table_directory_mode = 0;
+struct TableDirectory *g_table_directory = 0;
+int g_packed_lookup_table_base = 0;
+int g_packed_table_file_set_index = 0;
+static unsigned int part_entry_ops_kind13[2] = { 0x04001c4f, 0 };
+static unsigned int part_entry_ops_kind27[2] = { 0x04002c74, 0 };
+static unsigned int part_entry_ops_kind28[2] = { 0x04003075, 0 };
+static unsigned int part_entry_ops_kind17[11] = {
+    68167740, 68169790, 68171840, 68173890, 68175940, 68177990, 68180040, 68182090, 68184140,
+    67142734, 0,
+};
+static unsigned int part_entry_ops_kind1[3] = { 0x04003050, 0x04003051, 0x00000000 };
+static unsigned int part_entry_ops_kind5[3] = { 67127378, 67130451, 0 };
+static unsigned int part_entry_ops_kind12[7] = { 67119188, 67120213, 67121238, 67122263, 67123288, 67124313, 0 };
+static unsigned int packed_part_entry_ops_18[19] = {
+    67120218, 67123291, 67130460, 67133533, 67140704, 67143777, 67144802, 67145827, 67151972,
+    67155045, 67159142, 67162215, 67166312, 67169385, 67173482, 67176555, 67180652, 67184749,
+    0,
+};
+static unsigned int packed_part_entry_ops_21[7] = { 67122286, 67132527, 67125360, 67135601, 67128434, 67138675, 0 };
+static unsigned int packed_part_reference_ops_13[2] = { 0x04001c8f, 0 };
+static unsigned int packed_part_reference_ops_27[2] = { 0x04002cb4, 0 };
+static unsigned int packed_part_reference_ops_28[2] = { 0x040030b5, 0 };
+static unsigned int packed_part_reference_ops_17[11] = {
+    0x0410287c, 0x0410307e, 0x04103880, 0x04104082, 0x04104884, 0x04105086, 0x04105888, 0x0410608a,
+    0x0410688c, 0x0400848e, 0x00000000,
+};
+static unsigned int packed_part_reference_ops_1[3] = { 0x04003090, 0x04003091, 0x00000000 };
+static unsigned int packed_part_reference_ops_5[3] = { 67127442, 67130515, 0 };
+static unsigned int packed_part_reference_ops_12[7] = { 67119252, 67120277, 67121302, 67122327, 67123352, 67124377, 0 };
+static unsigned int packed_part_reference_ops_18[19] = {
+    67120282, 67123355, 67130524, 67133597, 67140768, 67143841, 67144866, 67145891, 67152036,
+    67155109, 67159206, 67162279, 67166376, 67169449, 67173546, 67176619, 67180716, 67184813,
+    0,
+};
+static unsigned int packed_part_reference_ops_21[7] = { 67122350, 67132591, 67125424, 67135665, 67128498, 67138739, 0 };
+static unsigned int packed_car_settings_input_ops[53] = {
+    0x0470f07c, 0x0411308c, 0x0401388e, 0x04200000, 0x0410e078, 0x04014090, 0x04014491, 0x04014892,
+    0x04014c93, 0x04015094, 0x04015495, 0x04015896, 0x04015c97, 0x04016098, 0x04016499, 0x0401689a,
+    0x04016c9b, 0x0401709c, 0x0401749d, 0x0401789e, 0x04017c9f, 0x040180a0, 0x040184a1, 0x040188a2,
+    0x04018ca3, 0x040190a4, 0x040194a5, 0x040198a6, 0x04019ca7, 0x0401a0a8, 0x0401a4a9, 0x0401a8aa,
+    0x0401acab, 0x0401b0ac, 0x0401b4ad, 0x0401b8ae, 0x0401bcaf, 0x0401c0b0, 0x0401c4b1, 0x0401c8b2,
+    0x0401ccb3, 0x0401d0b4, 0x0401d4b5, 0x0411d8b6, 0x0401e0b8, 0x0401e4b9, 0x0401e8ba, 0x0410e87a,
+    0x0401ecbb, 0x0411f0bc, 0x0411f8be, 0x041200c0, 0x00000000,
+};
+static struct { short dest, source, table; } car_settings_row_lookup_map[25] = {
+    { 4, 4, 0 }, { 8, 6, 1 }, { 12, 8, 2 }, { 16, 10, 3 }, { 20, 12, 6 },
+    { 24, 14, 13 }, { 28, 16, 17 }, { 32, 18, 18 }, { 36, 20, 21 }, { 60, 26, 4 },
+    { 64, 28, 5 }, { 68, 30, 7 }, { 72, 32, 8 }, { 76, 34, 9 }, { 80, 36, 10 },
+    { 84, 38, 11 }, { 88, 40, 12 }, { 92, 42, 14 }, { 96, 44, 15 }, { 100, 46, 16 },
+    { 104, 48, 20 }, { 108, 50, 19 }, { 112, 52, 27 }, { 116, 54, 28 }, { -1, -1, -1 },
+};
+static unsigned int packed_car_row_index_ops[28] = {
+    68161540, 68163590, 68165640, 68167690, 68173836, 68188174, 68198416, 68200466, 68196372,
+    68206614, 68208664, 68169754, 68171804, 68175902, 68177952, 68180002, 68182052, 68184102,
+    68186152, 68190250, 68192300, 68194350, 68204592, 68202546, 68210740, 68212790, 68214840,
+    0,
+};
+static unsigned int packed_car_settings_override_ops[32] = {
+    68216908, 67170382, 67171438, 67172464, 67173490, 67174511, 67175537, 67176563, 67177554,
+    67178579, 67179610, 67180635, 67181662, 67182687, 67183708, 67184733, 67185760, 67186785,
+    67187812, 67188837, 67189862, 67190887, 67191912, 67192937, 67193962, 67194987, 67196012,
+    67197037, 67198068, 67199093, 68251706, 0,
+};
+struct TableMapping { unsigned short type, offset; void *table; };
+struct TableMapping car_settings_filter_mappings[25] = {
+    { 0x0000, 0x0004, &packed_table_filters[0] },
+    { 0x0001, 0x0008, &packed_table_filters[4] },
+    { 0x0002, 0x000c, &packed_table_filters[6] },
+    { 0x0003, 0x0010, &packed_table_filters[11] },
+    { 0x0006, 0x0014, &packed_table_filters[34] },
+    { 0x000d, 0x0018, &packed_table_filters[63] },
+    { 0x0011, 0x001c, &packed_table_filters[87] },
+    { 0x0012, 0x0020, &packed_table_filters[93] },
+    { 0x0015, 0x0024, &packed_table_filters[120] },
+    { 0x001b, 0x0070, &packed_table_filters[133] },
+    { 0x001c, 0x0074, &packed_table_filters[129] },
+    { 0x0004, 0x003c, &packed_table_filters[22] },
+    { 0x0005, 0x0040, &packed_table_filters[25] },
+    { 0x0007, 0x0044, &packed_table_filters[43] },
+    { 0x0008, 0x0048, &packed_table_filters[44] },
+    { 0x0009, 0x004c, &packed_table_filters[47] },
+    { 0x000a, 0x0050, &packed_table_filters[48] },
+    { 0x000b, 0x0054, &packed_table_filters[49] },
+    { 0x000c, 0x0058, &packed_table_filters[52] },
+    { 0x000e, 0x005c, &packed_table_filters[73] },
+    { 0x000f, 0x0060, &packed_table_filters[77] },
+    { 0x0010, 0x0064, &packed_table_filters[83] },
+    { 0x0014, 0x0068, &packed_table_filters[119] },
+    { 0x0013, 0x006c, &packed_table_filters[118] },
+    { 0x0000, 0x0000, 0 },
+};
+
+extern unsigned int part_entry_ops_kind27[];
+
+struct PackedPartSettingsDest {
+    unsigned char pad_00[94];
+    unsigned char field_5e;
+    unsigned char field_5f;
+    unsigned char pad_60[62];
+    unsigned char field_9e;
+    unsigned char field_9f;
+};
+
+void PackedTable_ProcessPartEntry(int kind, int source, struct PackedPartSettingsDest *dest)
+{
+    unsigned int *table;
+    switch (kind) {
+    case 13:
+        table = part_entry_ops_kind13;
+        break;
+    case 27:
+        table = part_entry_ops_kind27;
+        break;
+    case 28:
+        table = part_entry_ops_kind28;
+        break;
+    case 17:
+        table = part_entry_ops_kind17;
+        break;
+    case 5:
+        table = part_entry_ops_kind5;
+        break;
+    case 12:
+        table = part_entry_ops_kind12;
+        break;
+    case 18:
+        table = packed_part_entry_ops_18;
+        dest->field_5e = 128;
+        dest->field_5f = 128;
+        break;
+    case 1:
+        table = part_entry_ops_kind1;
+        break;
+    case 21:
+        table = packed_part_entry_ops_21;
+        break;
+    default:
+        return;
+    }
+    applyPackedTableOperations(table, source, (int)dest);
+}
+
+
+void PackedTable_ProcessPartReference(int kind, int source, struct PackedPartSettingsDest *dest)
+{
+    unsigned int *table;
+    switch (kind) {
+    case 13:
+        table = packed_part_reference_ops_13;
+        break;
+    case 27:
+        table = packed_part_reference_ops_27;
+        break;
+    case 28:
+        table = packed_part_reference_ops_28;
+        break;
+    case 17:
+        table = packed_part_reference_ops_17;
+        break;
+    case 5:
+        table = packed_part_reference_ops_5;
+        break;
+    case 12:
+        table = packed_part_reference_ops_12;
+        break;
+    case 18:
+        table = packed_part_reference_ops_18;
+        dest->field_9e = 128;
+        dest->field_9f = 128;
+        break;
+    case 1:
+        table = packed_part_reference_ops_1;
+        break;
+    case 21:
+        table = packed_part_reference_ops_21;
+        break;
+    default:
+        return;
+    }
+    applyPackedTableOperations(table, source, (int)dest);
+}
+
+void PackedTable_CopyCarSettingsInputFields(int dest, int source)
+{
+    applyPackedTableOperations(packed_car_settings_input_ops, source, dest);
+}
+
+static void init_expanded_car_record(unsigned int);
+extern void *table_lookup_row(int, int);
+
+void PackedTable_BuildCarSettingsInput(void **dest, unsigned short *source)
+{
+    int i;
+    unsigned short *row;
+
+    init_expanded_car_record((unsigned int)dest);
+    applyPackedTableOperations(packed_car_settings_input_ops, (int)source, (int)dest);
+    for (i = 0; car_settings_row_lookup_map[i].dest != -1; i++) {
+        int table = car_settings_row_lookup_map[i].table;
+        char *field = (char *)source + car_settings_row_lookup_map[i].source;
+        int key = *(unsigned short *)field;
+        field = (char *)dest + car_settings_row_lookup_map[i].dest;
+        *(void **)field = table_lookup_row(table, key);
+    }
+    row = table_lookup_row(22, source[11]);
+    dest[10] = table_lookup_row(24, row[5]);
+    dest[11] = table_lookup_row(25, row[6]);
+    dest[12] = table_lookup_row(26, row[7]);
+    row = table_lookup_row(23, source[12]);
+    dest[13] = table_lookup_row(24, row[3]);
+    dest[14] = table_lookup_row(25, row[4]);
+}
+
+static unsigned int find_car_table_row_by_key_and_index();
+
+unsigned int find_car_table5_row_by_variant(unsigned int arg1, unsigned int arg2, unsigned int arg3)
+{
+    unsigned int var1;
+    unsigned int var2;
+    unsigned int var3;
+
+    var1 = find_car_table_row_by_key_and_index(5, (unsigned char)(arg2 & 255), 14, arg1);
+    if (arg3 != 0) {
+        if (var1 == 0xffffffff) {
+            *(unsigned int *)(void *)arg3 = 0;
+        } else {
+            var2 = table_lookup_row(5, var1);
+            var3 = *(unsigned int *)(void *)(var2 + 4);
+            *(unsigned int *)(void *)arg3 = var3;
+        }
+    }
+    return var1;
+}
+
+struct InputSample;
+unsigned int encode_five_character_code(struct InputSample *code);
+
+int find_car_part_row_by_kind(int kind, int name, unsigned int *out)
+{
+    int table;
+    int index;
+    int width;
+    int row;
+
+    table = -1;
+    width = -1;
+    index = 1;
+    switch (kind) {
+    case 1:
+        table = 0;
+        width = 8;
+        break;
+    case 2:
+        table = 1;
+        width = 8;
+        break;
+    case 32:
+        table = 7;
+        width = 8;
+        break;
+    case 9:
+        table = 8;
+        width = 8;
+        break;
+    case 6:
+        table = 10;
+        width = 8;
+        break;
+    case 33:
+        table = 16;
+        width = 8;
+        break;
+    case 0:
+        table = 27;
+        width = 8;
+        break;
+    case 38:
+        table = 28;
+        width = 8;
+        break;
+    case 34:
+        table = 5;
+        index = 1;
+        width = 14;
+        break;
+    case 35:
+    case 36:
+    case 37:
+        table = 18;
+        index = kind - 34;
+        width = 8;
+        break;
+    case 18:
+    case 19:
+    case 20:
+        table = 4;
+        index = kind - 17;
+        width = 11;
+        break;
+    case 13:
+    case 14:
+    case 15:
+        table = 17;
+        index = kind - 12;
+        width = 8;
+        break;
+    case 29:
+    case 30:
+    case 31:
+        table = 11;
+        index = kind - 28;
+        width = 8;
+        break;
+    case 46:
+    case 47:
+    case 48:
+    case 49:
+        table = 12;
+        index = kind - 45;
+        width = 8;
+        break;
+    case 7:
+    case 8:
+        table = 9;
+        index = kind - 6;
+        width = 8;
+        break;
+    case 26:
+    case 27:
+    case 28:
+        table = 20;
+        index = kind - 25;
+        width = 8;
+        break;
+    case 3:
+    case 4:
+    case 5:
+        table = 15;
+        index = kind - 2;
+        width = 8;
+        break;
+    case 16:
+    case 17:
+        table = 19;
+        index = kind - 15;
+        width = 8;
+        break;
+    case 21:
+    case 22:
+    case 23:
+    case 24:
+    case 25:
+        table = 21;
+        index = kind - 20;
+        width = 8;
+        break;
+    case 39:
+    case 40:
+    case 41:
+    case 42:
+    case 43:
+    case 44:
+    case 45:
+        table = 22;
+        index = kind - 38;
+        width = 8;
+        break;
+    case 10:
+    case 11:
+    case 12:
+        table = 14;
+        index = kind - 9;
+        width = 8;
+        break;
+    }
+    row = find_car_table_row_by_key_and_index(table, (unsigned char)index, width, name);
+    if (row == -1) {
+        row = find_car_table_row_by_key_and_index(table, (unsigned char)index, width, encode_five_character_code((struct InputSample *)"00000"));
+    }
+    if (out != 0) {
+        if (row == -1) {
+            *out = 0;
+        } else {
+            *out = ((unsigned int *)table_lookup_row(table, row))[1];
+        }
+    }
+    return row;
+}
+
+static unsigned int find_first_car_table_row_by_key(unsigned int table, unsigned int key);
+extern void *table_directory_get_entry(struct TableDirectory *group, int table, int index);
+
+static unsigned int find_car_table_row_by_key_and_index(table, index, offset, key)
+unsigned int table;
+unsigned char index;
+int offset;
+unsigned int key;
+{
+    struct TableDirectory *directory = (struct TableDirectory *)g_car_data_table_directory;
+    unsigned int row = find_first_car_table_row_by_key(table, key);
+    int flag = 4;
+    unsigned char *entry;
+
+    if (row == -1) return row;
+    for (;;) {
+        entry = table_directory_get_entry(directory, table, row);
+        if (*(unsigned int *)entry != key) break;
+        if (entry[offset] == index && entry[flag]) return row;
+        row++;
+    }
+    return -1;
+}
+
+struct TableDirectory;
+extern int table_directory_find_index_by_key(struct TableDirectory *group, int table, unsigned int key);
+
+static unsigned int find_first_car_table_row_by_key(unsigned int table, unsigned int key)
+{
+    struct TableDirectory *directory = (struct TableDirectory *)g_car_data_table_directory;
+    int row = table_directory_find_index_by_key(directory, table, key);
+    if (row == -1) return -1;
+    while (row > 0) {
+        if (key != *(unsigned int *)table_directory_get_entry(directory, table, row - 1)) break;
+        --row;
+    }
+    return row;
+}
+
+unsigned int resolve_packed_event_row(unsigned int arg1)
+{
+    unsigned int row = arg1 & 0x3ffffff;
+    struct TableDirectory *directory = 0;
+    switch ((unsigned int)table_directory_mode) {
+    case 2:
+        return (unsigned int)table_directory_get_entry(override_table_directory, 1, row - 1);
+    case 1:
+    case 3:
+        directory = g_combined_table_directory;
+        break;
+    }
+    return (unsigned int)table_directory_get_entry(directory, 31, row - 1);
+}
+
+struct StrideTable;
+
+unsigned int initialize_car_record_from_id(unsigned int key, unsigned int dest)
+{
+    struct StrideTable *table = 0;
+    char *directory;
+    unsigned int found = 1;
+    unsigned int *entry;
+
+    switch ((unsigned int)table_directory_mode) {
+    case 2:
+        directory = (char *)g_car_data_table_directory;
+        table = (struct StrideTable *)(directory + 248);
+        break;
+    case 1:
+    case 3:
+        directory = g_combined_table_directory;
+        table = (struct StrideTable *)(directory + 264);
+        break;
+    }
+    entry = stride_table_find_entry_by_key(table, key);
+    if (!entry) {
+        entry = (unsigned int *)stride_table_get_entry(table, 0);
+        found = 0;
+    }
+    table_entry_to_paint((int)entry, dest);
+    return found;
+}
+
+
+static void init_packed_car_record(int *dest)
+{
+    memset(dest, 0, 132);
+    ((unsigned char *)dest)[121] = 255;
+}
+
+
+static void init_expanded_car_record(unsigned int arg1)
+{
+    memset(arg1, 0, 196);
+    *(unsigned char *)(void *)(arg1 + 185) = 255;
+}
+
+extern void volume_read_file_alt(unsigned int arg1, unsigned int arg2);
+
+extern unsigned short packed_table_file_indices[][5];
+
+unsigned int load_packed_text_table(unsigned int arg1)
+{
+#if GT2_EARLY_JP_ARCADE_LAYOUT
+    struct Row { unsigned short field[4]; };
+    struct Row *rows = (struct Row *)packed_table_file_indices;
+    volume_read_file_alt(rows[g_packed_table_file_set_index].field[3], arg1);
+#else
+    int index = g_race_block_base[0];
+    g_packed_table_file_set_index = index;
+    volume_read_file_alt(packed_table_file_indices[index][3], arg1);
+#endif
+    g_packed_lookup_table_base = arg1;
+    return *(unsigned int *)arg1;
+}
+
+static unsigned int relocate_table_record_pair(unsigned int table, int i, unsigned int stride);
+
+static unsigned int relocate_table_directory(unsigned int table, unsigned int *entries)
+{
+    int i = 0;
+    int count = ((unsigned short *)table)[3] >> 1;
+    unsigned int total = 0;
+
+    for (; i < count; i++)
+        total += relocate_table_record_pair(table, i, entries[i]);
+    total += count * 8;
+    return total;
+}
+
+static unsigned int relocate_table_record_pair(unsigned int table, int i, unsigned int stride)
+{
+    int index = i;
+    struct Record {
+        unsigned int offset;
+        union {
+            unsigned int size;
+            struct { unsigned short stride, count; } info;
+        } data;
+    };
+    struct Table { unsigned int header[2]; struct Record record[1]; };
+    struct Table *entry = (struct Table *)(index * 8 + table);
+    unsigned int size = entry->record[0].data.size;
+    unsigned int count, extra;
+    unsigned int *offset;
+    count = size / stride;
+    index += ((unsigned short *)table)[3] >> 1;
+    entry->record[0].data.info.stride = stride;
+    entry->record[0].offset += table;
+    entry->record[0].data.info.count = count;
+    offset = (unsigned int *)((unsigned char *)table + (index * 8 + 8));
+    extra = 0;
+    if (*offset) {
+        *offset += table;
+        extra = ((struct Table *)(index * 8 + table))->record[0].data.size;
+    }
+    return size + extra;
+}
+
+signed char *skip_packed_entries(signed char *p, int count)
+{
+    int i;
+
+    p += 2;
+    for (i = 0; i < count; i++) {
+        p += p[0] + 2;
+    }
+    return p + 1;
+}
+
+static unsigned int get_packed_text_entry_at_index(unsigned int base, int index);
+
+unsigned int get_loaded_packed_text_entry(unsigned int arg1)
+{
+    unsigned int var1;
+    unsigned int var2;
+
+    var1 = *(unsigned int *)&g_packed_lookup_table_base;
+    var2 = get_packed_text_entry_at_index(var1, arg1);
+    return var2;
+}
+
+static unsigned int get_packed_text_entry_at_index(unsigned int base, int index)
+{
+    int i;
+    short *p = (short *)base + 5;
+    for (i = 0; i < index; i++)
+        p += *p + 2;
+    return (unsigned int)(p + 1);
+}
+
+unsigned int crt_strcmp(const char *a, const char *b);
+
+int packed_table_lookup_key_by_name(unsigned short *table, const char *name)
+{
+    unsigned char *p = (unsigned char *)(table + 1);
+    unsigned short count = *table;
+    int i;
+    for (i = 0; i < count; i++) {
+        if (!crt_strcmp(name, p + 1))
+            return i;
+        p += *p + 2;
+    }
+    return -1;
+}
+
+static int last_loaded_directory_header_word2;
+
+unsigned int load_gtmenu_event_directory(unsigned int arg1)
+{
+#if GT2_EARLY_JP_ARCADE_LAYOUT
+    volume_read_file_alt(47, arg1);
+#else
+    int index = g_race_block_base[0];
+    g_packed_table_file_set_index = index;
+    volume_read_file_alt(packed_table_file_indices[index][4], arg1);
+#endif
+    override_table_directory = (struct TableDirectory *)arg1;
+    relocate_table_directory(arg1, gtmenu_event_table_strides);
+    last_loaded_directory_header_word2 = ((unsigned short *)arg1)[2];
+    return arg1;
+}
+
+unsigned int load_car_data_table_directory(unsigned int arg1)
+{
+#if GT2_EARLY_JP_ARCADE_LAYOUT
+    struct Row { unsigned short field[4]; };
+    struct Row *rows = (struct Row *)packed_table_file_indices;
+    table_directory_mode = 2;
+    volume_read_file_alt(rows[g_packed_table_file_set_index].field[0], arg1);
+#else
+    int index;
+    table_directory_mode = 2;
+    index = g_race_block_base[0];
+    g_packed_table_file_set_index = index;
+    volume_read_file_alt(packed_table_file_indices[index][0], arg1);
+#endif
+    g_car_data_table_directory = (struct TableDirectory *)arg1;
+    g_table_directory = (struct TableDirectory *)arg1;
+    relocate_table_directory(arg1, car_data_table_strides);
+    last_loaded_directory_header_word2 = ((unsigned short *)arg1)[2];
+    return arg1;
+}
+
+unsigned int load_mode1_combined_table_directory(unsigned int arg1)
+{
+#if GT2_EARLY_JP_ARCADE_LAYOUT
+    struct Row { unsigned short field[4]; };
+    struct Row *rows = (struct Row *)packed_table_file_indices;
+    table_directory_mode = 1;
+    volume_read_file_alt(rows[g_packed_table_file_set_index].field[1], arg1);
+#else
+    int index;
+    table_directory_mode = 1;
+    index = g_race_block_base[0];
+    g_packed_table_file_set_index = index;
+    volume_read_file_alt(packed_table_file_indices[index][1], arg1);
+#endif
+    g_combined_table_directory = (void *)arg1;
+    g_table_directory = (struct TableDirectory *)arg1;
+    relocate_table_directory(arg1, mode1_table_strides);
+    return arg1;
+}
+
+unsigned int load_mode3_combined_table_directory(unsigned int arg1)
+{
+#if GT2_EARLY_JP_ARCADE_LAYOUT
+    struct Row { unsigned short field[4]; };
+    struct Row *rows = (struct Row *)packed_table_file_indices;
+    table_directory_mode = 3;
+    volume_read_file_alt(rows[g_packed_table_file_set_index].field[2], arg1);
+#else
+    int index;
+    table_directory_mode = 3;
+    index = g_race_block_base[0];
+    g_packed_table_file_set_index = index;
+    volume_read_file_alt(packed_table_file_indices[index][2], arg1);
+#endif
+    g_combined_table_directory = (void *)arg1;
+    g_table_directory = (struct TableDirectory *)arg1;
+    relocate_table_directory(arg1, mode3_table_strides);
+    return arg1;
+}
+
+int get_car_data_table_directory(void)
+{
+    return (int)g_car_data_table_directory;
+}
+
+void *get_combined_table_directory(void)
+{
+    return g_combined_table_directory;
+}
+
+void *table_directory_get_entry(struct TableDirectory *group, int table, int index);
+
+void *table_lookup_row(int table, int row)
+{
+    return table_directory_get_entry(g_table_directory, table, row);
+}
+
+static void init_packed_car_record(int *);
+void build_packed_car_record(void *, int *);
+
+void build_packed_car_record_with_overrides(void *source, int *dest)
+{
+    init_packed_car_record(dest);
+    build_packed_car_record(source, dest);
+    applyPackedTableOperations(packed_car_settings_override_ops, (int)source, (int)dest);
+    ((unsigned char *)dest)[122] |= 1;
+}
+
+struct PackedCarRecord {
+    int paint;
+    unsigned short rows[27];
+    unsigned char pad3a[36];
+    unsigned char balance[2];
+    unsigned char pad60[25];
+    unsigned char color;
+    unsigned char flags;
+};
+struct PackedPaintRow {
+    int value;
+    unsigned char pad[3];
+    unsigned char variant;
+};
+
+void build_packed_car_record(void *source, int *paint)
+{
+    struct PackedPaintRow *row;
+
+    init_packed_car_record(paint);
+    if (table_directory_mode == 2) {
+        ((struct PackedCarRecord *)paint)->flags |= 0x40;
+        ((struct PackedCarRecord *)paint)->color = ((unsigned char *)source)[58];
+    }
+    applyPackedTableOperations(packed_car_row_index_ops, (int)source, (int)paint);
+    applyPackedTableOperations(part_entry_ops_kind17, (int)table_lookup_row(17, ((struct PackedCarRecord *)paint)->rows[6]), (int)paint);
+    applyPackedTableOperations(part_entry_ops_kind5, (int)table_lookup_row(5, ((struct PackedCarRecord *)paint)->rows[12]), (int)paint);
+    applyPackedTableOperations(part_entry_ops_kind12, (int)table_lookup_row(12, ((struct PackedCarRecord *)paint)->rows[18]), (int)paint);
+    applyPackedTableOperations(packed_part_entry_ops_18, (int)table_lookup_row(18, ((struct PackedCarRecord *)paint)->rows[7]), (int)paint);
+    ((struct PackedCarRecord *)paint)->balance[0] = 128;
+    ((struct PackedCarRecord *)paint)->balance[1] = 128;
+    applyPackedTableOperations(part_entry_ops_kind1, (int)table_lookup_row(1, ((struct PackedCarRecord *)paint)->rows[1]), (int)paint);
+    applyPackedTableOperations(packed_part_entry_ops_21, (int)table_lookup_row(21, ((struct PackedCarRecord *)paint)->rows[8]), (int)paint);
+    applyPackedTableOperations(part_entry_ops_kind13, (int)table_lookup_row(13, ((struct PackedCarRecord *)paint)->rows[5]), (int)paint);
+    applyPackedTableOperations(part_entry_ops_kind27, (int)table_lookup_row(27, ((struct PackedCarRecord *)paint)->rows[24]), (int)paint);
+    applyPackedTableOperations(part_entry_ops_kind28, (int)table_lookup_row(28, ((struct PackedCarRecord *)paint)->rows[25]), (int)paint);
+    row = table_lookup_row(29, ((struct PackedCarRecord *)paint)->rows[26]);
+    *paint = row->value | ((row->variant & 31) << 8);
+}

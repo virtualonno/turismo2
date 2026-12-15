@@ -1,0 +1,62 @@
+; OVL0_RACE overlay across all six GT2 builds (0x80010000).
+	org	$80010000
+
+text	group
+bss	group	bss
+	section	.text,text
+	section	.rdata,text
+	section	.data,text
+	section	.sdata,text
+	section	.sbss,bss
+	section	.bss,bss
+
+	include	"OVL0_RACE/camera_presets.obj"
+	include	"OVL0_RACE/camera_path.obj"
+	include	"OVL0_RACE/race_development.obj"
+	include	"OVL0_RACE/race_session.obj"
+	include	"OVL0_RACE/car_pose.obj"
+	include	"OVL0_RACE/race_timing.obj"
+	include	"OVL0_RACE/race_input_control.obj"
+	include	"OVL0_RACE/race_hooks.obj"
+	include	"OVL0_RACE/race_menu_loop.obj"
+	include	"OVL0_RACE/input_stream.obj"
+	include	"OVL0_RACE/race_draw_timer.obj"
+	include	"OVL0_RACE/arcade_race_loop.obj"
+	include	"OVL0_RACE/gran_turismo_race_loop.obj"
+	include	"OVL0_RACE/race_car_geometry_sound_and_sky.obj"
+	include	"OVL0_RACE/race_render_unclipped_object_part.obj"
+	include	"OVL0_RACE/race_render_clipped_object_part.obj"
+	include	"OVL0_RACE/race_course_render.obj"
+	include	"OVL0_RACE/race_render_unclipped_sector_part.obj"
+	include	"OVL0_RACE/race_render_clipped_sector_part.obj"
+	include	"OVL0_RACE/race_state_hooks.obj"
+	include	"OVL0_RACE/race_course_pack.obj"
+	include	"OVL0_RACE/race_block_result.obj"
+	include	"OVL0_RACE/race_texture_load.obj"
+	include	"OVL0_RACE/track_geometry_queries.obj"
+	include	"OVL0_RACE/race_view_setup.obj"
+	include	"OVL0_RACE/race_pause_menu.obj"
+	include	"OVL0_RACE/race_hud.obj"
+part2	group
+	include	"OVL0_RACE/car_control.obj"
+	include	"OVL0_RACE/race_car_performance.obj"
+	include	"OVL0_RACE/race_car_simulation.obj"
+	include	"OVL0_RACE/car_update_time_step.obj"
+	include	"OVL0_RACE/race_progress.obj"
+	include	"OVL0_RACE/car_suspension_and_gears.obj"
+	include	"OVL0_RACE/angle_wrap.obj"
+	include	"OVL0_RACE/car_wheel_update.obj"
+	include	"OVL0_RACE/car_wheel_update_dispatch.obj"
+part3	group
+	include	"OVL0_RACE/quick_menu.obj"
+	include	"OVL0_RACE/race_request.obj"
+	include	"OVL0_RACE/quick_menu_stack.obj"
+	include	"OVL0_RACE/race_mid_hooks.obj"
+	include	"OVL0_RACE/license_prefixes.obj"
+	include	"OVL0_RACE/race_retry_page.obj"
+	include	"OVL0_RACE/race_late_hooks.obj"
+	include	"OVL0_RACE/race_results.obj"
+	include	"OVL0_RACE/race_settings.obj"
+	include	"OVL0_RACE/race_page_text.obj"
+	include	"OVL0_RACE/race_page_hooks.obj"
+	include	"OVL0_RACE/race_tail_hooks.obj"

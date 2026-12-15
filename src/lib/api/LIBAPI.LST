@@ -1,0 +1,25 @@
+; LIBAPI: its modules written in source, in the order its archive holds them; the archive supplies the rest.
+c58.obj
+c68.obj
+c73.obj
+c114.obj
+a07.obj
+a08.obj
+a09.obj
+a12.obj
+a18.obj
+a19.obj
+a21.obj
+a23.obj
+a24.obj
+a25.obj
+a36.obj
+a37.obj
+a81.obj
+a91.obj
+l02.obj
+l03.obj
+l10.obj
+patch.obj
+pad.obj
+chclrpad.obj

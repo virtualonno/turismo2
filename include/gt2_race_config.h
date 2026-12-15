@@ -1,0 +1,52 @@
+#ifndef GT2_RACE_CONFIG_H
+#define GT2_RACE_CONFIG_H
+
+#include "gt2_config.h"
+
+/*
+ * Per-edition overlay primitive buffer, disc streaming, and race setup metrics.
+ */
+
+#if GT2_EARLY_JP_ARCADE_LAYOUT
+#define GT2_RACING_PRIM_BYTES 0x64000
+#define GT2_GTZIP_WINDOW_SECTORS 16
+#define GT2_GLYPH_B_CLUT 0x3c680000
+#else
+#define GT2_RACING_PRIM_BYTES 0x66000
+#define GT2_GTZIP_WINDOW_SECTORS 8
+#define GT2_GLYPH_B_CLUT 0x3d680000
+#endif
+
+#if GT2_DISC_ARCADE
+#define GT2_RACE_DEFAULT_RETURN 5
+#else
+#define GT2_RACE_DEFAULT_RETURN 1
+#endif
+
+#if GT2_NTSC_ARCADE
+#define GT2_MENU_TEXT_OFFSET 453
+#else
+#define GT2_MENU_TEXT_OFFSET 452
+#endif
+
+#if GT2_PAL_ARCADE
+#define GT2_MOVIE_RING_SLOTS 26
+#define GT2_MOVIE_RING_FRAME_BYTES 22176
+#else
+#define GT2_MOVIE_RING_SLOTS 32
+#define GT2_MOVIE_RING_FRAME_BYTES 18144
+#endif
+
+#if GT2_US_ARCADE
+#define GT2_RACE_FILE_BASE 95
+#elif GT2_EARLY_JP_ARCADE_LAYOUT
+#define GT2_RACE_FILE_BASE 53
+#elif GT2_LOCALE_JP
+#define GT2_RACE_FILE_BASE 164
+#elif GT2_LOCALE_EU
+#define GT2_RACE_FILE_BASE 137
+#else
+#define GT2_RACE_FILE_BASE 110
+#endif
+
+#endif /* GT2_RACE_CONFIG_H */

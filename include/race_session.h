@@ -1,0 +1,28 @@
+#ifndef RACE_SESSION_H
+#define RACE_SESSION_H
+
+#include "camera_path.h"
+
+struct RaceSettings {
+    char pad[10];
+    unsigned char state;
+    char pad_b[163];
+    unsigned char mode, option;
+    char rest[0xbf7c - 176];
+};
+
+struct CameraMatrix {
+    short m[3][3];
+    Vec3i pos;
+};
+
+static __inline__ struct RaceSettings *race_settings_1(unsigned char *base)
+{
+    return (struct RaceSettings *)base + 1;
+}
+
+void matrix_translate_local();
+void matrix_rotate_local_y();
+long *matrix_set_identity(long *m);
+
+#endif
