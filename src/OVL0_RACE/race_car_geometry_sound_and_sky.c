@@ -10,9 +10,10 @@
 void matrix_set_translation_xyz(void *, int, int, int);
 
 char g_race_row_reveal_task[20];
-extern void draw_task_remove(void *);
+extern void draw_task_remove(unsigned int task);
 void sound_voice_set_mute_flag(void *, int);
 
+/* Subtract half the tire width from the absolute wheel offset and double the resulting distance in millimeters. */
 static int race_calc_wheel_track_mm(int tire_width_code, int wheel_x)
 {
     int tire_width_q12 = (tire_width_code * 40960 + 20480) / 1000;
@@ -220,13 +221,14 @@ struct RaceCarVoiceState {
     unsigned char effect_voice3;
 };
 
-void race_configure_engine_voice_pair(struct RaceCarVoiceState *engine)
+/* Set the mute flag on both voices of an initialized engine sound pair. */
+static void race_configure_engine_voice_pair(struct RaceCarVoiceState *engine)
 {
     sound_voice_set_mute_flag(&engine->pan_q12, 1);
     sound_voice_set_mute_flag(&engine->effect1_level, 1);
 }
 
-extern unsigned char race_car_effect_sample_ids[];
+extern unsigned char race_car_effect_sample_ids[6];
 extern int race_shared_effect_sound_bank;
 int sound_bank_play_sample(void *, int, int, int, int);
 
@@ -234,10 +236,8 @@ void engine_sound_init(void *, void *, int, int);
 unsigned int sound_bank_get_sample(unsigned int arg1, unsigned int arg2);
 unsigned int sound_effect_voice_init(void *, unsigned int);
 
-unsigned int race_init_car_voice(voice, banks, mode)
-    unsigned char *voice;
-    int *banks;
-    int mode;
+/* Initialize both engine sounds in mode zero or only the second in mode one, then bind four effect voices to shared bank samples. */
+unsigned int race_init_car_voice(unsigned char *voice, int *banks, int mode)
 {
     voice[0] = mode;
     *(short *)(12 + voice) = 0;
@@ -266,6 +266,7 @@ void engine_sound_set_priority(void *s, unsigned char prio);
 void engine_sound_update(void *);
 void sound_effect_voice_update(void *, int, int, int, int);
 
+/* Mix engine and effect voices using the car's pan and gain. Mode zero updates both engines; mode one updates only the second. */
 void race_update_car_voice(struct RaceCarVoiceState *voice)
 {
     union {
@@ -320,7 +321,7 @@ void race_update_car_voice(struct RaceCarVoiceState *voice)
     if (voice->voice_mode == 0) {
         short oneshot = voice->oneshot_level;
         if (oneshot != 0)
-            race_play_car_effect(voice, 4, pan, oneshot * level >> 14);
+            race_play_car_sound_effect(voice, 4, pan, oneshot * level >> 14);
     }
     switch (voice->voice_mode) {
     case 0:
@@ -334,6 +335,7 @@ void race_update_car_voice(struct RaceCarVoiceState *voice)
 void engine_sound_stop(void *);
 unsigned int sound_effect_voice_stop(unsigned int arg1);
 
+/* Stop both engines in mode zero or only the second in mode one, then stop all four effect voices. */
 void race_stop_car_voice(struct RaceCarVoiceState *voice)
 {
     switch (voice->voice_mode) {
@@ -349,7 +351,8 @@ void race_stop_car_voice(struct RaceCarVoiceState *voice)
     sound_effect_voice_stop(&voice->effect_voice3);
 }
 
-void race_play_car_effect(void *voice, int effect_index, int pan, int level)
+/* Play an indexed shared-bank effect at the base priority of the car's six-priority voice group. */
+void race_play_car_sound_effect(struct RaceCarVoiceState *voice, int effect_index, int pan, int level)
 {
     int base_priority = ((unsigned char *)voice)[1] * 6;
     sound_bank_play_sample(&race_shared_effect_sound_bank, race_car_effect_sample_ids[effect_index], pan, level, base_priority);
@@ -358,6 +361,7 @@ void race_play_car_effect(void *voice, int effect_index, int pan, int level)
 int sound_bank_init_buffer(void *, void *, int);
 int sound_bank_load_by_id(void *, int, int, int);
 
+/* Initialize and load the requested bank only on the first call for this race context. */
 void race_start_sound_bank_once(unsigned char *context, int bank_id)
 {
     struct RaceState {
@@ -425,13 +429,14 @@ void race_setup_car_sound_banks(void *sound_context)
     sound_buffer_restore_state(saved_sound_buffer_state);
 }
 
-extern unsigned char race_stereo_sample_pairs[];
+extern unsigned char race_stereo_sample_pairs[4];
 
 struct RaceStereoSamplePair {
     unsigned char left_sample_id;
     unsigned char right_sample_id;
 };
 
+/* Play matching sample IDs once at center pan, or split distinct samples between the left and right channels. */
 void race_play_stereo_sound_pair(int pair_index)
 {
     unsigned char *sample_pairs = race_stereo_sample_pairs;
@@ -458,6 +463,7 @@ __asm__(".text\n"
         "race_init_row_reveal_task:\n"
         "\tla $4, g_race_row_reveal_task\n");
 static void race_init_row_reveal_task(char *task) __asm__(".L_race_init_row_reveal_task_body");
+/* Register the row reveal callback, reset its timer and initialize the GPU drawing environment. */
 static void race_init_row_reveal_task(char *task)
 {
     unsigned int draw_env_commands[4];
@@ -495,6 +501,7 @@ __asm__(".text\n"
         "\taddiu $4, $4, %lo(g_race_row_reveal_task)\n");
 static void race_update_row_reveal_task(unsigned char *reveal_task)
     __asm__(".L_race_update_row_reveal_task_body");
+/* Reveal six rows at 40-frame intervals using VRAM copies and fading quads. Pause the timer while the reveal is blocked. */
 static void race_update_row_reveal_task(unsigned char *reveal_task)
 {
     unsigned int gpu_commands[9];
@@ -671,7 +678,7 @@ struct SkyScratch {
 
 /* Select the buffer before loading the mesh count and ordering table
  * for each triangle batch. */
-static inline void *draw_sky_f3(void *ptr, unsigned char *mesh, int previous_buffer_index)
+static inline void *draw_sky_f3(struct SkyFlatTriangleRecord *ptr, unsigned char *mesh, int previous_buffer_index)
 {
     struct { int w0; int w1; unsigned char poly[2][20]; } *p = ptr;
     int buf = previous_buffer_index ^ 1;
@@ -687,7 +694,8 @@ static inline void *draw_sky_f3(void *ptr, unsigned char *mesh, int previous_buf
     return p;
 }
 
-static inline void *draw_sky_g3(void *ptr, unsigned char *mesh)
+/* Project and queue the sky mesh's Gouraud triangles, returning the next polygon batch. */
+static inline void *draw_sky_g3(SkyG3Record *ptr, unsigned char *mesh)
 {
     struct { int w0; int w1; unsigned char poly[2][28]; } *p = ptr;
     int buf = race_sky_primitive_buffer_index;
@@ -702,7 +710,8 @@ static inline void *draw_sky_g3(void *ptr, unsigned char *mesh)
     return p;
 }
 
-static inline void *draw_sky_ft3(void *ptr, unsigned char *mesh)
+/* Project flat textured sky triangles into the active packet buffer and return the next batch. */
+static inline void *draw_sky_ft3(SkyFT3Record *ptr, unsigned char *mesh)
 {
     struct { int w0; int w1; unsigned char poly[2][32]; } *p = ptr;
     int buf = race_sky_primitive_buffer_index;
@@ -717,7 +726,8 @@ static inline void *draw_sky_ft3(void *ptr, unsigned char *mesh)
     return p;
 }
 
-static inline void *draw_sky_gt3(void *ptr, unsigned char *mesh)
+/* Project textured Gouraud sky triangles and return the cursor after the batch. */
+static inline void *draw_sky_gt3(SkyGT3Record *ptr, unsigned char *mesh)
 {
     struct { int w0; int w1; unsigned char poly[2][40]; } *p = ptr;
     int buf = race_sky_primitive_buffer_index;
@@ -732,16 +742,21 @@ static inline void *draw_sky_gt3(void *ptr, unsigned char *mesh)
     return p;
 }
 
-static inline void *draw_sky_f4(void *ptr, int count) { SKY_QUAD_BODY(24, 8, 12, 16, 20) }
-static inline void *draw_sky_g4(void *ptr, int count) { SKY_QUAD_BODY(36, 8, 16, 24, 32) }
-static inline void *draw_sky_ft4(void *ptr, int count) { SKY_QUAD_BODY(40, 8, 16, 24, 32) }
-static inline void *draw_sky_gt4(void *ptr, int count) { SKY_QUAD_BODY(52, 8, 20, 32, 44) }
+static inline void *draw_sky_f4(struct SkyFlatQuadRecord *ptr, int count) { SKY_QUAD_BODY(24, 8, 12, 16, 20) }
+/* Project and queue the Gouraud sky quads, advancing past every record including rejected quads. */
+static inline void *draw_sky_g4(SkyG4Record *ptr, int count) { SKY_QUAD_BODY(36, 8, 16, 24, 32) }
+/* Project and queue flat textured sky quads and return the next batch. */
+static inline void *draw_sky_ft4(SkyFT4Record *ptr, int count) { SKY_QUAD_BODY(40, 8, 16, 24, 32) }
+/* Project textured Gouraud sky quads and return the cursor after the batch. */
+static inline void *draw_sky_gt4(SkyGT4Record *ptr, int count) { SKY_QUAD_BODY(52, 8, 20, 32, 44) }
 
-static inline int sky_is_replay_hidden(struct RaceBlock *race)
+/* Suppress the horizon for race type zero while split recording is enabled. */
+static inline int sky_horizon_suppressed_by_split_recording(struct RaceBlock *race)
 {
     return !g_split_recording_disabled && race->race_type == 0;
 }
 
+/* Allow horizon fill only at frame intervals of at least two and outside the split-recording exclusion. */
 static inline int should_draw_sky_horizon(void)
 {
     struct RaceBlock *blocks = (struct RaceBlock *)&g_race_block_base;
@@ -751,7 +766,7 @@ static inline int should_draw_sky_horizon(void)
 
     if (mode < 2)
         draw_horizon = 0;
-    else if (sky_is_replay_hidden(race))
+    else if (sky_horizon_suppressed_by_split_recording(race))
         draw_horizon = 0;
     return draw_horizon;
 }
@@ -801,9 +816,10 @@ unsigned int race_draw_sky(ordering_table, view, sky_mesh, skip_polygons)
 
 extern void *menu_alloc_clip(void *, unsigned int);
 unsigned long *gpu_alloc_flat_quad(unsigned long *, unsigned long);
-extern void *gpu_alloc_flat_triangle(void *, unsigned int);
+extern void *gpu_alloc_flat_triangle(void *ot, long color);
 
-static inline void emit_sky_f3(void *ordering_table_entry, unsigned int fill_color, int x0, int y0, int x1, int y1, int x2, int y2)
+/* Emit a flat triangle covering part of the sky or ground at the horizon. */
+static inline void emit_sky_f3(unsigned int *ordering_table_entry, unsigned int fill_color, int x0, int y0, int x1, int y1, int x2, int y2)
 {
     short *p = (short *)gpu_alloc_flat_triangle(ordering_table_entry, fill_color);
     p[2] = x0;
@@ -814,7 +830,8 @@ static inline void emit_sky_f3(void *ordering_table_entry, unsigned int fill_col
     p[7] = y2;
 }
 
-static inline void emit_sky_f4(void *ordering_table_entry, unsigned int fill_color, int x0, int y0, int x1, int y1, int x2, int y2, int x3, int y3)
+/* Emit a flat quad covering part of the sky or ground at the horizon. */
+static inline void emit_sky_f4(unsigned long *ordering_table_entry, unsigned int fill_color, int x0, int y0, int x1, int y1, int x2, int y2, int x3, int y3)
 {
     short *p = (short *)gpu_alloc_flat_quad(ordering_table_entry, fill_color);
     p[2] = x0;

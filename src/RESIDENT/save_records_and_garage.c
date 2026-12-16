@@ -17,6 +17,7 @@ struct Entry { unsigned char flag; char reserved_entry[35]; };
 struct State { char head[4664]; struct Entry entries[1]; };
 struct NibbleTable { char reserved_header[96]; unsigned char nibbles[1]; };
 struct SlotSet { int id; union { int slots[4]; struct { int reserved_slots[3]; short count; } tail; } u; };
+/* Read an event record from the low nibble for even indices or the high nibble for odd indices. */
 int get_packed_record_nibble(struct NibbleTable *table, int index)
 {
     unsigned char b = table->nibbles[index / 2];
@@ -26,6 +27,7 @@ int get_packed_record_nibble(struct NibbleTable *table, int index)
     return b & 0xf;
 }
 
+/* Store a nonzero result if the event has no record or the new result is lower. Return whether the record changed. */
 int update_best_record_nibble(struct NibbleTable *table, int index, int value)
 {
     int old = get_packed_record_nibble(table, index);
@@ -47,6 +49,7 @@ int update_best_record_nibble(struct NibbleTable *table, int index, int value)
     return changed;
 }
 
+/* Accumulate the finish position and race count. Increment and return the win count for first place, otherwise return 1. */
 unsigned int record_race_finish_position(unsigned int save_addr, unsigned int finish_pos)
 {
     unsigned int sum_addr;
@@ -72,6 +75,7 @@ unsigned int record_race_finish_position(unsigned int save_addr, unsigned int fi
     return win_count;
 }
 
+/* Add to the low decimal credit group, carrying once when it exceeds 100,000,000 and saturating the high group on overflow. */
 void add_split_credits(unsigned int save_addr, unsigned int amount)
 {
     unsigned int low_addr;
@@ -124,6 +128,7 @@ void update_progress_flags_and_count(unsigned char *flags, int index, int mask)
     }
 }
 
+/* Mark the lap time and split endpoints unavailable and clear the count. */
 void reset_slot_set(struct SlotSet *set)
 {
     int i;
@@ -134,6 +139,7 @@ void reset_slot_set(struct SlotSet *set)
     set->u.tail.count = 0;
 }
 
+/* Return the elapsed time between successive split endpoints, using the lap finish when needed. Return -1 for missing or equal endpoints. */
 int get_lap_record_split_time(struct SlotSet *set, int i)
 {
     int end = set->id;
@@ -152,6 +158,7 @@ int get_lap_record_split_time(struct SlotSet *set, int i)
     return end - start;
 }
 
+/* Clear the ranking header, five lap timing records and their associated names. */
 void reset_rank_table(char *table)
 {
     int i;
@@ -178,6 +185,7 @@ static __inline__ unsigned slot_id(const struct SlotSet *set)
     return set->id;
 }
 
+/* Return the first empty or slower slot in the five-entry ranking, or -1 if the candidate is invalid or does not qualify. */
 int find_rank_table_insert_index(unsigned int table_addr, unsigned int set_addr)
 {
     struct {
@@ -209,6 +217,7 @@ struct RankTable {
 };
 
 
+/* Insert a qualifying record and its name together, shifting lower-ranked entries down. The candidate must have a valid insertion position. */
 void insert_named_rank_entry(struct RankTable *table, struct SlotSet *set, char *name)
 {
     int pos;
@@ -241,6 +250,7 @@ void set_name_slot_text(struct NameSlots *table, unsigned int index, char *name)
 }
 #endif
 
+/* Clear the eight Machine Test name slots and mark every identifier empty. */
 void reset_name_slots(struct NameSlots *table)
 {
     int i, offset, empty;
@@ -324,6 +334,7 @@ insert:
     return i;
 }
 
+/* Clear lap counters and invalidate the ten history entries, best and current laps, and last recorded time. */
 void race_reset_lap_log(unsigned int log_addr)
 {
     unsigned int entry_offset;
@@ -356,6 +367,7 @@ struct LapLog {
     int last;
 };
 
+/* Return the requested lap time or -1 if the lap falls outside the retained history. */
 int race_get_logged_lap_time(struct LapLog *log, int lap)
 {
     lap -= log->laps - log->kept;
@@ -366,6 +378,7 @@ int race_get_logged_lap_time(struct LapLog *log, int lap)
 }
 
 
+/* Append a completed lap to the ten-lap history, update the best valid time, and reset the current lap record. */
 void race_record_completed_lap(struct LapLog *log, int lap, int time, unsigned short count, int invalid)
 {
     int better;
@@ -393,6 +406,7 @@ void race_record_completed_lap(struct LapLog *log, int lap, int time, unsigned s
     reset_slot_set(&log->current);
 }
 
+/* Clear the second 16-byte field and copy the supplied string into it. The caller must provide a string that fits. */
 char *copy_string_to_second_16byte_field(char *base, const char *src)
 {
     char *dest = base + 16;
@@ -415,6 +429,7 @@ struct CourseEntry {
 int find_course_index(int course_id);
 unsigned short *get_course_entry(int course_index);
 
+/* Store the course key and copy its lookup name into the session configuration. */
 void set_session_course_by_key(struct SessionCourse *config, int course)
 {
     struct CourseEntry *entry;
@@ -425,11 +440,13 @@ void set_session_course_by_key(struct SessionCourse *config, int course)
     strcpy(config->course_name, entry->name);
 }
 
+/* Compute the course name key and select the corresponding session course. */
 void set_session_course_by_name(struct SessionCourse *config, const unsigned char *text)
 {
     set_session_course_by_key(config, compute_name_key(text));
 }
 
+/* Clear three words and mark the middle word unavailable with an all-ones sentinel. */
 unsigned int init_three_word_record_with_sentinel(unsigned int record_addr)
 {
     memset(record_addr, 0, 12);
@@ -437,6 +454,7 @@ unsigned int init_three_word_record_with_sentinel(unsigned int record_addr)
     return 0xffffffff;
 }
 
+/* Clear the complete 148-byte record, including its six values and adjustments. */
 unsigned int clear_adjusted_values_record(unsigned int record_addr)
 {
     unsigned int result;
@@ -446,6 +464,7 @@ unsigned int clear_adjusted_values_record(unsigned int record_addr)
 }
 
 struct AdjustedValues { unsigned char padding[136]; signed char values[6]; signed char adjustments[6]; };
+/* Add each of the six signed adjustments to its corresponding record value in place. */
 void apply_record_value_adjustments(unsigned int record)
 {
     struct AdjustedValues *stats;
@@ -457,6 +476,7 @@ void apply_record_value_adjustments(unsigned int record)
     }
 }
 
+/* Build a stable descending permutation of the six record values without changing the values themselves. */
 void rank_record_values_descending(char *data, char *order)
 {
     int i, j, k, pos, value;
@@ -488,6 +508,7 @@ insert:
     }
 }
 
+/* Zero the complete game-state block and return its starting address. */
 unsigned int clear_game_state_block(unsigned int block_addr)
 {
     unsigned int result;
@@ -496,6 +517,7 @@ unsigned int clear_game_state_block(unsigned int block_addr)
     return result;
 }
 
+/* Resolve the active course identifier and return its 36-byte record in the race block. */
 void *get_current_course_record(void)
 {
     int i = 1;
@@ -504,6 +526,7 @@ void *get_current_course_record(void)
     return g_race_block_base + offset;
 }
 
+/* Apply a signed delta and store a total between zero and 99,999,999. Return the intermediate value before the lower clamp. */
 unsigned int adjust_clamped_eight_digit_total(unsigned int save_addr, unsigned int delta)
 {
     unsigned int total_addr;
@@ -526,6 +549,7 @@ unsigned int adjust_clamped_eight_digit_total(unsigned int save_addr, unsigned i
 struct RankingEntry { unsigned int key; unsigned int score; unsigned int data[3]; };
 struct RankingTable { signed char count; struct RankingEntry entries[8]; };
 struct RankingList { short count; struct RankingTable tables[100]; };
+/* Append a ranking table and return 1, or return 0 when all 100 table slots are occupied. */
 unsigned int append_ranking_table(unsigned int listAddress, unsigned int tableAddress)
 {
     struct RankingList *list;
@@ -540,6 +564,7 @@ unsigned int append_ranking_table(unsigned int listAddress, unsigned int tableAd
 }
 
 struct BitSet { char reserved_header[154]; unsigned char bits[1]; };
+/* Return whether the ownership bitmap contains the specified car part bit. */
 unsigned int GetCarPartOwnershipStatus(struct BitSet *bitset, int part_bit)
 {
     int mask = 1 << (part_bit % 8);
@@ -548,6 +573,7 @@ unsigned int GetCarPartOwnershipStatus(struct BitSet *bitset, int part_bit)
 
 struct BitRecord { char reserved_header[144]; int total; char reserved_after_total[6]; unsigned char bits[1]; };
 
+/* Set the indexed bit and add the amount to the running total even if the bit was already set. */
 int set_record_bit_and_add_to_total(struct BitRecord *rec, int index, int amount)
 {
     int mask = 1 << (index % 8);
@@ -557,6 +583,7 @@ int set_record_bit_and_add_to_total(struct BitRecord *rec, int index, int amount
     return rec->total;
 }
 
+/* Set the indexed bit and return the updated byte containing it. */
 unsigned int set_bitmap_bit_and_get_byte(int bitIndex, unsigned int bitmap)
 {
     unsigned int mask;
@@ -570,67 +597,67 @@ unsigned int set_bitmap_bit_and_get_byte(int bitIndex, unsigned int bitmap)
     return result;
 }
 
-typedef struct { int w[1]; } Rec4;
-typedef struct { int w[2]; } Rec8;
-typedef struct { int w[3]; } Rec12;
-typedef struct { int w[4]; } Rec16;
-typedef struct { int w[5]; } Rec20;
-typedef struct { int w[6]; } Rec24;
-typedef struct { int w[7]; } Rec28;
-typedef struct { int w[8]; } Rec32;
-typedef struct { int w[9]; } Rec36;
-typedef struct { int w[16]; } Rec64;
-typedef struct { int w[19]; } Rec76;
+typedef struct { int w[1]; } TireParameterRecord;
+typedef struct { int w[2]; } TirePairRecord;
+typedef struct { int w[3]; } CarPartRecord12;
+typedef struct { int w[4]; } CarPartRecord16;
+typedef struct { int w[5]; } CarPartRecord20;
+typedef struct { int w[6]; } CarBodyRecord;
+typedef struct { int w[7]; } RacingModificationRecord;
+typedef struct { int w[8]; } LimitedSlipDifferentialRecord;
+typedef struct { int w[9]; } TransmissionPartRecord;
+typedef struct { int w[16]; } TireCurveRecord;
+typedef struct { int w[19]; } CarPartRecord76;
 typedef struct {
     char head[2440];
-    Rec76 suspension[4];
+    CarPartRecord76 suspension[4];
     char suspension_ids[16];
-    Rec12 brakes[2];
+    CarPartRecord12 brakes[2];
     char brakes_ids[8];
-    Rec16 brake_controller[15];
-    Rec4 front_tire_params[10];
-    Rec64 front_tire_curve[10];
-    Rec8 tire_pair[30];
-    Rec4 rear_tire_params[10];
-    Rec64 rear_tire_curve[10];
-    Rec36 transmission[4];
+    CarPartRecord16 brake_controller[15];
+    TireParameterRecord front_tire_params[10];
+    TireCurveRecord front_tire_curve[10];
+    TirePairRecord tire_pair[30];
+    TireParameterRecord rear_tire_params[10];
+    TireCurveRecord rear_tire_curve[10];
+    TransmissionPartRecord transmission[4];
     char transmission_ids[16];
-    Rec16 clutch[5];
-    Rec12 flywheel[5];
+    CarPartRecord16 clutch[5];
+    CarPartRecord12 flywheel[5];
     char flywheel_ids[4];
-    Rec12 driveshaft[2];
+    CarPartRecord12 driveshaft[2];
     char driveshaft_ids[8];
-    Rec12 computer[2];
+    CarPartRecord12 computer[2];
     char computer_ids[8];
-    Rec12 port_polish[2];
+    CarPartRecord12 port_polish[2];
     char port_polish_ids[8];
-    Rec12 engine_balance[2];
+    CarPartRecord12 engine_balance[2];
     char engine_balance_ids[8];
-    Rec12 na_tuning[5];
+    CarPartRecord12 na_tuning[5];
     char na_tuning_ids[4];
-    Rec12 displacement[2];
+    CarPartRecord12 displacement[2];
     char displacement_ids[8];
-    Rec20 turbo[6];
-    Rec12 intercooler[4];
-    Rec12 muffler[5];
+    CarPartRecord20 turbo[6];
+    CarPartRecord12 intercooler[4];
+    CarPartRecord12 muffler[5];
     char muffler_ids[4];
-    Rec12 weight_reduction[5];
+    CarPartRecord12 weight_reduction[5];
     char weight_reduction_ids[4];
-    Rec28 racing_mod[5];
+    RacingModificationRecord racing_mod[5];
     char racing_mod_ids[20];
-    Rec16 asc[2];
+    CarPartRecord16 asc[2];
     char asc_ids[8];
-    Rec16 tcs[2];
+    CarPartRecord16 tcs[2];
     char tcs_ids[8];
-    Rec32 lsd[6];
+    LimitedSlipDifferentialRecord lsd[6];
     char lsd_ids[24];
-    Rec24 body[1];
+    CarBodyRecord body[1];
     char body_id[4];
-    Rec20 dimensions[1];
+    CarPartRecord20 dimensions[1];
     char dimensions_id[4];
-    Rec76 engine[1];
+    CarPartRecord76 engine[1];
     char engine_id[4];
-    Rec16 drivetrain[1];
+    CarPartRecord16 drivetrain[1];
     char drivetrain_id[4];
     short index[27];
 } PartData;
@@ -664,6 +691,7 @@ struct GearRatioBoundsState {
     unsigned short rear_tire_index;
 };
 
+/* Rebuild gear ratios using the saved tire indices, final drive and automatic setup level, then calculate their adjustment limits. */
 void process_gear_ratio_bounds(struct GearRatioBoundsState *state, unsigned short *ratios, unsigned short *min_ratios, unsigned short *max_ratios)
 {
     unsigned char refs[200];
@@ -686,12 +714,13 @@ void process_gear_ratio_bounds(struct GearRatioBoundsState *state, unsigned shor
     calculateGearRatioBounds(table[42], (unsigned int)ratios, (unsigned int)min_ratios, (unsigned int)max_ratios);
 }
 
+/* Return whether the indexed transmission entry enables gear-ratio calculation. */
 int check_gear_ratio_settings(struct State *state, int index)
 {
     return state->entries[index].flag != 0;
 }
 
-struct StateTables {
+struct CarPartGroupTables {
     int reserved[418];
     int group5[268];
     int group0[10];
@@ -718,6 +747,7 @@ struct StateTables {
     int group22[1];
 };
 
+/* Commit a part selection and update dependent settings, including transmission ratios and incompatible engine upgrades. */
 void apply_car_part_selection(PartData *parts, int kind, int index)
 {
     unsigned short ratios[8];
@@ -726,27 +756,27 @@ void apply_car_part_selection(PartData *parts, int kind, int index)
     *(kind + parts->index) = index;
     switch (kind) {
     case 0:
-        ((unsigned short *)parts)[9] = ((struct StateTables *)parts)->group0[index];
+        ((unsigned short *)parts)[9] = ((struct CarPartGroupTables *)parts)->group0[index];
         PackedTable_ProcessPartEntry(18, (int)&parts->suspension[index], parts);
         break;
     case 1:
-        ((unsigned short *)parts)[2] = ((struct StateTables *)parts)->group1[index];
+        ((unsigned short *)parts)[2] = ((struct CarPartGroupTables *)parts)->group1[index];
         break;
     case 2:
-        ((unsigned short *)parts)[3] = ((struct StateTables *)parts)->group2[index];
+        ((unsigned short *)parts)[3] = ((struct CarPartGroupTables *)parts)->group2[index];
         PackedTable_ProcessPartEntry(1, (int)&parts->brake_controller[index], parts);
         break;
     case 3:
-        ((unsigned short *)parts)[11] = ((struct StateTables *)parts)->group3[index];
+        ((unsigned short *)parts)[11] = ((struct CarPartGroupTables *)parts)->group3[index];
         break;
     case 4:
-        ((unsigned short *)parts)[12] = ((struct StateTables *)parts)->group4[index];
+        ((unsigned short *)parts)[12] = ((struct CarPartGroupTables *)parts)->group4[index];
         break;
     case 5:
-        ((unsigned short *)parts)[28] = ((struct StateTables *)parts)->group5[index];
+        ((unsigned short *)parts)[28] = ((struct CarPartGroupTables *)parts)->group5[index];
         break;
     case 6:
-        ((unsigned short *)parts)[8] = ((struct StateTables *)parts)->group6[index];
+        ((unsigned short *)parts)[8] = ((struct CarPartGroupTables *)parts)->group6[index];
         PackedTable_ProcessPartEntry(17, (int)&parts->transmission[index], parts);
         if (check_gear_ratio_settings((struct State *)parts, index)) {
             calculate_selected_car_gear_ratios(parts, ratios);
@@ -759,69 +789,70 @@ void apply_car_part_selection(PartData *parts, int kind, int index)
         }
         break;
     case 7:
-        ((unsigned short *)parts)[22] = ((struct StateTables *)parts)->group7[index];
+        ((unsigned short *)parts)[22] = ((struct CarPartGroupTables *)parts)->group7[index];
         break;
     case 8:
-        ((unsigned short *)parts)[21] = ((struct StateTables *)parts)->group8[index];
+        ((unsigned short *)parts)[21] = ((struct CarPartGroupTables *)parts)->group8[index];
         break;
     case 9:
-        ((unsigned short *)parts)[23] = ((struct StateTables *)parts)->group9[index];
+        ((unsigned short *)parts)[23] = ((struct CarPartGroupTables *)parts)->group9[index];
         break;
     case 10:
-        ((unsigned short *)parts)[18] = ((struct StateTables *)parts)->group10[index];
+        ((unsigned short *)parts)[18] = ((struct CarPartGroupTables *)parts)->group10[index];
         break;
     case 11:
-        ((unsigned short *)parts)[15] = ((struct StateTables *)parts)->group11[index];
+        ((unsigned short *)parts)[15] = ((struct CarPartGroupTables *)parts)->group11[index];
         break;
     case 12:
-        ((unsigned short *)parts)[16] = ((struct StateTables *)parts)->group12[index];
+        ((unsigned short *)parts)[16] = ((struct CarPartGroupTables *)parts)->group12[index];
         break;
     case 13:
-        ((unsigned short *)parts)[20] = ((struct StateTables *)parts)->group15[0];
+        ((unsigned short *)parts)[20] = ((struct CarPartGroupTables *)parts)->group15[0];
         PackedTable_ProcessPartEntry(12, (int)&parts->turbo[0], parts);
         parts->index[15] = 0;
         parts->index[16] = 0;
-        ((unsigned short *)parts)[25] = ((struct StateTables *)parts)->group16[0];
-        ((unsigned short *)parts)[19] = ((struct StateTables *)parts)->group13[index];
+        ((unsigned short *)parts)[25] = ((struct CarPartGroupTables *)parts)->group16[0];
+        ((unsigned short *)parts)[19] = ((struct CarPartGroupTables *)parts)->group13[index];
         break;
     case 14:
-        ((unsigned short *)parts)[17] = ((struct StateTables *)parts)->group14[index];
+        ((unsigned short *)parts)[17] = ((struct CarPartGroupTables *)parts)->group14[index];
         break;
     case 15:
         parts->index[13] = 0;
-        ((unsigned short *)parts)[19] = ((struct StateTables *)parts)->group13[0];
-        ((unsigned short *)parts)[20] = ((struct StateTables *)parts)->group15[index];
+        ((unsigned short *)parts)[19] = ((struct CarPartGroupTables *)parts)->group13[0];
+        ((unsigned short *)parts)[20] = ((struct CarPartGroupTables *)parts)->group15[index];
         PackedTable_ProcessPartEntry(12, (int)&parts->turbo[index], parts);
         break;
     case 16:
-        ((unsigned short *)parts)[25] = ((struct StateTables *)parts)->group16[index];
+        ((unsigned short *)parts)[25] = ((struct CarPartGroupTables *)parts)->group16[index];
         break;
     case 17:
-        ((unsigned short *)parts)[24] = ((struct StateTables *)parts)->group17[index];
+        ((unsigned short *)parts)[24] = ((struct CarPartGroupTables *)parts)->group17[index];
         break;
     case 18:
-        ((unsigned short *)parts)[13] = ((struct StateTables *)parts)->group18[index];
+        ((unsigned short *)parts)[13] = ((struct CarPartGroupTables *)parts)->group18[index];
         break;
     case 19:
-        ((unsigned short *)parts)[14] = ((struct StateTables *)parts)->group19[index];
+        ((unsigned short *)parts)[14] = ((struct CarPartGroupTables *)parts)->group19[index];
         PackedTable_ProcessPartEntry(5, (int)&parts->racing_mod[index], parts);
         break;
     case 20:
-        ((unsigned short *)parts)[26] = ((struct StateTables *)parts)->group20[index];
+        ((unsigned short *)parts)[26] = ((struct CarPartGroupTables *)parts)->group20[index];
         PackedTable_ProcessPartEntry(27, (int)&parts->asc[index], parts);
         break;
     case 21:
-        ((unsigned short *)parts)[27] = ((struct StateTables *)parts)->group21[index];
+        ((unsigned short *)parts)[27] = ((struct CarPartGroupTables *)parts)->group21[index];
         PackedTable_ProcessPartEntry(28, (int)&parts->tcs[index], parts);
         break;
     case 22:
-        ((unsigned short *)parts)[10] = ((struct StateTables *)parts)->group22[index];
+        ((unsigned short *)parts)[10] = ((struct CarPartGroupTables *)parts)->group22[index];
         PackedTable_ProcessPartEntry(21, (int)&parts->lsd[index], parts);
         break;
     }
 }
 
-int get_car_part_group_value(const struct StateTables *state, int kind, int index, int value)
+/* Read the indexed value for a car-part kind, preserving the supplied fallback for an unrecognized kind. */
+int get_car_part_group_value(const struct CarPartGroupTables *state, int kind, int index, int value)
 {
     switch (kind) {
     case 0: value = state->group0[index]; break;
@@ -853,6 +884,7 @@ int get_car_part_group_value(const struct StateTables *state, int kind, int inde
 
 struct PackedPartSettingsDest;
 
+/* Build the selected part references and apply a candidate part override. A kind of -1 keeps the current selection. */
 void build_car_part_refs_with_override(PartData *parts, PartRefs *refs, int kind, int index)
 {
     unsigned short ratios[8];
@@ -965,6 +997,7 @@ void build_car_part_refs_with_override(PartData *parts, PartRefs *refs, int kind
     }
 }
 
+/* Copy car settings and resolve the selected part indices into the reference slots consumed by the settings builder. */
 void build_selected_car_part_refs(PartData *parts, PartRefs *refs)
 {
     int i;

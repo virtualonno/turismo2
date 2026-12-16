@@ -112,15 +112,15 @@ void title_choice_menu_init(void *menuStorage, int arg1)
     menu->gauge[2].inverse = 0;
 }
 
-void title_choice_menu_reset(TitleEntryGroup *arg1)
+void title_choice_menu_reset(TitleEntryGroup *entryGroup)
 {
     unsigned int var1;
 
-    var1 = (unsigned int)(int)arg1->slot;
-    title_choice_menu_init(arg1, var1);
-    arg1->rangeGaugeInverse = 0;
-    arg1->firstPairGaugeInverse = 0;
-    arg1->secondPairGaugeInverse = 0;
+    var1 = (unsigned int)(int)entryGroup->slot;
+    title_choice_menu_init(entryGroup, var1);
+    entryGroup->rangeGaugeInverse = 0;
+    entryGroup->firstPairGaugeInverse = 0;
+    entryGroup->secondPairGaugeInverse = 0;
 }
 
 void title_choice_menu_invert_gauges(char *p)

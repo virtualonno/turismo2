@@ -411,7 +411,7 @@ void arcade_render_car_preview(unsigned int arg1, unsigned int arg2, unsigned in
     };
     struct Entry {
         unsigned short tpage, clut;
-        char pad[10], active, pad15[49];
+        char rowMode[10], active, pad15[49];
         unsigned char *data;
         char pad68[20], ring[1];
     } *entry = (struct Entry *)arg1;

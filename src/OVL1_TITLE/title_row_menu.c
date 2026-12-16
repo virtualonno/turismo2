@@ -26,8 +26,8 @@ static short s_title_row_menu_list[26] = {
     0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
 };
 
-extern void initMenuList(short *list, int (*callback)(), int arg);
-extern void startMenuListOpen(short *list);
+extern void initMenuList(struct UiAnimState *state, int (*callback)(int, void *, int), int arg);
+extern void startMenuListOpen(struct UiAnimState *state);
 extern int handleMenuListInput(short *list, unsigned int *input);
 extern void startMenuListClose(short *list);
 extern void play_menu_sfx(int index);

@@ -42,7 +42,7 @@ struct TitleFontSlot {
 };
 
 struct TitleTextCtx {
-    unsigned int pad0[4];
+    unsigned int font_and_flags[4];
     unsigned int *ot;
     unsigned int color;
     unsigned int pad1;

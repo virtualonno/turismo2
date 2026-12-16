@@ -15,10 +15,11 @@ extern void showTextSlotImmediately(void *);
 extern void drawTextSlot(void *, void *, int, int, void *);
 extern void menu_draw_transition_gauge(void *, void *, int, int);
 
+/* Manage the text and transition gauge for one result or retry row. The result query returns the selected entry's signed result byte. */
 static int race_result_menu_item_callback(int action, void *arg, int index)
 {
     struct Item {
-        int pad;
+        int listState;
         unsigned long *ot;
         int unused;
         short x, y, value;
@@ -44,7 +45,7 @@ static int race_result_menu_item_callback(int action, void *arg, int index)
     struct MenuSliderTextContext { int data[7]; char mode; } text;
     int y = ((struct Item *)arg)->y + g_race_result_menu_item_offsets[index];
     unsigned char *base = &g_race_block_base;
-    struct Setup { char pad[10]; unsigned char type; } *setup = (struct Setup *)(base + 0xbf7c);
+    struct RaceResultEventSetup { char pad[10]; unsigned char type; } *setup = (struct RaceResultEventSetup *)(base + 0xbf7c);
     struct Label *label;
     struct Panel *panel;
 
@@ -106,6 +107,7 @@ static int race_result_menu_item_callback(int action, void *arg, int index)
     return result;
 }
 
+/* Save the dispatch mode, start the transition countdown and initialize the message workspace and result music. */
 void race_init_result_menu_dispatch(int mode)
 {
     LatePageState *state = late_menu()->state;
@@ -118,6 +120,7 @@ void race_init_result_menu_dispatch(int mode)
 
 extern RacePage g_race_result_menu_page, g_race_retry_menu_page;
 extern char g_race_mode_10_result_title[], g_race_single_round_result_title[], g_race_result_round_title_format[];
+/* When the countdown expires, push the retry page for modes 79 or the result page with the mode-10, single-round or numbered-round title. */
 int race_update_result_menu_dispatch(void)
 {
     struct Page { int pad[5]; short timer; };
@@ -153,6 +156,7 @@ int race_update_result_menu_dispatch(void)
     return result;
 }
 
+/* The result-menu dispatch page performs no drawing. */
 void race_draw_result_menu_dispatch(void)
 {
 }
@@ -162,6 +166,7 @@ extern char g_race_result_settings_visited;
 extern void *g_race_preview_icon_data;
 extern void startTextSlotReveal(void *, int);
 
+/* Initialize the result options, confirmation menus and optional preview, retaining the selected row when returning from another page. */
 void race_init_result_menu_page(int keep)
 {
     unsigned char *menu = (unsigned char *)g_race_tail_menu;
@@ -198,12 +203,12 @@ void race_init_result_menu_page(int keep)
     config = &g_race_block_base;
     config += 0xbf7c;
     if (config[10] != 10) {
-        struct Option { int a, b; };
+        struct RaceResultMenuOption { int a, b; };
         short *list = (short *)g_race_result_menu_layout;
         char *type = g_race_result_menu_item_offsets;
         list[0] = 6;
         list[2] = 6;
-        *(struct Option *)(options + 40) = *(struct Option *)(options + 48);
+        *(struct RaceResultMenuOption *)(options + 40) = *(struct RaceResultMenuOption *)(options + 48);
         type[5] = type[6];
     }
     if (keep) {
@@ -232,6 +237,7 @@ void race_init_result_menu_page(int keep)
     startTextSlotReveal((char *)g_race_result_state + 1116, -1);
 }
 
+/* Advance the race-type label selection, wrapping the fourth choice back to the first. */
 static void race_cycle_four_way_index(void)
 {
     unsigned char *base = &g_race_block_base;
@@ -256,7 +262,7 @@ int race_update_result_menu_page(int active)
     short *page = (short *)((LateMenu *)menu)->state;
     TailPadInput *input = &menu->input;
     int choice, mode;
-    struct Option { char pad[5]; signed char action; char gap[2]; };
+    struct RaceResultMenuOption { char pad[5]; signed char action; char gap[2]; };
     char *row;
     unsigned char *base;
     struct Event { char pad[10]; unsigned char type; char gap[1405]; unsigned flags; } *event, *current;
@@ -337,7 +343,7 @@ int race_update_result_menu_page(int active)
         case -4:
         case -1: play_menu_sfx(0); break;
         default:
-            mode = ((struct Option *)g_race_result_menu_links)[choice].action;
+            mode = ((struct RaceResultMenuOption *)g_race_result_menu_links)[choice].action;
             event = (struct Event *)get_race_setup_block();
             if (event->type == 1 || event->type == 10) {
                 switch (mode) {
@@ -386,7 +392,7 @@ select:
                     result = 1;
                     break;
                 default: {
-                    int selected = ((struct Option *)g_race_result_menu_links)[choice].action;
+                    int selected = ((struct RaceResultMenuOption *)g_race_result_menu_links)[choice].action;
                     ((char *)menu)[124] = selected;
                     push_page__9QuickMenuP12BaseMenuPage(menu, g_race_champion_next_page);
                     result = 1;
@@ -405,6 +411,7 @@ select:
     return result;
 }
 
+/* Draw the result options, confirmation menus and optional model preview, then set the preview layers' clipping rectangles. */
 void race_draw_result_menu_page(TailPage *page)
 {
     extern void race_draw_centered_label_panel(void *, unsigned long *, int, int, int);
@@ -475,6 +482,7 @@ extern void race_animate_preview_view(unsigned int, int);
 extern RacePage g_race_shared_message_page;
 extern RacePage g_race_late_menu_page;
 
+/* Build the retry list and mode label, restoring the cursor on return and restricting options after a settings visit. */
 void race_init_retry_menu_page(int keep)
 {
     unsigned char *menu = (unsigned char *)g_race_tail_menu;
@@ -541,6 +549,7 @@ void race_init_retry_menu_page(int keep)
     startTextSlotReveal((char *)g_race_result_state + 1116, -1);
 }
 
+/* Route retry actions to settings, messages, ranked records or the continuation page. Action 1 requests a slot choice unless event flag bit 3 bypasses it. */
 int race_update_retry_menu_page(int active)
 {
     TailMenu *menu = g_race_tail_menu;
@@ -603,7 +612,7 @@ int race_update_retry_menu_page(int active)
             break;
         default:
             {
-                struct Entry { char pad[5]; signed char mode; char tail[2]; };
+                struct Entry { char rowMode[5]; signed char mode; char tail[2]; };
                 mode = ((struct Entry *)g_race_retry_menu_links)[choice].mode;
             }
             switch (mode) {
@@ -660,6 +669,7 @@ done:
     return result;
 }
 
+/* Draw the retry options and notice with the mode label and optional model preview. */
 void race_draw_retry_menu_page(TailPage *page)
 {
     extern void race_draw_centered_label_panel(void *, unsigned long *, int, int, int);
@@ -693,7 +703,7 @@ void race_draw_retry_menu_page(TailPage *page)
 }
 
 extern int g_race_result_color_black, g_race_result_color_olive, g_race_result_color_dark_gray, g_race_result_color_navy, g_race_result_color_blue;
-const char g_race_result_row_number_format[] = "%d.";
+static const char g_race_result_row_number_format[] = "%d.";
 extern const char g_race_page_empty_text[];
 extern const char g_race_gt_prize_key[];
 extern int g_race_hundredths_unit_text;
@@ -702,7 +712,8 @@ extern int crt_strcat(char *, const char *);
 extern int format_lap_record_time(char *, unsigned int);
 extern int drawNumericTextRightAligned(void *, const char *, int, int, int, int, int, int);
 
-static void race_draw_ranked_record_row(void *draw, int index, int row, int label, int x, int y, int fade, int alternate)
+/* Draw a ranked lap time or hundredths value with its labels, substituting the empty-record message for a value of -1. */
+static void race_draw_ranked_record_row(unsigned long *draw, int index, int row, int label, int x, int y, int fade, int alternate)
 {
     extern Vec3 g_race_font_body;
     struct MenuSliderTextContext { int font[3]; unsigned :21; unsigned flags:2; unsigned :9; void *draw; unsigned color; int pad; char mode; } storage, *text;
@@ -761,6 +772,7 @@ void call_late_menu(void)
     state->mode = 0;
 }
 
+/* Advance the ranked-records fade and accept dismissal only after the input threshold, returning 2 to begin the exit transition. */
 int race_update_late_menu_page(int active)
 {
     LateMenu *menu = late_menu();
@@ -786,10 +798,11 @@ int race_update_late_menu_page(int active)
     return action;
 }
 
+/* Draw the eight ranked records for the current event type with staggered entry fades and a shared exit fade. */
 void race_draw_late_menu_page(TailPage *page)
 {
     extern int *LookupKeyedRowValues(void *, int);
-    struct Row { int id; int pad[4]; };
+    struct Row { int id; int recordData[4]; };
     struct Table { int count; struct Row rows[8]; };
     short *state = *(short **)((char *)g_race_tail_menu + 456);
     int alternate = 0;
@@ -844,18 +857,20 @@ void race_draw_late_menu_page(TailPage *page)
     }
 }
 
-static void race_animate_rotating_view_intro(void *arg0, int arg1)
+/* Interpolate the prize-car preview into its final view while advancing the turntable angle by eight units per frame. */
+static void race_animate_rotating_view_intro(void *view, int elapsedFrames)
 {
-    *(int *)((char *)arg0 + 168) = 0xc0000;
-    if (arg1 < RACE_FADE_FRAMES * 15 / 2)
-        *(int *)((char *)arg0 + 168) = (arg1 << 19) / (RACE_FADE_FRAMES * 15 / 2) + 0x40000;
-    *(short *)((char *)arg0 + 176) = -64;
-    if (arg1 < RACE_FADE_FRAMES * 15 / 2)
-        *(short *)((char *)arg0 + 176) = -((RACE_FADE_FRAMES * 15 / 2 - arg1) * 6 + 64);
-    *(int *)((char *)arg0 + 164) = 0x4ccc;
-    *(unsigned short *)((char *)arg0 + 174) = (*(unsigned short *)((char *)arg0 + 174) + 8) & 0x3fff;
+    *(int *)((char *)view + 168) = 0xc0000;
+    if (elapsedFrames < RACE_FADE_FRAMES * 15 / 2)
+        *(int *)((char *)view + 168) = (elapsedFrames << 19) / (RACE_FADE_FRAMES * 15 / 2) + 0x40000;
+    *(short *)((char *)view + 176) = -64;
+    if (elapsedFrames < RACE_FADE_FRAMES * 15 / 2)
+        *(short *)((char *)view + 176) = -((RACE_FADE_FRAMES * 15 / 2 - elapsedFrames) * 6 + 64);
+    *(int *)((char *)view + 164) = 0x4ccc;
+    *(unsigned short *)((char *)view + 174) = (*(unsigned short *)((char *)view + 174) + 8) & 0x3fff;
 }
 
+/* Start the prize-entry countdown, disable the preview and bind the message transition to the championship continuation page. */
 void race_init_prize_entry_page(void)
 {
     late_menu()->state->countdown = RACE_FADE_FRAMES * 4 / 3;
@@ -904,6 +919,7 @@ int gt_update_alternate_result_prize_entry_page(void)
     return changed;
 }
 
+/* The prize-entry transition has no drawing of its own. */
 void race_draw_prize_entry_page(void)
 {
 }
@@ -920,6 +936,7 @@ extern struct RacePrompt g_race_prize_prompt;
 extern char *g_race_results_rank_labels[];
 extern int g_race_results_rank_colors[];
 
+/* Prepare the starting balance and pending prize tally, reset the reveal sequence and initialize the rank label and confirmation controls. */
 void race_init_prize_result_state(int index, int id, int prize)
 {
     *(short *)g_race_result_state->rank_index_bytes = index;
@@ -949,7 +966,7 @@ void gt_init_result_prize_page(void)
     extern void record_race_finish_position(void *, int), add_split_credits(void *, int);
     extern void adjust_clamped_eight_digit_total(void *, int), race_init_prize_result_state(int, int, int);
     unsigned char *base = &g_race_block_base;
-    struct PrizeIds { int field0; int ids[6]; } *list = (struct PrizeIds *)(0xbccc + base);
+    struct RacePrizeCreditSchedule { int overallPrizeCredits; int ids[6]; } *list = (struct RacePrizeCreditSchedule *)(0xbccc + base);
     signed char *position = (signed char *)base + 0xc508;
     int rank = *position;
     int index = rank - 1;
@@ -974,6 +991,7 @@ static unsigned race_vsync_random_below(unsigned n)
     return next_seeded_random(&seed) % n;
 }
 
+/* Apply the overall prize and optional random garage entry, load the prize presentation assets and start the rotating preview. */
 void gt_init_post_race_prize_page(void)
 {
     extern void adjust_clamped_eight_digit_total(void *, int), race_init_prize_result_state(int, int, int);
@@ -986,14 +1004,14 @@ void gt_init_post_race_prize_page(void)
     extern int volume_find_pair_by_key(int);
     extern int relocate_car_model_and_set_texture_page(void *, int);
     extern int blend_masked_clut_256(void *, void *, int, int), transfer_texture_page_clut_bank(void *, int, int);
-    struct PrizeList { int id, ids[6]; signed char count; char pad[3]; char entries[4][164]; };
+    struct RacePostRacePrizeList { int id, ids[6]; signed char count; char pad[3]; char entries[4][164]; };
     struct Result { char pad[0x580]; signed char flag; };
     struct Block { unsigned size; short x, y, w, h; } *block, *first;
     struct PrizeIcon { short kind, count; void *value; unsigned char flag, mode; } *icon;
     struct { short x, y, w, h; } rect;
     unsigned short palette[256];
     unsigned char *base = &g_race_block_base;
-    struct PrizeList *list = (struct PrizeList *)(0xbccc + base);
+    struct RacePostRacePrizeList *list = (struct RacePostRacePrizeList *)(0xbccc + base);
     void *garage = base + 0x3c74;
     int id, value;
     int prize = 0;
@@ -1070,18 +1088,19 @@ void gt_init_post_race_prize_page(void)
 
 struct RacePrizeEntry { unsigned char data[164]; };
 struct RacePrizeList {
-    int field0;
+    int overallPrizeCredits;
     int ids[6];
     signed char count;
     unsigned char pad[3];
     struct RacePrizeEntry entries[4];
 };
-struct RacePrizeResult { char pad[0x57c]; short value; };
+struct RacePrizeRecordSelector { char pad[0x57c]; short value; };
 extern void record_race_finish_position(void *, int), add_split_credits(void *, int), update_best_record_nibble(void *, int, int);
 extern void adjust_clamped_eight_digit_total(void *, int);
 extern int append_ranking_table(void *, struct RacePrizeEntry *);
 extern void race_init_prize_result_state(int, int, int), call_cd_stream_play_track(int);
 
+/* Record the finish and award rank-based credits, selecting a bonus garage entry only for first place. */
 void gt_init_alternate_result_prize_page(void)
 {
     unsigned char *base = &g_race_block_base;
@@ -1092,11 +1111,11 @@ void gt_init_alternate_result_prize_page(void)
     int id = list->ids[index];
     void *record = base + 0xb8;
     void *garage;
-    struct RacePrizeResult *result;
+    struct RacePrizeRecordSelector *result;
     int prize = 0;
     record_race_finish_position(record, rank);
     add_split_credits(record, id);
-    result = (struct RacePrizeResult *)(base + 0xbf7c);
+    result = (struct RacePrizeRecordSelector *)(base + 0xbf7c);
     update_best_record_nibble(record, result->value, rank);
     garage = base + 0x3c74;
     adjust_clamped_eight_digit_total(garage, id);
@@ -1119,7 +1138,7 @@ typedef struct {
     char label[48];
     short fade;
     char pad_4e[2];
-} RaceRow;
+} RacePrizeValueRow;
 
 extern RacePage g_race_champion_next_page[];
 extern void startTextSlotFadeOut(void *arg);
@@ -1132,7 +1151,8 @@ extern void startMenuDialogClose(void *);
 extern int slot_menu_update(void *, TailPadInput *);
 extern int updateMenuDialog(void *, TailPadInput *);
 
-static inline void reset_row(RaceRow *row)
+/* Reset the prize row's gauge and fade, start its text reveal and play the menu cue. */
+static inline void race_start_prize_row_reveal(RacePrizeValueRow *row)
 {
     row->shown = 0;
     startTextSlotReveal(row->label, -1);
@@ -1140,7 +1160,8 @@ static inline void reset_row(RaceRow *row)
     play_menu_sfx(1);
 }
 
-static inline void open_item(int flag)
+/* Open the prize confirmation slot menu and set its initial selection flag. */
+static inline void race_open_prize_slot_menu(int flag)
 {
     slot_menu_open(g_race_result_state->item1);
     g_race_result_state->item1[125] = flag;
@@ -1163,21 +1184,21 @@ int race_update_prize_results_page(int active)
         phase++;
     switch (phase) {
     case RACE_FADE_FRAMES * 4:
-        reset_row((RaceRow *)st->row1);
+        race_start_prize_row_reveal((RacePrizeValueRow *)st->row1);
         break;
     case RACE_FADE_FRAMES * 5:
         startTextSlotReveal(st->label, -1);
         play_menu_sfx(1);
         break;
     case RACE_FADE_FRAMES * 6:
-        reset_row((RaceRow *)st->row2);
+        race_start_prize_row_reveal((RacePrizeValueRow *)st->row2);
         break;
     case RACE_FADE_FRAMES * 7:
     case RACE_FADE_FRAMES * 9:
         play_menu_sfx(1);
         break;
     case RACE_FADE_FRAMES * 8:
-        reset_row((RaceRow *)st->row3);
+        race_start_prize_row_reveal((RacePrizeValueRow *)st->row3);
         break;
     case RACE_FADE_FRAMES * 12:
         if (st->number[1]) {
@@ -1209,7 +1230,7 @@ int race_update_prize_results_page(int active)
     case RACE_FADE_FRAMES * 17 + RACE_FADE_FRAMES / 6:
         st->hold = 1;
         if (g_race_result_state->ready) {
-            open_item(1);
+            race_open_prize_slot_menu(1);
         } else {
             openMenuDialog(g_race_result_state->item2);
         }
@@ -1259,26 +1280,26 @@ int race_update_prize_results_page(int active)
         g_race_result_state->done = 1;
         play_menu_sfx(3);
         {
-            RaceRow *row = (RaceRow *)g_race_result_state->row1;
+            RacePrizeValueRow *row = (RacePrizeValueRow *)g_race_result_state->row1;
             row->shown = ~row->base;
             startTextSlotFadeOut(g_race_result_state->row1 + 28);
             row->fade = 1 - RACE_FADE_FRAMES * 3 / 2;
         }
         startTextSlotFadeOut(g_race_result_state->label);
         {
-            RaceRow *row = (RaceRow *)g_race_result_state->row2;
+            RacePrizeValueRow *row = (RacePrizeValueRow *)g_race_result_state->row2;
             row->shown = ~row->base;
             startTextSlotFadeOut(g_race_result_state->row2 + 28);
             row->fade = 1 - RACE_FADE_FRAMES * 3 / 2;
         }
         {
-            RaceRow *row = (RaceRow *)g_race_result_state->row3;
+            RacePrizeValueRow *row = (RacePrizeValueRow *)g_race_result_state->row3;
             row->shown = ~row->base;
             startTextSlotFadeOut(g_race_result_state->row3 + 28);
             row->fade = 1 - RACE_FADE_FRAMES * 3 / 2;
         }
         if (g_race_result_state->extra) {
-            RaceRow *row = (RaceRow *)g_race_prize_bar_layout;
+            RacePrizeValueRow *row = (RacePrizeValueRow *)g_race_prize_bar_layout;
             row->shown = ~row->base;
         }
         if (g_race_result_state->ready)

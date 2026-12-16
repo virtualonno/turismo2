@@ -2,6 +2,7 @@
 #include "gt2_race_config.h"
 #include "gt2_volume_ids.h"
 #include "menu_race_data.h"
+#include "overlay_transition_state.h"
 
 /* The font pack reuses the race data and TIM work area. */
 u_long g_title_font_pack[0xc8000 / sizeof(u_long)] __attribute__((common));
@@ -247,18 +248,17 @@ extern struct TitlePageData g_title_hook_menu_entry_page_data;
 
 extern "C" void title_run_main_menu(int arg1)
 {
-    struct State { char ready, mode, flag, choice, pad[10]; short count; char cycle; };
     char task[544];
     int result;
 
     /* Run top-level BaseMenu loop and dispatch overlay switches into game modes. */
     title_initialize_textures_and_car_table();
-    if (!((State *)&g_overlay_transition_state)->ready) {
+    if (!((OverlayTransitionState *)&g_overlay_transition_state)->ready) {
         title_load_active_record();
 #if GT2_LOCALE_EU
         title_load_language_menu_textures();
 #endif
-        ((State *)&g_overlay_transition_state)->ready = 1;
+        ((OverlayTransitionState *)&g_overlay_transition_state)->ready = 1;
         __8BaseMenu(task);
         set_root_page__8BaseMenuP12BaseMenuPage(task, g_title_load_and_language_pages);
         do {
@@ -279,7 +279,7 @@ extern "C" void title_run_main_menu(int arg1)
         p[34] = 0;
         p[35] = 0;
     }
-    switch (((State *)&g_overlay_transition_state)->flag) {
+    switch (((OverlayTransitionState *)&g_overlay_transition_state)->flag) {
     case 2: goto resume;
     case 0: break;
     case 3:
@@ -297,15 +297,15 @@ menu:
     } while (1);
     destroy_base_menu(task, 2);
     gpu_set_display_disable(1);
-    switch (((State *)&g_overlay_transition_state)->choice) {
+    switch (((OverlayTransitionState *)&g_overlay_transition_state)->choice) {
     case 0:
-        ((State *)&g_overlay_transition_state)->mode = GT2_TITLE_START_MODE;
-        ((State *)&g_overlay_transition_state)->flag = GT2_TITLE_START_FLAG;
+        ((OverlayTransitionState *)&g_overlay_transition_state)->mode = GT2_TITLE_START_MODE;
+        ((OverlayTransitionState *)&g_overlay_transition_state)->flag = GT2_TITLE_START_FLAG;
         overlay_return(GT2_TITLE_START_OVERLAY);
         goto first;
     case 1:
-        ((State *)&g_overlay_transition_state)->mode = 2;
-        ((State *)&g_overlay_transition_state)->flag = 2;
+        ((OverlayTransitionState *)&g_overlay_transition_state)->mode = 2;
+        ((OverlayTransitionState *)&g_overlay_transition_state)->flag = 2;
         goto resume;
     default:
     case 3:
@@ -359,7 +359,7 @@ first:
         destroy_base_menu(task, 2);
         goto menu;
     case 6: {
-        State *s = (State *)&g_overlay_transition_state;
+        OverlayTransitionState *s = (OverlayTransitionState *)&g_overlay_transition_state;
 #if GT2_DISC_ARCADE
         int cycle = s->cycle;
         s->mode = 0;
@@ -396,8 +396,8 @@ resume:
     {
         char *current = task;
         if (!current[540]) {
-            ((State *)&g_overlay_transition_state)->mode = 0;
-            ((State *)&g_overlay_transition_state)->flag = 0;
+            ((OverlayTransitionState *)&g_overlay_transition_state)->mode = 0;
+            ((OverlayTransitionState *)&g_overlay_transition_state)->flag = 0;
             destroy_base_menu(task, 2);
             goto menu;
         }

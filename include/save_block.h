@@ -3,11 +3,11 @@
 
 extern int g_cardTransferProgress;
 
-void card_init_game_save_header(void *buffer);
+void card_init_game_save_header(unsigned char *buffer);
 unsigned int card_has_save_block(void *header, int port);
-unsigned int card_start_block_read(void *header, int port, void *buffer);
-unsigned int GetCardTransferTotal(void *header);
+unsigned int card_start_block_read(unsigned char *unused, int port, unsigned char *buffer);
+unsigned int GetCardTransferTotal(unsigned char *unused);
 int card_poll_operation_status(void);
-int card_validate_read_block(void *header, unsigned char *buffer);
-void card_restore_game_save(void *header, unsigned char *data);
+int card_validate_read_block(unsigned char *unused, unsigned char *data);
+void card_restore_game_save(unsigned char *unused, unsigned char *data);
 #endif

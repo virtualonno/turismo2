@@ -96,7 +96,7 @@ void RaceViewLoop::on_start()
         int cur = sim->countdown_total;
         sim->countdown_cur = cur;
     }
-    race_music_init_and_adjust_countdown(this);
+    race_cd_stream_init_and_adjust_countdown(this);
     sim->step_scale = ((m_frame_interval * 85) << 18) / RACE_FPS;
     race_sim_start(sim);
     race_ctx_setup_cars(ctx);
@@ -296,6 +296,7 @@ void RaceMenuLoop::exec()
     on_end();
 }
 
+/* A zero result repeats the last navigation direction, initially forward. Only backward (2) and forward (3) change that default. */
 int RaceMenuLoop::resolve_state(int next)
 {
     switch (next) {
@@ -315,6 +316,10 @@ void RaceMenuLoop::on_start()
     m_default_action = 3;
 }
 
+/*
+ * Actions 13 exit, go back or advance; 47 select intro, pre-race, post-race or results.
+ * Actions 810 select normal setup, race or finish; 1113 select the corresponding replay stages.
+ */
 void RaceMenuLoop::run()
 {
     void *prev;
@@ -372,19 +377,19 @@ s_finish_normal:
     goto dispatch;
 
 s_setup_alt:
-    res = step_setup_alt();
+    res = step_setup_replay();
     prev = &&s_pre_race;
     next = &&s_race_alt;
     goto dispatch;
 
 s_race_alt:
-    res = step_race_alt();
+    res = step_race_replay();
     prev = &&s_setup_alt;
     next = &&s_finish_alt;
     goto dispatch;
 
 s_finish_alt:
-    res = step_finish_alt();
+    res = step_finish_replay();
     prev = &&s_setup_alt;
     next = &&s_post_race;
 
@@ -461,18 +466,18 @@ int RaceMenuLoop::step_finish_normal()
     return 0;
 }
 
-int RaceMenuLoop::step_setup_alt()
+int RaceMenuLoop::step_setup_replay()
 {
     return 0;
 }
 
-int RaceMenuLoop::step_race_alt()
+int RaceMenuLoop::step_race_replay()
 {
     m_view_loop->run_race(1);
     return 0;
 }
 
-int RaceMenuLoop::step_finish_alt()
+int RaceMenuLoop::step_finish_replay()
 {
     return 0;
 }

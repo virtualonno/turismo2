@@ -4,25 +4,28 @@
 #include "race_late_internal.h"
 #include "race_result_state.h"
 
-void race_late_menu_noop(void)
+static void race_late_menu_noop(void)
 {
 }
 
-static unsigned int race_get_license_test_archive_entry(unsigned int arg1, int arg2, unsigned int arg3, unsigned int arg4)
+/* Returns the volume directory index for the selected license group and test. */
+static unsigned int race_get_license_test_archive_entry(unsigned int licenseGroup, int testIndex, unsigned int volumeLookupArg3, unsigned int volumeLookupArg4)
 {
-    unsigned int var1;
+    unsigned int archiveEntryIndex;
 
-    var1 = get_license_test_volume_index(arg1, arg2, arg3, arg4);
-    return var1;
+    archiveEntryIndex = get_license_test_volume_index(licenseGroup, testIndex, volumeLookupArg3, volumeLookupArg4);
+    return archiveEntryIndex;
 }
 
-void race_license_test_load_init(void)
+/* Stops CD streaming and starts the delay before loading the selected test. */
+static void race_license_test_load_init(void)
 {
     late_menu()->state->countdown = RACE_FADE_FRAMES * 5 / 3;
     call_cd_stream_stop();
 }
 
-int race_license_test_load_update(void)
+/* After the countdown, configure a changed test and load its archive entry while preserving the shared work buffer. Return 4 when loading completes. */
+static int race_license_test_load_update(void)
 {
     extern const char *g_license_test_key_formats[];
     extern int g_license_prize_texture_buffer;
@@ -69,11 +72,12 @@ int race_license_test_load_update(void)
     return result;
 }
 
-void race_license_menu_noop(void)
+static void race_license_menu_noop(void)
 {
 }
 
-void race_init_license_name_entry_page(void)
+/* Binds the name editor to the race name buffer with an eleven-character limit. */
+static void race_init_license_name_entry_page(void)
 {
     LateNameField *field;
     char *base;
@@ -87,10 +91,7 @@ void race_init_license_name_entry_page(void)
     field->scale = 256;
 }
 
-extern void openTextEntryKeyboard(void *);
-extern int handleMenuChoiceListInput(void *, void *);
 extern void insert_named_rank_entry(void *, void *, void *);
-extern void closeTextEntryKeyboard(void *);
 extern RacePage g_license_result_menu_page[], g_license_prize_notice_page[];
 
 struct RaceRecordSelectionSetup {
@@ -99,7 +100,8 @@ struct RaceRecordSelectionSetup {
     unsigned char field_0c;
 };
 
-int race_update_license_name_entry_page(void)
+/* Open the keyboard after the entrance delay and insert the confirmed name into the selected test's ranking table before advancing. */
+static int race_update_license_name_entry_page(void)
 {
     LateMenu *menu = late_menu();
     LatePageState *state = menu->state;
@@ -110,7 +112,7 @@ int race_update_license_name_entry_page(void)
         LateNameField *field;
         openTextEntryKeyboard((char *)g_race_result_state + 384);
         field = (LateNameField *)(384 + (char *)g_race_result_state);
-        field->field_1c = strlen(field->text);
+        field->textLength = strlen(field->text);
     }
     switch (handleMenuChoiceListInput((char *)g_race_result_state + 384, input)) {
     case -2:
@@ -143,33 +145,36 @@ int race_update_license_name_entry_page(void)
 
 extern int g_license_prize_texture_buffer;
 extern RaceTextBox g_license_prize_group_text_box[], g_license_prize_gauge_caption_box[];
-extern struct RaceNotice g_license_prize_slot_notice[];
+extern struct RaceNotice g_license_prize_slot_notice[1];
 extern char g_race_prize_gauge_caption[];
-extern char *g_license_prize_group_texts[];
+extern char * g_license_prize_group_texts[6];
 extern int initTextSlot(void *, void *, char *);
 extern void slot_menu_init(void *, void *, int);
 
-unsigned int race_draw_license_name_entry_page(struct RaceLateHookContext *arg1, unsigned int arg2, unsigned int arg3, unsigned int arg4)
+/* Draws the record name editor using the page hook's transition context. */
+static unsigned int race_draw_license_name_entry_page(struct RaceLateHookContext *hookContext, unsigned int unusedHookValue, unsigned int transitionDetailArg3, unsigned int transitionDetailArg4)
 {
-    unsigned int value = arg1->field_08;
+    unsigned int value = hookContext->field_08;
 
-    return drawTransitionScreenDetail((char *)g_race_result_state + 384, value, arg3, arg4);
+    return drawTransitionScreenDetail((char *)g_race_result_state + 384, value, transitionDetailArg3, transitionDetailArg4);
 }
 
-static void race_animate_license_prize_model(unsigned int arg1, int arg2)
+/* Updates the prize preview zoom and offset during its entrance and advances the wrapped rotation. */
+static void race_animate_license_prize_model(unsigned int previewStateAddress, int animationFrame)
 {
-    *(int *)(void *)(arg1 + 168) = 0xc0000;
-    if (arg2 < GT2_RESULT_ZOOM_FRAMES)
-        *(int *)(void *)(arg1 + 168) = (arg2 << 19) / GT2_RESULT_ZOOM_FRAMES + 0x40000;
-    *(short *)(void *)(arg1 + 176) = 0;
-    if (arg2 < GT2_RESULT_ZOOM_FRAMES)
-        *(short *)(void *)(arg1 + 176) = (GT2_RESULT_ZOOM_FRAMES - arg2) * -6;
-    *(int *)(void *)(arg1 + 164) = 0;
-    *(short *)(void *)(arg1 + 172) = -32;
-    *(unsigned short *)(void *)(arg1 + 174) = (*(unsigned short *)(void *)(arg1 + 174) + GT2_RESULT_ROTATION_START - arg2) & 0x3fff;
+    *(int *)(void *)(previewStateAddress + 168) = 0xc0000;
+    if (animationFrame < GT2_RESULT_ZOOM_FRAMES)
+        *(int *)(void *)(previewStateAddress + 168) = (animationFrame << 19) / GT2_RESULT_ZOOM_FRAMES + 0x40000;
+    *(short *)(void *)(previewStateAddress + 176) = 0;
+    if (animationFrame < GT2_RESULT_ZOOM_FRAMES)
+        *(short *)(void *)(previewStateAddress + 176) = (GT2_RESULT_ZOOM_FRAMES - animationFrame) * -6;
+    *(int *)(void *)(previewStateAddress + 164) = 0;
+    *(short *)(void *)(previewStateAddress + 172) = -32;
+    *(unsigned short *)(void *)(previewStateAddress + 174) = (*(unsigned short *)(void *)(previewStateAddress + 174) + GT2_RESULT_ROTATION_START - animationFrame) & 0x3fff;
 }
 
-void race_init_license_prize_page(void)
+/* Prepares the prize captions, choice notice and model preview for the result sequence. */
+static void race_init_license_prize_page(void)
 {
     struct Page {
         signed char flag;
@@ -205,7 +210,8 @@ extern void slot_menu_open(void *arg);
 extern void slot_menu_begin_close(void *);
 extern int slot_menu_update(void *, TailPadInput *);
 
-int race_update_license_prize_page(int active)
+/* Sequence the prize captions and model preview, then accept the notice choice and close the presentation before changing pages. */
+static int race_update_license_prize_page(int active)
 {
     LateMenu *menu = late_menu();
     LatePageState *state = menu->state;
@@ -277,7 +283,8 @@ int race_update_license_prize_page(int active)
 
 extern void slot_menu_draw(void *, void *, KeyText *);
 extern void drawTextSlot(void *, void *, int, int, void *);
-void race_draw_license_prize_page(TailPage *page)
+/* Draws the prize notice and captions, adding the model preview once its opening delay expires. */
+static void race_draw_license_prize_page(TailPage *page)
 {
     struct RaceResultState *p;
     unsigned long *draw = page->draw;
@@ -294,11 +301,12 @@ void race_draw_license_prize_page(TailPage *page)
 struct RaceChoice { char *text; signed char result, action; };
 extern struct RaceChoice g_license_menu_choices[];
 extern RacePageLabel g_license_upper_value_panel_label[], g_license_lower_value_panel_label[];
-extern short g_license_choice_list[];
-extern int g_license_instruction_panel_template[];
+extern short g_license_choice_list[26];
+extern int g_license_instruction_panel_template[7];
 extern void race_prepare_license_test_text(unsigned int group, int item);
 
-void race_init_license_test_menu_page(int mode)
+/* Prepares the selected test briefing and panels, initializing the choice list only on fresh entry. */
+static void race_init_license_test_menu_page(int mode)
 {
     struct Panel { int data[6]; short inverse, pad; };
     unsigned char *menu = (unsigned char *)g_race_tail_menu;
@@ -354,10 +362,10 @@ extern RacePage g_license_action_transition_page[], g_license_test_load_page[], 
 
 /* Steps license-test briefing animations, cursor navigation across test slots,
  * and modal confirmation prompts for launching, demos, or leaving the test. */
-int race_update_license_test_menu_page(int active)
+static int race_update_license_test_menu_page(int active)
 {
     extern RacePage g_race_shared_message_page;
-    struct Row { short pad[2], height, rest[9], offset, gap[1], text[24], end, extra; };
+    struct Row { short recordData[2], height, rest[9], offset, gap[1], text[24], end, extra; };
     struct State { char pad[1048]; struct Row row[2]; short item, gap; short panel[34], panel2[14], timer; };
     int close = 0;
     int result = 0;
@@ -520,7 +528,8 @@ int race_update_license_test_menu_page(int active)
 
 extern int g_license_fade_base_color, g_license_instruction_rule_color;
 
-static void race_draw_license_instruction_rule(void *draw, int y, int fade)
+/* Adds a one-pixel horizontal divider at the requested height using the briefing fade level. */
+static void race_draw_license_instruction_rule(unsigned long *draw, int y, int fade)
 {
     unsigned int color = menu_interpolate_color((unsigned char *)&g_license_fade_base_color, (unsigned char *)&g_license_instruction_rule_color, fade, 128);
     struct MapRect *line = menu_alloc_clip(draw, color);
@@ -533,7 +542,7 @@ static void race_draw_license_instruction_rule(void *draw, int y, int fade)
 
 /* Draws the license-test briefing header, target medal times, car preview
  * specs, instruction text, and rank strip into the page ordering table. */
-void race_draw_license_test_menu_page(TailPage *page)
+static void race_draw_license_test_menu_page(TailPage *page)
 {
     extern int g_license_header_rule_base_color, g_license_header_rule_color, g_license_instruction_color;
     extern char g_license_selection_header_text[];
@@ -665,10 +674,10 @@ void race_draw_license_test_menu_page(TailPage *page)
 }
 
 extern int g_license_split_row_number_color, g_license_split_row_label_color;
-extern char g_race_empty_record_text[];
 extern int drawSpacedTextRightAligned(void *, const char *, int, int, int);
 extern void DrawRoundedEndBox(void *, void *, int);
-static void race_draw_license_record_row(void *draw, char *rows, char *label, int index, int originX, int originY, int fade)
+/* Draws one ranked time and name, or the empty-record label when rows is null. */
+static void race_draw_license_record_row(unsigned long *draw, char *rows, char *label, int index, int originX, int originY, int fade)
 {
     extern Vec3 g_race_font_body;
     typedef struct { unsigned char pad[16]; unsigned draw, color; } RaceSplitTimeTextContext;
@@ -718,7 +727,8 @@ static void race_draw_license_record_row(void *draw, char *rows, char *label, in
     gpu_alloc_draw_mode(draw, 0);
 }
 
-static void race_draw_license_record_list(void *draw, int x, int y, int time)
+/* Slides and fades in five record slots, staggering each entrance by half a row fade. */
+static void race_draw_license_record_list(unsigned long *draw, int x, int y, int time)
 {
     struct Record { char pad[104]; char labels[5][12]; };
     struct RaceResultState *state = (struct RaceResultState *)g_race_result_state;
@@ -745,6 +755,7 @@ static void race_draw_license_record_list(void *draw, int x, int y, int time)
 }
 
 extern void race_prepare_license_test_text(unsigned int group, int item);
+/* Prepare the selected test's text and split-time rows, excluding entries whose first word is -1 from the displayed count. */
 static void race_prepare_license_record_rows(int group, int index)
 {
     struct Entry { int value; int rest[4]; };
@@ -773,7 +784,8 @@ static void race_prepare_license_record_rows(int group, int index)
 }
 
 extern void menu_advance_gauge_transition(void *);
-void race_init_license_records_page(void)
+/* Starts the records panel transition for the test currently selected in the briefing. */
+static void race_init_license_records_page(void)
 {
     struct Page { char pad[20]; short timer; };
     struct Panel { int data[6]; short inverse, pad; };
@@ -799,7 +811,8 @@ void race_init_license_records_page(void)
     dest->panel.inverse = 0;
 }
 
-int race_update_license_records_page(int active)
+/* Enable navigation after the opening delay, wrap between ten tests, and return 2 when the records panel starts closing. */
+static int race_update_license_records_page(int active)
 {
     struct Page { char pad[20]; short timer, frame, active; };
     struct Panel { short pad[2], value, pad6[9], inverse; };
@@ -865,7 +878,8 @@ int race_update_license_records_page(int active)
     return result;
 }
 
-void race_draw_license_test_page(TailPage *page)
+/* Draws the records panel and test number, revealing the ranked list once its fade timer starts. */
+static void race_draw_license_records_page(TailPage *page)
 {
 
 extern int menu_get_gauge_transition_level(void *);
@@ -900,7 +914,6 @@ extern void race_draw_license_test_number(unsigned long *, int, int, int, int, i
 
 extern void race_license_action_transition_init(void);
 extern int race_license_action_transition_update(void);
-extern Vec3 g_race_font_body;
 
 RacePage g_license_action_transition_page[1] = { {
     (void (*)())race_license_action_transition_init, (int (*)())race_license_action_transition_update, (void (*)())race_late_menu_noop,
@@ -928,6 +941,6 @@ RacePage g_license_prize_notice_page[1] = { {
 } };
 
 RacePage g_license_records_page[1] = { {
-    (void (*)())race_init_license_records_page, (int (*)())race_update_license_records_page, (void (*)())race_draw_license_test_page,
+    (void (*)())race_init_license_records_page, (int (*)())race_update_license_records_page, (void (*)())race_draw_license_records_page,
     0xf07800, RACE_TEXT(0x3be, 0x3c5, 0x3ad)
 } };

@@ -36,6 +36,7 @@ void race_decode_differential_type_codes(void *setup_data)
     }
 }
 
+/* Convert differential indices 0 through 7 to setup letters without changing other values. */
 void race_encode_differential_type_codes(unsigned char *data)
 {
     unsigned int i;
@@ -50,28 +51,28 @@ void race_encode_differential_type_codes(unsigned char *data)
 
 extern unsigned int calculateGearRatios(void *data, unsigned int target_speed, unsigned int gear_ratios_address);
 
-static int race_try_recalculate_gear_ratios(void *arg1)
+static int race_try_recalculate_gear_ratios(void *setup)
 {
     struct S {
         char pad0[0x18];
-        short f18[8];
+        short gear_ratios[8];
         char pad28[0x1aa - 0x28];
-        unsigned char f1aa;
-        unsigned char f1ab;
+        unsigned char auto_gearing_enabled;
+        unsigned char target_speed_code;
     };
-    struct S *s = (struct S *)arg1;
+    struct S *s = (struct S *)setup;
     int val;
     int i;
 
-    if (s->f1aa == 0 || s->f1ab == 0)
+    if (s->auto_gearing_enabled == 0 || s->target_speed_code == 0)
         return 0;
-    if (s->f1ab == 255)
+    if (s->target_speed_code == 255)
         val = 255;
     else
-        val = s->f1ab * 10;
+        val = s->target_speed_code * 10;
     for (i = 0; i < 8; i++)
-        s->f18[i] = -1;
-    calculateGearRatios(s, val, s->f18);
+        s->gear_ratios[i] = -1;
+    calculateGearRatios(s, val, s->gear_ratios);
     return 1;
 }
 
@@ -301,7 +302,7 @@ void race_build_transmission_data(struct DriveSpec *spec, struct Transmission *g
     }
 }
 
-void race_store_car_motion_record(void *arg1, void *arg2)
+void race_store_car_motion_record(void *snapshot, void *car)
 {
     struct WheelSnapshot {
         int raw[7];
@@ -322,8 +323,8 @@ void race_store_car_motion_record(void *arg1, void *arg2)
         struct CarWheel wheels[4];
         struct BodySnapshot body;
     };
-    struct CarSnapshot *dst = (struct CarSnapshot *)arg1;
-    struct CarState *src = (struct CarState *)arg2;
+    struct CarSnapshot *dst = (struct CarSnapshot *)snapshot;
+    struct CarState *src = (struct CarState *)car;
     int i;
 
     for (i = 0; i < 4; i++) {
@@ -409,7 +410,8 @@ void race_restore_car_motion_record(void *car, void *snap)
     ((struct CarState *)car)->f76a = 0;
 }
 
-int race_compute_throttle_output(void *car, int effective_throttle_q12)
+/* Return net drive torque after engine drag. Cut drive at maximum RPM and resume below maximum RPM minus 500. */
+int race_compute_throttle_output(struct RaceCarMotion *car, int effective_throttle_q12)
 {
     EngineCurve *engine = &((struct RaceCarMotion *)car)->data.engine;
     int drive = 0;
@@ -429,6 +431,7 @@ int race_compute_throttle_output(void *car, int effective_throttle_q12)
     return drive - *(int *)((char *)car + 1812);
 }
 
+/* Advance turbo spool and boost state, apply the effective throttle, and return net engine torque. */
 int race_compute_engine_output(struct RaceCarMotion *car, int throttle_q12)
 {
     EngineCurve *engine = &car->data.engine;
@@ -522,7 +525,8 @@ int race_compute_engine_output(struct RaceCarMotion *car, int throttle_q12)
     return torque;
 }
 
-unsigned int race_car_check_finish_condition(RaceCarStateView *arg1)
+/* Check the global finish condition or the car's lap threshold, requiring one additional lap count in the first half of the course. */
+unsigned int race_car_check_finish_condition(RaceCarStateView *car)
 {
     struct RaceEntriesBlock {
         char pad[16];
@@ -532,16 +536,17 @@ unsigned int race_car_check_finish_condition(RaceCarStateView *arg1)
     int j = 1;
     int laps;
 
-    if (race_active_block(&g_race_block_base)->lap_limit == 0 || (arg1->field_0x78d & 2) != 0)
+    if (race_active_block(&g_race_block_base)->lap_limit == 0 || (car->finish_flags & 2) != 0)
         return 0;
     if (race_check_finish_condition() != 0)
         return 1;
     laps = race_active_block(&g_race_block_base)->lap_limit;
-    if (arg1->field_0x604 < (*((struct RaceEntriesBlock *)&g_race_context)[j].course_length >> 1))
+    if (car->track_dist < (*((struct RaceEntriesBlock *)&g_race_context)[j].course_length >> 1))
         laps++;
-    return arg1->current_lap >= laps;
+    return car->current_lap >= laps;
 }
 
+/* Select the inactive, constant or ramp phase from the frame timer and return its envelope value. */
 int race_evaluate_car_timer_envelope(int timer_frames, int *out_mode)
 {
     if (timer_frames >= race_simulation_fps * 5 - race_simulation_fps / 2) {

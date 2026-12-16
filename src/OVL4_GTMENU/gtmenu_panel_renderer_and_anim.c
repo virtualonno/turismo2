@@ -204,7 +204,7 @@ extern char g_gtmenu_car_spec_label_1[];
 extern char g_gtmenu_car_spec_label_2[];
 extern char g_gtmenu_car_spec_label_3[];
 extern char g_gtmenu_car_spec_label_4[];
-char *g_gtmenu_car_spec_panel_labels[5] = {
+static char *g_gtmenu_car_spec_panel_labels[5] = {
     (void *)&g_gtmenu_car_spec_label_0, (void *)&g_gtmenu_car_spec_label_1, (void *)&g_gtmenu_car_spec_label_2, (void *)&g_gtmenu_car_spec_label_3,
     (void *)&g_gtmenu_car_spec_label_4,
 };

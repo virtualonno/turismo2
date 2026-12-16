@@ -62,39 +62,39 @@ extern char g_race_result_slot_notice_second_choice[];
 extern char g_arcade_record_gauge_label_0[];
 extern char g_arcade_record_gauge_label_1[];
 
-TitleMenuStyle g_record_style = {
+static TitleMenuStyle g_record_style = {
     0x0010009c, GT2_GAUGE_FRAMES, 0, { 0x02783618, 0x02000000, 0x02dedede, 0x02000000 },
     0, 0
 };
-unsigned int g_record_item0[] = {
+static unsigned int g_record_item0[] = {
     0x017c00b0, (unsigned int)g_arcade_record_item0_prompt, (unsigned int)g_arcade_record_shared_first_choice, (unsigned int)g_arcade_record_shared_second_choice,
     0x020000c0, 0x02c8c8c8, 0x020000c0, 0x02a08c78,
     0x0001000c, 16, (unsigned int)&g_record_second, 6
 };
-unsigned int g_record_item1[] = {
+static unsigned int g_record_item1[] = {
     0x017c00b0, (unsigned int)g_arcade_record_item1_prompt, (unsigned int)g_arcade_record_item1_first_choice, (unsigned int)g_arcade_record_item1_second_choice,
     0x020c82aa, 0x02c8c8c8, 0x0280400c, 0x02a08c78,
     0x0001000c, 16, (unsigned int)&g_record_second, 6
 };
-unsigned int g_record_item2[] = {
+static unsigned int g_record_item2[] = {
     0x017c00b0, (unsigned int)g_arcade_record_item2_prompt, (unsigned int)g_arcade_record_shared_first_choice, (unsigned int)g_arcade_record_shared_second_choice,
     0x020c82aa, 0x02c8c8c8, 0x020c4080, 0x02a08c78,
     0x0001000c, 16, (unsigned int)&g_record_second, 6
 };
-unsigned int g_record_item3[] = {
+static unsigned int g_record_item3[] = {
     0x017c00b0, (unsigned int)g_arcade_record_item3_prompt, (unsigned int)g_arcade_record_shared_first_choice, (unsigned int)g_arcade_record_shared_second_choice,
     0x020c82aa, 0x02c8c8c8, 0x0280400c, 0x02a08c78,
     0x0001000c, 16, (unsigned int)&g_record_second, 6
 };
-unsigned int g_record_item4[] = {
+static unsigned int g_record_item4[] = {
     0x017c00b0, (unsigned int)g_arcade_record_item4_prompt, (unsigned int)g_race_result_slot_notice_first_choice, (unsigned int)g_race_result_slot_notice_second_choice,
     0x020c82aa, 0x02c8c8c8, 0x0280400c, 0x02a08c78,
     0x0001000c, 16, (unsigned int)&g_record_second, 6
 };
-TitleMenuLayout g_record_layout = {
+static TitleMenuLayout g_record_layout = {
     { 0x01180060, 0x00180004, 5, 0x0090500c }
 };
-char *g_record_gauge_labels[] = { g_arcade_record_gauge_label_0, g_arcade_record_gauge_label_1 };
+static char *g_record_gauge_labels[] = { g_arcade_record_gauge_label_0, g_arcade_record_gauge_label_1 };
 
 extern int arcade_record_wait_initial_delay(int);
 extern int arcade_record_handle_error_prompt(int, unsigned long *);
@@ -105,7 +105,7 @@ extern int arcade_record_handle_missing_save(int);
 extern int arcade_record_confirm_load(int);
 extern int arcade_record_read_card_block(int, unsigned int *);
 extern int arcade_record_handle_load_result(int);
-unsigned int (*g_record_handlers[9])() = {
+static unsigned int (*g_record_handlers[9])() = {
     (unsigned int (*)())arcade_record_wait_initial_delay, (unsigned int (*)())arcade_record_handle_error_prompt, (unsigned int (*)())arcade_record_select_card_port, (unsigned int (*)())arcade_record_check_card_status,
     (unsigned int (*)())arcade_record_handle_unavailable_card, (unsigned int (*)())arcade_record_handle_missing_save, (unsigned int (*)())arcade_record_confirm_load, (unsigned int (*)())arcade_record_read_card_block,
     (unsigned int (*)())arcade_record_handle_load_result,
@@ -160,7 +160,7 @@ void *arcade_record_menu_configure(struct RecordViewConfig *config)
     return view + 1;
 }
 
-extern void card_init_game_save_header(void *buffer);
+extern void card_init_game_save_header(unsigned char *buffer);
 
 void arcade_record_menu_init(void)
 {

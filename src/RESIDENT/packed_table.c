@@ -8,17 +8,17 @@
 #include "table_mapping.h"
 
 struct TableDirectory;
-unsigned int car_data_table_strides[31] = {
+static unsigned int car_data_table_strides[31] = {
     12, 16, 24, 20, 12, 28, 76, 12, 12, 12, 12, 12, 20, 16, 12, 16,
     12, 36, 76, 12, 12, 32, 16, 12, 4, 64, 8, 16, 16, 8, 72,
 };
-unsigned int gtmenu_event_table_strides[3] = { 156, 96, 128 };
-unsigned int mode1_table_strides[34] = {
+static unsigned int gtmenu_event_table_strides[3] = { 156, 96, 128 };
+static unsigned int mode1_table_strides[34] = {
     12, 16, 24, 20, 12, 28, 76, 12, 12, 12, 12, 12, 20, 16, 12, 16,
     12, 36, 76, 12, 12, 32, 16, 12, 4, 64, 8, 16, 16, 8, 156, 96,
     60, 60,
 };
-unsigned int mode3_table_strides[32] = {
+static unsigned int mode3_table_strides[32] = {
     12, 16, 24, 20, 12, 28, 76, 12, 12, 12, 12, 12, 20, 16, 12, 16,
     12, 36, 76, 12, 12, 32, 16, 12, 4, 64, 8, 16, 16, 8, 156, 96,
 };
@@ -56,11 +56,11 @@ unsigned int packed_table_words[19] = {
 };
 struct TableDirectory *g_car_data_table_directory = 0;
 struct TableDirectory *override_table_directory = 0;
-void *g_combined_table_directory = 0;
+static void *g_combined_table_directory = 0;
 int table_directory_mode = 0;
-struct TableDirectory *g_table_directory = 0;
-int g_packed_lookup_table_base = 0;
-int g_packed_table_file_set_index = 0;
+static struct TableDirectory *g_active_table_directory = 0;
+static int g_packed_lookup_table_base = 0;
+static int g_packed_table_file_set_index = 0;
 static unsigned int part_entry_ops_kind13[2] = { 0x04001c4f, 0 };
 static unsigned int part_entry_ops_kind27[2] = { 0x04002c74, 0 };
 static unsigned int part_entry_ops_kind28[2] = { 0x04003075, 0 };
@@ -160,6 +160,7 @@ struct PackedPartSettingsDest {
     unsigned char field_9f;
 };
 
+/* Apply entry settings for part tables 1, 5, 12, 13, 17, 18, 21, 27 and 28. Table 18 resets both balance values to 128; other table IDs are ignored. */
 void PackedTable_ProcessPartEntry(int kind, int source, struct PackedPartSettingsDest *dest)
 {
     unsigned int *table;
@@ -200,6 +201,7 @@ void PackedTable_ProcessPartEntry(int kind, int source, struct PackedPartSetting
 }
 
 
+/* Apply reference settings for part tables 1, 5, 12, 13, 17, 18, 21, 27 and 28. Table 18 resets the reference balance pair to 128. */
 void PackedTable_ProcessPartReference(int kind, int source, struct PackedPartSettingsDest *dest)
 {
     unsigned int *table;
@@ -239,6 +241,7 @@ void PackedTable_ProcessPartReference(int kind, int source, struct PackedPartSet
     applyPackedTableOperations(table, source, (int)dest);
 }
 
+/* Copy packed settings fields into the expanded input without resolving part row references. */
 void PackedTable_CopyCarSettingsInputFields(int dest, int source)
 {
     applyPackedTableOperations(packed_car_settings_input_ops, source, dest);
@@ -246,7 +249,8 @@ void PackedTable_CopyCarSettingsInputFields(int dest, int source)
 
 static void init_expanded_car_record(unsigned int);
 
-void PackedTable_BuildCarSettingsInput(void **dest, unsigned short *source)
+/* Expand packed car settings into row pointers, resolving the additional references in tables 22 and 23 through tables 2426. */
+void PackedTable_BuildCarSettingsInput(unsigned short **dest, unsigned short *source)
 {
     int i;
     unsigned short *row;
@@ -271,23 +275,24 @@ void PackedTable_BuildCarSettingsInput(void **dest, unsigned short *source)
 
 static unsigned int find_car_table_row_by_key_and_index(unsigned int, int, int, unsigned int);
 
-unsigned int find_car_table5_row_by_variant(unsigned int arg1, unsigned int arg2, unsigned int arg3)
+/* Find the car's table 5 variant using the low byte of the variant index. Return all bits set on failure and clear the optional price output. */
+unsigned int find_car_table5_row_by_variant(unsigned int carKey, unsigned int variantIndex, unsigned int priceOutAddress)
 {
-    unsigned int var1;
-    unsigned int var2;
-    unsigned int var3;
+    unsigned int rowIndex;
+    unsigned int rowAddress;
+    unsigned int partPrice;
 
-    var1 = find_car_table_row_by_key_and_index(5, (unsigned char)(arg2 & 255), 14, arg1);
-    if (arg3 != 0) {
-        if (var1 == 0xffffffff) {
-            *(unsigned int *)(void *)arg3 = 0;
+    rowIndex = find_car_table_row_by_key_and_index(5, (unsigned char)(variantIndex & 255), 14, carKey);
+    if (priceOutAddress != 0) {
+        if (rowIndex == 0xffffffff) {
+            *(unsigned int *)(void *)priceOutAddress = 0;
         } else {
-            var2 = table_lookup_row(5, var1);
-            var3 = *(unsigned int *)(void *)(var2 + 4);
-            *(unsigned int *)(void *)arg3 = var3;
+            rowAddress = table_lookup_row(5, rowIndex);
+            partPrice = *(unsigned int *)(void *)(rowAddress + 4);
+            *(unsigned int *)(void *)priceOutAddress = partPrice;
         }
     }
-    return var1;
+    return rowIndex;
 }
 
 struct InputSample;
@@ -474,6 +479,7 @@ unsigned int key;
 struct TableDirectory;
 extern int table_directory_find_index_by_key(struct TableDirectory *group, int table, unsigned int key);
 
+/* Find a matching car key and rewind to the first row in its contiguous run. */
 static unsigned int find_first_car_table_row_by_key(unsigned int table, unsigned int key)
 {
     struct TableDirectory *directory = (struct TableDirectory *)g_car_data_table_directory;
@@ -486,9 +492,10 @@ static unsigned int find_first_car_table_row_by_key(unsigned int table, unsigned
     return row;
 }
 
-unsigned int resolve_packed_event_row(unsigned int arg1)
+/* Resolve the low 26 bits as a one-based event row in override table 1 or combined table 31. */
+unsigned int resolve_packed_event_row(unsigned int packedEventReference)
 {
-    unsigned int row = arg1 & 0x3ffffff;
+    unsigned int row = packedEventReference & 0x3ffffff;
     struct TableDirectory *directory = 0;
     switch ((unsigned int)table_directory_mode) {
     case 2:
@@ -503,6 +510,7 @@ unsigned int resolve_packed_event_row(unsigned int arg1)
 
 struct StrideTable;
 
+/* Initialize from the matching car entry, falling back to row zero and returning zero if the key is absent. */
 unsigned int initialize_car_record_from_id(unsigned int key, unsigned int dest)
 {
     struct StrideTable *table = 0;
@@ -531,6 +539,7 @@ unsigned int initialize_car_record_from_id(unsigned int key, unsigned int dest)
 }
 
 
+/* Clear the 132-byte packed car record and initialize its color selection to 255. */
 static void init_packed_car_record(int *dest)
 {
     memset(dest, 0, 132);
@@ -538,33 +547,36 @@ static void init_packed_car_record(int *dest)
 }
 
 
-static void init_expanded_car_record(unsigned int arg1)
+/* Clear the 196-byte expanded car record and initialize its color selection to 255. */
+static void init_expanded_car_record(unsigned int recordAddress)
 {
-    memset(arg1, 0, 196);
-    *(unsigned char *)(void *)(arg1 + 185) = 255;
+    memset(recordAddress, 0, 196);
+    *(unsigned char *)(void *)(recordAddress + 185) = 255;
 }
 
 extern void volume_read_file_alt(unsigned int arg1, unsigned int arg2);
 
 extern unsigned short packed_table_file_indices[][5];
 
-unsigned int load_packed_text_table(unsigned int arg1)
+/* Read the selected text file into the supplied buffer, retain its base for text lookups and return its first word. */
+unsigned int load_packed_text_table(unsigned int textTableBuffer)
 {
 #if !GT2_HAS_LOCALIZED_CAR_TABLES
     struct Row { unsigned short field[4]; };
     struct Row *rows = (struct Row *)packed_table_file_indices;
-    volume_read_file_alt(rows[g_packed_table_file_set_index].field[3], arg1);
+    volume_read_file_alt(rows[g_packed_table_file_set_index].field[3], textTableBuffer);
 #else
     int index = g_race_block_base[0];
     g_packed_table_file_set_index = index;
-    volume_read_file_alt(packed_table_file_indices[index][3], arg1);
+    volume_read_file_alt(packed_table_file_indices[index][3], textTableBuffer);
 #endif
-    g_packed_lookup_table_base = arg1;
-    return *(unsigned int *)arg1;
+    g_packed_lookup_table_base = textTableBuffer;
+    return *(unsigned int *)textTableBuffer;
 }
 
 static unsigned int relocate_table_record_pair(unsigned int table, int i, unsigned int stride);
 
+/* Relocate each primary and optional companion record using the supplied row strides. Return the payload total plus eight bytes per pair. */
 static unsigned int relocate_table_directory(unsigned int table, unsigned int *entries)
 {
     int i = 0;
@@ -577,6 +589,7 @@ static unsigned int relocate_table_directory(unsigned int table, unsigned int *e
     return total;
 }
 
+/* Convert a primary record's byte size to stride and count, relocate both offsets when present, and return their combined payload size. */
 static unsigned int relocate_table_record_pair(unsigned int table, int i, unsigned int stride)
 {
     int index = i;
@@ -606,6 +619,7 @@ static unsigned int relocate_table_record_pair(unsigned int table, int i, unsign
     return size + extra;
 }
 
+/* Skip the two-byte header and the requested number of byte-length entries, then return the next payload. */
 signed char *skip_packed_entries(signed char *p, int count)
 {
     int i;
@@ -619,16 +633,18 @@ signed char *skip_packed_entries(signed char *p, int count)
 
 static unsigned int get_packed_text_entry_at_index(unsigned int base, int index);
 
-unsigned int get_loaded_packed_text_entry(unsigned int arg1)
+/* Return the indexed text payload from the most recently loaded packed text table. */
+unsigned int get_loaded_packed_text_entry(unsigned int textIndex)
 {
-    unsigned int var1;
-    unsigned int var2;
+    unsigned int textTableBase;
+    unsigned int textEntryAddress;
 
-    var1 = *(unsigned int *)&g_packed_lookup_table_base;
-    var2 = get_packed_text_entry_at_index(var1, arg1);
-    return var2;
+    textTableBase = *(unsigned int *)&g_packed_lookup_table_base;
+    textEntryAddress = get_packed_text_entry_at_index(textTableBase, textIndex);
+    return textEntryAddress;
 }
 
+/* Walk the length-prefixed 16-bit text entries after the five-word header and return the indexed payload. */
 static unsigned int get_packed_text_entry_at_index(unsigned int base, int index)
 {
     int i;
@@ -640,6 +656,7 @@ static unsigned int get_packed_text_entry_at_index(unsigned int base, int index)
 
 unsigned int crt_strcmp(const char *a, const char *b);
 
+/* Search the counted packed name list and return the zero-based matching index, or -1 if absent. */
 int packed_table_lookup_key_by_name(unsigned short *table, const char *name)
 {
     unsigned char *p = (unsigned char *)(table + 1);
@@ -655,80 +672,84 @@ int packed_table_lookup_key_by_name(unsigned short *table, const char *name)
 
 static int last_loaded_directory_header_word2;
 
-unsigned int load_gtmenu_event_directory(unsigned int arg1)
+/* Read and relocate the separate event directory without replacing the active car lookup directory. */
+unsigned int load_gtmenu_event_directory(unsigned int directoryBuffer)
 {
 #if !GT2_HAS_LOCALIZED_CAR_TABLES
-    volume_read_file_alt(47, arg1);
+    volume_read_file_alt(47, directoryBuffer);
 #else
     int index = g_race_block_base[0];
     g_packed_table_file_set_index = index;
-    volume_read_file_alt(packed_table_file_indices[index][4], arg1);
+    volume_read_file_alt(packed_table_file_indices[index][4], directoryBuffer);
 #endif
-    override_table_directory = (struct TableDirectory *)arg1;
-    relocate_table_directory(arg1, gtmenu_event_table_strides);
-    last_loaded_directory_header_word2 = ((unsigned short *)arg1)[2];
-    return arg1;
+    override_table_directory = (struct TableDirectory *)directoryBuffer;
+    relocate_table_directory(directoryBuffer, gtmenu_event_table_strides);
+    last_loaded_directory_header_word2 = ((unsigned short *)directoryBuffer)[2];
+    return directoryBuffer;
 }
 
-unsigned int load_car_data_table_directory(unsigned int arg1)
+/* Read and relocate the standalone car directory and select it for mode 2 row lookups. */
+unsigned int load_car_data_table_directory(unsigned int directoryBuffer)
 {
 #if !GT2_HAS_LOCALIZED_CAR_TABLES
     struct Row { unsigned short field[4]; };
     struct Row *rows = (struct Row *)packed_table_file_indices;
     table_directory_mode = 2;
-    volume_read_file_alt(rows[g_packed_table_file_set_index].field[0], arg1);
+    volume_read_file_alt(rows[g_packed_table_file_set_index].field[0], directoryBuffer);
 #else
     int index;
     table_directory_mode = 2;
     index = g_race_block_base[0];
     g_packed_table_file_set_index = index;
-    volume_read_file_alt(packed_table_file_indices[index][0], arg1);
+    volume_read_file_alt(packed_table_file_indices[index][0], directoryBuffer);
 #endif
-    g_car_data_table_directory = (struct TableDirectory *)arg1;
-    g_table_directory = (struct TableDirectory *)arg1;
-    relocate_table_directory(arg1, car_data_table_strides);
-    last_loaded_directory_header_word2 = ((unsigned short *)arg1)[2];
-    return arg1;
+    g_car_data_table_directory = (struct TableDirectory *)directoryBuffer;
+    g_active_table_directory = (struct TableDirectory *)directoryBuffer;
+    relocate_table_directory(directoryBuffer, car_data_table_strides);
+    last_loaded_directory_header_word2 = ((unsigned short *)directoryBuffer)[2];
+    return directoryBuffer;
 }
 
-unsigned int load_mode1_combined_table_directory(unsigned int arg1)
+/* Read and relocate the mode 1 combined directory and select it for row lookups. */
+unsigned int load_mode1_combined_table_directory(unsigned int directoryBuffer)
 {
 #if !GT2_HAS_LOCALIZED_CAR_TABLES
     struct Row { unsigned short field[4]; };
     struct Row *rows = (struct Row *)packed_table_file_indices;
     table_directory_mode = 1;
-    volume_read_file_alt(rows[g_packed_table_file_set_index].field[1], arg1);
+    volume_read_file_alt(rows[g_packed_table_file_set_index].field[1], directoryBuffer);
 #else
     int index;
     table_directory_mode = 1;
     index = g_race_block_base[0];
     g_packed_table_file_set_index = index;
-    volume_read_file_alt(packed_table_file_indices[index][1], arg1);
+    volume_read_file_alt(packed_table_file_indices[index][1], directoryBuffer);
 #endif
-    g_combined_table_directory = (void *)arg1;
-    g_table_directory = (struct TableDirectory *)arg1;
-    relocate_table_directory(arg1, mode1_table_strides);
-    return arg1;
+    g_combined_table_directory = (void *)directoryBuffer;
+    g_active_table_directory = (struct TableDirectory *)directoryBuffer;
+    relocate_table_directory(directoryBuffer, mode1_table_strides);
+    return directoryBuffer;
 }
 
-unsigned int load_mode3_combined_table_directory(unsigned int arg1)
+/* Read and relocate the mode 3 combined directory and select it for row lookups. */
+unsigned int load_mode3_combined_table_directory(unsigned int directoryBuffer)
 {
 #if !GT2_HAS_LOCALIZED_CAR_TABLES
     struct Row { unsigned short field[4]; };
     struct Row *rows = (struct Row *)packed_table_file_indices;
     table_directory_mode = 3;
-    volume_read_file_alt(rows[g_packed_table_file_set_index].field[2], arg1);
+    volume_read_file_alt(rows[g_packed_table_file_set_index].field[2], directoryBuffer);
 #else
     int index;
     table_directory_mode = 3;
     index = g_race_block_base[0];
     g_packed_table_file_set_index = index;
-    volume_read_file_alt(packed_table_file_indices[index][2], arg1);
+    volume_read_file_alt(packed_table_file_indices[index][2], directoryBuffer);
 #endif
-    g_combined_table_directory = (void *)arg1;
-    g_table_directory = (struct TableDirectory *)arg1;
-    relocate_table_directory(arg1, mode3_table_strides);
-    return arg1;
+    g_combined_table_directory = (void *)directoryBuffer;
+    g_active_table_directory = (struct TableDirectory *)directoryBuffer;
+    relocate_table_directory(directoryBuffer, mode3_table_strides);
+    return directoryBuffer;
 }
 
 int get_car_data_table_directory(void)
@@ -743,9 +764,10 @@ void *get_combined_table_directory(void)
 
 void *table_directory_get_entry(struct TableDirectory *group, int table, int index);
 
+/* Resolve a table and row index through the currently active directory. */
 void *table_lookup_row(int table, int row)
 {
-    return table_directory_get_entry(g_table_directory, table, row);
+    return table_directory_get_entry(g_active_table_directory, table, row);
 }
 
 static void init_packed_car_record(int *);

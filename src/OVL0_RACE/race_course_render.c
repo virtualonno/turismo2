@@ -12,7 +12,7 @@ extern void race_render_clipped_object_part(void *);
 extern short gt_sin_tbl[];
 extern unsigned long *g_prim_buf_ptr;
 extern unsigned int *g_prim_buf_end;
-extern void BuildRotationMatrixXYZ(void *, int, int, int);
+extern short *BuildRotationMatrixXYZ(short *m, int y, int x, int z);
 extern void matrix_scale_local_axes(void *, int, int, int);
 extern void matrix_postmultiply_transform(void *, void *);
 extern int model_lod_compute_scaled_distance_squared(void *, void *, int);

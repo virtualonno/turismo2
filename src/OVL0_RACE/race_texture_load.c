@@ -40,7 +40,6 @@ typedef struct {
     RECT rect;
 } RaceTimBlock;
 
-extern u_long *upload_tim_to_vram(void *tim, RECT *clut, RECT *image);
 extern unsigned short race_course_pack_base_entry_index;
 
 static void race_load_course_assets(char *state, int course_index)
@@ -123,7 +122,7 @@ typedef struct {
 } RaceTim;
 
 extern unsigned char g_race_block_base, g_split_recording_disabled;
-const char race_default_texture_profile_name[12] = "General01";
+static const char race_default_texture_profile_name[12] = "General01";
 extern struct RaceTextureGroup race_texture_groups[5];
 void volume_read_file_alt(int index, void *data);
 int crt_strcmp(const char *, const char *);

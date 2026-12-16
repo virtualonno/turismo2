@@ -7,8 +7,8 @@
 
 /* The race string bank is filled at run time. The two arcade revisions have
  * different string lengths; the remaining discs share the same offsets. */
-extern struct RaceRecord g_race_text_table;
-#define RACE_TEXT(normal, us, jp) ((char *)&g_race_text_table + GT2_TEXT_OFFSET(normal, us, jp))
+extern struct RaceRecord g_selected_race_text_record;
+#define RACE_TEXT(normal, us, jp) ((char *)&g_selected_race_text_record + GT2_TEXT_OFFSET(normal, us, jp))
 
 
 #endif

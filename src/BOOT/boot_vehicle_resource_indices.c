@@ -87,7 +87,7 @@ void boot_assign_car_logo_indices(void)
 extern unsigned int g_sorted_entry_codes[];
 extern short g_wheel_key_table_count;
 
-void boot_build_wheel_key_table(void)
+static void boot_build_wheel_key_table(void)
 {
     struct BootEntry *entry = boot_resolve_archive_path("/carwheel", 0);
     struct BootEntry *root = g_boot_volume_work_entries;

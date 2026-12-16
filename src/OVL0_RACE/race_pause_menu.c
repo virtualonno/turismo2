@@ -6,6 +6,7 @@ static char s_race_pause_selection;
 static char s_race_pause_highlight_timer;
 unsigned char g_race_quit_flag;
 
+/* Select Resume and restart the pause-menu highlight. */
 void race_pause_menu_reset(void)
 {
     s_race_pause_selection = 0;
@@ -22,6 +23,7 @@ struct RaceChoicePad {
     struct RaceChoiceInput input;
 };
 
+/* Advance the highlight and process Resume or Quit input. Return 0 only for Resume; Quit sets the race quit flag to 2 and returns 1. */
 int race_pause_menu_update(void *view, struct RaceChoicePad *pad)
 {
     struct RaceChoiceInput *input = &pad->input;
@@ -76,13 +78,14 @@ char g_race_champion_title_text[] = "You Are The World Champion.";
 char g_race_champion_reward_text[] = "Check your GOODIES";
 char g_race_champion_disc_text[] = "in the ARCADE MODE DISC.";
 #endif
-char *race_pause_option_labels[2] = { race_pause_resume_label, race_pause_quit_label };
-extern int drawSpacedTextCentered(void *, const char *, int, int, int);
+static char *race_pause_option_labels[2] = { race_pause_resume_label, race_pause_quit_label };
+extern void drawSpacedTextCentered(void *font, char *s, int x, int y, int spacing);
 extern void DrawRoundedEndBox(unsigned long *, struct RaceChoiceRect *, int);
 extern unsigned long *gpu_alloc_draw_mode(unsigned long *ot, int mode);
 
 extern Vec3 race_pause_font_style;
 
+/* Draw the two pause options with an animated selection highlight. A negative highlight timer suppresses the menu. */
 void race_pause_menu_draw(struct RaceChoicePage *page)
 {
     struct RaceChoiceRect rect;

@@ -122,7 +122,7 @@ void race_ctx_setup_cars(RaceContext *ctx)
         race_setup_car_sound_banks(ctx);
         race_prepare_car_render_resources(&ctx->sim);
     }
-    for (i = 0; i < g_game_state.get_config()->field_5a; i++) {
+    for (i = 0; i < g_game_state.get_config()->car_count; i++) {
         car_model_post_relocation_noop(&ctx->pad_5d34[0xb6394 - 0x5d34 + 0x5000 * i], get_race_sim()->replay_flag != 0);
     }
 }

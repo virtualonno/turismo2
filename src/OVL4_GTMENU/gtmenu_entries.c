@@ -123,7 +123,6 @@ int gtmenu_add_car_entry(struct MenuList *list, int id, int value, struct CarSet
     return 1;
 }
 
-char *get_car_variant_trailing_data(int id);
 struct CarNameEntry { int id; char name[68]; };
 struct CarNameList { short count; struct CarNameEntry entries[1]; };
 struct CarIdEntry { int id; int rest[4]; };

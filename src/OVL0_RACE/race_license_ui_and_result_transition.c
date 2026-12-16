@@ -46,7 +46,8 @@ void set_session_course_by_name(struct RaceSessionConfig *config, signed char *t
 extern const char *g_license_test_prefixes[6];
 extern int crt_strcmp(const char *, const char *);
 
-static int gtmenu_prefix_index(const char *name)
+/* Match the first three characters of a test key against the six license prefixes. Return group zero if none matches. */
+static int race_license_group_from_test_key(const char *name)
 {
     char prefix[16];
     int i, result = 0;
@@ -60,6 +61,7 @@ static int gtmenu_prefix_index(const char *name)
     return result;
 }
 
+/* Build a single-car license session from the packed test specification and apply its car settings and race options. */
 struct RaceSessionConfig *race_configure_license_test_session(const char *testKey)
 {
     struct RaceGameState *state = &g_game_state;
@@ -83,7 +85,7 @@ struct RaceSessionConfig *race_configure_license_test_session(const char *testKe
     copy_string_to_second_16byte_field(config, packed_directory_get_name_entry(group, spec->name_row));
     set_session_course_by_name(config, packed_directory_get_name_entry(group, spec->maker_row));
     strcpy(config->car_name, (char *)packed_directory_get_name_entry(group, spec->label_row));
-    config->car_maker = gtmenu_prefix_index(testKey);
+    config->car_maker = race_license_group_from_test_key(testKey);
     testNumber = (testKey[3] - '0') * 10 - '0';
     testNumber += testKey[4];
     config->car_number = testNumber;
@@ -91,7 +93,7 @@ struct RaceSessionConfig *race_configure_license_test_session(const char *testKe
     config->field_57c = -1;
     config->garage_slot_a = -1;
     config->garage_slot_b = -1;
-    config->field_5a = dispatch;
+    config->car_count = dispatch;
     config->field_586 = 0;
     config->flags = (config->flags | dispatch) & ~6;
     config->field_580 = 0;
@@ -120,23 +122,21 @@ struct RaceSessionConfig *race_configure_license_test_session(const char *testKe
     return config;
 }
 
-const char g_license_test_format_s[] = "LIS%02d";
-const char g_license_test_format_ia[] = "LIA%02d";
-const char g_license_test_format_ib[] = "LIB%02d";
-const char g_license_test_format_ic[] = "LIC%02d";
-const char g_license_test_format_a[] = "LJA%02d";
-const char g_license_test_format_b[] = "LJB%02d";
+static const char g_license_test_format_s[] = "LIS%02d";
+static const char g_license_test_format_ia[] = "LIA%02d";
+static const char g_license_test_format_ib[] = "LIB%02d";
+static const char g_license_test_format_ic[] = "LIC%02d";
+static const char g_license_test_format_a[] = "LJA%02d";
+static const char g_license_test_format_b[] = "LJB%02d";
 
-const char g_license_prefix_s[] = "LIS";
-const char g_license_prefix_ia[] = "LIA";
-const char g_license_prefix_ib[] = "LIB";
-const char g_license_prefix_ic[] = "LIC";
-const char g_license_prefix_a[] = "LJA";
-const char g_license_prefix_b[] = "LJB";
-const char g_license_empty_panel_suffix[] = "";
+static const char g_license_prefix_s[] = "LIS";
+static const char g_license_prefix_ia[] = "LIA";
+static const char g_license_prefix_ib[] = "LIB";
+static const char g_license_prefix_ic[] = "LIC";
+static const char g_license_prefix_a[] = "LJA";
+static const char g_license_prefix_b[] = "LJB";
+static const char g_license_empty_panel_suffix[] = "";
 extern const char *g_license_test_key_formats[6];
-extern struct CarSpec *packed_directory_find_row_by_name(struct PackedTableDirectory *, const char *);
-extern signed char *packed_directory_get_name_entry(struct PackedTableDirectory *group, int row);
 
 void race_load_license_test_info(void *dest, unsigned int licenseGroup, int testNumber)
 {
@@ -175,6 +175,7 @@ extern char g_license_test_number_format_b[];
 extern char *g_license_test_number_formats[6];
 void menu_draw_fading_horizontal_arrow(void *, void *, int, int, int, int, int);
 
+/* Display the one-based test number using the group's format. A negative arrow value suppresses both navigation arrows. */
 void race_draw_license_test_number(unsigned long *draw, int x, int y, int licenseGroup, int testIndex, int fade, int arrows)
 {
     char buf[64];
@@ -208,6 +209,7 @@ extern struct RaceEntries g_race_context;
 extern void resetTextureGlyphCache(void *);
 extern int texture_loader_rasterize_glyph_codes(void *, const unsigned char *);
 
+/* Resolve the selected test's instruction strings and preload glyphs when using the double-byte font path. */
 void race_prepare_license_test_text(unsigned int group, int testIndex)
 {
     struct Record {
@@ -217,12 +219,12 @@ void race_prepare_license_test_text(unsigned int group, int testIndex)
     };
     unsigned long offset = 0xca397;
     unsigned char *textBank = (unsigned char *)(((unsigned long)&g_race_context + offset) & ~3);
-    struct Bank { char pad[8]; struct Record records[1][10]; };
+    struct LicenseInstructionTextBank { char pad[8]; struct Record records[1][10]; };
     char *font;
     int i;
     int count;
-    ((struct RaceResultState *)g_race_result_state)->main = textBank + ((struct Bank *)textBank)->records[group][testIndex].main;
-    count = ((struct Bank *)textBank)->records[group][testIndex].count;
+    ((struct RaceResultState *)g_race_result_state)->main = textBank + ((struct LicenseInstructionTextBank *)textBank)->records[group][testIndex].main;
+    count = ((struct LicenseInstructionTextBank *)textBank)->records[group][testIndex].count;
     ((struct RaceResultState *)g_race_result_state)->count = count;
     font = (char *)g_race_double_byte_font;
     if (!g_race_block_base) {
@@ -233,7 +235,7 @@ void race_prepare_license_test_text(unsigned int group, int testIndex)
         while (1) {
             unsigned char *line;
             if (i >= ((struct RaceResultState *)g_race_result_state)->count) break;
-            line = textBank + ((struct Bank *)textBank)->records[group][testIndex].lines[i];
+            line = textBank + ((struct LicenseInstructionTextBank *)textBank)->records[group][testIndex].lines[i];
             ((struct RaceResultState *)g_race_result_state)->label[i] = line;
             texture_loader_rasterize_glyph_codes(font, line);
             i++;
@@ -246,7 +248,7 @@ void race_prepare_license_test_text(unsigned int group, int testIndex)
         while (1) {
             unsigned char *line;
             if (j >= ((struct RaceResultState *)g_race_result_state)->count) break;
-            line = textBank + ((struct Bank *)textBank)->records[group][testIndex].lines[j];
+            line = textBank + ((struct LicenseInstructionTextBank *)textBank)->records[group][testIndex].lines[j];
             ((struct RaceResultState *)g_race_result_state)->label[j] = line;
             j++;
         }
@@ -256,6 +258,7 @@ void race_prepare_license_test_text(unsigned int group, int testIndex)
 
 extern int g_license_instruction_color;
 
+/* Render the double-byte license title with tinted 15-by-24 glyph quads at 12-pixel intervals. */
 void race_draw_license_title_glyphs(unsigned int drawLayer, unsigned int glyphX, unsigned int glyphY, unsigned int fadeScale)
 {
     unsigned int font;
@@ -333,6 +336,7 @@ void race_draw_license_title_text(void *draw, int x, int y, int shade)
 }
 #endif
 
+/* Queue a tinted 15-by-15 instruction glyph and select the texture page's additive blend mode. */
 static void race_draw_license_body_glyph(unsigned int drawLayer, unsigned int tint, unsigned int glyphX, unsigned int glyphY, unsigned int glyph)
 {
     unsigned int glyphHandle;
@@ -457,11 +461,12 @@ void race_draw_license_instruction_text(void *draw, int x, int y, int shade)
 extern RaceTextBox g_license_choice_label_style;
 extern int g_license_choice_panel_template[7];
 extern struct RaceChoice g_license_menu_choices[];
-int race_license_choice_handler(int action, void *itemArgs, int index)
+/* Initialize, animate, draw and highlight a license menu choice, or return its configured result. */
+int race_license_choice_handler(int action, struct RaceLicenseChoiceArgs *itemArgs, int index)
 {
     int result = 0;
     struct Item {
-        int pad;
+        int listState;
         unsigned long *ot;
         int unused;
         short x, y, value;
@@ -539,6 +544,7 @@ int race_license_choice_handler(int action, void *itemArgs, int index)
     return result;
 }
 
+/* Right-align a formatted target time and place its colored medal marker immediately to the left. */
 static unsigned int race_draw_license_target_time(unsigned int drawLayer, const char *targetTime, unsigned int markerColor, int x, int fadeScale, unsigned int *draw)
 {
     char text[64];
@@ -561,10 +567,11 @@ static unsigned int race_draw_license_target_time(unsigned int drawLayer, const 
 
 extern int g_license_car_info_color;
 extern char g_license_car_info_strings[];
+/* Draw the selected test car's name, power and drivetrain label, followed by its speed and three medal targets. */
 unsigned int race_draw_license_car_and_targets(unsigned int draw, void *testInfo, int x, int fade, int group, int index)
 {
     struct Entry { char name[64]; short power, type; };
-    struct Info { unsigned short speed; const char *label[3]; };
+    struct LicenseTestTargetInfo { unsigned short speed; const char *label[3]; };
     struct MenuSliderTextContext { unsigned int pad[3], flags, draw, color, field18; char mode; } text, *p, *q;
     char buf[64];
     unsigned char *base = &g_race_block_base;
@@ -597,11 +604,11 @@ unsigned int race_draw_license_car_and_targets(unsigned int draw, void *testInfo
     q = &text;
     q->color = color;
     crt_sprintf_gtos_alias(buf, g_license_car_info_strings + GT2_LICENSE_SPEED_FORMAT,
-                           GT2_LICENSE_SPEED(((struct Info *)testInfo)->speed));
+                           GT2_LICENSE_SPEED(((struct LicenseTestTargetInfo *)testInfo)->speed));
     drawSpacedText(q, buf, x + 10, 270, 1);
-    race_draw_license_target_time(draw, ((struct Info *)testInfo)->label[0], 6872, x + 72, fade, (unsigned int *)q);
-    race_draw_license_target_time(draw, ((struct Info *)testInfo)->label[1], 23150, x + 144, fade, (unsigned int *)q);
-    return race_draw_license_target_time(draw, ((struct Info *)testInfo)->label[2], 2357, x + 216, fade, (unsigned int *)q);
+    race_draw_license_target_time(draw, ((struct LicenseTestTargetInfo *)testInfo)->label[0], 6872, x + 72, fade, (unsigned int *)q);
+    race_draw_license_target_time(draw, ((struct LicenseTestTargetInfo *)testInfo)->label[1], 23150, x + 144, fade, (unsigned int *)q);
+    return race_draw_license_target_time(draw, ((struct LicenseTestTargetInfo *)testInfo)->label[2], 2357, x + 216, fade, (unsigned int *)q);
 }
 
 extern char g_license_rank_icons[60];
@@ -609,10 +616,11 @@ extern int g_license_selected_rank_border_color;
 static int s_license_rank_border_color;
 void *ot_alloc_sprite(void *, unsigned int);
 
+/* Draw ten test borders, highlight the selected test and center a rank icon in each passed slot. */
 void race_draw_license_rank_strip(unsigned int draw, int x, int y, unsigned int fadeScale, int licenseGroup, int selectedTest)
 {
     struct Slot {
-        char pad, icon;
+        char attempts, icon;
         char data[162];
     };
     struct Icon {
@@ -620,7 +628,7 @@ void race_draw_license_rank_strip(unsigned int draw, int x, int y, unsigned int 
         unsigned int size;
         unsigned short page, pad;
     };
-    struct Size { unsigned short w, h; };
+    struct LicenseRankIconSize { unsigned short w, h; };
     struct Line {
         unsigned int color;
         short x0, y0, x1, y1, x2, y2, x3, y3, x4, y4;
@@ -654,7 +662,7 @@ void race_draw_license_rank_strip(unsigned int draw, int x, int y, unsigned int 
 
         if (iconIndex >= 0) {
             struct Sprite *sprite = (struct Sprite *)ot_alloc_sprite(draw, fadeScale | fadeScale << 8 | fadeScale << 16);
-            struct Size *size = (struct Size *)(g_license_rank_icons + 4);
+            struct LicenseRankIconSize *size = (struct LicenseRankIconSize *)(g_license_rank_icons + 4);
             int dx = ((short)size[iconIndex * 3].w >> 1) - 10;
             int sx = x - dx;
             int dy = ((short)*(unsigned short *)(g_license_rank_icons + 6 + iconIndex * 12) >> 1) - 14;
@@ -672,6 +680,7 @@ void race_draw_license_rank_strip(unsigned int draw, int x, int y, unsigned int 
     }
 }
 
+/* Return true when all ten tests have a nonzero rank, including mercy passes. */
 static unsigned int race_license_group_all_passed(unsigned int licenseGroup)
 {
     int i, allPassed = 1;
@@ -687,6 +696,7 @@ static unsigned int race_license_group_all_passed(unsigned int licenseGroup)
     return allPassed;
 }
 
+/* Return true when every test in the group has reached rank four or higher. */
 static int race_license_group_all_gold(int group)
 {
     int allGold = 1;
@@ -743,6 +753,7 @@ static void race_update_license_test_rank(void)
 
 unsigned int append_ranking_table(void *, void *);
 
+/* Return the ranking-table append result used to gate the prize preview on first achieving all gold. */
 static unsigned int race_check_license_all_gold_prize(void)
 {
     unsigned char *base = &g_race_block_base;
@@ -752,9 +763,10 @@ static unsigned int race_check_license_all_gold_prize(void)
 
 extern int g_license_process_test_result;
 
-void license_test_prepare(unsigned char arg1)
+/* Set whether the result transition may update license ranks and awards. */
+void license_test_set_result_processing_enabled(unsigned char processResult)
 {
-    *(unsigned char *)&g_license_process_test_result = arg1;
+    *(unsigned char *)&g_license_process_test_result = processResult;
 }
 
 extern const char *g_license_prize_model_keys[];
@@ -768,7 +780,8 @@ void relocate_car_model_and_set_texture_page(void *, unsigned int);
 void transfer_texture_page_clut_bank(void *, unsigned int, unsigned int);
 void blend_masked_clut_256(void *, void *, unsigned int, unsigned int);
 
-static void race_load_license_prize_preview(unsigned int licenseGroup, unsigned int arg2, unsigned int arg3, unsigned int arg4)
+/* Load the license group's prize car and texture palette, then initialize the model preview and its view. */
+static void race_load_license_prize_preview(unsigned int licenseGroup, unsigned int unusedArg2, unsigned int unusedArg3, unsigned int unusedArg4)
 {
     struct PrizeIcon { short kind, count; void *value; unsigned char flag, mode; } *icon;
     unsigned short *entry;
@@ -808,7 +821,8 @@ static void race_load_license_prize_preview(unsigned int licenseGroup, unsigned 
     g_race_result_state->field_8a8 = 0;
 }
 
-unsigned int license_test_begin_result_transition(unsigned short transitionMode)
+/* Clear the group award flags, start a one-third-second countdown and initialize the transition message buffer. */
+static unsigned int license_test_begin_result_transition(unsigned short transitionMode)
 {
     short *page = *(short **)((char *)g_race_tail_menu + 0x1c8);
     unsigned char *state = (unsigned char *)g_race_result_state;
@@ -824,7 +838,8 @@ unsigned int license_test_begin_result_transition(unsigned short transitionMode)
     return race_init_message_buffer_with_next_page(0, handle);
 }
 
-unsigned int license_test_step_result_transition(void)
+/* When the countdown expires, process eligible test results and group awards, then open the record-name or result menu as appropriate. */
+static unsigned int license_test_step_result_transition(void)
 {
     extern RacePage g_license_result_menu_page[];
     extern RacePage g_license_record_name_entry_page;
@@ -879,16 +894,17 @@ unsigned int license_test_step_result_transition(void)
     return result;
 }
 
-void license_test_draw_result_transition(void)
+/* The license result transition page has no drawing of its own. */
+static void license_test_draw_result_transition(void)
 {
 }
 
-const char g_license_prize_key_s[] = "gt-sn";
-const char g_license_prize_key_ia[] = "gtian";
-const char g_license_prize_key_ib[] = "gtibn";
-const char g_license_prize_key_ic[] = "gticn";
-const char g_license_prize_key_a[] = "gt-an";
-const char g_license_prize_key_b[] = "gt-bn";
+static const char g_license_prize_key_s[] = "gt-sn";
+static const char g_license_prize_key_ia[] = "gtian";
+static const char g_license_prize_key_ib[] = "gtibn";
+static const char g_license_prize_key_ic[] = "gticn";
+static const char g_license_prize_key_a[] = "gt-an";
+static const char g_license_prize_key_b[] = "gt-bn";
 const char g_race_number_dot_format[] = "%d.";
 
 char g_license_rank_icons[60] = {

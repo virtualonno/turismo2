@@ -24,11 +24,11 @@ void GranTurismoRaceLoop::save_config()
     int i;
 
     m_saved_0f = cfg->field_0f;
-    m_saved_car_count = cfg->field_5a;
+    m_saved_car_count = cfg->car_count;
     m_saved_countdown = cfg->has_countdown;
     cfg->field_0f = 100;
     cfg->has_countdown = 0;
-    cfg->field_5a = 1;
+    cfg->car_count = 1;
     for (i = 1; i < m_saved_car_count; i++) {
         cfg->get_car(i)->active = 0;
     }
@@ -147,7 +147,7 @@ void GranTurismoRaceLoop::show_result_menu(int has_record)
         }
         break;
     case 3:
-        license_test_prepare(m_flag_5d1 != 0);
+        license_test_set_result_processing_enabled(m_flag_5d1 != 0);
         m_quick_menu.set_menu(&g_menu_arc_rally);
         for (;;) {
             r = m_quick_menu.exec();
@@ -414,7 +414,7 @@ int GranTurismoRaceLoop::step_post_race()
     return 7;
 }
 
-int GranTurismoRaceLoop::step_finish_alt()
+int GranTurismoRaceLoop::step_finish_replay()
 {
     return 6;
 }

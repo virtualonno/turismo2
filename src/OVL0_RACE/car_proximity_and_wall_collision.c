@@ -5,26 +5,27 @@
 #include "psx_scratchpad.h"
 #include "ovl0_sim_internal.h"
 
-static void race_car_reset_proximity_state(unsigned int arg1)
+static void race_car_reset_proximity_state(unsigned int car_address)
 {
     int i = 7;
-    unsigned char *slot = (unsigned char *)arg1 + i;
+    unsigned char *slot = (unsigned char *)car_address + i;
 
-    *(unsigned short *)(void *)(1908 + arg1) = 0;
-    *(unsigned short *)(void *)(arg1 + 1898) = 0;
+    *(unsigned short *)(void *)(1908 + car_address) = 0;
+    *(unsigned short *)(void *)(car_address + 1898) = 0;
     for (; i >= 0; i--) {
         slot[1900] = 0;
         slot--;
     }
 }
 
-static void race_car_mark_proximity_zones(void *arg1, int x, int y, int front, int rear, int width)
+/* Classify another car's longitudinal and lateral displacement into a primary proximity zone and, where applicable, a neighboring zone. */
+static void race_car_mark_proximity_zones(struct RaceCarProximity *proximity_state, int x, int y, int front, int rear, int width)
 {
     struct CarProxZone {
         char pad[1900];
         unsigned char prox[8];
     };
-    struct CarProxZone *car = (struct CarProxZone *)arg1;
+    struct CarProxZone *car = (struct CarProxZone *)proximity_state;
 
     if (x > front) {
         if (y < -width / 2) {
@@ -99,11 +100,12 @@ struct RaceCarProximity {
     char pad776[0x786 - 0x776];
     unsigned char driving_mode;
     char pad787[2];
-    unsigned char field_789;
+    unsigned char proximity_filter_state;
     char pad78a[3];
     unsigned char track_flags;
 };
 
+/* Filter incompatible or distant pairs, then update each car's proximity zones, closing danger and slipstream contribution. */
 static int race_update_car_pair_proximity(struct RaceCarProximity *car1, struct RaceCarProximity *car2)
 {
     struct RaceCarDimensions *dim1 = &car1->dim;
@@ -119,7 +121,7 @@ static int race_update_car_pair_proximity(struct RaceCarProximity *car1, struct 
     if (car1->flag_45e != 0 || car2->flag_45e != 0) {
         return 0;
     }
-    if (car1->field_789 == 4 || car2->field_789 == 4) {
+    if (car1->proximity_filter_state == 4 || car2->proximity_filter_state == 4) {
         return 0;
     }
     if ((car1->track_flags & 0x10) != (car2->track_flags & 0x10)) {
@@ -174,12 +176,12 @@ static int race_update_car_pair_proximity(struct RaceCarProximity *car1, struct 
         {
             int i;
             for (i = 0; ; i++) {
-                int car1_velocity_component, v2;
+                int car1_velocity_component, car2_velocity_component;
                 if (i >= 3)
                     break;
                 car1_velocity_component = car1->vel[i];
-                v2 = car2->vel[i];
-                dv[i] = v2 - car1_velocity_component;
+                car2_velocity_component = car2->vel[i];
+                dv[i] = car2_velocity_component - car1_velocity_component;
             }
         }
 
@@ -258,29 +260,30 @@ static int race_update_car_pair_proximity(struct RaceCarProximity *car1, struct 
     return 0;
 }
 
-static void car_update_wall_slide_speed(void *arg1)
+/* Project the contacted corner's displacement onto the wall tangent and clamp the signed slide speed after applying the low-speed cutoff. */
+static void car_update_wall_slide_speed(void *car)
 {
     struct CarWall {
         char pad0[0x63e];
-        signed char f63e;
-        unsigned char f63f;
+        signed char wall_slide_speed;
+        unsigned char wall_hit_corner;
         char pad640[0x14];
-        short f654;
-        short f656;
+        short wall_tangent_x;
+        short wall_tangent_y;
         char pad658[0x5b];
-        unsigned char f6b3;
+        unsigned char corner_buffer_index;
         struct {
             int x;
             int z;
         } corners[2][4];
     };
-    int ny = ((struct CarWall *)arg1)->f656;
-    int buf = ((struct CarWall *)arg1)->f6b3;
+    int ny = ((struct CarWall *)car)->wall_tangent_y;
+    int buf = ((struct CarWall *)car)->corner_buffer_index;
     int prev = 1 - buf;
-    int corner = ((struct CarWall *)arg1)->f63f;
-    int nx = ((struct CarWall *)arg1)->f654;
-    int dx = ((struct CarWall *)arg1)->corners[buf][corner].x - ((struct CarWall *)arg1)->corners[prev][corner].x;
-    int dz = ((struct CarWall *)arg1)->corners[buf][corner].z - ((struct CarWall *)arg1)->corners[prev][corner].z;
+    int corner = ((struct CarWall *)car)->wall_hit_corner;
+    int nx = ((struct CarWall *)car)->wall_tangent_x;
+    int dx = ((struct CarWall *)car)->corners[buf][corner].x - ((struct CarWall *)car)->corners[prev][corner].x;
+    int dz = ((struct CarWall *)car)->corners[buf][corner].z - ((struct CarWall *)car)->corners[prev][corner].z;
 
     if (fixed_sum_products_q12_trunc64_shift(-ny, dx, nx, dz, 0) <= 0) {
         int v = fixed_sum_products_q12_trunc64_shift(nx, dx, ny, dz, 0);
@@ -295,29 +298,30 @@ static void car_update_wall_slide_speed(void *arg1)
         }
 
         if (v > thresh || v < -thresh) {
-            ((struct CarWall *)arg1)->f63e = val;
+            ((struct CarWall *)car)->wall_slide_speed = val;
         } else {
-            ((struct CarWall *)arg1)->f63e = 0;
+            ((struct CarWall *)car)->wall_slide_speed = 0;
         }
     }
 }
 
 
-unsigned int race_car_test_contact(unsigned int arg1, unsigned int arg2, void *arg3, int arg4)
+/* Advance position and yaw, then rewind to wall contact and return the unused Q12 motion fraction through the output pointer. */
+unsigned int race_car_advance_and_test_wall_contact(unsigned int car_address, unsigned int delta_address, int *remaining_fraction_q12_out, int contact_mode)
 {
     struct CarAdvance {
         char pad0[0x63e];
-        signed char f63e;
-        unsigned char f63f;
+        signed char wall_slide_speed;
+        unsigned char wall_hit_corner;
         char pad640[0x8];
         short yaw;
         char pad64a[0xa];
-        short f654;
-        short f656;
+        short wall_tangent_x;
+        short wall_tangent_y;
         char pad658[0x4];
         int pos[3];
         char pad668[0x4b];
-        unsigned char f6b3;
+        unsigned char corner_buffer_index;
     };
     struct CarDelta {
         int pos[3];
@@ -329,69 +333,70 @@ unsigned int race_car_test_contact(unsigned int arg1, unsigned int arg2, void *a
     int hit;
 
     for (i = 0; i < 3; i++) {
-        ((struct CarAdvance *)arg1)->pos[i] += ((struct CarDelta *)arg2)->pos[i];
+        ((struct CarAdvance *)car_address)->pos[i] += ((struct CarDelta *)delta_address)->pos[i];
     }
 
-    ((struct CarAdvance *)arg1)->yaw += ((struct CarDelta *)arg2)->yaw;
-    if (((struct CarAdvance *)arg1)->yaw >= 4096) {
-        ((struct CarAdvance *)arg1)->yaw -= 4096;
+    ((struct CarAdvance *)car_address)->yaw += ((struct CarDelta *)delta_address)->yaw;
+    if (((struct CarAdvance *)car_address)->yaw >= 4096) {
+        ((struct CarAdvance *)car_address)->yaw -= 4096;
     }
-    if (((struct CarAdvance *)arg1)->yaw <= -4096) {
-        ((struct CarAdvance *)arg1)->yaw += 4096;
-    }
-
-    if (arg4 != 1) {
-        ((struct CarAdvance *)arg1)->f6b3 = 1 - ((struct CarAdvance *)arg1)->f6b3;
+    if (((struct CarAdvance *)car_address)->yaw <= -4096) {
+        ((struct CarAdvance *)car_address)->yaw += 4096;
     }
 
-    car_compute_world_corners((void *)arg1);
-    *(int *)arg3 = 0;
+    if (contact_mode != 1) {
+        ((struct CarAdvance *)car_address)->corner_buffer_index = 1 - ((struct CarAdvance *)car_address)->corner_buffer_index;
+    }
+
+    car_compute_world_corners((void *)car_address);
+    *(int *)remaining_fraction_q12_out = 0;
 
     if (g_race_start_countdown_frames != 0) {
         return 0;
     }
 
-    hit = car_probe_corner_wall_hits((void *)arg1, &t, &corner_idx);
+    hit = car_probe_corner_wall_hits((void *)car_address, &t, &corner_idx);
     if (hit == 0) {
         return 0;
     }
 
-    ((struct CarAdvance *)arg1)->f63f = corner_idx;
-    switch (arg4) {
+    ((struct CarAdvance *)car_address)->wall_hit_corner = corner_idx;
+    switch (contact_mode) {
     case 0:
-        ((struct CarAdvance *)arg1)->f63e = 0;
+        ((struct CarAdvance *)car_address)->wall_slide_speed = 0;
     case 1:
     case 2:
-        car_update_wall_slide_speed((void *)arg1);
+        car_update_wall_slide_speed((void *)car_address);
         break;
     }
 
     t = 4096 - t;
-    *(int *)arg3 = t;
+    *(int *)remaining_fraction_q12_out = t;
 
     for (i = 0; i < 3; i++) {
-        ((struct CarAdvance *)arg1)->pos[i] -= fixed_mul_q12_low32_trunc(((struct CarDelta *)arg2)->pos[i], t);
+        ((struct CarAdvance *)car_address)->pos[i] -= fixed_mul_q12_low32_trunc(((struct CarDelta *)delta_address)->pos[i], t);
     }
 
-    ((struct CarAdvance *)arg1)->yaw -= fixed_mul_q12_low32_trunc(((struct CarDelta *)arg2)->yaw, t);
-    if (((struct CarAdvance *)arg1)->yaw >= 4096) {
-        ((struct CarAdvance *)arg1)->yaw -= 4096;
+    ((struct CarAdvance *)car_address)->yaw -= fixed_mul_q12_low32_trunc(((struct CarDelta *)delta_address)->yaw, t);
+    if (((struct CarAdvance *)car_address)->yaw >= 4096) {
+        ((struct CarAdvance *)car_address)->yaw -= 4096;
     }
-    if (((struct CarAdvance *)arg1)->yaw <= -4096) {
-        ((struct CarAdvance *)arg1)->yaw += 4096;
+    if (((struct CarAdvance *)car_address)->yaw <= -4096) {
+        ((struct CarAdvance *)car_address)->yaw += 4096;
     }
 
-    ((struct CarAdvance *)arg1)->pos[0] -= ((struct CarAdvance *)arg1)->f656 >> 4;
-    ((struct CarAdvance *)arg1)->pos[1] += ((struct CarAdvance *)arg1)->f654 >> 4;
+    ((struct CarAdvance *)car_address)->pos[0] -= ((struct CarAdvance *)car_address)->wall_tangent_y >> 4;
+    ((struct CarAdvance *)car_address)->pos[1] += ((struct CarAdvance *)car_address)->wall_tangent_x >> 4;
 
-    if (arg4 != 0) {
-        car_compute_world_corners((void *)arg1);
+    if (contact_mode != 0) {
+        car_compute_world_corners((void *)car_address);
     }
 
     return hit;
 }
 
-static unsigned int car_resolve_wall_impact(void *arg1, int *delta, int arg3, int mode)
+/* Project velocity along the wall, apply course-dependent impact attenuation and retry the unused motion fraction unless only projection was requested. */
+static unsigned int car_resolve_wall_impact(struct WallCollisionMotion *car, int *delta, int remaining_fraction_q12, int mode)
 {
     struct Car {
         char pad[0x628];
@@ -409,7 +414,7 @@ static unsigned int car_resolve_wall_impact(void *arg1, int *delta, int arg3, in
         char pad[0x5d2c];
         unsigned char id;
     } *course;
-    struct Game {
+    struct WallImpactRaceContext {
         int pad;
         struct Course course;
     } *game;
@@ -419,36 +424,36 @@ static unsigned int car_resolve_wall_impact(void *arg1, int *delta, int arg3, in
         unsigned char alt_limit, alt_percent;
     } *params;
     int dot;
-    int x = ((struct Car *)arg1)->velocity[0];
-    int y = ((struct Car *)arg1)->velocity[1];
-    int nx = ((struct Car *)arg1)->nx;
-    int ny = ((struct Car *)arg1)->ny;
+    int x = ((struct Car *)car)->velocity[0];
+    int y = ((struct Car *)car)->velocity[1];
+    int nx = ((struct Car *)car)->nx;
+    int ny = ((struct Car *)car)->ny;
     int speed, factor, percent, threshold, impact, scale, i;
     unsigned char limit;
     int result;
 
     dot = fixed_sum_products_q12_trunc64_shift(x, nx, y, ny, 0);
-    ((struct Car *)arg1)->velocity[0] = fixed_mul_q12_trunc(nx, dot);
-    ((struct Car *)arg1)->velocity[1] = fixed_mul_q12_trunc(ny, dot);
+    ((struct Car *)car)->velocity[0] = fixed_mul_q12_trunc(nx, dot);
+    ((struct Car *)car)->velocity[1] = fixed_mul_q12_trunc(ny, dot);
     speed = race_compute_planar_magnitude(x, y);
-    if (((struct Car *)arg1)->velocity[2] > 4096 && speed > 0) {
+    if (((struct Car *)car)->velocity[2] > 4096 && speed > 0) {
         factor = fixed_div_shift(dot, speed, 0);
-        ((struct Car *)arg1)->velocity[2] = fixed_mul_q12_trunc(((struct Car *)arg1)->velocity[2], factor);
+        ((struct Car *)car)->velocity[2] = fixed_mul_q12_trunc(((struct Car *)car)->velocity[2], factor);
     }
     if (mode == 1)
         return 1;
 
-    dot = race_compute_planar_magnitude(x - ((struct Car *)arg1)->velocity[0], y - ((struct Car *)arg1)->velocity[1]);
-    game = (struct Game *)&g_race_context;
+    dot = race_compute_planar_magnitude(x - ((struct Car *)car)->velocity[0], y - ((struct Car *)car)->velocity[1]);
+    game = (struct WallImpactRaceContext *)&g_race_context;
     course = &game->course;
-    ((struct Car *)arg1)->f740 = 0;
+    ((struct Car *)car)->f740 = 0;
     factor = 41;
     if (*(unsigned short *)(get_course_entry(course->id) + 8) & 4)
         factor = 27;
     if (speed > 2276)
-        ((struct Car *)arg1)->f740 = (dot * factor) >> 12;
+        ((struct Car *)car)->f740 = (dot * factor) >> 12;
 
-    DRIVE_SCRATCH->dt = ((struct Car *)arg1)->f6fe;
+    DRIVE_SCRATCH->dt = ((struct Car *)car)->f6fe;
     params = (struct Params *)&g_race_feedback_table;
     limit = params->limit;
     percent = params->percent;
@@ -460,33 +465,34 @@ static unsigned int car_resolve_wall_impact(void *arg1, int *delta, int arg3, in
     impact = 4096;
     if (dot <= threshold)
         impact = fixed_div_shift(dot, threshold, 0);
-    if (((struct Car *)arg1)->impact < impact) {
-        ((struct Car *)arg1)->impact = impact;
+    if (((struct Car *)car)->impact < impact) {
+        ((struct Car *)car)->impact = impact;
         scale = 4096 - impact * (100 - percent) / 100;
         for (i = 0; i < 3; i++)
-            ((struct Car *)arg1)->velocity[i] = fixed_mul_q12_trunc(scale, ((struct Car *)arg1)->velocity[i]);
+            ((struct Car *)car)->velocity[i] = fixed_mul_q12_trunc(scale, ((struct Car *)car)->velocity[i]);
     }
-    car_compute_scaled_motion_delta(((struct Car *)arg1), delta, arg3);
-    return race_car_test_contact((unsigned int)((struct Car *)arg1), (unsigned int)delta, &result, 1);
+    car_compute_scaled_motion_delta(((struct Car *)car), delta, remaining_fraction_q12);
+    return race_car_advance_and_test_wall_contact((unsigned int)((struct Car *)car), (unsigned int)delta, &result, 1);
 }
 
 int fixed_mul_q16_low32_trunc(int, int);
 
-static void race_update_car_wall_collisions(void *arg1, int count)
+/* Advance each car using its scratchpad motion delta, resolve wall contacts and apply corner damage when the mode permits it. */
+static void race_update_car_wall_collisions(struct CarSlot *grid, int count)
 {
     struct WheelSlot {
         char pad0[0x22];
         unsigned char impact_damage;
         char pad1[0x68 - 0x23];
     };
-    struct MotionSub {
+    struct WallCollisionMotion {
         char pad0[0x460];
         struct WheelSlot wheels[4];
         char pad600[0x3d];
-        unsigned char f63d;
-        char pad63e;
-        unsigned char f63f;
-        short f640;
+        unsigned char collision_flags;
+        char wall_slide_speed;
+        unsigned char wall_hit_corner;
+        short wall_impact_q12;
         char pad642[0xfe];
         short impact_strength_q12;
         char pad742[0x43];
@@ -494,20 +500,20 @@ static void race_update_car_wall_collisions(void *arg1, int count)
     };
     struct CarEntry {
         char pad0[0x2c];
-        struct MotionSub motion;
-        char pad_end[2880 - 0x2c - sizeof(struct MotionSub)];
+        struct WallCollisionMotion motion;
+        char pad_end[2880 - 0x2c - sizeof(struct WallCollisionMotion)];
     };
-    struct CarEntry *cars = (struct CarEntry *)arg1;
+    struct CarEntry *cars = (struct CarEntry *)grid;
     int i;
     struct Scratch {
         char pad[180];
         char slots[6][16];
     };
-    unsigned int local_28;
+    unsigned int remaining_fraction_q12;
 
     for (i = 0; ; i++) {
         struct Scratch *scratch = PSX_SCRATCH(struct Scratch);
-        struct MotionSub *m;
+        struct WallCollisionMotion *m;
         void *s;
         unsigned char res;
 
@@ -515,21 +521,21 @@ static void race_update_car_wall_collisions(void *arg1, int count)
             break;
         m = &cars[i].motion;
         s = scratch->slots[i];
-        res = race_car_test_contact(m, s, &local_28, 0);
+        res = race_car_advance_and_test_wall_contact(m, s, &remaining_fraction_q12, 0);
         m->wall_contact_result = res;
         if (res == 0) {
-            m->f640 -= fixed_mul_q16_low32_trunc(race_simulation_step_q16, 1365);
-            if (m->f640 < 0)
-                m->f640 = 0;
+            m->wall_impact_q12 -= fixed_mul_q16_low32_trunc(race_simulation_step_q16, 1365);
+            if (m->wall_impact_q12 < 0)
+                m->wall_impact_q12 = 0;
             m->impact_strength_q12 = 0;
         } else {
-            m->f63d |= 1;
-            car_resolve_wall_impact(m, s, local_28, 0);
+            m->collision_flags |= 1;
+            car_resolve_wall_impact(m, s, remaining_fraction_q12, 0);
             if (car_get_mode_rule_class(m) == 2) {
                 int diff = m->impact_strength_q12;
                 diff -= 341;
                 if (diff >= 0) {
-                    int idx = m->f63f;
+                    int idx = m->wall_hit_corner;
                     diff = (diff >> 3) + m->wheels[idx].impact_damage;
                     if (diff > 255)
                         diff = 255;
@@ -540,17 +546,18 @@ static void race_update_car_wall_collisions(void *arg1, int count)
     }
 }
 
-void race_update_car_collisions(void *arg1, int count)
+/* Reset per-frame collision state, resolve wall and car contacts, update pair proximity and refresh impact-triggered state. */
+void race_update_car_collisions(void *grid, int count)
 {
     struct CollisionBody {
         char pad[0x45c];
         unsigned char index;
         char pad45d[0x63d - 0x45d];
-        unsigned char f63d;
+        unsigned char collision_flags;
         char pad63e[0x6fa - 0x63e];
-        unsigned char f6fa;
+        unsigned char impact_state_latched;
         char pad6fb[0x73e - 0x6fb];
-        short f73e;
+        short impact_timer_frames;
         short impact_strength_q12;
     };
     struct CarSlot {
@@ -564,38 +571,38 @@ void race_update_car_collisions(void *arg1, int count)
         struct CollisionBody *body;
         if (i >= count)
             break;
-        body = &((struct CarSlot *)arg1)[i].body;
-        body->f63d = 0;
+        body = &((struct CarSlot *)grid)[i].body;
+        body->collision_flags = 0;
         race_car_reset_proximity_state((unsigned int)body);
     }
-    race_update_car_wall_collisions(arg1, count);
-    race_update_car_collision_corners(arg1, count);
-    race_detect_car_pair_collisions((unsigned int)arg1, count);
-    race_resolve_car_collision_impulses(arg1, count);
-    race_refresh_impacted_car_corners(arg1, count);
-    race_compute_car_overlap_corrections((unsigned int)arg1, count);
+    race_update_car_wall_collisions(grid, count);
+    race_update_car_collision_corners(grid, count);
+    race_detect_car_pair_collisions((unsigned int)grid, count);
+    race_resolve_car_collision_impulses(grid, count);
+    race_refresh_impacted_car_corners(grid, count);
+    race_compute_car_overlap_corrections((unsigned int)grid, count);
 
     for (i = 0; ; i++) {
         int j;
         if (i >= count)
             break;
         for (j = i + 1; j < count; j++)
-            race_update_car_pair_proximity(&((struct CarSlot *)arg1)[i].body, &((struct CarSlot *)arg1)[j].body);
+            race_update_car_pair_proximity(&((struct CarSlot *)grid)[i].body, &((struct CarSlot *)grid)[j].body);
     }
     for (i = 0; ; i++) {
         struct CollisionBody *body;
         if (i >= count)
             break;
-        body = &((struct CarSlot *)arg1)[i].body;
+        body = &((struct CarSlot *)grid)[i].body;
         if (body->impact_strength_q12) {
             if (body->impact_strength_q12 > 4096)
                 body->impact_strength_q12 = 4096;
-            if (car_get_mode_rule_class(body) == 1 && !body->f6fa && body->impact_strength_q12 > 682) {
+            if (car_get_mode_rule_class(body) == 1 && !body->impact_state_latched && body->impact_strength_q12 > 682) {
                 race_set_timed_car_state(body->index, 1);
-                body->f6fa = 1;
+                body->impact_state_latched = 1;
             }
-            if (body->f73e < race_simulation_fps * 3 / 5)
-                body->f73e = race_simulation_fps;
+            if (body->impact_timer_frames < race_simulation_fps * 3 / 5)
+                body->impact_timer_frames = race_simulation_fps;
         }
     }
 }

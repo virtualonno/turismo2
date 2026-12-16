@@ -62,7 +62,7 @@ struct RaceCarRenderState {
     struct RaceCarRenderState *next;
     char pad4[8];
     short player;
-    char pad14;
+    char active;
     unsigned char hidden;
     char pad16[8];
     short kind;
@@ -125,7 +125,7 @@ static void race_render_car_lod_for_view(struct RaceCarRenderState *car, struct 
     long *carPosition, *cameraPosition;
     unsigned int largestDelta, middleDelta, smallestDelta, swapDelta;
     int cameraDistance, attenuationScale, useNearAttenuation, audioAttenuation;
-    int surface0Count, surface1Count, surface2Count, i, cur, tmp, setting, lodOverride;
+    int surface0Count, surface1Count, surface2Count, i, cur, hidePlayerOrDirtFractionQ12, setting, lodOverride;
     unsigned char materialVariant, ok;
     struct RaceEntry *raceEntry;
     unsigned verticalDelta;
@@ -177,10 +177,10 @@ static void race_render_car_lod_for_view(struct RaceCarRenderState *car, struct 
     if (car->hidden)
         return;
     if (car->player != view->player)
-        tmp = 0;
+        hidePlayerOrDirtFractionQ12 = 0;
     else
-        tmp = view->hide_player_car != 0;
-    if (tmp)
+        hidePlayerOrDirtFractionQ12 = view->hide_player_car != 0;
+    if (hidePlayerOrDirtFractionQ12)
         return;
     surface2Count = surface1Count = surface0Count = 0;
     for (i = 0; i < 4; i++) {
@@ -247,10 +247,10 @@ done:
     params.model_data = car->model_data;
     params.matrix = car->matrix;
     params.prev_matrix = car->prev;
-    tmp = (car->dirt_distance << 12) / 600000;
-    if (tmp >= 4096)
-        tmp = 4096;
-    params.gloss_intensity = (unsigned int)((4096 - tmp) * 3) >> 7;
+    hidePlayerOrDirtFractionQ12 = (car->dirt_distance << 12) / 600000;
+    if (hidePlayerOrDirtFractionQ12 >= 4096)
+        hidePlayerOrDirtFractionQ12 = 4096;
+    params.gloss_intensity = (unsigned int)((4096 - hidePlayerOrDirtFractionQ12) * 3) >> 7;
     params.clut = 0x7fd7;
     params.texture_page = 9;
     {
@@ -340,7 +340,7 @@ extern int gte_svector_dot_q12(SVECTOR *, SVECTOR *);
  * or tire-screech voice levels relative to the active viewport camera. */
 static void race_update_car_voice_params(void *carState, int voiceIndex, struct RaceViewport *viewport)
 {
-    struct VoiceWheel2 {
+    struct RaceWheelVoiceInput {
         char pad[8];
         unsigned char type;
         char pad9[8];
@@ -355,7 +355,7 @@ static void race_update_car_voice_params(void *carState, int voiceIndex, struct 
         char pad14[10];
         short kind;
         char pad26[1150];
-        struct VoiceWheel2 wheels[4];
+        struct RaceWheelVoiceInput wheels[4];
         char pad1592[160];
         unsigned short rpm;
         char pad1754[144];
@@ -449,7 +449,7 @@ static void race_update_car_voice_params(void *carState, int voiceIndex, struct 
             int fade = car->gear_fade << 3;
             if (fade >= 4096)
                 fade = 4096;
-            race_play_car_effect(&car->voice, 5, 64, fade << 14 >> 12);
+            race_play_car_sound_effect(&car->voice, 5, 64, fade << 14 >> 12);
         }
         switch (car->kind) {
         case 2:
@@ -546,6 +546,7 @@ static void race_update_car_voice_params(void *carState, int voiceIndex, struct 
     race_update_car_voice(&car->voice);
 }
 
+/* Install the movie pad source and bind the selected port to its race input record. */
 void race_pad_open(struct RaceRecordBinding *binding, int index)
 {
     unsigned char *base;
@@ -556,6 +557,7 @@ void race_pad_open(struct RaceRecordBinding *binding, int index)
 
 extern void movie_pad_poll(void *, void *);
 
+/* Selects the eleven-control mapping row: pad types 5 and 7 use row 1, type 2 uses row 2, type 14 uses row 3, and all others use row 0. */
 static inline int race_pad_layout(int type)
 {
     int mode = 0;
@@ -674,6 +676,7 @@ void race_pad_update(char *pad)
     p->out_btn[3] = out3;
 }
 
+/* Clear the simulation state and retain the requested mode and current course record. */
 void race_sim_init_once(struct RaceInitState *state, int mode)
 {
     memset(state, 0, sizeof(*state));
@@ -690,6 +693,7 @@ struct RaceCarList {
     struct RaceCarLink *head;
 };
 
+/* Update each linked car's voice relative to the single active viewport. */
 void race_update_car_audio_1p(struct RaceSimState *sim, struct RaceViewport *vp)
 {
     struct RaceCarLink *car = ((struct RaceCarList *)sim)->head;
@@ -760,6 +764,7 @@ struct RaceSimStartState {
     char car_count;
 };
 
+/* Apply the course lap restriction and configure the starting car count and recorded-car slot. */
 void race_sim_start(struct RaceSimStartState *sim)
 {
     struct TrackMeta *meta;
@@ -896,6 +901,7 @@ struct SpriteList;
 struct SpriteViewInput;
 extern void race_draw_projected_sprites(struct SpriteList *list, const struct SpriteViewInput *input);
 
+/* Render each car for the viewport; rebuild the distance list and draw projected sprites outside replay. */
 void race_render_cars_and_sprites(char *sim, struct RaceRenderView *view, int replay)
 {
     struct RaceEntries *raceContext;
@@ -919,32 +925,35 @@ void race_render_cars_and_sprites(char *sim, struct RaceRenderView *view, int re
 
 struct TimedCar;
 
+/* Set the car's timing flag before recording its split time. */
 void race_hook_split_time(int carIndex, int splitIndex, int splitTime, int timingFlag)
 {
-    struct HookCar { char pad[2700]; unsigned char flag; };
-    struct HookCar *car;
+    struct RaceTimingHookCar { char pad[2700]; unsigned char flag; };
+    struct RaceTimingHookCar *car;
     char *base = (char *)&g_race_context;
     base -= carIndex * -2880;
-    car = (struct HookCar *)(392 + base);
+    car = (struct RaceTimingHookCar *)(392 + base);
     car->flag = timingFlag != 0;
     race_record_split_time((struct TimedCar *)car, splitIndex, splitTime);
 }
 
+/* Set the car's timing flag and pass the elapsed and crossing times to lap completion handling. */
 void race_hook_lap_time(int carIndex, int lap, int crossingTime, unsigned int elapsedTime, unsigned short lapCount, int timingFlag)
 {
-    struct HookCar { char pad[2700]; unsigned char flag; };
-    struct HookCar *car;
+    struct RaceTimingHookCar { char pad[2700]; unsigned char flag; };
+    struct RaceTimingHookCar *car;
     char *base = (char *)&g_race_context;
     base -= carIndex * -2880;
-    car = (struct HookCar *)(392 + base);
+    car = (struct RaceTimingHookCar *)(392 + base);
     car->flag = timingFlag != 0;
     race_handle_lap_completion((void *)car, lap, elapsedTime, crossingTime, lapCount);
 }
 
 #define HOOK_DURATION GT2_TWO_SECOND_FRAMES
+/* Display complementary timing values for both cars in mode zero, or update only the first car in modes 2, 4 and 11. */
 static inline void race_hook_timing(int mode, int index, int value)
 {
-    struct HookTiming { char pad[528]; short extra; char gap[10]; int previous, extra_value; };
+    struct RaceCarTimingValues { char pad[528]; short extra; char gap[10]; int previous, extra_value; };
     char *entries;
     int offset;
     int other;
@@ -955,13 +964,13 @@ static inline void race_hook_timing(int mode, int index, int value)
         offset = sizeof(g_race_context.header);
         entries = (char *)&g_race_context + offset;
         {
-            struct HookTiming *timing = (struct HookTiming *)(entries + other * 2880 + 2564);
+            struct RaceCarTimingValues *timing = (struct RaceCarTimingValues *)(entries + other * 2880 + 2564);
             timing->previous = value;
             timing->extra = HOOK_DURATION;
             timing->extra_value = 0;
         }
         {
-            struct HookTiming *timing = (struct HookTiming *)(entries + index * 2880 + 2564);
+            struct RaceCarTimingValues *timing = (struct RaceCarTimingValues *)(entries + index * 2880 + 2564);
             timing->previous = 0;
             timing->extra = HOOK_DURATION;
             timing->extra_value = value;
@@ -972,9 +981,9 @@ static inline void race_hook_timing(int mode, int index, int value)
     case 11:
         if (index == 0) {
             char *p = (char *)&g_race_context;
-            struct HookTiming *timing;
+            struct RaceCarTimingValues *timing;
             p += index * 2880;
-            timing = (struct HookTiming *)(p + 2568);
+            timing = (struct RaceCarTimingValues *)(p + 2568);
             timing->previous = 0;
             timing->extra = HOOK_DURATION;
             timing->extra_value = value;
@@ -992,6 +1001,7 @@ void race_hook_time_gap(int carIndex, int timeGap)
     race_hook_timing(settings->race_type, carIndex, timeGap);
 }
 
+/* Accept lap-deficit notifications without changing race state. */
 void race_hook_noop(int car, int laps_behind)
 {
 }
@@ -1000,13 +1010,14 @@ struct RaceViewLoop;
 extern struct RaceViewLoop *g_current_race_view_loop;
 extern void race_record_completed_lap(void *, int, int, unsigned short, int);
 
+/* Set the selected car's state and restart its two-second timer. */
 void race_set_timed_car_state(int carIndex, int state)
 {
-    struct HookTimer { char pad[525]; unsigned char state; char gap[4]; short timer; };
-    struct HookTimer *carTimer;
+    struct RaceCarStateTimer { char pad[525]; unsigned char state; char gap[4]; short timer; };
+    struct RaceCarStateTimer *carTimer;
     char *base = (char *)&g_race_context;
     base -= carIndex * -2880;
-    carTimer = (struct HookTimer *)(base + 2568);
+    carTimer = (struct RaceCarStateTimer *)(base + 2568);
     carTimer->timer = GT2_TWO_SECOND_FRAMES;
     carTimer->state = state;
 }

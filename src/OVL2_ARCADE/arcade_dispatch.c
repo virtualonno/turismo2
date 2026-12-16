@@ -77,19 +77,19 @@ static const char arcade_event_ids[][4] = {
     "A2S", "A2A", "A2B", "A2C",
     "A3S", "A3A", "A3B", "A3C",
 };
-const char *g_arcadeRaceCodeTable[][4] = {
+static const char *g_arcadeRaceCodeTable[][4] = {
     { arcade_event_ids[0], arcade_event_ids[1], arcade_event_ids[2], arcade_event_ids[3] },
     { arcade_event_ids[4], arcade_event_ids[5], arcade_event_ids[6], arcade_event_ids[7] },
     { arcade_event_ids[8], arcade_event_ids[9], arcade_event_ids[10], arcade_event_ids[11] },
     { arcade_event_ids[12], arcade_event_ids[13], arcade_event_ids[14], arcade_event_ids[15] },
 };
-char g_arcadeRaceOptionByRow[] = { 1, 2, 4, 1 };
+static char g_arcadeRaceOptionByRow[] = { 1, 2, 4, 1 };
 #if GT2_HAS_COMPACT_MENU_TEXT
 unsigned char g_arcadeEmptyGarageMessage[] = "\xa5\xac\xa5\xec\xa1\xbc\xa5\xb8\xa4\xcb\xbc\xd6\xa4\xcf\xa4\xa2\xa4\xea\xa4\xde\xa4\xbb\xa4\xf3\xa1\xa3";
 #endif
-const char g_arcadeTimeTrialRaceCode[] = "ATT";
-const char g_arcadeTwoPlayerRaceCode[] = "A2P";
-const char g_arcadeEmptyCarVariantText[8] = "";
+static const char g_arcadeTimeTrialRaceCode[] = "ATT";
+static const char g_arcadeTwoPlayerRaceCode[] = "A2P";
+static const char g_arcadeEmptyCarVariantText[8] = "";
 
 /* Assembles the RaceSetup block for arcade single, two-player, or time-trial
  * runs from chosen player cars, course tables, and difficulty-scaled AI fields. */
@@ -517,33 +517,33 @@ void arcade_draw_image_xy_scaled(void *draw, void *image, int x, int y, int shad
 typedef struct {
     unsigned short frame;
     unsigned char pad_0x2[4];
-    unsigned short field_0x6;
-    unsigned short field_0x8;
+    unsigned short width;
+    unsigned short height;
     unsigned short duration;
-    unsigned short field_0xc;
+    unsigned short flags;
     unsigned char pad_0xe[2];
-    unsigned int field_0x10;
-    unsigned int field_0x14;
-    unsigned int field_0x18;
+    unsigned int leftColor;
+    unsigned int rightColor;
+    unsigned int fadeColor;
 } ArcadeLayerElement;
 typedef struct {
-    unsigned short field_0x0;
-    unsigned short field_0x2;
-    unsigned int field_0x4;
-    unsigned int field_0x8;
-    unsigned int field_0xc;
+    unsigned short width;
+    unsigned short height;
+    unsigned int leftColor;
+    unsigned int rightColor;
+    unsigned int fadeColor;
     unsigned short duration;
-    unsigned short field_0x12;
+    unsigned short flags;
 } ArcadeLayerElementConfig;
 
 void arcade_init_layer_element(ArcadeLayerElement *dst, ArcadeLayerElementConfig *src)
 {
-    dst->field_0x6 = src->field_0x0;
-    dst->field_0x8 = src->field_0x2;
-    dst->field_0x10 = src->field_0x4;
-    dst->field_0x14 = src->field_0x8;
-    dst->field_0x18 = src->field_0xc;
-    dst->field_0xc = src->field_0x12;
+    dst->width = src->width;
+    dst->height = src->height;
+    dst->leftColor = src->leftColor;
+    dst->rightColor = src->rightColor;
+    dst->fadeColor = src->fadeColor;
+    dst->flags = src->flags;
     dst->duration = src->duration;
     *(short *)&dst->frame = -1;
 }
@@ -596,13 +596,13 @@ void arcade_update_layer_element(unsigned int element)
     }
 }
 
-void arcade_draw_layer_element(fade, arg2, x, y)
+void arcade_draw_layer_element(fade, orderingTable, x, y)
     struct GradientFade {
         short step, pad2, pad4, w, h, count;
         unsigned short flags, pad_e;
         unsigned char from0[4], from1[4], to[4];
     } *fade;
-    void *arg2;
+    void *orderingTable;
     int x, y;
 {
     struct GradientQuad *v;
@@ -634,7 +634,7 @@ void arcade_draw_layer_element(fade, arg2, x, y)
     left -= dw;
     right += dw;
     code = fade->from0[3];
-    v = (struct GradientQuad *)allocGradientQuad((unsigned long *)arg2);
+    v = (struct GradientQuad *)allocGradientQuad((unsigned long *)orderingTable);
     v->color0 = v->color2 = ((code | 0x38) << 24) | (r0 | (g0 << 8) | (b0 << 16));
     v->color1 = v->color3 = r1 | (g1 << 8) | (b1 << 16);
     v->x0 = v->x2 = left;
@@ -644,47 +644,47 @@ void arcade_draw_layer_element(fade, arg2, x, y)
 }
 
 typedef struct {
-    unsigned char field_0x0;
-    unsigned char field_0x1;
+    unsigned char textMode;
+    unsigned char revealDuration;
     unsigned char pad_0x2[4];
-    unsigned short field_0x6;
-    unsigned short field_0x8;
-    unsigned char field_0xa;
-    unsigned char field_0xb;
-    unsigned char field_0xc;
+    unsigned short width;
+    unsigned short height;
+    unsigned char labelGap;
+    unsigned char characterSpacing;
+    unsigned char labelSize;
     unsigned char pad_0xd[3];
-    unsigned int field_0x10;
-    unsigned int field_0x14;
-    unsigned int field_0x18;
-    unsigned int field_0x1c;
-    unsigned short field_0x20;
+    unsigned int font;
+    unsigned int powerColor;
+    unsigned int torqueColor;
+    unsigned int rpmColor;
+    unsigned short rpmLimit;
     unsigned short field_0x22;
     unsigned short field_0x24;
     unsigned char pad_0x26[10];
-    unsigned short field_0x30;
+    unsigned short frame;
     unsigned char pad_0x32[16];
-    unsigned short field_0x42;
+    unsigned short loopEndFrame;
 } ArcadeGraphPanelItem;
 typedef struct {
-    unsigned short field_0x0;
-    unsigned short field_0x2;
-    unsigned char field_0x4;
-    unsigned char field_0x5;
-    unsigned char field_0x6;
+    unsigned short width;
+    unsigned short height;
+    unsigned char labelGap;
+    unsigned char characterSpacing;
+    unsigned char labelSize;
     unsigned char pad_0x7;
-    unsigned short field_0x8;
+    unsigned short rpmLimit;
     unsigned short field_0xa;
     unsigned short field_0xc;
     unsigned char pad_0xe[2];
-    unsigned int field_0x10;
-    unsigned int field_0x14;
-    unsigned int field_0x18;
-    unsigned int field_0x1c;
+    unsigned int powerColor;
+    unsigned int torqueColor;
+    unsigned int rpmColor;
+    unsigned int font;
 } ArcadeGraphPanelItemConfig;
 
 void arcade_init_graph_panel_item(void *item, const void *params)
 {
-    struct ArcadeParams {
+    struct ArcadeGraphInitParams {
         short x, y;
         signed char bytes[3];
         short shorts[3];
@@ -705,7 +705,7 @@ void arcade_init_graph_panel_item(void *item, const void *params)
         char pad_32[16];
         short loopEndFrame;
     } *dst = item;
-    const struct ArcadeParams *src = params;
+    const struct ArcadeGraphInitParams *src = params;
     int value;
 
     if (src) {
@@ -737,7 +737,7 @@ void arcade_init_graph_panel_item(void *item, const void *params)
 }
 
 typedef struct {
-    unsigned char pad_0x0;
+    unsigned char textMode;
     signed char revealDuration;
     unsigned char pad_0x2[46];
     unsigned short frame;
@@ -747,42 +747,42 @@ typedef struct {
 static void arcade_compute_graph_axis_scales(short *graph);
 
 typedef struct {
-    unsigned char field_0x0;
-    unsigned char field_0x1;
+    unsigned char textMode;
+    unsigned char revealDuration;
     unsigned char pad_0x2[4];
-    unsigned short field_0x6;
-    unsigned short field_0x8;
-    unsigned char field_0xa;
-    unsigned char field_0xb;
-    unsigned char field_0xc;
+    unsigned short width;
+    unsigned short height;
+    unsigned char labelGap;
+    unsigned char characterSpacing;
+    unsigned char labelSize;
     unsigned char pad_0xd[3];
-    unsigned int field_0x10;
-    unsigned int field_0x14;
-    unsigned int field_0x18;
-    unsigned int field_0x1c;
-    unsigned short field_0x20;
+    unsigned int font;
+    unsigned int powerColor;
+    unsigned int torqueColor;
+    unsigned int rpmColor;
+    unsigned short rpmLimit;
     unsigned short field_0x22;
     unsigned short field_0x24;
     unsigned char pad_0x26[10];
-    unsigned short field_0x30;
+    unsigned short frame;
     unsigned char pad_0x32[16];
-    unsigned short field_0x42;
+    unsigned short loopEndFrame;
 } ArcadeGraphPanelItemLayout;
 typedef struct {
-    unsigned short field_0x0;
-    unsigned short field_0x2;
-    unsigned char field_0x4;
-    unsigned char field_0x5;
-    unsigned char field_0x6;
+    unsigned short width;
+    unsigned short height;
+    unsigned char labelGap;
+    unsigned char characterSpacing;
+    unsigned char labelSize;
     unsigned char pad_0x7;
-    unsigned short field_0x8;
+    unsigned short rpmLimit;
     unsigned short field_0xa;
     unsigned short field_0xc;
     unsigned char pad_0xe[2];
-    unsigned int field_0x10;
-    unsigned int field_0x14;
-    unsigned int field_0x18;
-    unsigned int field_0x1c;
+    unsigned int powerColor;
+    unsigned int torqueColor;
+    unsigned int rpmColor;
+    unsigned int font;
 } ArcadeGraphPanelItemParams;
 
 void arcade_start_graph_panel_item(ArcadeGraphPanelItemState *item)
@@ -1093,7 +1093,7 @@ static void arcade_draw_graph_curve(struct ArcadeGraph *g, void *ot, void *text,
 void arcade_draw_graph_panel_item(void *item, void *orderingTable, void *textContext)
 {
     extern unsigned long *gpu_alloc_draw_mode(unsigned long *, int);
-    struct ArcadeBox {
+    struct ArcadeGraphPanelBounds {
         signed char drawMode;
         signed char revealDuration;
         short x;
@@ -1106,7 +1106,7 @@ void arcade_draw_graph_panel_item(void *item, void *orderingTable, void *textCon
         signed char pad0d[35];
         short frame;
     };
-    struct FadeRect {
+    struct ArcadeFadeBandRect {
         short x;
         short y;
         short w;
@@ -1114,7 +1114,7 @@ void arcade_draw_graph_panel_item(void *item, void *orderingTable, void *textCon
         int leftIntensity;
         int rightIntensity;
     };
-    struct ArcadeBox *box = (struct ArcadeBox *)item;
+    struct ArcadeGraphPanelBounds *box = (struct ArcadeGraphPanelBounds *)item;
     int t = box->frame;
     enum { delay = GT2_QUARTER_SECOND_FRAMES };
 
@@ -1122,7 +1122,7 @@ void arcade_draw_graph_panel_item(void *item, void *orderingTable, void *textCon
         return;
     }
     if (t < -1) {
-        struct FadeRect rect;
+        struct ArcadeFadeBandRect rect;
         int exitFramesRemaining = -1 - t;
         int dx, half_h, dy, bandIntensity;
 
@@ -1215,12 +1215,12 @@ static void arcade_init_garage_car_record(unsigned int dst, unsigned int carId, 
 
 static int arcade_append_garage_car(void *garagePage, unsigned int carId, unsigned int variantCode, unsigned int src)
 {
-    struct RecordList {
+    struct ArcadeGarageAppendPage {
         short count;
         short pad;
         unsigned char entries[100][164];
     };
-    struct RecordList *list = garagePage;
+    struct ArcadeGarageAppendPage *list = garagePage;
 
     if (list->count >= 100)
         return 0;

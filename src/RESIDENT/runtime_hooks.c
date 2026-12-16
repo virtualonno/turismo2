@@ -17,6 +17,7 @@
 #include "cd_stream_state.h"
 #include "clip_input.h"
 #include "clip_point.h"
+#include "clip_buffer.h"
 
 void gpu_dma_sync(void);
 
@@ -1970,6 +1971,7 @@ static unsigned short g_glyph_nibble_expansion[16] = {
     0x00f, 0xf0f, 0x5bf, 0xfbf, 0x0bf, 0xfbf, 0x5ff, 0xfff
 };
 
+/* Extract rotation angles from the matrix, setting the Z angle to zero when the derived cosine vanishes. */
 SVECTOR *matrix_to_rot(SVECTOR *rot, MATRIX *mat)
 {
     int cos_x;
@@ -2001,6 +2003,7 @@ SVECTOR *matrix_to_rot(SVECTOR *rot, MATRIX *mat)
     return rot;
 }
 
+/* Compute the square root one bit at a time, extending the result by the requested number of fractional bits. */
 int ComputeSquareRoot(unsigned x, int fraction)
 {
     int count, rem, trial, divisor, root;
@@ -2050,6 +2053,7 @@ int ComputeSquareRoot(unsigned x, int fraction)
     return root;
 }
 
+/* Build a nine-element Q12 rotation matrix from angles expressed in 4096 units per turn. */
 short *BuildRotationMatrixXYZ(short *m, int y, int x, int z)
 {
     extern short gt_sin_tbl[];
@@ -2127,6 +2131,7 @@ typedef struct {
     unsigned int rt33;
 } GtePackedRotationMatrix;
 
+/* Apply the packed GTE rotation matrix to a short vector and store the three unshifted accumulator results. */
 unsigned int matrix_rotate_svector_to_vector(unsigned int destinationVector, volatile GtePackedRotationMatrix *rotationMatrix, unsigned int sourceVector)
 {
     unsigned int rt11_rt12;
@@ -2154,6 +2159,7 @@ unsigned int matrix_rotate_svector_to_vector(unsigned int destinationVector, vol
     return destinationVector;
 }
 
+/* Compute the Q12 dot product of two packed short vectors using the first GTE rotation row. */
 unsigned int gte_svector_dot_q12(const volatile GteDotProductVector *row, const volatile GteDotProductVector *vector)
 {
     unsigned int rowXY;
@@ -2187,23 +2193,11 @@ unsigned int rgb555_to_rgb888(unsigned short rgb555)
 
 void clip_and_emit_polygon(unsigned int clipBufferAddress, unsigned int vertexCount)
 {
-    typedef struct { short vx, vy, vz, pad; } SVECTOR;
-    struct ClipBuffer {
-        char pad[98];
-        unsigned short near_z;
-        char pad2[4];
-        unsigned int *cursor;
-        char pad3[48];
-        unsigned int *ot;
-        unsigned int color;
-        char pad4[4];
-        struct ClipInput input[4];
-        struct ClipPoint points[14], *head, *free;
-    };
+    typedef struct { short vx, vy, vz, normalizationMagnitude; } SVECTOR;
     struct ClipBuffer *buf = (struct ClipBuffer *)clipBufferAddress;
     struct ClipInput *src;
     struct ClipPoint *end, *p;
-    struct ClipPoint *last, *cur, *next, *b, *a, *tmp, *r;
+    struct ClipPoint *last, *cur, *next, *b, *a, *listHead, *r;
     int combinedClipFlags, sharedClipFlags, plane, bit, count;
     int near_z;
     unsigned int *packet, *tail, *cur_pkt, *start, *ot, link, tri, quad;
@@ -2257,15 +2251,15 @@ void clip_and_emit_polygon(unsigned int clipBufferAddress, unsigned int vertexCo
     } while (p != end);
     buf->free = end;
     if (!sharedClipFlags) {
-    tmp = buf->head;
+    listHead = buf->head;
     --end;
-    tmp->prev = end;
-    end->next = tmp;
+    listHead->prev = end;
+    end->next = listHead;
     end = &buf->points[13];
     do { p[1].prev = p; p++; p[-1].next = p; } while (p != end);
-    tmp = buf->free;
-    tmp->prev = end;
-    do { end->next = tmp; } while (0);
+    listHead = buf->free;
+    listHead->prev = end;
+    do { end->next = listHead; } while (0);
     for (plane = 0; ; ++plane) {
         int active;
         struct ClipPoint *first;
@@ -2314,7 +2308,7 @@ void clip_and_emit_polygon(unsigned int clipBufferAddress, unsigned int vertexCo
                 x = b->pos.vx;
                 y = b->pos.vy;
                 z = b->pos.vz;
-                { int f1; __asm__ volatile ("cfc2 %0, $31" : "=r"(f1)); }
+                { int gteBlendFlags; __asm__ volatile ("cfc2 %0, $31" : "=r"(gteBlendFlags)); }
                 __asm__ volatile (".set noreorder\n\tmtc2 %0, $8\n\t.set reorder" : : "r"(f));
                 __asm__ volatile (".set noreorder\n\tmtc2 %0, $9\n\t.set reorder" : : "r"(x));
                 __asm__ volatile (".set noreorder\n\tmtc2 %0, $10\n\t.set reorder" : : "r"(y));
@@ -2366,19 +2360,19 @@ void clip_and_emit_polygon(unsigned int clipBufferAddress, unsigned int vertexCo
     }
     {
         struct ClipPoint *p0 = buf->head;
-        struct ClipPoint *a4, *b4, *c4;
+        struct ClipPoint *backVertex, *b4, *c4;
         tail = buf->cursor;
         cur_pkt = tail;
         tri = buf->color & ~(8U << 24);
         quad = tri | (8U << 24);
-        a4 = p0->prev; b4 = p0->next; c4 = a4->prev;
+        backVertex = p0->prev; b4 = p0->next; c4 = backVertex->prev;
         packet = tail;
-        while (b4 != a4) {
+        while (b4 != backVertex) {
             tail = cur_pkt;
             if (b4 == c4) {
                 packet[0] = 4U << 24;
                 packet[2] = p0->xy;
-                packet[3] = a4->xy;
+                packet[3] = backVertex->xy;
                 packet[4] = b4->xy;
                 packet[1] = tri;
                 packet += 5; break;
@@ -2386,13 +2380,13 @@ void clip_and_emit_polygon(unsigned int clipBufferAddress, unsigned int vertexCo
             cur_pkt = tail + 6;
             tail[0] = (unsigned int)(unsigned long)(tail + 6) + 0x85000000U;
             tail[2] = p0->xy;
-            tail[3] = a4->xy;
+            tail[3] = backVertex->xy;
             p0 = b4;
             tail[4] = p0->xy;
             tail[5] = c4->xy;
             tail[1] = quad;
             packet = cur_pkt;
-            b4 = p0->next; a4 = c4; c4 = a4->prev;
+            b4 = p0->next; backVertex = c4; c4 = backVertex->prev;
         }
     }
     start = buf->cursor;
@@ -2492,6 +2486,7 @@ int rotation_atan2_i32(int x, int y)
     return (short)rotation_atan2((short)x, (short)y);
 }
 
+/* Expand an uncached JIS glyph into a 4-bit texture cell, clear its final row and mark the entry ready. */
 void cache_texture_glyph_4bpp(short *surface, unsigned char *entry)
 {
     unsigned int glyphCode = ((unsigned short *)entry)[6];
@@ -2606,6 +2601,7 @@ int irq_critical_lock(int restore)
     return -1;
 }
 
+/* Use the timer 1 interval to correct timer 2 wraparound and accumulate elapsed ticks. */
 static unsigned int frame_timer_update_ticks(void)
 {
     enum { clockScale = GT2_CLOCK_SCALE, clockTolerance = GT2_CLOCK_TOLERANCE };
@@ -2654,6 +2650,7 @@ int frame_timer_read(void)
     return frame_timer_update_ticks() - s_frame_timer_start_ticks;
 }
 
+/* Return the difference between the current and saved timer 1 intervals, accounting for wraparound. */
 unsigned int GetRuntimeTicks(void)
 {
     int currentInterval;
@@ -2700,6 +2697,7 @@ __asm__(".text\n"
         "\taddiu $4, $4, %lo(g_cd_stream_state)\n");
 static void cd_stream_reset_ring_body(void *driver)
     __asm__(".L_cd_stream_reset_ring_body_body");
+/* Clear pending CD request state and reset the ring counters and indices. */
 static void cd_stream_reset_ring_body(void *driver)
 {
     struct RingReset {
@@ -2742,6 +2740,7 @@ __asm__(".text\n"
         "cd_stream_get_sector_address:\n"
         "\tlui $4, %hi(g_cd_stream_state)\n"
         "\taddiu $4, $4, %lo(g_cd_stream_state)\n");
+/* Return the current ring sector address using 2048-byte sectors. */
 static unsigned int cd_stream_sector_address(CdStreamSectorCursor *cursor)
 {
     unsigned int sectorByteOffset;
@@ -2767,6 +2766,7 @@ __asm__(".text\n"
         "\taddiu $4, $4, %lo(g_cd_stream_state)\n");
 static void cd_stream_pop_sector_body(struct RingPop *s)
     __asm__(".L_cd_stream_pop_sector_body_body");
+/* Advance the consumer index with wraparound and decrement the buffered sector count under lock. */
 static void cd_stream_pop_sector_body(struct RingPop *s)
 {
     unsigned int head = s->head + 1;
@@ -2800,6 +2800,7 @@ __asm__(".text\n"
         "\taddiu $4, $4, %lo(g_cd_stream_state)\n");
 static unsigned int cd_stream_wait_for_sector_body(struct RingWait *s)
     __asm__(".L_cd_stream_wait_for_sector_body_body");
+/* Wait for a buffered sector, restarting an idle request when the ring has room, and return its address. */
 static unsigned int cd_stream_wait_for_sector_body(struct RingWait *s)
 {
     int count;
@@ -2846,6 +2847,7 @@ void gpu_reset(void);
 
 extern unsigned int cd_stream_ring_sector_callback(unsigned int arg1);
 
+/* Configure the CD sector range, destination ring and sector callback, then initialize the request's ring state. */
 void ConfigureCdStreamWindow(unsigned char *window, int sectors, int first, int last)
 {
     struct Request {
@@ -2855,7 +2857,7 @@ void ConfigureCdStreamWindow(unsigned char *window, int sectors, int first, int 
         unsigned int (*callback)(unsigned int);
         unsigned char *window;
         int sectors;
-        short field_18, field_1a, field_1c, field_1e;
+        short field_18, sectorCount, readIndex, writeIndex;
     };
     struct StreamDriverReq {
         char pad[32];
@@ -2872,9 +2874,9 @@ void ConfigureCdStreamWindow(unsigned char *window, int sectors, int first, int 
     driver->request.window = window;
     driver->request.sectors = sectors;
     req = &driver->request;
-    req->field_1a = 0;
-    req->field_1c = 0;
-    req->field_1e = 0;
+    req->sectorCount = 0;
+    req->readIndex = 0;
+    req->writeIndex = 0;
 }
 
 void gpu_wait_command_ready(void)

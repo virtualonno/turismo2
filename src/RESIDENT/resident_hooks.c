@@ -33,6 +33,7 @@ struct ClipBuffer;
 
 extern void render_vehicle_model_with_clip_parameters(void *model);
 
+/* Compose the view and vehicle transforms in scratchpad memory and apply the model's clipping parameters before rendering. */
 void render_transformed_vehicle_model(unsigned char *view, unsigned char *vehicle, void **vehicle_model_data)
 {
     struct spad_copy {
@@ -56,6 +57,7 @@ extern struct InstBank *inst_bank_relocate(struct InstBank *b, unsigned int spu_
 extern struct EngineSampleBank *engine_bank_relocate(struct EngineSampleBank *b, unsigned int spu_addr);
 extern void dma_wait_spu(void);
 
+/* Consume one CD sector, relocating the bank header before transferring samples to the SPU. Return one when the bank is complete. */
 static unsigned int process_sound_bank_sector(unsigned int stream_address)
 {
     struct BankHeader {
@@ -171,7 +173,8 @@ __asm__(".text\n"
         "\taddiu $4, $4, %lo(g_cd_stream_state)\n");
 static unsigned int sound_bank_stream_callback_body(CdStreamDriverContext *, unsigned int, unsigned int)
     __asm__(".L_sound_bank_stream_callback_body_body");
-static unsigned int sound_bank_stream_callback_body(CdStreamDriverContext *driver, unsigned int sector, unsigned int arg2)
+/* Consume only the expected CD sector and stop streaming when the sound bank transfer completes. */
+static unsigned int sound_bank_stream_callback_body(CdStreamDriverContext *driver, unsigned int sector, unsigned int sector_header_address)
 {
     unsigned int result = 8;
     struct VolumeStream *stream = &s_sound_bank_stream;
@@ -191,6 +194,7 @@ static unsigned int sound_bank_stream_callback_body(CdStreamDriverContext *drive
     return result;
 }
 
+/* Reset the bank stream cursor and processing state for a retry. */
 static void reset_sound_bank_stream(void)
 {
     struct VolumeStream *stream = &s_sound_bank_stream;
@@ -210,7 +214,8 @@ __asm__(
     "\tsub $4, $0, $4\n"
 );
 
-int stream_volume_sound_bank(int id, void *dst, unsigned int length, int mode)
+/* Read a volume sound bank through the sector callback and return its header size. */
+int stream_volume_sound_bank(int id, unsigned char *dst, unsigned int length, int mode)
 {
     struct VolumeStream *stream = &s_sound_bank_stream;
     struct {
@@ -255,6 +260,7 @@ static short s_box_end_cap_points[13][2] = {
     { 0, 2048 },
 };
 
+/* Draw a centered rectangle with mirrored rounded ends, scaling the horizontal extent of each cap independently of its height. */
 void DrawRoundedEndBox(unsigned long *ot, struct { unsigned int color; short x, y, w, h; } *box, int end_cap_scale)
 {
     KeyRect *rect;
@@ -300,6 +306,7 @@ void DrawRoundedEndBox(unsigned long *ot, struct { unsigned int color; short x, 
 void seq_update(void);
 void sound_update(void);
 
+/* Update sound before advancing sequences on each registered VSync. */
 static void update_sound_and_sequences_vsync(void)
 {
     sound_update();
@@ -308,8 +315,9 @@ static void update_sound_and_sequences_vsync(void)
 
 unsigned g_overlay_archive_size;
 static char s_sound_vsync_hook[16];
-extern void vsync_list_add(void *, void *);
+extern void vsync_list_add(struct VsyncList *list, struct VsyncHook *hook);
 
+/* Register sound and sequence updates with the display VSync list. */
 void install_sound_vsync_hook(void)
 {
     struct {
@@ -323,6 +331,7 @@ void install_sound_vsync_hook(void)
     vsync_list_add(&g_display_vsync_state.list, hook);
 }
 
+/* Unregister the sound update hook from the display VSync list. */
 void remove_sound_vsync_hook(void)
 {
     void *hook = s_sound_vsync_hook;
@@ -332,8 +341,9 @@ void remove_sound_vsync_hook(void)
 
 static char s_invalid_lap_time_text[12] = "--:--:---";
 
-char g_replay_card_filename[20] = GT2_CARD_FILENAME_PREFIX "REPLAY";
+static char g_replay_card_filename[20] = GT2_CARD_FILENAME_PREFIX "REPLAY";
 
+/* Format milliseconds with three fractional digits below an hour and tenths for longer times; use the invalid marker at 100 hours or more. */
 int format_lap_record_time(char *out, unsigned int time)
 {
     int width = 5;
@@ -399,6 +409,7 @@ int format_lap_record_time(char *out, unsigned int time)
     return width;
 }
 
+/* Format the comparison time relative to the reference, using a distinct sign for equal times. */
 void format_lap_time_difference(char *out, unsigned int reference_time, unsigned int comparison_time)
 {
     unsigned int delta;
@@ -442,6 +453,7 @@ void format_lap_time_difference(char *out, unsigned int reference_time, unsigned
 
 extern int crt_sprintf_gtos_alias(char *, const char *, ...);
 
+/* Clamp the input to 99999 and print its quotient and remainder on division by 100 without zero-padding the remainder. */
 void format_clamped_hundredths(char *out, unsigned int value)
 {
     if (value > 99999)
@@ -454,6 +466,7 @@ typedef struct {
     signed char field_0x1;
 } DecimalDigitPair;
 
+/* Write decimal digits with comma separators every three digits from the right. */
 void formatUnsignedNumber(char *dst, unsigned int val)
 {
     char buf[64];
@@ -510,6 +523,7 @@ check:
     *dst = '\0';
 }
 
+/* Store the usable sector capacity and mark all 960 allocation entries free. */
 static void init_replay_sector_table(unsigned short *table, int sector_capacity)
 {
     int count = 960;
@@ -520,6 +534,7 @@ static void init_replay_sector_table(unsigned short *table, int sector_capacity)
     table[0] = sector_capacity;
 }
 
+/* Link the listed sectors in order and terminate the last allocation entry with -1. */
 static void link_replay_sector_chain(unsigned int sector_table_address, unsigned int sector_list_address)
 {
     struct {
@@ -546,6 +561,7 @@ static void link_replay_sector_chain(unsigned int sector_table_address, unsigned
     }
 }
 
+/* Follow the allocation chain to its terminator, marking each visited sector free. */
 static void free_replay_sector_chain(short *table, int index)
 {
     do {
@@ -555,6 +571,7 @@ static void free_replay_sector_chain(short *table, int index)
     } while (index != -1);
 }
 
+/* Collect free sectors without modifying the allocation table; clear the output count if the request cannot be met. */
 static unsigned int collect_free_replay_sectors(unsigned int sector_table_address, unsigned int sectors_needed, unsigned int sector_list_address)
 {
     struct {
@@ -582,7 +599,8 @@ static unsigned int collect_free_replay_sectors(unsigned int sector_table_addres
     return 0;
 }
 
-static int collect_replay_sector_chain(void *sector_table, int index, void *sector_list)
+/* Expand a linked allocation chain into a counted sector list, returning zero if the chain reaches a free sector. */
+static int collect_replay_sector_chain(short *sector_table, int index, unsigned short *sector_list)
 {
     struct {
         short count;
@@ -608,6 +626,7 @@ static int collect_replay_sector_chain(void *sector_table, int index, void *sect
     return 0;
 }
 
+/* Count free allocation entries within the replay directory's usable sector capacity. */
 int countFreeSectors(unsigned int sector_table_address)
 {
     short *table = (short *)sector_table_address;
@@ -620,6 +639,7 @@ int countFreeSectors(unsigned int sector_table_address)
     return count;
 }
 
+/* Count allocated sectors, including the final sector of each replay chain. */
 unsigned int countUsedSectors(unsigned int sector_table_address)
 {
     short *table = (short *)sector_table_address;
@@ -632,9 +652,8 @@ unsigned int countUsedSectors(unsigned int sector_table_address)
     return count;
 }
 
-unsigned int CopyCardEntryName(dst, src)
-    char *dst;
-    const char *src;
+/* Copy the terminated card entry name and return the destination address. */
+unsigned int CopyCardEntryName(char *dst, const char *src)
 {
     return (unsigned int)strcpy(dst, src);
 }
@@ -668,7 +687,7 @@ void SetReplayEntryDisplayText(entry_info, text)
     }
 }
 
-unsigned char g_replay_card_title_eucjp[32] = {
+static unsigned char g_replay_card_title_eucjp[32] = {
     163, 199, 163, 212, 163, 178, 161, 161, 163, 210, 163, 229, 163, 240, 163, 236, 163, 225, 163,
     249, 161, 161, 163, 198, 163, 233, 163, 236, 163, 229, 0, 0,
 };
@@ -748,6 +767,7 @@ static __inline__ short replay_entry_get_count(const struct ReplayEntry *e)
     return e->count;
 }
 
+/* Check directory bounds, sector allocation totals and the directory checksum before accepting a replay directory. */
 unsigned int ValidateReplayDirectory(struct ReplayDirectory *dir)
 {
     int ok;
@@ -795,6 +815,7 @@ static __inline__ unsigned int replay_entry_get_checksum(const struct ReplayEntr
     return e->checksum;
 }
 
+/* Verify the supplied replay data against the entry's stored byte count and checksum. */
 unsigned int ReadReplayDirectoryEntryData(unsigned int directory_address, int entry_index, unsigned int data_address)
 {
     struct ReplayDirectory *dir = (struct ReplayDirectory *)directory_address;
@@ -811,6 +832,7 @@ unsigned int ReplayEntryTypeIsNotOne(unsigned int directory_address, unsigned in
     return type_is_not_one;
 }
 
+/* Return 1 for a full directory, 2 for insufficient sectors, or 0 if the replay fits, crediting sectors reclaimed by replacement. */
 unsigned int CheckReplayDirectorySpace(unsigned int directory_address, int entry_index, unsigned int data_size)
 {
     struct {
@@ -843,6 +865,7 @@ unsigned int CheckReplayDirectorySpace(unsigned int directory_address, int entry
     return (free_sectors < required_sectors) << 1;
 }
 
+/* Recompute the directory checksum over all bytes preceding the checksum field. */
 void UpdateReplayDirectoryChecksum(unsigned int directory_address)
 {
     unsigned int checksum;
@@ -851,6 +874,7 @@ void UpdateReplayDirectoryChecksum(unsigned int directory_address)
     *(unsigned int *)(void *)(directory_address + 0x1508) = checksum;
 }
 
+/* Set the starting sector of the replay entry's allocation chain. */
 static __inline__ void replay_entry_set_first(struct ReplayEntry *e, int v)
 {
     e->first = v;
@@ -861,6 +885,7 @@ static __inline__ void replay_entry_set_count(struct ReplayEntry *e, int v)
     e->count = v;
 }
 
+/* Record the unrounded replay payload size in bytes. */
 static __inline__ void replay_entry_set_size(struct ReplayEntry *e, unsigned int v)
 {
     e->size = v;
@@ -871,6 +896,7 @@ static __inline__ void replay_entry_set_checksum(struct ReplayEntry *e, unsigned
     e->checksum = v;
 }
 
+/* Allocate a sector chain for a new or replacement replay and update the entry and directory checksums. */
 unsigned int WriteReplayDirectoryEntry(struct ReplayDirectory *dir, int index, struct ReplayEntry *entry,
                           const unsigned char *data, unsigned int size, short *blocks)
 {
@@ -898,6 +924,7 @@ unsigned int WriteReplayDirectoryEntry(struct ReplayDirectory *dir, int index, s
     return 1;
 }
 
+/* Release the replay's sector chain and compact the remaining directory entries without recomputing the checksum. */
 void RemoveReplayDirectoryEntry(struct ReplayDirectory *dir, int index)
 {
     free_replay_sector_chain(dir->table, replay_entry_get_first(&dir->entries[index]));
@@ -913,34 +940,40 @@ void RemoveReplayDirectoryEntry(struct ReplayDirectory *dir, int index)
 
 extern unsigned char *card_find_dir_entry(int port, const char *name);
 
-unsigned int card_has_replay_file(void *unused, int port)
+/* Look up the replay filename on the selected memory card and return the directory entry address or zero. */
+unsigned int card_has_replay_file(unsigned char *unused, int port)
 {
     return card_find_dir_entry(port, &g_replay_card_filename[0]);
 }
 
 extern unsigned int card_begin_file_transfer(int command, int port, void *name, void *buffer, int offset, int size, void *arg);
 
+/* Start creating the replay file using the card block count stored in its header. */
 unsigned int card_start_replay_file_creation(unsigned char *header, int port)
 {
     return card_begin_file_creation(port, &g_replay_card_filename[0], (unsigned int)header[3] << 13);
 }
 
-int card_start_replay_directory_write(void *directory_buffer, int port)
+/* Start writing the 43-sector replay directory at the beginning of the card file. */
+int card_start_replay_directory_write(unsigned char *directory_buffer, int port)
 {
     return card_begin_file_transfer(7, port, &g_replay_card_filename[0], directory_buffer, 0, 0x1580, 0);
 }
 
+/* Write the sector-rounded replay payload through the supplied sector list, skipping its count word. */
 unsigned int card_start_replay_entry_write(int unused, unsigned int port, unsigned int data_address, unsigned int data_size, unsigned int sector_list_address)
 {
     return card_begin_file_transfer(7, port, &g_replay_card_filename[0], (void *)data_address, 0x1580, (data_size + 127) & ~127, (void *)(sector_list_address + 2));
 }
 
+/* Start reading the 43-sector replay directory from the beginning of the card file. */
 unsigned int card_start_replay_directory_read(unsigned int directory_address, int port)
 {
     return card_begin_file_transfer(6, port, &g_replay_card_filename[0], (void *)directory_address, 0, 0x1580, 0);
 }
 
-unsigned int card_start_replay_entry_read(unsigned char *directory_buffer, int port, int index, void *buffer, unsigned short *blocks)
+/* Collect the entry's sector chain and start a card read rounded up to whole 128-byte sectors. */
+unsigned int card_start_replay_entry_read(unsigned char *directory_buffer, int port, int index, unsigned char *buffer, unsigned short *blocks)
 {
     struct ReplayDirectory *dir = (struct ReplayDirectory *)directory_buffer;
     unsigned int size = replay_entry_get_size(&dir->entries[index]);
@@ -949,14 +982,15 @@ unsigned int card_start_replay_entry_read(unsigned char *directory_buffer, int p
     return card_begin_file_transfer(6, port, &g_replay_card_filename[0], buffer, 0x1580, (size + 127) & ~127, blocks + 1);
 }
 
-extern unsigned int crt_memcpy(void *dst, const void *src, unsigned int size);
 
+/* Copy the requested bytes and advance the write cursor by the byte count rounded up to four. */
 static unsigned int pack_aligned_replay_data(unsigned int write_cursor, unsigned int source_address, unsigned int byte_count)
 {
     crt_memcpy(write_cursor, source_address, byte_count);
     return write_cursor + (byte_count + 3 & 0xfffffffc);
 }
 
+/* Restore the requested bytes and advance the read cursor past the four-byte-aligned record. */
 static void *unpack_aligned_replay_data(unsigned int read_cursor, unsigned int destination_address, unsigned int byte_count)
 {
     crt_memcpy(destination_address, read_cursor, byte_count);
@@ -986,13 +1020,14 @@ static __inline__ unsigned char *get_race_block_base(void)
     return g_race_block_base;
 }
 
+/* Pack the stream's recorded payload and 25 fixed bytes, returning the next aligned write position. */
 static __inline__ unsigned int pack_replay_input_stream(unsigned int p, struct InputStream *stream)
 {
     return pack_aligned_replay_data(p, (unsigned int)stream, stream->size + 25);
 }
 
-unsigned int pack_race_replay(dst)
-    unsigned int dst;
+/* Serialize the race header and mode-specific player or car input streams, returning the packed byte count. */
+unsigned int pack_race_replay(unsigned int dst)
 {
     unsigned char *hdr = get_race_block_base() + 0xbf7c;
     unsigned int p;
@@ -1044,6 +1079,7 @@ unsigned int pack_race_replay(dst)
 
 extern void race_reset_lap_log(unsigned int);
 
+/* Restore the replay header and mode-specific records, resetting the destination lap logs before loading input streams. */
 void unpack_race_replay(unsigned int src, int player)
 {
     unsigned char *replay_header = get_race_block_base() + 0xbf7c;
@@ -1107,8 +1143,8 @@ void unpack_race_replay(unsigned int src, int player)
     }
 }
 
-unsigned int pack_single_car_replay(dst)
-    unsigned int dst;
+/* Serialize the second slot's single-car header, player record, car record and input stream. */
+unsigned int pack_single_car_replay(unsigned int dst)
 {
     unsigned char *sub = get_race_block_base() + 0x10ac0;
     unsigned int p;
@@ -1122,20 +1158,22 @@ unsigned int pack_single_car_replay(dst)
     return p - dst;
 }
 
-unsigned int unpack_single_car_replay(unsigned int arg1)
+/* Restore the single-car records and input stream into the second slot and return the next aligned read address. */
+unsigned int unpack_single_car_replay(unsigned int read_cursor)
 {
     unsigned char *base = g_race_block_base;
     unsigned char *sub = base + 0x10ac0;
     unsigned char *p;
 
-    p = unpack_aligned_replay_data(arg1, (unsigned int)(base + 0xc0a8), 208);
+    p = unpack_aligned_replay_data(read_cursor, (unsigned int)(base + 0xc0a8), 208);
     p = unpack_aligned_replay_data((unsigned int)p, (unsigned int)(base + 0x1519a), 448);
     p = unpack_aligned_replay_data((unsigned int)p, (unsigned int)(sub + 256), 224);
     p = unpack_aligned_replay_data((unsigned int)p, (unsigned int)(sub + 480), *(unsigned short *)(p + 16) + 25);
     return (unsigned int)p;
 }
 
-void copy_replay_data_to_second_slot(unsigned char *arg1)
+/* Copy the saved replay header and complete replay slot into the second player position, setting the header slot byte to two. */
+void copy_replay_data_to_second_slot(unsigned char *replay_data)
 {
     struct Copy208 {
         unsigned int words[52];
@@ -1145,14 +1183,15 @@ void copy_replay_data_to_second_slot(unsigned char *arg1)
     };
     unsigned char *dst = get_race_block_base() + 0xc0a8;
 
-    *(struct Copy208 *)dst = *(struct Copy208 *)(arg1 + 92);
+    *(struct Copy208 *)dst = *(struct Copy208 *)(replay_data + 92);
     dst[142] = 2;
-    arg1 += 1580;
-    *(struct Copy17688 *)(get_race_block_base() + 0x10ac0) = *(struct Copy17688 *)arg1;
+    replay_data += 1580;
+    *(struct Copy17688 *)(get_race_block_base() + 0x10ac0) = *(struct Copy17688 *)replay_data;
 }
 
-int g_license_class_volume_order[2] = { 33619971, 1284 };
+static int g_license_class_volume_order[2] = { 33619971, 1284 };
 
+/* Map the license class through the volume ordering table and select a test within its ten-entry group. */
 unsigned int get_license_test_volume_index(unsigned int license_class, unsigned int test_index)
 {
     
@@ -1162,6 +1201,7 @@ unsigned int get_license_test_volume_index(unsigned int license_class, unsigned 
     return volume_index;
 }
 
+/* Populate the first player record from the second replay slot and optionally mark the replay as copied. */
 void copy_second_replay_slot_to_first_player_record(void)
 {
     struct Copy448 {
@@ -1180,11 +1220,13 @@ void copy_second_replay_slot_to_first_player_record(void)
 #endif
 }
 
+/* Return the game save byte count including the card header and trailing checksum. */
 unsigned int GetGameSaveByteSize(void)
 {
     return 0x7ea0;
 }
 
+/* Round the game save size up to whole 8192-byte memory card blocks. */
 unsigned int GetGameSaveBlockCount(void)
 {
     unsigned int save_bytes;
@@ -1198,9 +1240,9 @@ unsigned int GetGameSaveBlockCount(void)
     return block_aligned_bytes >> 13;
 }
 
-char g_game_save_card_filename[20] = GT2_CARD_FILENAME_PREFIX "GAME";
+static char g_game_save_card_filename[20] = GT2_CARD_FILENAME_PREFIX "GAME";
 
-int g_game_save_card_title[7] = {
+static int g_game_save_card_title[7] = {
     -727464029, -1583238493, -509360221, -442241629, -962354783, -324802141, 58787,
 };
 static int s_game_save_card_icon_palette[8] = {
@@ -1234,7 +1276,8 @@ static char s_game_save_card_icon_frames[384] = {
     0x00, 0x00, 0x00, 0x66, 0xb6, 0xcc, 0xdd, 0xcd, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
 };
 
-void card_init_game_save_header(void *buffer)
+/* Initialize the game save block count, title, icon palette and three animation frames. */
+void card_init_game_save_header(unsigned char *buffer)
 {
     unsigned int card_block_count;
 
@@ -1254,31 +1297,36 @@ unsigned int card_has_save_block(void *unused, int port)
     return card_find_dir_entry(port, &g_game_save_card_filename[0]);
 }
 
-int card_start_game_save_creation(void *save_header, int port)
+/* Create the game save file using the header's count of 8192-byte blocks. */
+int card_start_game_save_creation(const unsigned char *save_header, int port)
 {
     return card_begin_file_creation(port, &g_game_save_card_filename[0], (unsigned int)((unsigned char *)save_header)[3] << 13);
 }
 
-unsigned int GetCardTransferTotal(void *unused)
+/* Return the game save transfer length rounded up to a whole 128-byte card sector. */
+unsigned int GetCardTransferTotal(unsigned char *unused)
 {
     return (GetGameSaveByteSize() + 127) & ~127;
 }
 
-unsigned int card_start_block_write(void *unused, int port, void *buffer)
+/* Start writing the sector-rounded game save from the beginning of the card file. */
+unsigned int card_start_block_write(unsigned char *unused, int port, unsigned char *buffer)
 {
     int size = (GetGameSaveByteSize() + 127) & ~127;
 
     return card_begin_file_transfer(7, port, &g_game_save_card_filename[0], buffer, 0, size, 0);
 }
 
-unsigned int card_start_block_read(void *unused, int port, void *buffer)
+/* Start reading the sector-rounded game save from the beginning of the card file. */
+unsigned int card_start_block_read(unsigned char *unused, int port, unsigned char *buffer)
 {
     int size = (GetGameSaveByteSize() + 127) & ~127;
 
     return card_begin_file_transfer(6, port, &g_game_save_card_filename[0], buffer, 0, size, 0);
 }
 
-void card_pack_game_save(void *header, void *buffer, int size)
+/* Combine the card header and game state, then append a checksum over both. */
+void card_pack_game_save(const unsigned char *header, unsigned char *buffer, int size)
 {
     unsigned char *data = buffer;
     unsigned char *src = g_race_block_base;
@@ -1288,7 +1336,8 @@ void card_pack_game_save(void *header, void *buffer, int size)
     *(unsigned int *)(data + 32412) = compute_data_checksum(data, 32412);
 }
 
-void card_restore_game_save(void *unused, unsigned char *data)
+/* Restore game state after the card header and reload controller level calibrations. */
+void card_restore_game_save(unsigned char *unused, unsigned char *data)
 {
     unsigned char *dst = g_race_block_base;
 
@@ -1296,6 +1345,7 @@ void card_restore_game_save(void *unused, unsigned char *data)
     loadPadLevelCalibrations(dst);
 }
 
+/* Restore the saved best-record block into the race state. */
 void card_copy_saved_best_records(int unused, unsigned char *src)
 {
     unsigned char *dst = g_race_block_base;
@@ -1333,7 +1383,8 @@ unsigned int card_get_saved_record_list_c(unsigned int unused, unsigned int save
     return save_base + 0x3dd0;
 }
 
-int card_validate_read_block(void *unused, unsigned char *data)
+/* Compare the stored game save checksum with the checksum of the header and saved state. */
+int card_validate_read_block(unsigned char *unused, unsigned char *data)
 {
     unsigned int stored = *(unsigned int *)(data + 32412);
 

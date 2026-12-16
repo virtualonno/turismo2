@@ -88,6 +88,7 @@ struct RaceProgress {
     char before_flags[0x78d - 0x764];
     unsigned char flags;
 };
+/* Return the lap used for ranking, discounting one lap when the adjustment flag is set. */
 static int race_get_adjusted_lap(const struct RaceProgress *car)
 {
     int lap = car->lap;
@@ -103,6 +104,7 @@ struct RacePosition {
 };
 extern signed char g_race_car_rank_order[];
 
+/* Return car0's lead over car1 as whole laps and residual track distance, correcting for the lap boundary. */
 void get_car_progress_difference(struct CarStep *car0, struct CarStep *car1, int *lap_diff, int *progress_diff)
 {
     const struct RaceProgress *a = (const struct RaceProgress *)car0;
@@ -127,6 +129,7 @@ void get_car_progress_difference(struct CarStep *car0, struct CarStep *car1, int
     *progress_diff = progress;
 }
 
+/* Return a positive value when the first car leads. Treat comparisons involving a finalized finisher as ties. */
 static int race_compare_car_progress(struct RacePosition *cars, int first, int second)
 {
     struct RaceProgress *b = &cars[second].progress;
@@ -144,6 +147,7 @@ static int race_compare_car_progress(struct RacePosition *cars, int first, int s
     return 0;
 }
 
+/* Stably rank cars by adjusted lap and distance, then finalize newly finished cars at their assigned positions. */
 void race_update_car_positions(struct RacePosition *cars, int count)
 {
     int i, j;
@@ -171,6 +175,7 @@ void race_update_car_positions(struct RacePosition *cars, int count)
     }
 }
 
+/* Clear the six rank slots and assign active cars their initial one-based positions in entry order. */
 void race_init_car_positions(struct RacePosition *cars, int count)
 {
     int empty = -1;
@@ -465,6 +470,7 @@ void race_update_car_feedback(struct RaceProgress *car)
 #endif
 }
 
+/* Map a signed value to a blue-to-green-to-red gradient, returning black below -63. */
 void race_value_to_rgb(char v, int *r, int *g, int *b)
 {
     int t;
@@ -492,6 +498,7 @@ void race_value_to_rgb(char v, int *r, int *g, int *b)
 }
 
 extern int fixed_mul_q12_low32_trunc(int a, int b);
+/* Project axle and lateral wheel dimensions onto the vertical axis for all four wheels. */
 void race_compute_wheel_vertical_offsets(short *p)
 {
     int a, b, c, d;
@@ -506,6 +513,7 @@ void race_compute_wheel_vertical_offsets(short *p)
 }
 
 static void race_compute_wheel_planar_offsets(short *);
+/* Project axle and lateral wheel dimensions onto both planar axes for all four wheels. */
 static void race_compute_wheel_planar_offsets(short *p)
 {
     int a, b, c, d, e, f, g, h;
@@ -527,6 +535,7 @@ static void race_compute_wheel_planar_offsets(short *p)
     p[735] = h - d;
 }
 
+/* Refresh all three components of each wheel's offset from the car position. */
 void race_compute_wheel_offsets(short *p)
 {
     race_compute_wheel_vertical_offsets(p);
@@ -541,6 +550,7 @@ struct WheelContact {
     int pos[3];
 };
 
+/* Refresh planar wheel offsets and stage four contact positions and track-node hints per car in scratchpad memory. */
 void race_prepare_wheel_surface_queries(struct RacePosition *cars, int count)
 {
     int i, j;
@@ -580,6 +590,7 @@ void race_prepare_wheel_surface_queries(struct RacePosition *cars, int count)
     }
 }
 
+/* Query the current course for each staged wheel contact, storing results in the scratchpad records. */
 void race_query_wheel_surfaces(void *state, int count)
 {
     int i, j;
@@ -614,6 +625,7 @@ struct SurfaceSettings {
     unsigned char mode;
 };
 
+/* Smooth sampled wheel heights, synthesize surface bumps and evaluate four-wheel conditions for timed car states. */
 void race_apply_wheel_surface_results(struct RacePosition *cars, int count)
 {
     int i, j;

@@ -5,11 +5,12 @@
  */
 #include "psx_scratchpad.h"
 #include "ovl0_sim_internal.h"
+#include "race_context.h"
 
 int race_course_line_priority_by_mode[9] = { 0xffffffff, 0x02060100, 0x06020003, 0x03000301, 0x00020106, 0xffffff04, 0xffffff00, 0x000600ff, 0x00030201 };
 
-extern short gt_sin_tbl[];
 
+/* Return the minimum for nonpositive input and the maximum when the scaled Q12 fraction reaches unity. Otherwise interpolate between the endpoints. */
 static int race_interpolate_scaled_range_q12(void *range, int input)
 {
     struct {
@@ -28,9 +29,10 @@ static int race_interpolate_scaled_range_q12(void *range, int input)
     return s->min + fixed_mul_q12_floor64(t, s->max - s->min);
 }
 
+/* Return the first available line in the mode's five-entry priority list, or unsigned -1 if none is available. */
 unsigned int race_select_available_course_line(unsigned int mode)
 {
-    struct Slots { int reserved_before_active[2]; int active[5]; };
+    struct CourseLineAvailability { int reserved_before_active[2]; int active[5]; };
     unsigned int order;
     int i = 0, index;
     unsigned int offset;
@@ -42,7 +44,7 @@ unsigned int race_select_available_course_line(unsigned int mode)
     for (;; i++) {
         if (i < 5) {
             index = *(signed char *)(i + offset + order);
-        if (((struct Slots *)g_race_course_lines)->active[index])
+        if (((struct CourseLineAvailability *)g_race_course_lines)->active[index])
             return index;
         } else { return -1; }
     }
@@ -50,6 +52,7 @@ unsigned int race_select_available_course_line(unsigned int mode)
     return -1;
 }
 
+/* Computes a corner speed from signed radius, banking and effective tire grip, then applies the car's speed bounds. */
 static int car_compute_course_line_corner_speed(unsigned int car_address, int idx)
 {
     struct CourseLineEntry {
@@ -60,7 +63,7 @@ static int car_compute_course_line_corner_speed(unsigned int car_address, int id
         char reserved_before_dist;
         int dist;
         int radius;
-        int reserved_before_bank;
+        int braking_angle;
         int bank;
         int angle;
     };
@@ -91,8 +94,8 @@ static int car_compute_course_line_corner_speed(unsigned int car_address, int id
         char reserved_before_flags[3];
         unsigned char flags;
     };
-    struct SpeedParams {
-        short reserved_before_scale;
+    struct CornerSpeedParams {
+        short braking_range_scale_q12;
         short scale;
         int bias;
         char reserved_after_bias[32];
@@ -103,7 +106,7 @@ static int car_compute_course_line_corner_speed(unsigned int car_address, int id
     int grip = car->grip;
     int radius = entries[idx].radius;
     int bank, speed;
-    struct SpeedParams *params;
+    struct CornerSpeedParams *params;
 
     grip = (car->factors[entries[idx].index] * grip) >> 8;
     if (g_race_tire_wear_enabled && !(car->flags & 16)) {
@@ -126,7 +129,7 @@ static int car_compute_course_line_corner_speed(unsigned int car_address, int id
         if (bank > 0)
             grip = ((long long)grip << 12) / (4096 - gt_sin_tbl[bank & 0xfff]);
     }
-    params = (struct SpeedParams *)&g_race_tire_slip_params[car->index];
+    params = (struct CornerSpeedParams *)&g_race_tire_slip_params[car->index];
     speed = fixed_mul_q12_floor64(params->scale, ComputeSquareRoot(grip, 6)) + params->bias;
     if (speed > car->limit)
         speed = car->limit;
@@ -135,6 +138,7 @@ static int car_compute_course_line_corner_speed(unsigned int car_address, int id
     return speed;
 }
 
+/* Preserves the previous point type and speed before selecting the next straight or corner speed target. */
 static void car_update_course_line_point_state(void *state)
 {
     struct CourseLineEntry {
@@ -190,6 +194,7 @@ static void car_update_course_line_point_state(void *state)
     }
 }
 
+/* Write the bracketing point indices. Return 1 before the first point, 2 at or beyond the last, 3 for an interior segment, or 0 on failure. */
 static int race_find_course_line_segment_at_distance(int line_idx, int start, int dist, int *out_next, int *out_prev)
 {
     struct CourseLineEntry {
@@ -253,8 +258,8 @@ static int race_find_course_line_segment_at_distance(int line_idx, int start, in
     return 0;
 }
 
-extern short gt_cos_tbl[];
 
+/* Sample a closed course line at the requested distance, following straight segments or signed-radius arcs. Return zero if no segment is found. */
 int race_interpolate_course_line_position(int line_idx, int start, int dist, int *out_x, int *out_y)
 {
     struct CourseLineEntry {
@@ -274,15 +279,10 @@ int race_interpolate_course_line_position(int line_idx, int start, int dist, int
         int reserved_before_lines[2];
         struct CourseLine *lines[6];
     };
-    struct RaceEntriesBlock {
-        char reserved_before_course_length[16];
-        int *course_length;
-        char rest[0xb534 - 20];
-    };
     int next = 0;
     int prev = 0;
     int j = 1;
-    int length = *((struct RaceEntriesBlock *)&g_race_context)[j].course_length;
+    int length = *((struct RaceContext *)&g_race_context)[j].course_length;
     struct CourseLineEntry *entries = ((struct CourseLines *)g_race_course_lines)->lines[line_idx]->entries;
     int offset, span, t;
     int x0, y0, x1, y1;
@@ -343,6 +343,7 @@ int race_interpolate_course_line_position(int line_idx, int start, int dist, int
     return 1;
 }
 
+/* Read the passing-side flag for the segment containing the distance. Use normal ordering if the line or segment is unavailable. */
 static unsigned int race_are_passing_lines_swapped(int point_index, int distance)
 {
     struct CourseLineEntry {
@@ -375,6 +376,7 @@ static unsigned int race_are_passing_lines_swapped(int point_index, int distance
     return ((struct CourseLines *)g_race_course_lines)->lines[5]->entries[prev].flags != 0;
 }
 
+/* Sample the open pit line across the lap boundary. Reject distances before the first point or at or beyond the last point. */
 static int race_interpolate_pit_line_position(int line_idx, int start, int dist, int *out_x, int *out_y)
 {
     struct CourseLineEntry {
@@ -394,16 +396,11 @@ static int race_interpolate_pit_line_position(int line_idx, int start, int dist,
         int reserved_before_lines[2];
         struct CourseLine *lines[6];
     };
-    struct RaceEntriesBlock {
-        char reserved_before_course_length[16];
-        int *course_length;
-        char rest[0xb534 - 20];
-    };
     int next = 0;
     int prev = 0;
     int t = 0;
     int j = 1;
-    int length = *((struct RaceEntriesBlock *)&g_race_context)[j].course_length;
+    int length = *((struct RaceContext *)&g_race_context)[j].course_length;
     struct CourseLine *line = ((struct CourseLines *)g_race_course_lines)->lines[line_idx];
     struct CourseLineEntry *entries = line->entries;
     int count = line->count;
@@ -438,6 +435,7 @@ static int race_interpolate_pit_line_position(int line_idx, int start, int dist,
     return 1;
 }
 
+/* Finds the first line point beyond the current distance and initializes the preceding and upcoming speed targets. */
 static void race_sync_car_course_line(void *state)
 {
     struct CourseLineEntry {
@@ -510,7 +508,7 @@ struct BrakeLineState {
         unsigned short value;
         char reserved_after_value[46];
     } wheels[4];
-    int reserved_before_track_dist;
+    int sector;
     int track_dist;
     char reserved_before_x[84];
     int x, y;
@@ -529,6 +527,7 @@ struct BrakeLineState {
     int val;
 };
 
+/* Advances course-line targets and returns a Q12 throttle multiplier. The output distinguishes unrestricted driving, braking approach, and active braking. */
 static int race_update_ai_braking_and_throttle_scale(struct BrakeLineState *car, int car_index, int *out)
 {
     struct CourseLineEntry {
@@ -550,11 +549,6 @@ static int race_update_ai_braking_and_throttle_scale(struct BrakeLineState *car,
         int reserved_before_lines[2];
         struct CourseLine *lines[6];
     };
-    struct RaceEntriesBlock {
-        char reserved_before_course_length[16];
-        int *course_length;
-        char rest[0xb534 - 20];
-    };
     struct LineCarData *data;
     struct CourseLine *line;
     struct CourseLineEntry *entries;
@@ -569,7 +563,7 @@ static int race_update_ai_braking_and_throttle_scale(struct BrakeLineState *car,
     line = ((struct CourseLines *)g_race_course_lines)->lines[car->line_idx];
     entries = line->entries;
     count = line->count;
-    length = *((struct RaceEntriesBlock *)&g_race_context)[j].course_length;
+    length = *((struct RaceContext *)&g_race_context)[j].course_length;
     data = &car->data;
     /* Retail note: point_idx == count is only wrapped when track_dist < length / 2,
      * leaving entries[count] reachable in the braking lookahead below. */
@@ -627,12 +621,14 @@ brake:
     return result;
 }
 
+/* Assigns the course line and immediately synchronizes its point and speed targets to the car's track distance. */
 void race_set_car_course_line(void *car, int line_index)
 {
     *(unsigned char *)(1929 + (char *)car) = line_index;
     race_sync_car_course_line(car);
 }
 
+/* Allow a transition to passing line 2 from line 1 or 6 only when the destination exists. */
 static int race_select_passing_line_2(int mode)
 {
     if ((mode == 1 || mode == 6) && g_race_course_lines[4])
@@ -640,6 +636,7 @@ static int race_select_passing_line_2(int mode)
     return -1;
 }
 
+/* Allow a transition to passing line 1 from line 2 or 6 only when the destination exists. */
 static int race_select_passing_line_1(unsigned int current_line)
 {
     if ((current_line == 2 || current_line == 6) && g_race_course_lines[3]) {
@@ -648,6 +645,7 @@ static int race_select_passing_line_1(unsigned int current_line)
     return -1;
 }
 
+/* Resolve the left passing line using the current segment's passing-side flag and the permitted line transitions. */
 static unsigned int race_select_left_passing_line(unsigned int current_line, unsigned int point_index, unsigned int distance)
 {
     unsigned int swapped;
@@ -660,6 +658,7 @@ static unsigned int race_select_left_passing_line(unsigned int current_line, uns
     }
 }
 
+/* Selects the right passing line according to the passing-line ordering at the current course point and distance. */
 static unsigned int race_select_right_passing_line(unsigned int current_line, unsigned int point_index, unsigned int distance)
 {
     unsigned int swapped;
@@ -672,6 +671,7 @@ static unsigned int race_select_right_passing_line(unsigned int current_line, un
     }
 }
 
+/* Selects the available default course line, returning the no-change sentinel when already on line 6. */
 static unsigned int race_select_return_to_default_line(unsigned int current_line)
 {
     if (current_line == 6) {
@@ -681,6 +681,7 @@ static unsigned int race_select_return_to_default_line(unsigned int current_line
     }
 }
 
+/* Return pit travel line 3, or -1 if it is unavailable or already selected. */
 static int race_select_pit_lane_line(int index)
 {
     if (!g_race_course_lines[5]) {
@@ -692,6 +693,7 @@ static int race_select_pit_lane_line(int index)
     return 3;
 }
 
+/* Return pit service line 4, or -1 if it is unavailable or already selected. */
 static int race_select_pit_service_line(int index)
 {
     if (!g_race_course_lines[6]) {
@@ -707,6 +709,7 @@ unsigned int race_get_mode_rule_class(void);
 
 extern int g_race_car_count;
 
+/* Applies course-line changes for normal driving (0), pit entry (2), service (3), exit (4), and guided stopping (5). Straight stopping (6) and rest (7) retain the line; unavailable pit lines return failure. */
 int race_set_car_driving_mode(unsigned char *car, int mode)
 {
     int count = *(unsigned char *)&g_race_car_count;
@@ -748,7 +751,8 @@ int race_set_car_driving_mode(unsigned char *car, int mode)
     return 1;
 }
 
-void race_apply_post_finish_driving_mode(void *vehicle)
+/* Mark the car finished without interrupting an active pit sequence. Course flag 0x20 or race settings 3, 7, 8 and 11 select stopping mode 5; otherwise select mode 1. */
+void race_apply_post_finish_driving_mode(unsigned char *vehicle)
 {
     unsigned char *car;
     unsigned char *settings;
@@ -778,7 +782,8 @@ void race_apply_post_finish_driving_mode(void *vehicle)
     }
 }
 
-static int race_is_rule_class_2_or_override(unsigned int unused)
+/* Test whether tire wear is enabled or the current race uses rule class 2. */
+static int race_is_rule_class_2_or_tire_wear_enabled(unsigned int unused)
 {
     if (g_race_tire_wear_enabled != 0 || race_get_mode_rule_class() == 2) {
         return 1;
@@ -787,6 +792,7 @@ static int race_is_rule_class_2_or_override(unsigned int unused)
     }
 }
 
+/* Test whether the lap distance lies strictly between the pit sync boundaries, moving each boundary inward by the requested number of points. */
 int race_is_distance_in_pit_lane(int distance, int margin_points)
 {
     struct CourseSyncEntry {
@@ -797,11 +803,6 @@ int race_is_distance_in_pit_lane(int distance, int margin_points)
     struct CourseSyncTable {
         int count;
         struct CourseSyncEntry entries[1];
-    };
-    struct RaceEntriesBlock {
-        char reserved_before_course_length[16];
-        int *course_length;
-        char rest[0xb534 - 20];
     };
     struct CourseSyncTable *table;
     int count;
@@ -817,7 +818,7 @@ int race_is_distance_in_pit_lane(int distance, int margin_points)
     if (count < 6) {
         return 0;
     }
-    course_length = *((struct RaceEntriesBlock *)&g_race_context)[j].course_length;
+    course_length = *((struct RaceContext *)&g_race_context)[j].course_length;
     entries = table->entries;
     if (distance < course_length / 2) {
         distance += course_length;
@@ -844,11 +845,6 @@ void race_update_pit_stop_state(unsigned char *car, int dist, int old)
         int count;
         struct CourseSyncEntry entries[1];
     };
-    struct RaceEntriesBlock {
-        char reserved_before_course_length[16];
-        int *course_length;
-        char rest[0xb534 - 20];
-    };
     struct CourseSyncTable *table;
     struct CourseSyncEntry *points;
     int flags, count, length, mark, start, i, service, blocked;
@@ -856,7 +852,7 @@ void race_update_pit_stop_state(unsigned char *car, int dist, int old)
     table = (struct CourseSyncTable *)g_race_course_lines[6];
     if (!table)
         return;
-    length = *((struct RaceEntriesBlock *)&g_race_context)[j].course_length;
+    length = *((struct RaceContext *)&g_race_context)[j].course_length;
     count = table->count;
     points = table->entries;
     if (dist < length / 2)
@@ -885,7 +881,7 @@ void race_update_pit_stop_state(unsigned char *car, int dist, int old)
         return;
 #endif
     service = 0;
-    race_is_rule_class_2_or_override(flags);
+    race_is_rule_class_2_or_tire_wear_enabled(flags);
     for (i = 0; i < 4; i++) {
         if (*(int *)(car + i * 104 + 1220) != race_initial_tire_condition)
             service |= 1;
@@ -1007,20 +1003,21 @@ check:
     }
 }
 
-static void race_ai_update_launch_controls(void *state, int car_index, int countdown)
+/* Regulates launch RPM during the countdown while disengaging drive and clearing steering and wheel brakes. */
+static void race_ai_update_launch_controls(struct RaceLaunchCarState *state, int car_index, int countdown)
 {
-    struct StartWheel {
+    struct RaceLaunchWheelState {
         char reserved_before_brake[0x60];
         short brake;
         char reserved_after_brake[6];
     };
-    struct StartCar {
+    struct RaceLaunchCarState {
         char reserved_before_rpm_limit[0x108];
         unsigned short rpm_limit;
         char reserved_before_launch_rpm[0x28c];
         unsigned short launch_rpm;
         char reserved_before_wheels[0xc8];
-        struct StartWheel wheels[4];
+        struct RaceLaunchWheelState wheels[4];
         char reserved_before_engagement[10];
         short engagement;
         short steering_angle;
@@ -1036,38 +1033,39 @@ static void race_ai_update_launch_controls(void *state, int car_index, int count
     };
     unsigned int i;
 
-    ((struct StartCar *)state)->engagement = 0;
+    ((struct RaceLaunchCarState *)state)->engagement = 0;
     if ((race_simulation_fps * 2) / 5 < countdown) {
-        if (((struct StartCar *)state)->launch_throttle_active == 0) {
-            if (((struct StartCar *)state)->rpm < (((struct StartCar *)state)->launch_rpm * 2) - ((struct StartCar *)state)->rpm_limit) {
-                ((struct StartCar *)state)->launch_throttle_active = 1;
+        if (((struct RaceLaunchCarState *)state)->launch_throttle_active == 0) {
+            if (((struct RaceLaunchCarState *)state)->rpm < (((struct RaceLaunchCarState *)state)->launch_rpm * 2) - ((struct RaceLaunchCarState *)state)->rpm_limit) {
+                ((struct RaceLaunchCarState *)state)->launch_throttle_active = 1;
             }
         } else {
-            if (((struct StartCar *)state)->rpm >= (((struct StartCar *)state)->rpm_limit + ((struct StartCar *)state)->launch_rpm) >> 1) {
-                ((struct StartCar *)state)->launch_throttle_active = 0;
+            if (((struct RaceLaunchCarState *)state)->rpm >= (((struct RaceLaunchCarState *)state)->rpm_limit + ((struct RaceLaunchCarState *)state)->launch_rpm) >> 1) {
+                ((struct RaceLaunchCarState *)state)->launch_throttle_active = 0;
             }
         }
-        if (((struct StartCar *)state)->launch_throttle_active != 0) {
-            ((struct StartCar *)state)->throttle = 4096;
+        if (((struct RaceLaunchCarState *)state)->launch_throttle_active != 0) {
+            ((struct RaceLaunchCarState *)state)->throttle = 4096;
         } else {
-            ((struct StartCar *)state)->throttle = 0;
+            ((struct RaceLaunchCarState *)state)->throttle = 0;
         }
     } else {
-        ((struct StartCar *)state)->throttle = 2560 - (((((struct StartCar *)state)->rpm - ((struct StartCar *)state)->launch_rpm) << 13) / (int)((struct StartCar *)state)->rpm_limit);
-        if (((struct StartCar *)state)->throttle > 4096) {
-            ((struct StartCar *)state)->throttle = 4096;
-        } else if (((struct StartCar *)state)->throttle < 0) {
-            ((struct StartCar *)state)->throttle = 0;
+        ((struct RaceLaunchCarState *)state)->throttle = 2560 - (((((struct RaceLaunchCarState *)state)->rpm - ((struct RaceLaunchCarState *)state)->launch_rpm) << 13) / (int)((struct RaceLaunchCarState *)state)->rpm_limit);
+        if (((struct RaceLaunchCarState *)state)->throttle > 4096) {
+            ((struct RaceLaunchCarState *)state)->throttle = 4096;
+        } else if (((struct RaceLaunchCarState *)state)->throttle < 0) {
+            ((struct RaceLaunchCarState *)state)->throttle = 0;
         }
     }
-    ((struct StartCar *)state)->brake_pressure = 0;
-    ((struct StartCar *)state)->throttle_demand = ((struct StartCar *)state)->throttle;
+    ((struct RaceLaunchCarState *)state)->brake_pressure = 0;
+    ((struct RaceLaunchCarState *)state)->throttle_demand = ((struct RaceLaunchCarState *)state)->throttle;
     for (i = 0; i < 4; i++) {
-        ((struct StartCar *)state)->wheels[i].brake = 0;
+        ((struct RaceLaunchCarState *)state)->wheels[i].brake = 0;
     }
-    ((struct StartCar *)state)->steering_angle = 0;
+    ((struct RaceLaunchCarState *)state)->steering_angle = 0;
 }
 
+/* Apply the Q12 gain to speed error limited to ±11380 and clamp the resulting throttle to 0 through 4096. */
 static unsigned int race_ai_compute_speed_error_throttle(unsigned int speed, int target_speed, int base_throttle, unsigned int gain)
 {
     int diff;
@@ -1088,6 +1086,7 @@ static unsigned int race_ai_compute_speed_error_throttle(unsigned int speed, int
     return result;
 }
 
+/* Set throttle demand from the biased speed target and apply full wheel braking if the car remains above target with no throttle. */
 static void race_ai_apply_target_speed(unsigned char *car, int target_speed, unsigned int gain)
 {
     unsigned int val;
@@ -1105,7 +1104,8 @@ static void race_ai_apply_target_speed(unsigned char *car, int target_speed, uns
     }
 }
 
-static int race_ai_compute_lookahead_vector(void *car, int lookahead, void *out_x, void *out_y)
+/* Write the displacement to an interpolated line point, extending the lookahead up to nine times if necessary. Return the final lookahead distance. */
+static int race_ai_compute_lookahead_vector(struct CarLookahead *car, int lookahead, int *out_x, int *out_y)
 {
     struct CarLookahead {
         char reserved_before_distance[0x604];
@@ -1151,6 +1151,7 @@ static int race_ai_compute_lookahead_vector(void *car, int lookahead, void *out_
     return lookahead;
 }
 
+/* Advance steering by at most the configured rate times the simulation step, clamping at the target angle. */
 static void race_ai_step_steering_toward_target(unsigned int state, int target)
 {
     struct {
@@ -1175,6 +1176,7 @@ static void race_ai_step_steering_toward_target(unsigned int state, int target)
     }
 }
 
+/* Cut throttle and brake while tracking the requested steering angle. Release the brakes and enter mode 7 once both motion tests indicate rest. */
 static void race_ai_brake_to_stop(unsigned char *car, int target_steer)
 {
     int x, y, z;
@@ -1206,6 +1208,7 @@ static void race_ai_brake_to_stop(unsigned char *car, int target_steer)
     }
 }
 
+/* Move steering toward center and clear throttle, brake pressure and all four wheel brake commands. */
 static void race_ai_release_controls_at_rest(unsigned int car_address)
 {
     unsigned int wheel_index;
@@ -1224,9 +1227,9 @@ static void race_ai_release_controls_at_rest(unsigned int car_address)
 
 /* Computes AI steering, target speed, and left/right overtaking lane changes
  * from Q12 lookahead geometry, tire-slip parameters, and nearby traffic slots. */
-static void race_ai_update_driving_controls(void *state, int car_index)
+static void race_ai_update_driving_controls(struct RaceAiDriverState *state, int car_index)
 {
-    struct Driver {
+    struct RaceAiDriverState {
         char reserved_before_index[29];
         unsigned char index;
         char reserved_before_limit[66];
@@ -1264,11 +1267,6 @@ static void race_ai_update_driving_controls(void *state, int car_index)
         char reserved_before_target[3];
         int target, alt;
     } *car = state;
-    struct Course {
-        char reserved_before_length[16];
-        int *length;
-        char rest[0xb534 - 20];
-    };
     struct Entry {
         char reserved_before_dist[20];
         int dist;
@@ -1278,7 +1276,7 @@ static void race_ai_update_driving_controls(void *state, int car_index)
         int count;
         struct Entry entries[1];
     };
-    struct Driver *data = car;
+    struct RaceAiDriverState *data = car;
     short *params;
     int block, x, y, scale, dx, dy;
     int direction, drive, stop, excess, steer;
@@ -1482,7 +1480,7 @@ static void race_ai_update_driving_controls(void *state, int car_index)
             goto normal;
         } else {
             int j = 1;
-            int length = *((struct Course *)&g_race_context)[j].length;
+            int length = *((struct RaceContext *)&g_race_context)[j].course_length;
             struct Line *line = (struct Line *)g_race_course_lines[6];
             struct Entry *entries = line->entries;
             int count = line->count;
@@ -1627,6 +1625,7 @@ static void race_ai_update_driving_controls(void *state, int car_index)
     }
 }
 
+/* Resets per-car drive flags and dispatches launch, driving, or stopped controls according to engagement, countdowns, and driving mode. */
 void race_update_ai_driver_controls(unsigned char *car, int input, int car_index)
 {
     signed char *slot = DRIVE_SCRATCH->flags[car_index];

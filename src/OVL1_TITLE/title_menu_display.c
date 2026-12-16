@@ -28,7 +28,7 @@ static TitleMenuStyle s_title_menu_style = {
 };
 static TitleMenuLayout s_title_menu_default_layout;
 static unsigned int s_title_menu_item_1_words[], s_title_menu_item_2_words[], s_title_menu_item_3_words[], s_title_menu_item_5_words[], s_title_menu_item_4_words[];
-extern unsigned int g_title_menu_default_line_text[];
+extern unsigned int g_title_menu_default_line_text[1];
 
 extern void initKeyText(TitleText *, int);
 extern void applyFontStyle(Vec3 *d, Vec3 *s);
@@ -72,7 +72,7 @@ unsigned char *title_load_bind_menu_setup(TitleMenuSetup *setup)
     return (unsigned char *)menu + 0x1041c;
 }
 
-extern void card_init_game_save_header(void *buffer);
+extern void card_init_game_save_header(unsigned char *buffer);
 void title_load_start_menu(int index)
 {
     unsigned char *menu = g_title_load_state_ptr;
@@ -139,8 +139,8 @@ dispatch:
     return result;
 }
 
-extern char *g_title_menu_gauge_labels[];
-extern int menu_get_gauge_transition_level(TitleMenuStyle *);
+extern char *g_title_menu_gauge_labels[2];
+extern int menu_get_gauge_transition_level(void *gaugeData);
 extern unsigned int menu_interpolate_color(unsigned int *, unsigned int *, int, int);
 
 unsigned int title_load_draw_menu(unsigned long *ot, unsigned int arg2, unsigned int arg3)
@@ -197,35 +197,35 @@ unsigned char *title_load_get_saved_car_list(void)
     return card_get_saved_best_records(block, block);
 }
 
-extern unsigned int card_get_saved_records(void *, void *);
+extern unsigned int card_get_saved_records(unsigned int unused, unsigned int base);
 unsigned int title_load_get_saved_records(void)
 {
     void *block = *(void **)(0x418 + g_title_load_state_ptr);
     return card_get_saved_records(block, block);
 }
 
-extern unsigned int card_get_saved_record_table(void *, void *);
+extern unsigned int card_get_saved_record_table(unsigned int unused, unsigned int base);
 unsigned int title_load_get_saved_record_table(void)
 {
     void *block = *(void **)(0x418 + g_title_load_state_ptr);
     return card_get_saved_record_table(block, block);
 }
 
-extern void *card_get_saved_record_list_a(void *, void *);
+extern unsigned int card_get_saved_record_list_a(unsigned int unused, unsigned int save_base);
 void *title_load_get_saved_record_list_a(void)
 {
     void *block = *(void **)(0x418 + g_title_load_state_ptr);
     return card_get_saved_record_list_a(block, block);
 }
 
-extern void *card_get_saved_record_list_b(void *, void *);
+extern unsigned int card_get_saved_record_list_b(unsigned int unused, unsigned int save_base);
 void *title_load_get_saved_record_list_b(void)
 {
     void *block = *(void **)(0x418 + g_title_load_state_ptr);
     return card_get_saved_record_list_b(block, block);
 }
 
-extern void *card_get_saved_record_list_c(void *, void *);
+extern unsigned int card_get_saved_record_list_c(unsigned int unused, unsigned int save_base);
 void *title_load_get_saved_record_list_c(void)
 {
     void *block = *(void **)(0x418 + g_title_load_state_ptr);
@@ -237,7 +237,7 @@ unsigned char *title_load_get_completion_flags(void)
     return g_title_load_state_ptr + 0x61c;
 }
 
-extern int g_title_load_file_indices[];
+extern int g_title_load_file_indices[7];
 extern void volume_read_file_alt(int, signed char *);
 
 signed char title_load_read_selected_file(signed char *buf)

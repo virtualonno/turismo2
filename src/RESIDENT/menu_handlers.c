@@ -20,7 +20,7 @@
 #include "transition_triple.h"
 void play_menu_sfx(int index);
 void slot_menu_open(void *arg);
-int card_start_replay_directory_write(void *arg0, int arg1);
+int card_start_replay_directory_write(unsigned char *directory_buffer, int port);
 int card_poll_operation_status(void);
 void level_meter_update(void *, int);
 void level_meter_draw(void *, unsigned int *);
@@ -32,7 +32,7 @@ ScreenTransitionState *g_screen_transition_state __attribute__((section(".bss"))
 struct TransitionTriple g_screen_transition_second_triple __attribute__((section(".bss"), aligned(8)));
 Vec3 g_screen_transition_third_vec __attribute__((section(".bss"), aligned(8)));
 struct TransitionTriple g_screen_transition_first_triple __attribute__((section(".bss"), aligned(8)));
-char g_screen_transition_mode3_flag __attribute__((section(".bss")));
+char g_single_car_replay_loaded __attribute__((section(".bss")));
 struct CursorData g_menu_cursor_data = { {
     0x0010009CU,
     GT2_GAUGE_FRAMES,
@@ -60,6 +60,7 @@ struct MenuGridBox g_menu_grid_box = {
 void InitializeReplayDirectory(void *arg1, int arg2);
 struct MenuDrawArgs { short *menu; char *draw; int field8; short x, y, width; };
 extern struct MenuDrawStyle g_mc_list_panel_draw_style;
+/* Phase 4 draws the animated replay row; phase 8 tests eligibility. Delete mode permits only existing entries; phases 2 and 6 do nothing. */
 int replay_menu_row_callback(int phase, struct MenuDrawArgs *args, int index)
 {
     ScreenTransitionState *state = g_screen_transition_state;
@@ -116,6 +117,7 @@ int replay_menu_row_callback(int phase, struct MenuDrawArgs *args, int index)
     return result;
 }
 
+/* Require at least three free card blocks and initialize the replay directory with the selected allocation. */
 int handle_replay_block_count_selection(int phase)
 {
     ScreenTransitionState *state = g_screen_transition_state;
@@ -179,6 +181,7 @@ int handle_replay_block_count_selection(int phase)
 extern unsigned int card_start_replay_directory_read(unsigned int arg1, int arg2);
 extern unsigned int ValidateReplayDirectory(void *);
 extern void menu_reset_meter_slots(void *);
+/* Read and validate the card directory, then dispatch by mode: 0 save, 1 race playback, 2 edit, 3 single-car playback. */
 unsigned int handle_replay_directory_read(int phase, unsigned int *ot)
 {
     ScreenTransitionState *state = g_screen_transition_state;
@@ -208,11 +211,11 @@ unsigned int handle_replay_directory_read(int phase, unsigned int *ot)
             *(short *)(2188 + (char *)state) = -1;
             switch (state->mode) {
             case 0:
-                *(short *)state->pad_0x12 = 1;
+                *(short *)state->replayMenuTimer = 1;
                 next = 10;
                 break;
             case 2:
-                *(short *)state->pad_0x12 = 1;
+                *(short *)state->replayMenuTimer = 1;
                 *(short *)((char *)state + 2354) = 0;
                 next = 23;
                 if (!((char *)state)[2872]) {
@@ -262,6 +265,7 @@ unsigned int handle_replay_directory_read(int phase, unsigned int *ot)
     return next;
 }
 
+/* Return to the replay list on cancel or refusal; confirmation leaves without saving directory changes. */
 int handle_replay_discard_changes_prompt(int phase)
 {
     enum { text_offset = GT2_MENU_DIALOG_TEXT_OFFSET };
@@ -551,12 +555,13 @@ done:
 extern void openTextEntryKeyboard(void *);
 extern void closeTextEntryKeyboard(void *);
 extern unsigned int WriteReplayDirectoryEntry(void *, int, void *, void *, unsigned int, void *);
-extern unsigned int card_has_replay_file(void *unused, int arg1);
+extern unsigned int card_has_replay_file(unsigned char *unused, int port);
 
+/* Edit the selected replay title, either renaming an existing entry or preparing and validating a new directory update. */
 unsigned int handle_replay_title_entry(int phase, unsigned int draw)
 {
     struct Entry {
-        char pad[28];
+        char rowMode[28];
         short length;
         char pad30[6];
         char *text;
@@ -663,6 +668,7 @@ done:
 }
 
 extern unsigned int card_start_replay_file_creation(unsigned char *header, int port);
+/* Create the replay file on the selected card before writing its first replay entry. */
 int handle_replay_file_creation(int phase)
 {
     ScreenTransitionState *state = g_screen_transition_state;
@@ -698,10 +704,10 @@ int handle_replay_file_creation(int phase)
     return next;
 }
 
-void menu_reset_meter_slots(void *);
 void UpdateReplayDirectoryChecksum(unsigned int arg1);
 unsigned int card_start_replay_entry_write(int arg1, unsigned int arg2, unsigned int arg3, unsigned int arg4, unsigned int stack_arg_10);
 
+/* Write replay data in save mode; directory-only edits update the checksum and skip directly to the directory write. */
 int handle_replay_entry_write(int phase, unsigned int *ot)
 {
     ScreenTransitionState *state = g_screen_transition_state;
@@ -762,6 +768,7 @@ int handle_replay_entry_write(int phase, unsigned int *ot)
     return next;
 }
 
+/* Commit the replay directory and route completion or failure to the corresponding save prompt. */
 int handle_replay_directory_write(int phase, unsigned int *ot)
 {
     ScreenTransitionState *state = g_screen_transition_state;
@@ -805,6 +812,7 @@ int handle_replay_directory_write(int phase, unsigned int *ot)
     return next;
 }
 
+/* Status 0 accepts retry or exit; statuses 2 and 3 redirect to card handling, and 4 reports a card read failure. */
 unsigned int handle_replay_save_retry_prompt(int phase)
 {
     ScreenTransitionState *state = g_screen_transition_state;
@@ -872,6 +880,7 @@ unsigned int handle_replay_save_retry_prompt(int phase)
     return next;
 }
 
+/* Show the save completion message and route the response to the menu or completion state. */
 int handle_replay_save_complete_prompt(int phase)
 {
     ScreenTransitionState *state = g_screen_transition_state;
@@ -917,9 +926,10 @@ static inline int get_entry_byte(char *field)
     return *field;
 }
 
+/* Enable non-type-1 replays for playback. Choice -2 waits, -1 cancels, and -3 or -4 produces feedback without selecting a row. */
 int handle_race_replay_selection(int phase, unsigned long *ot)
 {
-    struct Entry { char index, pad, value, enabled; };
+    struct Entry { char index, rowMode, value, enabled; };
     struct MenuState {
         unsigned char pad[2192];
         struct Entry entries[40];
@@ -951,7 +961,7 @@ int handle_race_replay_selection(int phase, unsigned long *ot)
                 break;
             value = ReplayEntryTypeIsNotOne((unsigned int)((struct MenuState *)state)->data, i);
             set_entry_byte(&((struct MenuState *)state)->entries[i].index, i);
-            set_entry_byte(&((struct MenuState *)state)->entries[i].pad, 0);
+            set_entry_byte(&((struct MenuState *)state)->entries[i].rowMode, 0);
             set_entry_byte(&((struct MenuState *)state)->entries[i].value, value);
             set_entry_byte(&((struct MenuState *)state)->entries[i].enabled, value);
             i++;
@@ -994,9 +1004,10 @@ int handle_race_replay_selection(int phase, unsigned long *ot)
     return next;
 }
 
-extern unsigned int card_start_replay_entry_read(unsigned char *state, int port, int index, void *buffer, unsigned short *blocks);
+extern unsigned int card_start_replay_entry_read(unsigned char *directory_buffer, int port, int index, unsigned char *buffer, unsigned short *blocks);
 extern unsigned int ReadReplayDirectoryEntryData(unsigned int arg1, int arg2, unsigned int arg3);
 extern void unpack_race_replay(unsigned int src, int player);
+/* Read the selected replay from the card and unpack it for player zero only after directory entry validation succeeds. */
 unsigned int handle_race_replay_load(int phase, unsigned int *ot)
 {
     ScreenTransitionState *state = g_screen_transition_state;
@@ -1064,11 +1075,12 @@ static inline int get_menu_byte(char *field)
     return *field;
 }
 
+/* Filter type-1 replays by current identifier and map confirmed rows back to directory indices. Choice -2 waits, -1 cancels, and -3 or -4 only plays feedback. */
 unsigned int handle_single_car_replay_selection(int phase)
 {
     struct Record { char pad[66]; unsigned char type, pad2; int id; char tail[20]; };
     struct Data { char pad[512]; char count; char rest[1927]; struct Record records[40]; };
-    struct Entry { char index, pad, value, enabled; };
+    struct Entry { char index, rowMode, value, enabled; };
     struct MenuState {
         unsigned char pad[2192];
         struct Entry entries[40];
@@ -1106,7 +1118,7 @@ unsigned int handle_single_car_replay_selection(int phase)
             r = (struct Record *)((char *)source + pos);
             if ((r->type == 1) & (r->id == id)) {
                 set_menu_byte(&((struct MenuState *)state)->entries[n].index, i);
-                set_menu_byte(&((struct MenuState *)state)->entries[n].pad, 0);
+                set_menu_byte(&((struct MenuState *)state)->entries[n].rowMode, 0);
                 set_menu_byte(&((struct MenuState *)state)->entries[n].value, enabled);
                 n++;
             }
@@ -1157,6 +1169,7 @@ unsigned int handle_single_car_replay_selection(int phase)
     return next;
 }
 
+/* Read and validate the selected single-car replay, then unpack it and mark the load successful. */
 unsigned int handle_single_car_replay_load(int phase, unsigned int *ot)
 {
     ScreenTransitionState *state = g_screen_transition_state;
@@ -1192,7 +1205,7 @@ unsigned int handle_single_car_replay_load(int phase, unsigned int *ot)
             cursor->field_0x18 = ~cursor->field_0x4;
             if (ReadReplayDirectoryEntryData((unsigned)state + 2360, index, (unsigned)state->work)) {
                 unpack_single_car_replay((unsigned)state->work);
-                g_screen_transition_mode3_flag = 1;
+                g_single_car_replay_loaded = 1;
                 next = 28;
             } else {
                 state->singleMessage = (unsigned)g_global_text_table.loading_failed_2;
@@ -1215,6 +1228,7 @@ unsigned int handle_single_car_replay_load(int phase, unsigned int *ot)
     return next;
 }
 
+/* Start the save workflow only on confirmation while the selected card remains ready. */
 int handle_start_saving_prompt(int phase)
 {
     ScreenTransitionState *state = g_screen_transition_state;

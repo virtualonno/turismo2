@@ -29,14 +29,15 @@ static void race_view_render_camera_and_mirror(void *, int);
 struct RaceRecord {
     unsigned char data[GT2_RACE_TEXT_RECORD_BYTES];
 };
-struct RaceRecord g_race_text_table;
+struct RaceRecord g_selected_race_text_record;
 extern unsigned char g_race_block_base;
 extern void volume_read_file(int, void *);
+/* Read the race text records from the volume and retain the record selected by the race block. */
 void race_load_selected_record(void)
 {
     struct RaceRecord records[8];
     volume_read_file(GT2_VOL_RACE_TEXT, records);
-    g_race_text_table = records[g_race_block_base];
+    g_selected_race_text_record = records[g_race_block_base];
 }
 
 typedef struct {
@@ -66,6 +67,7 @@ void blend_masked_clut_256(void *, void *, unsigned int, unsigned int);
 unsigned int rgb555_to_rgb888(unsigned int);
 unsigned int crt_memcpy(void *, void *, unsigned int);
 
+/* Load each entrant's car model and textures, apply optional wheel graphics, and upload the course-adjusted palette banks. */
 void race_prepare_car_render_resources(char *race)
 {
     RaceCarPaletteConfig *palette_config;
@@ -145,7 +147,8 @@ struct MapSprite {
 };
 struct MapSprite *menu_alloc_textured_sprite(void *ot, unsigned int color);
 
-void race_draw_minimap(char *simulation_state, void *ordering_table, int x, int y, int player_car_index)
+/* Draw the 96-pixel course map and outlined markers for active cars, distinguishing the player's car by color. */
+void race_draw_minimap(char *simulation_state, unsigned int *ordering_table, int x, int y, int player_car_index)
 {
     struct MapPoint car_map_points[6];
     struct MapSprite *map_sprite;
@@ -253,6 +256,7 @@ static __inline__ void cam_disable(struct ViewCam *cam)
     cam->mode = 2;
 }
 
+/* Update the split-screen layout from camera activity and dispatch the frame's required view passes. */
 void race_render_frame(struct SplitCamView *view)
 {
     int was_split = view->split != 0;
@@ -288,6 +292,7 @@ void race_render_frame(struct SplitCamView *view)
     view->second_pass = split;
 }
 
+/* Return the HUD data for the indexed car in the race context. */
 static __inline__ void *race_view_get_car_hud_data(struct RaceEntries *base, int car_index)
 {
     return (char *)base + car_index * 2880 + 392;
@@ -411,6 +416,7 @@ void gpu_dma_sync(void);
 
 #define HALF_HEIGHT GT2_SCREEN_HALF_HEIGHT
 
+/* Clip both scene ordering-table layers to the selected screen half. */
 static void race_view_set_split_clip(char *view, int screen_half)
 {
     struct ViewRect bounds[2] = {
@@ -427,6 +433,7 @@ struct SplitRaceView {
     unsigned char second_pass;
 };
 
+/* Render the lower viewport and restore the first car's saved view values and state word. */
 static __inline__ void race_view_render_second_split_camera(struct SplitRaceView *view, struct RaceEntries *base, char *car)
 {
     int saved_car_word = *(int *)(car + 2056);
@@ -436,6 +443,7 @@ static __inline__ void race_view_render_second_split_camera(struct SplitRaceView
     base->entries[0].view_state.values = saved_view_values;
     *(int *)(car + 2056) = saved_car_word;
 }
+/* Render the requested screen halves, synchronizing GPU transfers after the first pass. Mask bits zero and one skip the upper and lower halves respectively. */
 static void race_view_render_split_screen(struct SplitRaceView *view, int skip_mask)
 {
     if (!(skip_mask & 1)) {
@@ -453,6 +461,7 @@ static void race_view_render_split_screen(struct SplitRaceView *view, int skip_m
     }
 }
 
+/* Bind the camera transform and the main or mirror ordering table to the render target. */
 static void race_view_setup_camera_pass(struct RaceViewSources *view_sources, char *camera, int mirror_pass)
 {
     camera_setup_render_target(camera, camera + 164, !mirror_pass ? view_sources->main_ot : view_sources->mirror_ot, 16);
@@ -509,6 +518,7 @@ unsigned int next_seeded_random(unsigned int *seed);
 int crt_strcmp(const char *, const char *);
 unsigned int cd_stream_get_track_duration_seconds(int index);
 
+/* Return the race type selected in the current session configuration. */
 static __inline__ int race_session_type(void)
 {
     struct RaceGameState *game = &g_game_state;
@@ -516,7 +526,8 @@ static __inline__ int race_session_type(void)
     return cfg->race_type;
 }
 
-void race_music_init_and_adjust_countdown(struct RaceStreamView *state)
+/* Select the default music and session intro, extending the countdown to fit the intro even when replay playback suppresses it. */
+void race_cd_stream_init_and_adjust_countdown(struct RaceStreamView *state)
 {
     int no_track_id = -1;
 
@@ -574,6 +585,7 @@ void race_music_init_and_adjust_countdown(struct RaceStreamView *state)
         state->requested = -1;
 }
 
+/* Apply pending CD track changes, service playback while unpaused, and promote queued tracks to looping requests. */
 void race_music_update_stream(struct RaceStreamView *state)
 {
     int current = state->current;
@@ -608,12 +620,14 @@ void race_music_update_stream(struct RaceStreamView *state)
     }
 }
 
+/* Store the requested track and loop flag for the next stream update. */
 static void race_music_request_track(struct RaceStreamView *state, int requested, int loop)
 {
     state->requested = requested;
     state->loop = loop;
 }
 
+/* Request looping playback of the default track selected during race initialization. */
 void race_music_request_default_loop(struct RaceStreamView *state)
 {
     race_music_request_track(state, state->default_track, 1);
@@ -625,6 +639,7 @@ struct RaceMusicEntry {
     char pad[5];
     unsigned short music;
 };
+/* For non-replay entries, request the mode-specific track and optionally queue a follow-up loop according to race settings. */
 void race_music_request_mode_track(struct RaceStreamView *state)
 {
     struct RaceEntries *race_entries = &g_race_context;

@@ -23,12 +23,12 @@ typedef struct {
     unsigned short page, pad;
 } Sprite;
 
-unsigned int g_title_binding_fade_color = 0x02000000;
-unsigned int g_title_binding_label_color = 0x02606060;
-unsigned int g_title_binding_action_color = 0x02503c30;
-const char title_empty_button_name[] = "";
+static unsigned int g_title_binding_fade_color = 0x02000000;
+static unsigned int g_title_binding_label_color = 0x02606060;
+static unsigned int g_title_binding_action_color = 0x02503c30;
+static const char title_empty_button_name[] = "";
 static short g_title_binding_row_slots[12] = { 0, 2, 3, 5, 4, 6, 7, 9, 8, -1, -2, 0 };
-char *g_title_binding_row_labels[11] = {
+static char *g_title_binding_row_labels[11] = {
     TITLE_LABEL(0xad7, 0xafd, 0xae3),
     TITLE_LABEL(0xae1, 0xb07, 0xaec),
     TITLE_LABEL(0xaf0, 0xb16, 0xaf9),
@@ -51,7 +51,7 @@ static unsigned char g_title_paired_binding_presets[9][4] = {
     { 0xc0, 0x00, 0xa0, 0x00 },
     { 0xa0, 0x00, 0xc0, 0x00 },
 };
-Sprite g_title_binding_button_sprites[12] = {
+static Sprite g_title_binding_button_sprites[12] = {
     { 0x5e340000, { 0x00180020 }, 29, 0 },
     { 0x5e350020, { 0x00180020 }, 29, 0 },
     { 0x5e360040, { 0x00180020 }, 29, 0 },
@@ -77,7 +77,7 @@ static struct TitleRecord title_binding_icons[10] = {
     { { 0x80, 0x30, 0x74, 0x5f, 0x20, 0x00, 0x18, 0x00, 0x1d, 0x00, 0x00, 0x00 } },
     { { 0xa0, 0x30, 0x75, 0x5f, 0x20, 0x00, 0x18, 0x00, 0x1d, 0x00, 0x00, 0x00 } },
 };
-Sprite g_title_binding_extended_code_sprites[8] = {
+static Sprite g_title_binding_extended_code_sprites[8] = {
     { 0x5f7630c0, { 0x00180020 }, 29, 0 },
     { 0x5f7730e0, { 0x00180020 }, 29, 0 },
     { 0x5fb44800, { 0x00180020 }, 29, 0 },
@@ -87,10 +87,10 @@ Sprite g_title_binding_extended_code_sprites[8] = {
     { 0x5ff44880, { 0x00180020 }, 29, 0 },
     { 0x5ff548a0, { 0x00180020 }, 29, 0 },
 };
-Sprite g_title_binding_default_row_zero_sprite = { 0x5ff648c0, { 0x00180020 }, 29, 0 };
-Sprite g_title_binding_kind1_code0_sprite = { 0x5ff748e0, { 0x00180020 }, 29, 0 };
-Sprite g_title_binding_kind1_code1_sprite = { 0x60346000, { 0x00180020 }, 29, 0 };
-Sprite g_title_binding_kind2_code0_sprite = { 0x60356020, { 0x00180020 }, 29, 0 };
+static Sprite g_title_binding_default_row_zero_sprite = { 0x5ff648c0, { 0x00180020 }, 29, 0 };
+static Sprite g_title_binding_kind1_code0_sprite = { 0x5ff748e0, { 0x00180020 }, 29, 0 };
+static Sprite g_title_binding_kind1_code1_sprite = { 0x60346000, { 0x00180020 }, 29, 0 };
+static Sprite g_title_binding_kind2_code0_sprite = { 0x60356020, { 0x00180020 }, 29, 0 };
 short g_title_binding_button_sprite_indices[16] = { 8, 9, 10, 11, 4, 5, -1, -1, 0, 3, 2, 1, 6, 7, -1, -1 };
 static short g_title_binding_kind2_icon_indices[16] = { 6, 7, 8, 9, 4, -1, -1, -1, 3, 0, 1, 2, 5, -1, -1, -1 };
 
@@ -507,7 +507,7 @@ extern unsigned long *gpu_alloc_draw_mode(unsigned long *ot, int mode);
 extern void menu_draw_fading_horizontal_arrow(void *unused, void *ot, int x, int y, int w, int h, int t);
 extern char g_title_font_3[];
 extern char g_title_binding_exit_label[], g_title_binding_defaults_label[];
-extern short g_title_binding_button_sprite_indices[];
+extern short g_title_binding_button_sprite_indices[16];
 /* Dim unselected rows to 48/128 brightness. A negative cursor keeps rows at full brightness and suppresses the two action labels. */
 typedef struct { long vx, vy, vz; } Vec3;
 extern Vec3 g_title_font_2;

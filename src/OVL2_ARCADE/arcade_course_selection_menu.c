@@ -60,7 +60,7 @@ static void arcade_get_course_entry_tables(unsigned int *first, unsigned int *se
 
 static void *arcade_resolve_course_entry(void *base, void *alternate, int useAlternate, int index)
 {
-    struct Entry { char pad[28], flag, tail[3]; };
+    struct Entry { char rowMode[28], flag, tail[3]; };
     struct Entry *entry = base;
 
     if (useAlternate)
@@ -72,10 +72,6 @@ static void *arcade_resolve_course_entry(void *base, void *alternate, int useAlt
 }
 
 extern int crt_strcat(char *, char *);
-extern unsigned char g_arcade_course_text_fade_start_color[];
-extern unsigned char g_arcade_course_name_color[];
-extern unsigned char g_arcade_marked_course_name_color[];
-extern int menu_interpolate_color(unsigned char *, unsigned char *, int, int);
 
 static void arcade_draw_course_selection_item(void *arg1, int selected)
 {
@@ -88,12 +84,12 @@ static void arcade_draw_course_selection_item(void *arg1, int selected)
         unsigned int color;
     } *text;
     struct Item {
-        int pad;
+        int listState;
         void *draw;
         short x, y, level, alternate, index;
         char *owner;
     } *item = arg1;
-    struct Entry { int pad; char *name; int pad2; unsigned int flags; } *entry;
+    struct Entry { int rowMode; char *name; int pad2; unsigned int flags; } *entry;
     char buf[128];
     char mark[8];
     unsigned int first, second;
@@ -154,7 +150,7 @@ extern unsigned char g_arcade_course_selection_state[48];
 extern unsigned char g_arcade_course_label_element_1[32];
 extern unsigned char g_arcade_course_label_element_2[28];
 
-void arcade_course_selection_init(unsigned int arg1)
+static void arcade_course_selection_init(unsigned int arg1)
 {
     int arr[2];
     unsigned int a;
@@ -196,7 +192,7 @@ void arcade_course_selection_init(unsigned int arg1)
 
 /* Updates arcade course carousel navigation, background movie preview commands,
  * and lap-record panel refreshes when the highlighted track changes. */
-unsigned int arcade_course_selection_update(char *menu)
+static unsigned int arcade_course_selection_update(char *menu)
 {
     extern int g_arcade_post_course_selection_entry[];
     extern void arcade_selection_begin_fade_in(void *), arcade_start_layer_element(unsigned int);
@@ -208,7 +204,7 @@ unsigned int arcade_course_selection_update(char *menu)
     short *selection;
     struct Panel { short pad[2], level, rest[9], state; };
     struct Entry {
-        int pad;
+        int rowMode;
         char *name;
         short *data;
         int pad2;
@@ -327,15 +323,12 @@ unsigned int arcade_course_selection_update(char *menu)
 }
 
 extern void arcade_menu_draw_movie_sprite(int, int, int, int, int);
-extern int menu_get_gauge_transition_level(void *);
-extern void menu_draw_transition_gauge(void *, unsigned long *, int, int);
 extern void arcade_record_pair_view_draw(void *, unsigned long *, void *, int, int, int);
 extern void arcade_lap_record_view_draw(void *, unsigned long *, void *, int, int);
-extern unsigned char g_arcade_course_record_label_color[];
 extern char g_arcade_record_pair_labels[], g_arcade_lap_record_label[];
 extern int g_arcade_early_jp_lap_record_label;
 extern char g_arcade_early_jp_record_pair_labels[];
-void arcade_course_selection_draw(char *stack, char *page)
+static void arcade_course_selection_draw(char *stack, char *page)
 {
     typedef struct { long vx, vy, vz; } Vec3;
     extern struct ArcadeFontTable g_arcade_ui_font_table;
@@ -390,14 +383,14 @@ void arcade_course_selection_draw(char *stack, char *page)
     gpu_alloc_draw_mode(ot + 4, 512);
 }
 
-int arcade_course_confirm_delay_init(struct ArcadeStack *s)
+static int arcade_course_confirm_delay_init(struct ArcadeStack *s)
 {
     struct ArcadeCountdown *p = *(struct ArcadeCountdown **)((char *)s + 456);
     p->timer = GT2_MENU_DELAY_FRAMES;
     return p->timer;
 }
 
-int arcade_course_confirm_delay_update(struct ArcadeStack *s)
+static int arcade_course_confirm_delay_update(struct ArcadeStack *s)
 {
     struct ArcadeCountdown *p = *(struct ArcadeCountdown **)(456 + (char *)s);
     int result = 0;
@@ -408,16 +401,13 @@ int arcade_course_confirm_delay_update(struct ArcadeStack *s)
     return result;
 }
 
-void arcade_course_confirm_delay_draw_noop(void)
+static void arcade_course_confirm_delay_draw_noop(void)
 {
 }
 
-extern unsigned int g_arcade_record_menu_config[];
-extern int g_arcade_title_ctx_ptr;
-extern int g_title_ctx_ptr;
 unsigned int arcade_get_work_buffer(void);
 
-void arcade_record_menu_init_hook(void)
+static void arcade_record_menu_init_hook(void)
 {
     struct {
         unsigned int a;
@@ -432,7 +422,7 @@ void arcade_record_menu_init_hook(void)
     arcade_record_menu_init();
 }
 
-unsigned int arcade_record_menu_update_hook(unsigned int arg1, unsigned int arg2, unsigned int arg3, unsigned int arg4)
+static unsigned int arcade_record_menu_update_hook(unsigned int arg1, unsigned int arg2, unsigned int arg3, unsigned int arg4)
 {
     int ret = 0;
     unsigned int p = arg1 + 420;
@@ -456,7 +446,7 @@ unsigned int arcade_record_menu_update_hook(unsigned int arg1, unsigned int arg2
     return ret;
 }
 
-void arcade_record_menu_draw_hook(unsigned int arg1, unsigned int *arg2)
+static void arcade_record_menu_draw_hook(unsigned int arg1, unsigned int *arg2)
 {
     arcade_record_menu_draw(arg2[2] + 16);
 }

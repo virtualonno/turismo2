@@ -13,9 +13,9 @@ struct TailMenu *g_race_tail_menu RACE_BSS = 0;
 int g_race_double_byte_font RACE_BSS = 0;
 int g_race_message_auxiliary_state RACE_BSS = 0;
 
-struct RaceTimer {
-    int pad0;
-    short pad4;
+struct RaceStripFadeTimer {
+    int targetColor;
+    short width;
     short frames;
 };
 
@@ -26,12 +26,14 @@ struct RaceRequest {
     signed char issued;
 };
 
+/* Return the request to idle without issuing a CD driver command. */
 void race_request_reset(struct RaceRequest *req)
 {
     req->state = 0;
     req->issued = 0;
 }
 
+/* Prepare a buffered CD read for submission by the next request poll. */
 void race_request_issue(struct RaceRequest *req, int a, int b, int c)
 {
     cd_stream_prepare_buffer_read(a, b, c, 0);
@@ -42,7 +44,8 @@ int cd_stream_cmd(int cmd);
 void cd_stream_reset(void);
 int cd_stream_get_status(void);
 
-unsigned int race_request_poll_cd_stream(unsigned int requestAddr, unsigned int arg2, unsigned int arg3, unsigned int arg4)
+/* Return 0 when idle, 1 while submitting or waiting, and 2 on completion. Retry when the idle driver reports an error. */
+unsigned int race_request_poll_cd_stream(unsigned int requestAddr, unsigned int unusedArg2, unsigned int unusedArg3, unsigned int unusedArg4)
 {
     unsigned int result = 1;
     struct RaceRequest *req = (struct RaceRequest *)requestAddr;
@@ -77,8 +80,8 @@ unsigned int race_request_poll_cd_stream(unsigned int requestAddr, unsigned int 
 
 typedef struct {
     unsigned char pad_0x0;
-    unsigned char field_0x1;
-    unsigned char field_0x2;
+    unsigned char packedHighByte;
+    unsigned char packedThirdByte;
     unsigned char pad_0x3;
     unsigned char shade;
     unsigned char pad_0x5;
@@ -95,6 +98,7 @@ unsigned int TestModelBoundsClip(void *, void *, void *);
 void render_visible_model_part(void *, void *);
 void *MultiplyRotationMatrices3x3(void *, void *, void *);
 
+/* Prepare the preview transform and textured primitive state, then render the part if it passes the bounds test. */
 static void race_draw_preview_model_part(unsigned char *screenData, RacePreviewDrawInfo *drawInfo)
 {
     struct Block { int words[26]; };
@@ -112,8 +116,8 @@ static void race_draw_preview_model_part(unsigned char *screenData, RacePreviewD
     unsigned int a, b, shade, rgb, u, v;
     s->block = *(struct Block *)(8 + screenData);
     entry = (unsigned char *)drawInfo->modelData + 2152;
-    a = drawInfo->field_0x1;
-    b = drawInfo->field_0x2;
+    a = drawInfo->packedHighByte;
+    b = drawInfo->packedThirdByte;
     shade = drawInfo->shade;
     u = drawInfo->textureU;
     v = drawInfo->textureV;
@@ -163,6 +167,7 @@ void initialize_four_wheel_transforms(void *);
 int render_vehicle_model_lod(void *, void *, int);
 int drawArcadeRing(void *, unsigned long *, void *, int, unsigned long);
 
+/* Apply the supplied translation in the matrix's local coordinate system. */
 static __inline__ void race_translate_matrix(long *m, int x, int y, int z)
 {
     int v[4];
@@ -195,6 +200,7 @@ struct RacePreviewView {
     int value;
 };
 
+/* Render the preview using either the part renderer or vehicle LOD renderer. Return the ring draw result when enabled, otherwise zero. */
 int race_draw_model_preview(struct RacePreviewModel *model, struct RacePreviewCtx *ctx, void *unusedContext, struct RacePreviewView *view, int usePartRenderer)
 {
     long viewMatrix[8];
@@ -223,8 +229,8 @@ int race_draw_model_preview(struct RacePreviewModel *model, struct RacePreviewCt
     {
         struct Params { RacePreviewDrawInfo info; long transform[8]; long work[16]; long extra[8]; } params;
         params.info.pad_0x0 = 1;
-        params.info.field_0x1 = 0;
-        params.info.field_0x2 = 0;
+        params.info.packedHighByte = 0;
+        params.info.packedThirdByte = 0;
         params.info.pad_0x3 = 1;
         params.info.modelData = model->id;
         params.info.textureU = model->x;
@@ -253,26 +259,27 @@ int race_draw_model_preview(struct RacePreviewModel *model, struct RacePreviewCt
     return enabled;
 }
 
+/* Advance the strip fade to one fifth of a second, leaving a frame of -1 disabled. */
 void race_advance_strip_fade_timer(void *timer)
 {
-    if (((struct RaceTimer *)timer)->frames != -1) {
-        ((struct RaceTimer *)timer)->frames++;
-        if (((struct RaceTimer *)timer)->frames >= RACE_FPS / 5)
-            ((struct RaceTimer *)timer)->frames = RACE_FPS / 5;
+    if (((struct RaceStripFadeTimer *)timer)->frames != -1) {
+        ((struct RaceStripFadeTimer *)timer)->frames++;
+        if (((struct RaceStripFadeTimer *)timer)->frames >= RACE_FPS / 5)
+            ((struct RaceStripFadeTimer *)timer)->frames = RACE_FPS / 5;
     }
 }
 
 typedef struct {
-    unsigned char pad_0x0[4];
+    unsigned char targetColor[4];
     short width;
     short fadeFrames;
 } RaceFadingStrip;
-extern int g_race_result_fade_base_color;
 unsigned int menu_interpolate_color(void *, void *, int, int);
 unsigned long *gpu_alloc_draw_mode(unsigned long *, int);
 
 extern unsigned long *ot_alloc_12word_packet(unsigned long *ot);
 
+/* Emit 32-pixel textured quads across the strip, including a final tile when the remaining width is zero. */
 static void race_draw_tiled_strip(unsigned long *ot, int x, int y, int width, unsigned int color)
 {
     struct Quad {
@@ -327,6 +334,7 @@ static void race_draw_tiled_strip(unsigned long *ot, int x, int y, int width, un
     }
 }
 
+/* Draw the tiled strip with its interpolated tint when the fade frame is nonnegative. */
 void race_draw_fading_strip(void *timer, unsigned long *ot, int x, int y)
 {
     if (((RaceFadingStrip *)timer)->fadeFrames >= 0) {
@@ -336,8 +344,6 @@ void race_draw_fading_strip(void *timer, unsigned long *ot, int x, int y)
     }
 }
 
-extern int g_race_centered_panel_template[7];
-extern RaceTextBox g_race_centered_label_style;
 void initTextSlot(void *, void *, char *);
 
 void race_init_centered_label_panel(void *state, int labelText)
@@ -345,19 +351,20 @@ void race_init_centered_label_panel(void *state, int labelText)
     struct Panel {
         short field_0, field_2;
         int data[5];
-        short field_18, field_1a;
+        short transitionFrame, field_1a;
     } *panel = state;
 
     initTextSlot(panel + 1, &g_race_centered_label_style, labelText);
     *panel = *(struct Panel *)&g_race_centered_panel_template;
     panel->field_0 = 256;
-    panel->field_18 = -1;
+    panel->transitionFrame = -1;
 }
 
 void drawTextSlot(void *, unsigned long *, int, int, void *);
 int measureTextSlotWidth(void *, void *);
 void menu_draw_transition_gauge(void *, unsigned long *, int, int);
 
+/* Center the panel's text slot at x and draw the transition gauge on the next ordering-table layer. */
 void race_draw_centered_label_panel(void *state, unsigned long *ot, int x, int y, int text)
 {
     struct Panel {
@@ -371,8 +378,6 @@ void race_draw_centered_label_panel(void *state, unsigned long *ot, int x, int y
     gpu_alloc_draw_mode(ot + 1, 544);
 }
 
-extern int g_race_value_panel_template[7];
-extern RaceTextBox g_race_value_label_style;
 
 void race_init_value_panel(void *state, void *config)
 {
@@ -380,10 +385,10 @@ void race_init_value_panel(void *state, void *config)
         short width, height, style, field_6;
         int x, y;
         int pad[2];
-        short field_18, field_1a;
+        short transitionFrame, field_1a;
     };
     struct Slot {
-        int pad[5];
+        int attempts[5];
         int value;
         int rest[4];
     };
@@ -415,14 +420,12 @@ void race_init_value_panel(void *state, void *config)
     p->panel.x = src->x;
     p->panel.y = src->y;
     p->panel.width = src->width;
-    p->panel.field_18 = -1;
+    p->panel.transitionFrame = -1;
     p->x = src->slot_x;
     p->y = src->slot_y;
     p->timer = -1;
 }
 
-extern void updateTextSlotTimer(void *);
-extern void menu_advance_gauge_transition(void *);
 
 void race_update_value_panel(void *state)
 {
@@ -442,8 +445,7 @@ void race_update_value_panel(void *state)
     }
 }
 
-extern int g_race_value_panel_fade_color;
-extern int g_race_font_medium;
+/* Select spaced text, lap time, or fixed-width digits from the low two flag bits. Bit 2 requests a second gauge pass. */
 void race_draw_value_panel(void *p, unsigned int *ot, int x, int y, void *textContext)
 {
     struct Panel { short width, height; int pad, color, a, b, c, d; char label[40]; int value, tint; short frame; unsigned short flags; };
@@ -493,11 +495,11 @@ void race_draw_value_panel(void *p, unsigned int *ot, int x, int y, void *textCo
     }
 }
 
-extern struct RaceRecord g_race_text_table;
 extern const char g_race_decimal_format[];
 int crt_sprintf_gtos_alias(char *, const char *, ...);
 void drawTextWithFixedWidthDigits(void *, char *, int, int, int, int, int);
 
+/* Right-align the lap time and draw the accompanying label and number only when the number is nonnegative. */
 void race_draw_time_with_optional_number(void *itemData, unsigned int drawLayer, void *textContext, int rightX, int baselineY, void *styleData, int blendMode)
 {
     struct Item {
@@ -528,14 +530,15 @@ void race_draw_time_with_optional_number(void *itemData, unsigned int drawLayer,
     drawNumericText(text, buf, rightX - width, baselineY, style->x, style->y, 0, 0);
     if (item->value >= 0) {
         rightX -= style->width;
-        strcpy(buf, (signed char *)&g_race_text_table);
+        strcpy(buf, (signed char *)&g_selected_race_text_record);
         text->color = style->number;
-        width = drawSpacedText(text, &g_race_text_table, rightX, baselineY, 1);
+        width = drawSpacedText(text, &g_selected_race_text_record, rightX, baselineY, 1);
         crt_sprintf_gtos_alias(buf, g_race_decimal_format, item->value);
         drawTextWithFixedWidthDigits(text, buf, rightX + width + 6, baselineY, 1, style->height, 0);
     }
 }
 
+/* Advance negative frames toward the inactive frame -1 and clamp nonnegative frames to the configured duration. */
 void race_advance_text_animation_timer(unsigned int timerAddr)
 {
     unsigned int frameAddr;
@@ -565,12 +568,12 @@ void race_advance_text_animation_timer(unsigned int timerAddr)
     }
 }
 
-extern int g_race_hundredths_unit_text;
 int measureTextWithFixedWidthDigits(void *, char *, int, int);
 void drawNumericTextRightAligned(void *, char *, int, int, int, int, int, int);
 void format_clamped_hundredths(char *, unsigned int);
 char *crt_strcat(char *, char *);
 
+/* Draw the animated result value, optionally centered. Negative animation frames suppress the glow and -1 hides the value. */
 void race_draw_animated_time_or_speed(short *timer, int layer, unsigned int *ctx, int value, int x, int y, int mode, short *style, int showSpeed, int center)
 {
     char buf[16];
@@ -615,6 +618,7 @@ void race_draw_animated_time_or_speed(short *timer, int layer, unsigned int *ctx
         drawNumericTextRightAligned(ctx, buf, x, y, style[4], style[5], 0, 0);
 }
 
+/* Bind the rank and lap record to the row and copy the colors for the rank, four splits and total. */
 void race_init_split_time_row(RaceSplitTimeRow *row, int rank, unsigned int entryAddr, RaceSplitRowColors *rowColors)
 {
     row->rank = rank;
@@ -624,9 +628,10 @@ void race_init_split_time_row(RaceSplitTimeRow *row, int rank, unsigned int entr
 
 int get_lap_record_split_time(void *, int);
 
+/* Draw a positive rank followed by four splits and the total time, fading each column toward its own color. */
 void race_draw_split_time_row(unsigned int row, unsigned int draw, void *textContext, int x, int y, int fadeScale)
 {
-    struct ResultRow {
+    struct RaceSplitTimeRow {
         short rank;
         unsigned int *entry;
         unsigned int colors[6];
@@ -636,32 +641,33 @@ void race_draw_split_time_row(unsigned int row, unsigned int draw, void *textCon
     unsigned int timeValue;
     struct Flags { unsigned int low:21, mode:2, high:9; };
 
-    ((RaceSplitTextContext *)textContext)->field_0x10 = draw;
-    ((struct Flags *)&((RaceSplitTextContext *)textContext)->pad_0x0[12])->mode = 1;
+    ((RaceSplitTextContext *)textContext)->drawLayer = draw;
+    ((struct Flags *)&((RaceSplitTextContext *)textContext)->fontAndDrawState[12])->mode = 1;
     applyFontStyle(textContext, &g_race_font_medium);
-    if (((struct ResultRow *)row)->rank > 0) {
-        crt_sprintf_gtos_alias(text, g_race_decimal_format, ((struct ResultRow *)row)->rank);
-        ((RaceSplitTextContext *)textContext)->field_0x14 = menu_interpolate_color(&g_race_result_fade_base_color, &((struct ResultRow *)row)->colors[0], fadeScale, 128);
+    if (((struct RaceSplitTimeRow *)row)->rank > 0) {
+        crt_sprintf_gtos_alias(text, g_race_decimal_format, ((struct RaceSplitTimeRow *)row)->rank);
+        ((RaceSplitTextContext *)textContext)->textColor = menu_interpolate_color(&g_race_result_fade_base_color, &((struct RaceSplitTimeRow *)row)->colors[0], fadeScale, 128);
         drawTextWithFixedWidthDigitsRightAligned(textContext, text, x, y, 1, -2, 0);
     }
     x += 60;
     for (column = 0; ; column++) {
         if (column >= 5)
             return;
-        timeValue = *((struct ResultRow *)row)->entry;
+        timeValue = *((struct RaceSplitTimeRow *)row)->entry;
         if (column < 4)
-            timeValue = get_lap_record_split_time(((struct ResultRow *)row)->entry, column);
+            timeValue = get_lap_record_split_time(((struct RaceSplitTimeRow *)row)->entry, column);
         format_lap_record_time(text, timeValue);
-        ((RaceSplitTextContext *)textContext)->field_0x14 = menu_interpolate_color(&g_race_result_fade_base_color, &((struct ResultRow *)row)->colors[column + 1], fadeScale, 128);
+        ((RaceSplitTextContext *)textContext)->textColor = menu_interpolate_color(&g_race_result_fade_base_color, &((struct RaceSplitTimeRow *)row)->colors[column + 1], fadeScale, 128);
         drawNumericTextRightAligned(textContext, text, x, y, 6, 5, 0, 0);
         x += 60;
     }
 }
 
+/* Set the initial preview pose, projection bounds and ring tint for the supplied screen dimensions. */
 void race_init_preview_view(RacePreviewViewState *view, int width, int height)
 {
-    view->field_0xd4 = 1;
-    view->field_0xd5 = 1;
+    view->ringEnabled = 1;
+    view->ringMode = 1;
     view->tint = 0xa2a2a2;
     view->rotationX = 94;
     view->rotationY = 0x1500;
@@ -686,7 +692,8 @@ void race_init_preview_view(RacePreviewViewState *view, int width, int height)
     view->clipMinY = -(height / 5);
 }
 
-void race_animate_preview_view(unsigned int viewAddr, int arg2)
+/* Wrap the preview yaw each tick and increase the view depth once the menu animation exceeds 64400. */
+void race_animate_preview_view(unsigned int viewAddr, int menuAnimationValue)
 {
     unsigned int yawAddr;
     unsigned short nextYaw;
@@ -696,8 +703,8 @@ void race_animate_preview_view(unsigned int viewAddr, int arg2)
     yawAddr = viewAddr + 174;
     nextYaw = (unsigned int)*(unsigned short *)(void *)yawAddr + 16 & 0x3fff;
     *(unsigned short *)(void *)yawAddr = nextYaw;
-    if (arg2 < 64401) {
-        nextPositionZ = arg2 > 64400;
+    if (menuAnimationValue < 64401) {
+        nextPositionZ = menuAnimationValue > 64400;
     } else {
         positionZAddr = viewAddr + 168;
         nextPositionZ = *(unsigned int *)(void *)positionZAddr + 0x8000;
@@ -705,10 +712,10 @@ void race_animate_preview_view(unsigned int viewAddr, int arg2)
     }
 }
 
-extern int g_race_double_byte_font;
 unsigned long *enqueueTextureGlyphQuad(void *, unsigned long *, unsigned long);
 void *findOrAllocateTextureGlyph(void *, int);
 
+/* Draw two-byte glyph codes at a 12-pixel advance, optionally centering the whole string. */
 void race_draw_double_byte_text(unsigned int ot, unsigned char *text, int x, int y, int alpha, unsigned int color, int center)
 {
     unsigned int base = 0x02000000;

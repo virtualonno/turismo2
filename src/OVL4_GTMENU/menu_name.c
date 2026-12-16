@@ -82,7 +82,7 @@ struct RaceSessionConfig *GTMenuBuildLicenseTestSessionConfig(const char *name)
     config->field_57c = -1;
     config->garage_slot_a = -1;
     config->garage_slot_b = -1;
-    config->field_5a = dispatch;
+    config->car_count = dispatch;
     config->field_586 = 0;
     config->flags = (config->flags | dispatch) & ~6;
     config->field_580 = 0;

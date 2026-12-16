@@ -12,7 +12,7 @@ void gtmenu_init_lookup_tables(void)
         g_gtmenu_lookup_a[i] = 0;
         g_gtmenu_lookup_b[i] = 0;
     }
-    for (i = 0; i < GTMENU_GLYPH_LOOKUP_A_ENTRY_COUNT; i++) {
+    for (i = 0; i < GTMENU_GLYPH_TABLE_A_COUNT; i++) {
         int key = g_gtmenu_table_a[i].key;
         if (key < 256) {
             g_gtmenu_lookup_a[key] = i;
@@ -28,7 +28,7 @@ void gtmenu_init_lookup_tables(void)
 
 static unsigned int gtmenu_lookup_glyph_a(unsigned int c)
 {
-    int low = 0, high = GTMENU_GLYPH_LOOKUP_A_ENTRY_COUNT;
+    int low = 0, high = GTMENU_GLYPH_TABLE_A_COUNT;
     int i, mid;
 
     if (c < 256)
@@ -63,7 +63,7 @@ struct GlyphImage {
     unsigned uv, size;
     unsigned short page;
 };
-extern struct GlyphImage g_gtmenu_glyph_a[GTMENU_GLYPH_LOOKUP_A_ENTRY_COUNT];
+extern struct GlyphImage g_gtmenu_glyph_a[GTMENU_GLYPH_TABLE_A_COUNT];
 unsigned long *gpu_alloc_draw_mode(unsigned long *ot, int mode);
 extern struct PanelSprite *ot_alloc_sprite(void *, unsigned);
 
@@ -175,7 +175,7 @@ static struct GlyphImage g_gtmenu_glyph_b[24] = {
     { GLYPH_B_CLUT + 0x1193e, 1245201, 10 },
     { GLYPH_B_CLUT + 0x11950, 524305, 10 },
 };
-struct GlyphImage g_gtmenu_glyph_a[GTMENU_GLYPH_LOOKUP_A_ENTRY_COUNT] = {
+struct GlyphImage g_gtmenu_glyph_a[GTMENU_GLYPH_TABLE_A_COUNT] = {
 /* Set A follows the key order below. Atlas packing changes the UVs,
  * but all shared glyphs except the hyphen retain their dimensions. */
     { GT2_GLYPH_CLUT + 0x021000, 1048589U, 10 },
@@ -596,7 +596,7 @@ GtMenuLookupEntry g_gtmenu_table_b[24] = {
     { 0x0076, { 0x0000, 0xffea, 0x0011 } },
     { 0x007e, { 0x0000, 0xffef, 0x0011 } },
 };
-GtMenuLookupEntry g_gtmenu_table_a[GTMENU_GLYPH_LOOKUP_A_ENTRY_COUNT] = {
+GtMenuLookupEntry g_gtmenu_table_a[GTMENU_GLYPH_TABLE_A_COUNT] = {
     { 0, { 0, 65522, 12 } },
     { 1, { 0, 65524, 12 } },
     { 32, { 0, 65508, 10 } },

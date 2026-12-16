@@ -17,4 +17,6 @@ struct CdStreamState {
     unsigned char field_167;
 };
 
+typedef struct CdStreamWindowRequest { unsigned char state, flags; short field_2; int first, last; unsigned int (*callback)(unsigned int); unsigned char *window; int sectors; short field_18, sectorCount, readIndex, writeIndex; } CdStreamWindowRequest;
+
 #endif

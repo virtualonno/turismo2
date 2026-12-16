@@ -8,6 +8,7 @@
 
 struct SpuVoiceState g_sound_voice_state;
 
+/* Poll all 24 SPU voice envelopes until they reach zero or the polling limit expires. */
 void spu_wait_for_voice_silence(void)
 {
     int timeout = 0;
@@ -30,12 +31,14 @@ void spu_wait_for_voice_silence(void)
     }
 }
 
+/* Stop all voices only when the sound driver is initialized. */
 void call_voice_stop_all(void)
 {
     if (g_sound_initialized)
         voice_stop_all();
 }
 
+/* Invalidate all voice handles and flush silence and key-off requests while normal sound updates are suspended. */
 void voice_stop_all(void)
 {
     int saved = g_sound_initialized;
@@ -71,7 +74,8 @@ typedef struct SoundEntry {
     unsigned char note;
     int adsr;
 } SoundEntry;
-void sfx_play_entry(SoundEntry *entry, int pan, int vol, int prio)
+/* Play a bank entry with master-volume scaling and stereo pan. A negative priority selects the entry's default. */
+static void sfx_play_entry(SoundEntry *entry, int pan, int vol, int prio)
 {
     struct VoiceDesc param;
 
@@ -97,14 +101,14 @@ void sfx_play_entry(SoundEntry *entry, int pan, int vol, int prio)
     voice_play(0, &param);
 }
 
-void sound_effect_voice_init(void *arg1, unsigned int arg2)
+void sound_effect_voice_init(void *sound, unsigned int sample_addr)
 {
     struct Entry {
         unsigned int value;
         signed char index;
-    } *entry = arg1;
+    } *entry = sound;
 
-    entry->value = arg2;
+    entry->value = sample_addr;
     entry->index = -1;
 }
 
@@ -113,8 +117,9 @@ struct SoundInstance {
     signed char handle;
 };
 
-void sound_effect_voice_stop(unsigned int arg1);
+void sound_effect_voice_stop(unsigned int sound_addr);
 
+/* Start or update an effect voice using scaled stereo levels and pitch. Stop the voice when both scaled levels are zero. */
 void sound_effect_voice_update(struct SoundInstance *sound, int left, int right, int prio, int pitch_scale)
 {
     struct VoiceDesc param;
@@ -149,9 +154,10 @@ void sound_effect_voice_update(struct SoundInstance *sound, int left, int right,
     }
 }
 
-void sound_effect_voice_stop(unsigned int arg1)
+/* Key off and release the voice owned by the sound instance. */
+void sound_effect_voice_stop(unsigned int sound_addr)
 {
-    signed char *voice_handle = (signed char *)(arg1 + 4);
+    signed char *voice_handle = (signed char *)(sound_addr + 4);
 
     voice_key_off(voice_handle);
     voice_release(voice_handle);
@@ -164,31 +170,34 @@ typedef struct {
 } SequenceBufferEntry;
 int sound_buffer_state = 4112;
 
-void init_sequence_buffer(SequenceBufferEntry *arg1, unsigned int arg2, unsigned int arg3)
+/* Record the destination region and snapshot the current sound-buffer state. */
+void init_sequence_buffer(SequenceBufferEntry *entry, unsigned int arg2, unsigned int arg3)
 {
     unsigned int saved_state;
 
     saved_state = *(unsigned int *)&sound_buffer_state;
-    arg1->data_addr = arg2;
-    arg1->remaining_bytes = arg3;
-    arg1->saved_sound_buffer_state = saved_state;
+    entry->data_addr = arg2;
+    entry->remaining_bytes = arg3;
+    entry->saved_sound_buffer_state = saved_state;
 }
 
 int set_sound_buffer_state(int value);
 
-unsigned int restore_sequence_buffer_state(unsigned int arg1)
+/* Restore the descriptor's saved sound-buffer state and return the previous state. */
+unsigned int restore_sequence_buffer_state(unsigned int entry_addr)
 {
     unsigned int saved_state;
     unsigned int previous_state;
 
-    saved_state = *(unsigned int *)(void *)(8 + arg1);
+    saved_state = *(unsigned int *)(void *)(8 + entry_addr);
     previous_state = set_sound_buffer_state(saved_state);
     return previous_state;
 }
 
 int stream_volume_sound_bank_by_index(int id, void *dst, unsigned int length, int mode);
 
-unsigned int load_sequence_buffer_file(unsigned int *entry, unsigned int arg2, unsigned int arg3, unsigned int mode)
+/* Stream a bank into the descriptor's destination and advance the sound-buffer state using the loaded header. */
+unsigned int load_sequence_buffer_file(unsigned int *entry, unsigned int file_key, unsigned int stream_mode, unsigned int mode)
 {
     int (*load)();
     unsigned int result;
@@ -197,7 +206,7 @@ unsigned int load_sequence_buffer_file(unsigned int *entry, unsigned int arg2, u
         load = (int (*)())stream_volume_sound_bank_by_index;
     else
         load = (int (*)())&stream_volume_sound_bank;
-    result = load(arg2, entry[0], entry[2], arg3);
+    result = load(file_key, entry[0], entry[2], stream_mode);
     *(unsigned int *)&sound_buffer_state += (((unsigned int *)entry[0])[4] + 31) & ~15;
     return result;
 }
@@ -205,30 +214,33 @@ unsigned int load_sequence_buffer_file(unsigned int *entry, unsigned int arg2, u
 static int sequence_buffer_cursor = 0;
 static int sequence_buffer_remaining = 0;
 
-unsigned int load_next_sequence_buffer_file(unsigned int *entry, unsigned int arg2, unsigned int arg3, unsigned int mode)
+/* Load at the current sequence-buffer cursor and consume the byte count returned by the loader. */
+unsigned int load_next_sequence_buffer_file(unsigned int *entry, unsigned int file_key, unsigned int stream_mode, unsigned int mode)
 {
     unsigned int offset = *(unsigned int *)&sequence_buffer_cursor;
     unsigned int remaining = *(unsigned int *)&sequence_buffer_remaining;
     unsigned int size;
 
     init_sequence_buffer(entry, offset, remaining);
-    size = load_sequence_buffer_file(entry, arg2, arg3, mode);
+    size = load_sequence_buffer_file(entry, file_key, stream_mode, mode);
     *(unsigned int *)&sequence_buffer_cursor = offset + size;
     *(unsigned int *)&sequence_buffer_remaining = remaining - size;
     return size;
 }
 
-unsigned int sound_bank_get_sample(unsigned int arg1, unsigned int arg2)
+/* Return the address of the indexed 20-byte sample descriptor in the referenced bank. */
+unsigned int sound_bank_get_sample(unsigned int bank_ref_addr, unsigned int sample_index)
 {
     unsigned int sample_addr;
 
-    sample_addr = *(unsigned int *)(28 + (char *)*(void * *)(void *)arg1) + arg2 * 20;
+    sample_addr = *(unsigned int *)(28 + (char *)*(void * *)(void *)bank_ref_addr) + sample_index * 20;
     return sample_addr;
 }
 
-void sound_play_panned(unsigned int arg1, unsigned int arg2, unsigned int arg3, unsigned int volume, unsigned int priority)
+/* Look up a bank sample and play it with the requested pan, volume and priority. */
+void sound_play_panned(unsigned int bank_ref_addr, unsigned int sample_index, unsigned int pan, unsigned int volume, unsigned int priority)
 {
-    sfx_play_entry((SoundEntry *)sound_bank_get_sample(arg1, arg2), arg3, volume, priority);
+    sfx_play_entry((SoundEntry *)sound_bank_get_sample(bank_ref_addr, sample_index), pan, volume, priority);
 }
 
 int set_sound_buffer_state(int value)
@@ -238,12 +250,14 @@ int set_sound_buffer_state(int value)
     return old;
 }
 
-void set_sequence_buffer_region(unsigned int arg1, unsigned int arg2)
+/* Set the starting cursor and available byte count for successive sequence-buffer loads. */
+void set_sequence_buffer_region(unsigned int start_addr, unsigned int capacity_bytes)
 {
-    *(unsigned int *)&sequence_buffer_cursor = arg1;
-    *(unsigned int *)&sequence_buffer_remaining = arg2;
+    *(unsigned int *)&sequence_buffer_cursor = start_addr;
+    *(unsigned int *)&sequence_buffer_remaining = capacity_bytes;
 }
 
+/* Rebase instrument-bank pointers in place and optionally relocate sample offsets in eight-byte SPU units. Reject invalid bank magic. */
 struct InstBank *inst_bank_relocate(struct InstBank *b, unsigned int spu_addr)
 {
     unsigned int delta;
@@ -270,6 +284,7 @@ struct InstBank *inst_bank_relocate(struct InstBank *b, unsigned int spu_addr)
     return b;
 }
 
+/* Derive channel pitch from RPM and gain, optionally limiting it to half through twice the previous pitch. */
 void engine_sound_set_pitch(struct EngineSoundState *s, int ch_idx, unsigned int rpm, int limit)
 {
     struct EngineSampleEntry *e;
@@ -292,6 +307,7 @@ void engine_sound_set_pitch(struct EngineSoundState *s, int ch_idx, unsigned int
     s->ch[ch_idx].pitch = x;
 }
 
+/* Apply the RPM crossfade and stereo gains, optionally limiting each channel's level change to 4096. */
 void engine_sound_set_volume(struct EngineSoundState *s, int ch_idx, int rpm, int limit)
 {
     struct EngineSampleEntry *e;
@@ -333,6 +349,7 @@ void engine_sound_set_volume(struct EngineSoundState *s, int ch_idx, int rpm, in
     s->ch[ch_idx].vol.channels.r = vr;
 }
 
+/* Select one RPM-band sample or crossfade adjacent samples, retaining active voices when their sample assignments match. */
 void engine_sound_update(struct EngineSoundState *s)
 {
     int rpm;
@@ -397,6 +414,7 @@ void engine_sound_update(struct EngineSoundState *s)
     }
 }
 
+/* Bind an engine sample group and initialize both playback channels without starting voices. */
 void engine_sound_init(struct EngineSoundState *s, struct EngineSampleBank *bank, int idx, int prio)
 {
     int i;
@@ -414,6 +432,7 @@ void engine_sound_init(struct EngineSoundState *s, struct EngineSampleBank *bank
     }
 }
 
+/* Key off and release both active engine playback channels. */
 void engine_sound_stop(struct EngineSoundState *s)
 {
     int i;
@@ -425,6 +444,7 @@ void engine_sound_stop(struct EngineSoundState *s)
     }
 }
 
+/* Set the priority for future engine voices and update any voices already playing. */
 void engine_sound_set_priority(struct EngineSoundState *s, unsigned char prio)
 {
     int i;
@@ -436,6 +456,7 @@ void engine_sound_set_priority(struct EngineSoundState *s, unsigned char prio)
     }
 }
 
+/* Rebase both engine sample groups in place and optionally adjust their SPU addresses. Reject invalid bank magic. */
 struct EngineSampleBank *engine_bank_relocate(struct EngineSampleBank *b, unsigned int spu_addr)
 {
     unsigned int delta;
@@ -466,6 +487,7 @@ struct EngineSampleBank *engine_bank_relocate(struct EngineSampleBank *b, unsign
     return b;
 }
 
+/* Commit pending voice changes when the sound driver is initialized. */
 void sound_update(void)
 {
     if (g_sound_initialized != 0) {
@@ -476,6 +498,7 @@ void sound_update(void)
 static int voice_flush_count = 0;
 static int voice_keyon_mask = 0;
 
+/* Retire expired voices and apply SPU key-offs before writing dirty voice registers and issuing key-ons. */
 void sound_flush_voices(void)
 {
     unsigned int dirty = 0, off = 0, on = 0, bit;
@@ -565,6 +588,7 @@ void sound_flush_voices(void)
     }
 }
 
+/* For each matching program sample, find a free sequence slot and start a voice with the track's pitch bend and pan. */
 void seq_note_on(struct GtosSequence *seq, struct GtosSeqTrack *trk, int note, int vel, int dur)
 {
     struct InstBank *inst;
@@ -634,6 +658,7 @@ void seq_note_on(struct GtosSequence *seq, struct GtosSeqTrack *trk, int note, i
     }
 }
 
+/* Consume due events on each active track until its next delta is positive or the track ends. */
 void seq_step_tracks(struct GtosSequence *seq)
 {
     int i;
@@ -721,6 +746,7 @@ done_trk:
     }
 }
 
+/* Advance active sequences according to tempo, apply sequence and global fades, then update their voices. */
 void seq_update(void)
 {
     struct GtosSequence *s;
@@ -805,6 +831,7 @@ void seq_update_voices(void)
     }
 }
 
+/* Initialize SPU master volume and voice state once, using a default update rate of 60. */
 void sound_init(void)
 {
     if (g_sound_initialized == 0) {
@@ -818,12 +845,14 @@ void sound_init(void)
     }
 }
 
+/* Set the voice update rate and its eight-bit fractional scale relative to 60. */
 void sound_set_rate(int rate)
 {
     g_sound_voice_state.rate = rate;
     g_sound_voice_state.scale = (rate << 8) / 60;
 }
 
+/* Initialize the sequencer once with full volume, 25 free slots and a default tick rate of 60. */
 void seq_driver_init(void)
 {
     int i;
@@ -843,6 +872,7 @@ void seq_driver_init(void)
     }
 }
 
+/* Set the sequencer tick rate. */
 void seq_set_rate(int tick_rate)
 {
     g_seq_state.rate = tick_rate;
@@ -850,10 +880,10 @@ void seq_set_rate(int tick_rate)
 
 int g_sound_initialized = 0;
 int g_seq_initialized = 0;
-unsigned short spu_reverb_work_bases[10] = {
+static unsigned short spu_reverb_work_bases[10] = {
     65534, 64296, 64536, 63224, 61956, 59972, 57640, 53240, 53240, 63616,
 };
-unsigned short spu_reverb_presets[10][32] = {
+static unsigned short spu_reverb_presets[10][32] = {
     {
         0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000,
         0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000,
@@ -906,6 +936,7 @@ unsigned short spu_reverb_presets[10][32] = {
     },
 };
 
+/* Load the SPU reverb preset and return its work area size in bytes. Modes 7 and 8 take delay; mode 7 also takes feedback. */
 unsigned int spu_set_reverb_mode(int mode, ...)
 {
     struct SpuRegs *spu = SPU_REGS;
@@ -956,12 +987,14 @@ unsigned int spu_set_reverb_mode(int mode, ...)
     return (65536 - spu_reverb_work_bases[m]) * 8;
 }
 
+/* Set the SPU reverb enable bit without changing the other control bits. */
 void spu_set_reverb_enable(int on)
 {
     struct SpuRegs *spu = SPU_REGS;
     spu->cnt = (spu->cnt & 0xff7f) | ((on & 1) << 7);
 }
 
+/* Set the left and right SPU reverb return levels. */
 void spu_set_reverb_volume(int left, int right)
 {
     SPU_REGS->rvol_l = left;

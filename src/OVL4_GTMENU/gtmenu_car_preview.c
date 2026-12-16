@@ -358,7 +358,6 @@ typedef struct {
     unsigned char pad_0xa[34];
     unsigned short field_0x2c;
 } GTMenuPreviewTable6Row;
-extern int g_gtmenu_panel_record_value_format;
 
 void gtmenu_ensure_current_garage_car_preview(void *data)
 {
@@ -692,8 +691,6 @@ unsigned int gtmenu_get_preview_torque_rpm_text(CarPaletteState *preview)
 
 extern int frame_timer_read(void);
 extern void on_pre_update__11psxViewLoop(void *);
-extern short g_title_ctx_ptr;
-extern struct GTMenuStateBox g_gtmenu_box_b;
 
 void on_pre_update__6GTMenu(void *arg0)
 {

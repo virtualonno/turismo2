@@ -11,17 +11,17 @@ struct RaceRecordGroup {
 
 struct RaceEventState {
     unsigned char pad_00[140];
-    unsigned char field_8c;
-    unsigned char field_8d;
-    unsigned char field_8e;
+    unsigned char event_param_a;
+    unsigned char event_param_b;
+    unsigned char event_param_c;
     unsigned char pad_8f;
 
 #ifdef __cplusplus
     void set(int a, int b, int c)
     {
-        field_8c = a;
-        field_8d = b;
-        field_8e = c;
+        event_param_a = a;
+        event_param_b = b;
+        event_param_c = c;
     }
 #endif
 };
@@ -55,7 +55,7 @@ struct RaceSessionConfig {
     unsigned char field_0f;
     unsigned char pad_10[52];
     char car_name[22];
-    unsigned char field_5a;
+    unsigned char car_count;
     unsigned char pad_5b;
     struct RaceSessionCar car;
     struct RaceEventState event;
@@ -73,7 +73,7 @@ struct RaceSessionConfig {
     int get_race_type() { return race_type; }
     RaceSessionCar *get_car(int i) { return &car + i; }
     void set_countdown(int v) { has_countdown = v; }
-    void set_car_count(int v) { field_5a = v; }
+    void set_car_count(int v) { car_count = v; }
     void set_field_0f(int v) { field_0f = v; }
 #endif
 };

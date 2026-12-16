@@ -12,7 +12,6 @@ static void TitleResetTextureGlyphCache(void)
         resetTextureGlyphCache(state);
 }
 
-void texture_loader_rasterize_glyph_codes(struct TextureState *state, const unsigned char *entries);
 
 static void TitleRasterizeGlyphCodes(const unsigned char *entries)
 {
@@ -24,8 +23,6 @@ static void TitleRasterizeGlyphCodes(const unsigned char *entries)
 extern const unsigned char *g_title_choice_prompt;
 
 struct TextureGlyph;
-struct TextureGlyph *findOrAllocateTextureGlyph(struct TextureState *state, int code);
-struct TitleGlyphQuad *enqueueTextureGlyphQuad(struct TextureGlyph *glyph, unsigned int *ot, unsigned int color);
 
 void TitleDrawTextureGlyphText(unsigned int *ot, const unsigned char *text, int x, int y,
                    int centered, unsigned int color)

@@ -212,14 +212,14 @@ static SettingChoice s_differential_choices[7] = {
     { 0, 0, 0 },
 };
 
-SettingsPage g_race_suspension_settings_page = {
+static SettingsPage g_race_suspension_settings_page = {
     RACE_TEXT(0x680, 0x692, 0x673), RACE_TEXT(0x68c, 0x69e, 0x67f), 0x20000de, 0, {
         { RACE_TEXT(0x815, 0x827, 0x7eb), RACE_TEXT(0x1280, 0x12a4, 0x1168), s_suspension_choices, 0xa0000 },
         { 0, 0, 0, 0xffffff },
     }
 };
 
-SettingsPage g_race_tire_settings_page = {
+static SettingsPage g_race_tire_settings_page = {
     RACE_TEXT(0x6a5, 0x6b7, 0x698), RACE_TEXT(0x6b8, 0x6ca, 0x6a5), 0x2006fde, 1, {
         { RACE_TEXT(0x7e7, 0x7f9, 0x7bd), RACE_TEXT(0x1295, 0x12b9, 0x117d), s_front_tire_choices, 0xb0003 },
         { RACE_TEXT(0x7fe, 0x810, 0x7d4), RACE_TEXT(0x12aa, 0x12ce, 0x118c), s_rear_tire_choices, 0xb0004 },
@@ -227,7 +227,7 @@ SettingsPage g_race_tire_settings_page = {
     }
 };
 
-SettingsPage g_race_brake_settings_page = {
+static SettingsPage g_race_brake_settings_page = {
     RACE_TEXT(0x6d3, 0x6e5, 0x6b9), RACE_TEXT(0x6db, 0x6ed, 0x6c1), 0x200b4b4, 2, {
         { RACE_TEXT(0x86d, 0x87f, 0x843), RACE_TEXT(0x12c0, 0x12e4, 0x1197), s_brake_choices, 1 },
         { RACE_TEXT(0x877, 0x889, 0x84d), RACE_TEXT(0x12cf, 0x12f3, 0x11a6), s_brake_controller_choices, 2 },
@@ -235,7 +235,7 @@ SettingsPage g_race_brake_settings_page = {
     }
 };
 
-SettingsPage g_race_drivetrain_settings_page = {
+static SettingsPage g_race_drivetrain_settings_page = {
     RACE_TEXT(0x6f0, 0x702, 0x6d6), RACE_TEXT(0x706, 0x718, 0x6ec), 0x2008c00, 3, {
         { RACE_TEXT(0x88f, 0x8a1, 0x865), RACE_TEXT(0x12f2, 0x1316, 0x11c3), s_transmission_choices, 0x50006 },
         { RACE_TEXT(0x898, 0x8aa, 0x870), RACE_TEXT(0x12fd, 0x1321, 0x11ce), s_clutch_choices, 0x10007 },
@@ -245,7 +245,7 @@ SettingsPage g_race_drivetrain_settings_page = {
     }
 };
 
-SettingsPage g_race_engine_settings_page = {
+static SettingsPage g_race_engine_settings_page = {
     RACE_TEXT(0x72a, 0x73c, 0x710), RACE_TEXT(0x73b, 0x74d, 0x721), 0x2a0a000, 4, {
         { RACE_TEXT(0x908, 0x91a, 0x8e0), RACE_TEXT(0x132c, 0x1350, 0x11f7), s_engine_computer_choices, 0x8009000a },
         { RACE_TEXT(0x950, 0x962, 0x930), RACE_TEXT(0x1339, 0x135d, 0x1204), s_na_tuning_choices, 0x8007000d },
@@ -256,7 +256,7 @@ SettingsPage g_race_engine_settings_page = {
     }
 };
 
-SettingsPage g_race_engine_settings_without_na_tuning = {
+static SettingsPage g_race_engine_settings_without_na_tuning = {
     RACE_TEXT(0x72a, 0x73c, 0x710), RACE_TEXT(0x73b, 0x74d, 0x721), 0x2a0a000, 4, {
         { RACE_TEXT(0x908, 0x91a, 0x8e0), RACE_TEXT(0x132c, 0x1350, 0x11f7), s_engine_computer_choices, 0x8009000a },
         { RACE_TEXT(0x91c, 0x92e, 0x8f4), RACE_TEXT(0x135d, 0x1381, 0x1215), s_port_polish_choices, 0x4007000b },
@@ -266,7 +266,7 @@ SettingsPage g_race_engine_settings_without_na_tuning = {
     }
 };
 
-SettingsPage g_race_turbo_settings_page = {
+static SettingsPage g_race_turbo_settings_page = {
     RACE_TEXT(0x75a, 0x76c, 0x735), RACE_TEXT(0x760, 0x772, 0x73b), 0x2de0000, 5, {
         { RACE_TEXT(0x8e0, 0x8f2, 0x8b8), RACE_TEXT(0x13af, 0x13d3, 0x1244), s_turbo_stage_choices, 0x800c000f },
         { RACE_TEXT(0x8ed, 0x8ff, 0x8c5), RACE_TEXT(0x13be, 0x13e2, 0x1253), s_intercooler_choices, 0x80030010 },
@@ -274,14 +274,14 @@ SettingsPage g_race_turbo_settings_page = {
     }
 };
 
-SettingsPage g_race_exhaust_settings_page = {
+static SettingsPage g_race_exhaust_settings_page = {
     RACE_TEXT(0x774, 0x786, 0x74a), RACE_TEXT(0x791, 0x7a3, 0x767), 0x2de006f, 6, {
         { RACE_TEXT(0x774, 0x786, 0x74a), RACE_TEXT(0x13e7, 0x140b, 0x1264), s_exhaust_choices, 0x80060011 },
         { 0, 0, 0, 0xffffff },
     }
 };
 
-SettingsPage g_race_misc_settings_page = {
+static SettingsPage g_race_misc_settings_page = {
     RACE_TEXT(0x7ba, 0x7cc, 0x790), RACE_TEXT(0x7c8, 0x7da, 0x79e), 0x29a9a9a, 7, {
         { RACE_TEXT(0x8c7, 0x8d9, 0x89f), RACE_TEXT(0x1404, 0x1428, 0x127d), s_differential_choices, 0x40016 },
         { RACE_TEXT(0x642, 0x654, 0x634), RACE_TEXT(0x11c0, 0x11e4, 0x10c6), s_asc_choices, 0x90014 },
@@ -325,7 +325,7 @@ struct RaceWidget g_race_settings_text_widget = {
     { 0x20a50a0, 0x2a0500a, 0x2aeaeae }
 };
 
-unsigned int g_race_setup_degree_symbol = 0xb0;
+static unsigned int g_race_setup_degree_symbol = 0xb0;
 int g_race_setup_color_black = 0x2000000;
 int g_race_setup_color_slate_blue = 0x25e4d36;
 int g_race_setup_color_navy = 0x24a250e;
@@ -351,25 +351,25 @@ char *g_race_gear_names[] = {
     RACE_TEXT(0x2f8, 0x2fe, 0x2e7),
 };
 
-SetupLabel g_setup_spring_rate_label = { RACE_TEXT(0x9b9, 0x9cb, 0x9a4), RACE_TEXT(0x1454, 0x1478, 0x12a2), RACE_TEXT(0x9cb, 0x9dd, 0x9b6), 0x8100 };
-SetupLabel g_setup_ride_height_label = { RACE_TEXT(0x9d3, 0x9e5, 0x9be), RACE_TEXT(0x1471, 0x1495, 0x12bf), RACE_TEXT(0x9e5, 0x9f7, 0x9d0), 0x8001 };
-SetupLabel g_setup_damper_label = { RACE_TEXT(0x9e9, 0x9fb, 0x9d4), RACE_TEXT(0x1490, 0x14b4, 0x12d8), RACE_TEXT(0xa2d, 0xa3f, 0xa18), 0x8003 };
-SetupLabel g_setup_damper_bound_label = { RACE_TEXT(0x9f8, 0xa0a, 0x9e3), RACE_TEXT(0x14b5, 0x14d9, 0x12fd), RACE_TEXT(0xa2d, 0xa3f, 0xa18), 0x8003 };
-SetupLabel g_setup_damper_rebound_label = { RACE_TEXT(0xa13, 0xa25, 0x9fe), RACE_TEXT(0x14d9, 0x14fd, 0x1314), RACE_TEXT(0xa2d, 0xa3f, 0xa18), 0x8002 };
-SetupLabel g_setup_camber_angle_label = { RACE_TEXT(0xa35, 0xa47, 0xa20), RACE_TEXT(0x14fd, 0x1521, 0x132b), &g_race_setup_degree_symbol, 0x8104 };
-SetupLabel g_setup_toe_label = { RACE_TEXT(0xa57, 0xa69, 0xa42), RACE_TEXT(0x1524, 0x1548, 0x134e), RACE_TEXT(0x9e5, 0x9f7, 0x9d0), 0x8405 };
-SetupLabel g_setup_stabilizer_label = { RACE_TEXT(0xa41, 0xa53, 0xa2c), RACE_TEXT(0x153f, 0x1562, 0x135f), RACE_TEXT(0xa2d, 0xa3f, 0xa18), 0x8006 };
-SetupLabel g_setup_brake_controller_label = { RACE_TEXT(0x877, 0x889, 0x84d), RACE_TEXT(0x1564, 0x1587, 0x1384), RACE_TEXT(0xa2d, 0xa3f, 0xa18), 0x8007 };
-SetupLabel g_setup_auto_gear_ratio_label = { RACE_TEXT(0xb53, 0xb67, 0xb36), RACE_TEXT(0x158b, 0x15ae, 0x139d), &g_race_setup_unitless_text, 0x508 };
-SetupLabel g_setup_first_gear_label = { RACE_TEXT(0x2e0, 0x2e6, 0x2cf), RACE_TEXT(0x15b3, 0x15d6, 0x13ba), &g_race_setup_unitless_text, 0x309 };
-SetupLabel g_setup_second_gear_label = { RACE_TEXT(0x2e4, 0x2ea, 0x2d3), RACE_TEXT(0x15ce, 0x15f2, 0x13c7), &g_race_setup_unitless_text, 0x30a };
-SetupLabel g_setup_third_gear_label = { RACE_TEXT(0x2e8, 0x2ee, 0x2d7), RACE_TEXT(0x15e9, 0x160e, 0x13d4), &g_race_setup_unitless_text, 0x30b };
-SetupLabel g_setup_fourth_gear_label = { RACE_TEXT(0x2ec, 0x2f2, 0x2db), RACE_TEXT(0x1604, 0x162a, 0x13e1), &g_race_setup_unitless_text, 0x30c };
-SetupLabel g_setup_fifth_gear_label = { RACE_TEXT(0x2f0, 0x2f6, 0x2df), RACE_TEXT(0x161f, 0x1646, 0x13ee), &g_race_setup_unitless_text, 0x30d };
-SetupLabel g_setup_sixth_gear_label = { RACE_TEXT(0x2f4, 0x2fa, 0x2e3), RACE_TEXT(0x163a, 0x1662, 0x13fb), &g_race_setup_unitless_text, 0x30e };
-SetupLabel g_setup_seventh_gear_label = { RACE_TEXT(0x2f8, 0x2fe, 0x2e7), RACE_TEXT(0x1655, 0x167e, 0x1408), &g_race_setup_unitless_text, 0x30f };
-SetupLabel g_setup_final_drive_label = { RACE_TEXT(0x2fc, 0x302, 0x2eb), RACE_TEXT(0x1670, 0x169a, 0x1415), &g_race_setup_unitless_text, 0x310 };
-SetupLabel g_setup_downforce_label = { RACE_TEXT(0xa61, 0xa73, 0xa4c), RACE_TEXT(0x168e, 0x16b8, 0x142a), &g_race_setup_unitless_text, 0x8211 };
+static SetupLabel g_setup_spring_rate_label = { RACE_TEXT(0x9b9, 0x9cb, 0x9a4), RACE_TEXT(0x1454, 0x1478, 0x12a2), RACE_TEXT(0x9cb, 0x9dd, 0x9b6), 0x8100 };
+static SetupLabel g_setup_ride_height_label = { RACE_TEXT(0x9d3, 0x9e5, 0x9be), RACE_TEXT(0x1471, 0x1495, 0x12bf), RACE_TEXT(0x9e5, 0x9f7, 0x9d0), 0x8001 };
+static SetupLabel g_setup_damper_label = { RACE_TEXT(0x9e9, 0x9fb, 0x9d4), RACE_TEXT(0x1490, 0x14b4, 0x12d8), RACE_TEXT(0xa2d, 0xa3f, 0xa18), 0x8003 };
+static SetupLabel g_setup_damper_bound_label = { RACE_TEXT(0x9f8, 0xa0a, 0x9e3), RACE_TEXT(0x14b5, 0x14d9, 0x12fd), RACE_TEXT(0xa2d, 0xa3f, 0xa18), 0x8003 };
+static SetupLabel g_setup_damper_rebound_label = { RACE_TEXT(0xa13, 0xa25, 0x9fe), RACE_TEXT(0x14d9, 0x14fd, 0x1314), RACE_TEXT(0xa2d, 0xa3f, 0xa18), 0x8002 };
+static SetupLabel g_setup_camber_angle_label = { RACE_TEXT(0xa35, 0xa47, 0xa20), RACE_TEXT(0x14fd, 0x1521, 0x132b), &g_race_setup_degree_symbol, 0x8104 };
+static SetupLabel g_setup_toe_label = { RACE_TEXT(0xa57, 0xa69, 0xa42), RACE_TEXT(0x1524, 0x1548, 0x134e), RACE_TEXT(0x9e5, 0x9f7, 0x9d0), 0x8405 };
+static SetupLabel g_setup_stabilizer_label = { RACE_TEXT(0xa41, 0xa53, 0xa2c), RACE_TEXT(0x153f, 0x1562, 0x135f), RACE_TEXT(0xa2d, 0xa3f, 0xa18), 0x8006 };
+static SetupLabel g_setup_brake_controller_label = { RACE_TEXT(0x877, 0x889, 0x84d), RACE_TEXT(0x1564, 0x1587, 0x1384), RACE_TEXT(0xa2d, 0xa3f, 0xa18), 0x8007 };
+static SetupLabel g_setup_auto_gear_ratio_label = { RACE_TEXT(0xb53, 0xb67, 0xb36), RACE_TEXT(0x158b, 0x15ae, 0x139d), &g_race_setup_unitless_text, 0x508 };
+static SetupLabel g_setup_first_gear_label = { RACE_TEXT(0x2e0, 0x2e6, 0x2cf), RACE_TEXT(0x15b3, 0x15d6, 0x13ba), &g_race_setup_unitless_text, 0x309 };
+static SetupLabel g_setup_second_gear_label = { RACE_TEXT(0x2e4, 0x2ea, 0x2d3), RACE_TEXT(0x15ce, 0x15f2, 0x13c7), &g_race_setup_unitless_text, 0x30a };
+static SetupLabel g_setup_third_gear_label = { RACE_TEXT(0x2e8, 0x2ee, 0x2d7), RACE_TEXT(0x15e9, 0x160e, 0x13d4), &g_race_setup_unitless_text, 0x30b };
+static SetupLabel g_setup_fourth_gear_label = { RACE_TEXT(0x2ec, 0x2f2, 0x2db), RACE_TEXT(0x1604, 0x162a, 0x13e1), &g_race_setup_unitless_text, 0x30c };
+static SetupLabel g_setup_fifth_gear_label = { RACE_TEXT(0x2f0, 0x2f6, 0x2df), RACE_TEXT(0x161f, 0x1646, 0x13ee), &g_race_setup_unitless_text, 0x30d };
+static SetupLabel g_setup_sixth_gear_label = { RACE_TEXT(0x2f4, 0x2fa, 0x2e3), RACE_TEXT(0x163a, 0x1662, 0x13fb), &g_race_setup_unitless_text, 0x30e };
+static SetupLabel g_setup_seventh_gear_label = { RACE_TEXT(0x2f8, 0x2fe, 0x2e7), RACE_TEXT(0x1655, 0x167e, 0x1408), &g_race_setup_unitless_text, 0x30f };
+static SetupLabel g_setup_final_drive_label = { RACE_TEXT(0x2fc, 0x302, 0x2eb), RACE_TEXT(0x1670, 0x169a, 0x1415), &g_race_setup_unitless_text, 0x310 };
+static SetupLabel g_setup_downforce_label = { RACE_TEXT(0xa61, 0xa73, 0xa4c), RACE_TEXT(0x168e, 0x16b8, 0x142a), &g_race_setup_unitless_text, 0x8211 };
 SetupLabel g_setup_lsd_initial_torque_label = { RACE_TEXT(0xded, 0xe11, 0xda7), RACE_TEXT(0x16b9, 0x16e3, 0x1455), &g_race_setup_unitless_text, 0x612 };
 SetupLabel g_setup_lsd_acceleration_label = { RACE_TEXT(0xe0e, 0xe32, 0xdb3), RACE_TEXT(0x16e0, 0x170a, 0x146e), &g_race_setup_unitless_text, 0x613 };
 SetupLabel g_setup_lsd_deceleration_label = { RACE_TEXT(0xe30, 0xe54, 0xdbe), RACE_TEXT(0x1706, 0x1730, 0x1489), &g_race_setup_unitless_text, 0x614 };
@@ -409,7 +409,7 @@ SetupPage g_race_brake_setup_page = {
     }
 };
 
-SetupPage g_race_gear_setup_1_speed = {
+static SetupPage g_race_gear_setup_1_speed = {
     RACE_TEXT(0xa9a, 0xaac, 0xa85), RACE_TEXT(0xaa4, 0xab6, 0xa8f), 0x2008c00, 3, {
         { &g_setup_first_gear_label, 8 },
         { &g_setup_final_drive_label, 8 },
@@ -417,7 +417,7 @@ SetupPage g_race_gear_setup_1_speed = {
     }
 };
 
-SetupPage g_race_gear_setup_2_speed = {
+static SetupPage g_race_gear_setup_2_speed = {
     RACE_TEXT(0xa9a, 0xaac, 0xa85), RACE_TEXT(0xaa4, 0xab6, 0xa8f), 0x2008c00, 3, {
         { &g_setup_first_gear_label, 8 },
         { &g_setup_second_gear_label, 8 },
@@ -426,7 +426,7 @@ SetupPage g_race_gear_setup_2_speed = {
     }
 };
 
-SetupPage g_race_gear_setup_3_speed = {
+static SetupPage g_race_gear_setup_3_speed = {
     RACE_TEXT(0xa9a, 0xaac, 0xa85), RACE_TEXT(0xaa4, 0xab6, 0xa8f), 0x2008c00, 3, {
         { &g_setup_first_gear_label, 8 },
         { &g_setup_second_gear_label, 8 },
@@ -436,7 +436,7 @@ SetupPage g_race_gear_setup_3_speed = {
     }
 };
 
-SetupPage g_race_gear_setup_4_speed = {
+static SetupPage g_race_gear_setup_4_speed = {
     RACE_TEXT(0xa9a, 0xaac, 0xa85), RACE_TEXT(0xaa4, 0xab6, 0xa8f), 0x2008c00, 3, {
         { &g_setup_first_gear_label, 8 },
         { &g_setup_second_gear_label, 8 },
@@ -447,7 +447,7 @@ SetupPage g_race_gear_setup_4_speed = {
     }
 };
 
-SetupPage g_race_gear_setup_5_speed = {
+static SetupPage g_race_gear_setup_5_speed = {
     RACE_TEXT(0xa9a, 0xaac, 0xa85), RACE_TEXT(0xaa4, 0xab6, 0xa8f), 0x2008c00, 3, {
         { &g_setup_first_gear_label, 8 },
         { &g_setup_second_gear_label, 8 },
@@ -459,7 +459,7 @@ SetupPage g_race_gear_setup_5_speed = {
     }
 };
 
-SetupPage g_race_gear_setup_6_speed = {
+static SetupPage g_race_gear_setup_6_speed = {
     RACE_TEXT(0xa9a, 0xaac, 0xa85), RACE_TEXT(0xaa4, 0xab6, 0xa8f), 0x2008c00, 3, {
         { &g_setup_first_gear_label, 8 },
         { &g_setup_second_gear_label, 8 },
@@ -472,7 +472,7 @@ SetupPage g_race_gear_setup_6_speed = {
     }
 };
 
-SetupPage g_race_gear_setup_7_speed = {
+static SetupPage g_race_gear_setup_7_speed = {
     RACE_TEXT(0xa9a, 0xaac, 0xa85), RACE_TEXT(0xaa4, 0xab6, 0xa8f), 0x2008c00, 3, {
         { &g_setup_first_gear_label, 8 },
         { &g_setup_second_gear_label, 8 },
@@ -486,7 +486,7 @@ SetupPage g_race_gear_setup_7_speed = {
     }
 };
 
-SetupPage g_race_gear_setup_1_speed_with_auto = {
+static SetupPage g_race_gear_setup_1_speed_with_auto = {
     RACE_TEXT(0xa9a, 0xaac, 0xa85), RACE_TEXT(0xaa4, 0xab6, 0xa8f), 0x2008c00, 3, {
         { &g_setup_first_gear_label, 8 },
         { &g_setup_final_drive_label, 8 },
@@ -495,7 +495,7 @@ SetupPage g_race_gear_setup_1_speed_with_auto = {
     }
 };
 
-SetupPage g_race_gear_setup_2_speed_with_auto = {
+static SetupPage g_race_gear_setup_2_speed_with_auto = {
     RACE_TEXT(0xa9a, 0xaac, 0xa85), RACE_TEXT(0xaa4, 0xab6, 0xa8f), 0x2008c00, 3, {
         { &g_setup_first_gear_label, 8 },
         { &g_setup_second_gear_label, 8 },
@@ -505,7 +505,7 @@ SetupPage g_race_gear_setup_2_speed_with_auto = {
     }
 };
 
-SetupPage g_race_gear_setup_3_speed_with_auto = {
+static SetupPage g_race_gear_setup_3_speed_with_auto = {
     RACE_TEXT(0xa9a, 0xaac, 0xa85), RACE_TEXT(0xaa4, 0xab6, 0xa8f), 0x2008c00, 3, {
         { &g_setup_first_gear_label, 8 },
         { &g_setup_second_gear_label, 8 },
@@ -516,7 +516,7 @@ SetupPage g_race_gear_setup_3_speed_with_auto = {
     }
 };
 
-SetupPage g_race_gear_setup_4_speed_with_auto = {
+static SetupPage g_race_gear_setup_4_speed_with_auto = {
     RACE_TEXT(0xa9a, 0xaac, 0xa85), RACE_TEXT(0xaa4, 0xab6, 0xa8f), 0x2008c00, 3, {
         { &g_setup_first_gear_label, 8 },
         { &g_setup_second_gear_label, 8 },
@@ -528,7 +528,7 @@ SetupPage g_race_gear_setup_4_speed_with_auto = {
     }
 };
 
-SetupPage g_race_gear_setup_5_speed_with_auto = {
+static SetupPage g_race_gear_setup_5_speed_with_auto = {
     RACE_TEXT(0xa9a, 0xaac, 0xa85), RACE_TEXT(0xaa4, 0xab6, 0xa8f), 0x2008c00, 3, {
         { &g_setup_first_gear_label, 8 },
         { &g_setup_second_gear_label, 8 },
@@ -541,7 +541,7 @@ SetupPage g_race_gear_setup_5_speed_with_auto = {
     }
 };
 
-SetupPage g_race_gear_setup_6_speed_with_auto = {
+static SetupPage g_race_gear_setup_6_speed_with_auto = {
     RACE_TEXT(0xa9a, 0xaac, 0xa85), RACE_TEXT(0xaa4, 0xab6, 0xa8f), 0x2008c00, 3, {
         { &g_setup_first_gear_label, 8 },
         { &g_setup_second_gear_label, 8 },
@@ -555,7 +555,7 @@ SetupPage g_race_gear_setup_6_speed_with_auto = {
     }
 };
 
-SetupPage g_race_gear_setup_7_speed_with_auto = {
+static SetupPage g_race_gear_setup_7_speed_with_auto = {
     RACE_TEXT(0xa9a, 0xaac, 0xa85), RACE_TEXT(0xaa4, 0xab6, 0xa8f), 0x2008c00, 3, {
         { &g_setup_first_gear_label, 8 },
         { &g_setup_second_gear_label, 8 },

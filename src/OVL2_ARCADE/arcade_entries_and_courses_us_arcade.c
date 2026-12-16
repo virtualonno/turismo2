@@ -8,7 +8,7 @@ extern short g_arcade_entry_table_0_count, g_arcade_entry_table_1_count, g_arcad
 extern unsigned int compute_name_key(const unsigned char *s);
 
 /* The game changes the first byte of two of the display names at startup. */
-static unsigned char sArcadeCourseNameSpeed[] = "speed";
+static unsigned char sArcadeCourseIdSpeed[] = "speed";
 static unsigned char sArcadeCourseNameSSpeed[] = "s_speed";
 static unsigned char sArcadeCourseNameMini[] = "mini";
 static unsigned char sArcadeCourseNameTestline[] = "testline";
@@ -170,7 +170,7 @@ struct ArcadeEntry gArcadeEntryTable0[] = {
     { sArcadeCourseIdCircuit, course_name_grand_valley_speedway, &course_specs[15], 0, 0, 1, 15, 0 },
     { sArcadeCourseIdHighway, course_name_special_stage_route_5, &course_specs[18], 0, 0, 1, 17, 0 },
     { sArcadeCourseNameAutumn, course_name_autumn_ring, &course_specs[14], 0, 0, 1, 12, 0 },
-    { sArcadeCourseNameSpeed, sArcadeCourseNameTestCourse, &course_specs[0], 0, 0, 0, 20, 0 },
+    { sArcadeCourseIdSpeed, sArcadeCourseNameTestCourse, &course_specs[0], 0, 0, 0, 20, 0 },
     { sArcadeCourseNameTestIn2, sArcadeCourseNameDeepForestRaceway, &course_specs[12], 0, 0, 0, 14, 0 },
     { sArcadeCourseIdRomaNight, course_name_rome_night, &course_specs[20], 0, 0, 0, 2, 0 },
     { 0 }
@@ -195,7 +195,7 @@ struct ArcadeEntry gArcadeEntryTable1[] = {
     { sArcadeCourseIdCircuitReverse, course_name_grand_valley_speedway, &course_specs[15], 16, 0, 1, 15, 0 },
     { sArcadeCourseIdHighwayReverse, course_name_special_stage_route_5, &course_specs[18], 16, 0, 1, 17, 0 },
     { sArcadeCourseIdAutumnReverse, course_name_autumn_ring, &course_specs[14], 16, 0, 1, 12, 0 },
-    { sArcadeCourseNameSpeed, sArcadeCourseNameTestCourse, &course_specs[0], 0, 0, 0, 20, 0 },
+    { sArcadeCourseIdSpeed, sArcadeCourseNameTestCourse, &course_specs[0], 0, 0, 0, 20, 0 },
     { sArcadeCourseIdTestIn2Reverse, sArcadeCourseNameDeepForestRaceway, &course_specs[12], 16, 0, 0, 14, 0 },
     { sArcadeCourseIdRomaNightReverse, course_name_rome_night, &course_specs[20], 16, 0, 0, 2, 0 },
     { 0 }
@@ -221,7 +221,7 @@ struct ArcadeEntry gArcadeEntryTable2[] = {
     { sArcadeCourseIdCircuit, course_name_grand_valley_speedway, &course_specs[15], 0, 0, 1, 15, 0 },
     { sArcadeCourseIdHighway, course_name_special_stage_route_5, &course_specs[18], 0, 0, 1, 17, 0 },
     { sArcadeCourseNameAutumn, course_name_autumn_ring, &course_specs[14], 0, 0, 1, 12, 0 },
-    { sArcadeCourseNameSpeed, sArcadeCourseNameTestCourse, &course_specs[0], 0, 0, 0, 20, 0 },
+    { sArcadeCourseIdSpeed, sArcadeCourseNameTestCourse, &course_specs[0], 0, 0, 0, 20, 0 },
     { sArcadeCourseNameTestIn2, sArcadeCourseNameDeepForestRaceway, &course_specs[12], 0, 0, 0, 14, 0 },
     { sArcadeCourseIdRomaNight, course_name_rome_night, &course_specs[20], 0, 0, 0, 2, 0 },
     { sArcadeCourseNameMini, sArcadeCourseNameAutumnRingMini, &course_specs[2], 0, 0, 0, -1, 0 },
@@ -248,7 +248,7 @@ struct ArcadeEntry gArcadeEntryTable3[] = {
     { sArcadeCourseIdCircuitReverse, course_name_grand_valley_speedway, &course_specs[15], 16, 0, 1, 15, 0 },
     { sArcadeCourseIdHighwayReverse, course_name_special_stage_route_5, &course_specs[18], 16, 0, 1, 17, 0 },
     { sArcadeCourseIdAutumnReverse, course_name_autumn_ring, &course_specs[14], 16, 0, 1, 12, 0 },
-    { sArcadeCourseNameSpeed, sArcadeCourseNameTestCourse, &course_specs[0], 0, 0, 0, 20, 0 },
+    { sArcadeCourseIdSpeed, sArcadeCourseNameTestCourse, &course_specs[0], 0, 0, 0, 20, 0 },
     { sArcadeCourseIdTestIn2Reverse, sArcadeCourseNameDeepForestRaceway, &course_specs[12], 16, 0, 0, 14, 0 },
     { sArcadeCourseIdRomaNightReverse, course_name_rome_night, &course_specs[20], 16, 0, 0, 2, 0 },
     { sArcadeCourseIdMiniReverse, sArcadeCourseNameAutumnRingMini, &course_specs[2], 16, 0, 0, -1, 0 },
@@ -340,66 +340,66 @@ struct ArcadeCourseRecord gArcadeCourseRecords[] = {
 };
 
 const char arcade_dirt_class[] = "dirt";
-const char arcade_car_code_ldvan[] = "ldvan";
-const char arcade_car_code_dvpgn[] = "dvpgn";
-const char arcade_car_code_bjkrn[] = "bjkrn";
-const char arcade_car_code_bistn[] = "bistn";
-const char arcade_car_code_frcsn[] = "frcsn";
-const char arcade_car_code_buc9n[] = "buc9n";
-const char arcade_car_code_usccr[] = "usccr";
-const char arcade_car_code_vst6n[] = "vst6n";
-const char arcade_car_code_uv12n[] = "uv12n";
-const char arcade_car_code_fv4gn[] = "fv4gn";
-const char arcade_car_code_ccrcn[] = "ccrcn";
-const char arcade_car_code_ufc9n[] = "ufc9n";
-const char arcade_car_code_io19n[] = "io19n";
-const char arcade_car_code_a28sn[] = "a28sn";
-const char arcade_car_code_m2g6n[] = "m2g6n";
-const char arcade_car_code_n24vn[] = "n24vn";
-const char arcade_car_code_s2lgn[] = "s2lgn";
-const char arcade_car_code_k2zzn[] = "k2zzn";
-const char arcade_car_code_ia54n[] = "ia54n";
-const char gArcadeCarCode_gattn[] = "gattn";
-const char gArcadeCarCode_gb28n[] = "gb28n";
-const char gArcadeCarCode_iictn[] = "iictn";
-const char gArcadeCarCode_h2s2n[] = "h2s2n";
-const char gArcadeCarCode_ilden[] = "ilden";
-const char gArcadeCarCode_gm32n[] = "gm32n";
-const char gArcadeCarCode_ulpsn[] = "ulpsn";
-const char gArcadeCarCode_t291n[] = "t291n";
-const char gArcadeCarCode_fcx8n[] = "fcx8n";
-const char gArcadeCarCode_q2mcn[] = "q2mcn";
-const char gArcadeCarCode_umcon[] = "umcon";
+static const char arcade_car_code_ldvan[] = "ldvan";
+static const char arcade_car_code_dvpgn[] = "dvpgn";
+static const char arcade_car_code_bjkrn[] = "bjkrn";
+static const char arcade_car_code_bistn[] = "bistn";
+static const char arcade_car_code_frcsn[] = "frcsn";
+static const char arcade_car_code_buc9n[] = "buc9n";
+static const char arcade_car_code_usccr[] = "usccr";
+static const char arcade_car_code_vst6n[] = "vst6n";
+static const char arcade_car_code_uv12n[] = "uv12n";
+static const char arcade_car_code_fv4gn[] = "fv4gn";
+static const char arcade_car_code_ccrcn[] = "ccrcn";
+static const char arcade_car_code_ufc9n[] = "ufc9n";
+static const char arcade_car_code_io19n[] = "io19n";
+static const char arcade_car_code_a28sn[] = "a28sn";
+static const char arcade_car_code_m2g6n[] = "m2g6n";
+static const char arcade_car_code_n24vn[] = "n24vn";
+static const char arcade_car_code_s2lgn[] = "s2lgn";
+static const char arcade_car_code_k2zzn[] = "k2zzn";
+static const char arcade_car_code_ia54n[] = "ia54n";
+static const char gArcadeCarCode_gattn[] = "gattn";
+static const char gArcadeCarCode_gb28n[] = "gb28n";
+static const char gArcadeCarCode_iictn[] = "iictn";
+static const char gArcadeCarCode_h2s2n[] = "h2s2n";
+static const char gArcadeCarCode_ilden[] = "ilden";
+static const char gArcadeCarCode_gm32n[] = "gm32n";
+static const char gArcadeCarCode_ulpsn[] = "ulpsn";
+static const char gArcadeCarCode_t291n[] = "t291n";
+static const char gArcadeCarCode_fcx8n[] = "fcx8n";
+static const char gArcadeCarCode_q2mcn[] = "q2mcn";
+static const char gArcadeCarCode_umcon[] = "umcon";
 const char gArcadeCarCode_bmmgn[] = "bmmgn";
-const char gArcadeCarCode_gotin[] = "gotin";
-const char gArcadeCarCode_fp26n[] = "fp26n";
+static const char gArcadeCarCode_gotin[] = "gotin";
+static const char gArcadeCarCode_fp26n[] = "fp26n";
 const char gArcadeCarCode_brmcn[] = "brmcn";
-const char gArcadeCarCode_x2a8n[] = "x2a8n";
-const char gArcadeCarCode_gv4gn[] = "gv4gn";
-const char gArcadeCarCode_t2cxr[] = "t2cxr";
-const char gArcadeCarCode_m2a5r[] = "m2a5r";
-const char gArcadeCarCodeS2irr[] = "s2irr";
-const char gArcadeCarCodeEffwr[] = "effwr";
-const char gArcadeCarCodeFp2Regional[] = GT2_ARCADE_FP2_CODE;
-const char gArcadeCarCodeT2rrr[] = "t2rrr";
-const char gArcadeCarCodeNplrr[] = "nplrr";
-const char gArcadeCarCodeA2brr[] = "a2brr";
-const char gArcadeCarCodeSirbr[] = "sirbr";
-const char gArcadeCarCodeFcsrr[] = "fcsrr";
-const char gArcadeCarCodeIldrr[] = "ildrr";
-const char gArcadeCarCodeGoiir[] = "goiir";
-const char gArcadeCarCodeFrmrr[] = "frmrr";
-const char gArcadeCarCodeT28rr[] = "t28rr";
-const char gArcadeCarCodeTcerr[] = "tcerr";
-const char gArcadeCarCodeMlror[] = "mlror";
-const char gArcadeCarCodeMlrnr[] = "mlrnr";
-const char gArcadeCarCodeM2w6r[] = "m2w6r";
-const char gArcadeCarCodeQ2xrr[] = "q2xrr";
-const char gArcadeCarCodeEfesr[] = "efesr";
-const char gArcadeCarCodeIlstr[] = "ilstr";
-const char gArcadeCarCodeFp3rr[] = "fp3rr";
-const char gArcadeCarCodeBrm1r[] = "brm1r";
-const char gArcadeCarCodeGv4rr[] = "gv4rr";
+static const char gArcadeCarCode_x2a8n[] = "x2a8n";
+static const char gArcadeCarCode_gv4gn[] = "gv4gn";
+static const char gArcadeCarCode_t2cxr[] = "t2cxr";
+static const char gArcadeCarCode_m2a5r[] = "m2a5r";
+static const char gArcadeCarCodeS2irr[] = "s2irr";
+static const char gArcadeCarCodeEffwr[] = "effwr";
+static const char gArcadeCarCodeFp2Regional[] = GT2_ARCADE_FP2_CODE;
+static const char gArcadeCarCodeT2rrr[] = "t2rrr";
+static const char gArcadeCarCodeNplrr[] = "nplrr";
+static const char gArcadeCarCodeA2brr[] = "a2brr";
+static const char gArcadeCarCodeSirbr[] = "sirbr";
+static const char gArcadeCarCodeFcsrr[] = "fcsrr";
+static const char gArcadeCarCodeIldrr[] = "ildrr";
+static const char gArcadeCarCodeGoiir[] = "goiir";
+static const char gArcadeCarCodeFrmrr[] = "frmrr";
+static const char gArcadeCarCodeT28rr[] = "t28rr";
+static const char gArcadeCarCodeTcerr[] = "tcerr";
+static const char gArcadeCarCodeMlror[] = "mlror";
+static const char gArcadeCarCodeMlrnr[] = "mlrnr";
+static const char gArcadeCarCodeM2w6r[] = "m2w6r";
+static const char gArcadeCarCodeQ2xrr[] = "q2xrr";
+static const char gArcadeCarCodeEfesr[] = "efesr";
+static const char gArcadeCarCodeIlstr[] = "ilstr";
+static const char gArcadeCarCodeFp3rr[] = "fp3rr";
+static const char gArcadeCarCodeBrm1r[] = "brm1r";
+static const char gArcadeCarCodeGv4rr[] = "gv4rr";
 
 short gArcadeCarCountsByMode[8] = { 10, 8, 9, 9, 4, 4, 24, 0 };
 
@@ -441,7 +441,7 @@ void *gArcadeCarCodes1[8] = {
     (void *)arcade_car_code_ccrcn, (void *)arcade_car_code_ufc9n, (void *)arcade_car_code_io19n, (void *)arcade_car_code_a28sn,
     (void *)arcade_car_code_m2g6n, (void *)arcade_car_code_n24vn, (void *)arcade_car_code_s2lgn, (void *)arcade_car_code_k2zzn,
 };
-char gArcadeCarAvailability1[8] = { 1, 1, 1, 1, 1, 1, 1, 1 };
+static char gArcadeCarAvailability1[8] = { 1, 1, 1, 1, 1, 1, 1, 1 };
 unsigned char gArcadeCarIndices1[16] = { 0, 0, 1, 0, 2, 0, 3, 0, 4, 0, 5, 0, 6, 0, 7, 0 };
 static short sArcadeCarAlternateIndices1[8] = { 4, 9, 14, 15, 19, 20, 28, 30 };
 static char sArcadeCarRatings1[8][3] = {
@@ -470,7 +470,7 @@ void *gArcadeCarCodes2[9] = {
     (void *)gArcadeCarCode_h2s2n, (void *)gArcadeCarCode_ilden, (void *)gArcadeCarCode_gm32n, (void *)gArcadeCarCode_ulpsn,
     (void *)gArcadeCarCode_t291n,
 };
-char gArcadeCarAvailability2[12] = { 1, 1, 1, 1, 1, 1, 1, 1, 1 };
+static char gArcadeCarAvailability2[12] = { 1, 1, 1, 1, 1, 1, 1, 1, 1 };
 unsigned char gArcadeCarIndices2[20] = { 8, 0, 9, 0, 10, 0, 11, 0, 12, 0, 13, 0, 14, 0, 15, 0, 16, 0 };
 static short sArcadeCarAlternateIndices2[9] = { 0, 2, 3, 8, 10, 12, 16, 23, 31 };
 static char sArcadeCarRatings2[9][3] = {
@@ -501,7 +501,7 @@ void *gArcadeCarCodes3[9] = {
     (void *)gArcadeCarCode_gotin, (void *)gArcadeCarCode_fp26n, (void *)gArcadeCarCode_brmcn, (void *)gArcadeCarCode_x2a8n,
     (void *)gArcadeCarCode_gv4gn,
 };
-char gArcadeCarAvailability3[12] = { 1, 1, 1, 1, 1, 1, 1, 1, 1 };
+static char gArcadeCarAvailability3[12] = { 1, 1, 1, 1, 1, 1, 1, 1, 1 };
 unsigned char gArcadeCarIndices3[20] = { 17, 0, 18, 0, 19, 0, 20, 0, 21, 0, 22, 0, 23, 0, 24, 0, 25, 0 };
 static short sArcadeCarAlternateIndices3[9] = { 5, 6, 9, 18, 21, 22, 25, 29, 36 };
 static char sArcadeCarRatings3[9][3] = {

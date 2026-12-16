@@ -30,11 +30,11 @@ extern char g_race_prize_gauge_caption[];
 extern void slot_menu_draw(struct SlotMenu *menu, unsigned long *ot, KeyText *keyText);
 extern void slot_button_draw(struct SlotButton *button, unsigned long *ot, KeyText *keyText);
 extern int menu_get_gauge_transition_level(void *arg0);
-extern int drawSpacedTextCentered(void *, const char *, int, int, int);
+extern void drawSpacedTextCentered(void *font, char *s, int x, int y, int spacing);
 extern void menu_draw_transition_gauge(void *gaugeData, unsigned long *draw, int x, int top);
 extern unsigned long *gpu_alloc_draw_mode(unsigned long *ot, int mode);
-extern void race_draw_value_panel(void *, void *, int, int, KeyText *);
-extern void drawTextSlot(void *item, unsigned long *ot, int x, int y, void *fontContext);
+extern void race_draw_value_panel(void *p, unsigned int *ot, int x, int y, void *textContext);
+extern void drawTextSlot(struct TextSlotMeasureItem *slot, unsigned long *ot, int x, int y, struct DrawFont *ctx);
 
 static inline KeyText *menu_text(TailMenu *menu)
 {

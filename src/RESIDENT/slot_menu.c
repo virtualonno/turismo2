@@ -4,7 +4,7 @@
 #include "gradient_rect.h"
 #include "key_box.h"
 #include "race_key_text.h"
-typedef struct Slot { short pad[19]; short itemTimer; } Slot;
+typedef struct Slot { short attempts[19]; short itemTimer; } Slot;
 typedef struct SlotSet { Slot slots[3]; short pad78[2]; char sound; char selection; short pad7e[2]; short timer; short delay; unsigned short flags; } SlotSet;
 
 struct SlotItem {
@@ -50,6 +50,7 @@ static struct SlotStyle s_slot_menu_text_style = {
     0x00ffffff,
 };
 void initTextSlot(struct SlotItem *slot, struct SlotStyle *style, int text);
+/* Initialize a choice label and apply the source override shared by both choices. */
 static __inline__ void setup_slot(struct SlotItem *item, struct SlotStyle *style, struct SlotMenuSource *src, int value)
 {
     int field;
@@ -68,6 +69,7 @@ struct SlotButton {
 void drawTextSlot(struct SlotItem *, unsigned long *, int, int, KeyText *);
 unsigned long *gpu_alloc_draw_mode(unsigned long *ot, int mode);
 void DrawColoredBox(void *, int, KeyRect *);
+/* Draw the centered button and its label, or shrink the background during the closing animation. */
 void slot_button_draw(struct SlotButton *button, unsigned long *ot, KeyText *keyText)
 {
     KeyRect box;
@@ -143,6 +145,7 @@ void slot_button_draw(struct SlotButton *button, unsigned long *ot, KeyText *key
     gpu_alloc_draw_mode(ot, 544);
 }
 
+/* Initialize a hidden prompt and two choices. Size flags 0, 2, 4 and 6 select 80x12, 96x12, 96x24 and 128x24 buttons respectively. */
 void slot_menu_init(struct SlotMenu *menu, struct SlotMenuSource *src, int selected)
 {
     struct SlotStyle *style;
@@ -194,6 +197,7 @@ void slot_menu_open(void *menuData)
     menu->flags |= 0x80;
 }
 
+/* Hide the menu immediately and disable all three item timers. */
 void slot_menu_hide(SlotSet *set)
 {
     set->timer = -1;
@@ -205,17 +209,19 @@ void slot_menu_hide(SlotSet *set)
 
 void startTextSlotFadeOut(void *arg);
 
+/* Start the exit countdown and fade out the prompt and both choices. */
 void slot_menu_begin_close(SlotSet *set)
 {
     set->timer = GT2_EXIT_DELAY_FRAMES;
-    startTextSlotFadeOut(&set->slots[0].pad[2]);
-    startTextSlotFadeOut(&set->slots[1].pad[2]);
-    startTextSlotFadeOut(&set->slots[2].pad[2]);
+    startTextSlotFadeOut(&set->slots[0].attempts[2]);
+    startTextSlotFadeOut(&set->slots[1].attempts[2]);
+    startTextSlotFadeOut(&set->slots[2].attempts[2]);
 }
 
 void play_menu_sfx(int index);
 void updateTextSlotTimer(void *);
 
+/* Advance animation and process optional input. Return the confirmed choice, -1 for cancel, -2 for no action or -3 for a selection change. */
 int slot_menu_update(SlotSet *set, unsigned int *input)
 {
     enum { interval = GT2_FADE_FRAMES };
@@ -225,7 +231,7 @@ int slot_menu_update(SlotSet *set, unsigned int *input)
     if (set->timer < 0) {
         if (set->timer < -1)
             set->timer++;
-        updateTextSlotTimer(&set->slots[0].pad[2]);
+        updateTextSlotTimer(&set->slots[0].attempts[2]);
         return -2;
     }
     if (++set->timer >= interval * 6) {
@@ -263,13 +269,14 @@ int slot_menu_update(SlotSet *set, unsigned int *input)
             set->selection = selection != 0;
         }
     }
-    updateTextSlotTimer(&set->slots[0].pad[2]);
-    updateTextSlotTimer(&set->slots[1].pad[2]);
-    updateTextSlotTimer(&set->slots[2].pad[2]);
+    updateTextSlotTimer(&set->slots[0].attempts[2]);
+    updateTextSlotTimer(&set->slots[1].attempts[2]);
+    updateTextSlotTimer(&set->slots[2].attempts[2]);
     return result;
 }
 
 static int s_slot_menu_black = 0;
+/* Draw the prompt, paired choices and sliding selection highlight. Closing shrinks the selected background while retaining the prompt. */
 void slot_menu_draw(struct SlotMenu *menu, unsigned long *ot, KeyText *keyText)
 {
     enum { slot_fade_frames = GT2_FADE_FRAMES, slot_shrink_frames = GT2_FADE_OUT_FRAMES, slot_slide_frames = GT2_TENTH_SECOND_FRAMES };

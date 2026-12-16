@@ -46,6 +46,7 @@ struct RatioBody {
     short input;
 };
 
+/* Adjusts the Q12 drive ratio toward the speed-limited target, stores it in drive scratch state and scales throttle output. */
 static int race_compute_variable_ratio_engine_output(struct RatioBody *car)
 {
     struct RatioSettings *settings = &car->settings;
@@ -121,6 +122,7 @@ struct EngineCar {
 };
 extern int fixed_mul_q16_trunc(int a, int b);
 
+/* Regulates throttle against a speed-dependent target, advances engine state and returns drive torque after rotational losses. */
 static int race_compute_speed_regulated_drive_torque(struct EngineCar *car)
 {
     const struct EngineSettings *settings = &car->settings;
@@ -170,6 +172,7 @@ static int race_compute_speed_regulated_drive_torque(struct EngineCar *car)
     return torque - loss;
 }
 
+/* Computes each wheel's reaction torque from axle-scaled drive and brake terms, opposing wheel rotation with the input torque. */
 void race_compute_wheel_reaction_torques(struct WheelCar *cars, int count)
 {
     int i = 0, j;
@@ -236,6 +239,7 @@ struct LsdCar {
     struct LsdBody body;
     char rest[1044];
 };
+/* For differential modes 6 and 7, redistributes wheel torque from yaw deficit using a steering-biased mean wheel speed. */
 void race_apply_steering_biased_lsd_torque(struct LsdCar *cars, int count)
 {
     int i = 0, j;
@@ -295,6 +299,7 @@ void race_apply_steering_biased_lsd_torque(struct LsdCar *cars, int count)
     }
 }
 
+/* Returns an angle-scaled Q12 axle transfer limit from the speed difference, or INT_MAX for unrestricted coupling. */
 static int race_compute_axle_torque_transfer_limit_q12(struct WheelLimitState *state, int speed, int unused, int delta)
 {
     int angle = state->angle;
@@ -319,7 +324,6 @@ static int race_compute_axle_torque_transfer_limit_q12(struct WheelLimitState *s
 }
 
 int fixed_mul_q12_trunc_shift(int a, int b, int shift);
-int fixed_mul_q16_trunc(int a, int b);
 
 struct DiffWheel {
     char pad[22];
@@ -632,6 +636,7 @@ void race_update_axle_drive_torques_and_speeds(struct DriveCar *cars, int count)
     }
 }
 
+/* Integrates independent, locked or differential wheel speeds and applies torque-sensitive or speed-sensitive coupling according to axle mode. */
 void race_update_differential_wheel_speeds(struct DiffCar *cars, int count)
 {
     int i, k;

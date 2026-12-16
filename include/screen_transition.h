@@ -21,11 +21,11 @@ typedef struct {
     unsigned int (*handler)();
     unsigned int field_0x8, cardSlotStatusTable;
     short cardSlotIndex;
-    unsigned char pad_0x12[2];
+    unsigned char replayMenuTimer[2];
     unsigned int field_0x14;
     unsigned int field_0x18;
     unsigned int field_0x1c;
-    unsigned char field_0x20;
+    unsigned char replayKeyChordActive;
     unsigned char pad_0x21[3];
     unsigned int singleMessage;
     unsigned int messageLine1;
@@ -36,8 +36,8 @@ typedef struct {
     ScreenSlot slots[11];
     unsigned char list[120];
     short list_choice;
-    unsigned char pad_0x752[0x100];
-    short field_0x852;
+    unsigned char choiceListBuffer[0x100];
+    short sliderChoice;
     short replayListChoice;
     unsigned char pad_0x856[0x1e4e];
     unsigned char work[0x8000];

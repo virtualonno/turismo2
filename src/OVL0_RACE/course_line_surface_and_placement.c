@@ -8,6 +8,7 @@ unsigned char race_course_line_setup_order[8] = { 6, 0, 1, 2, 5, 3, 4, 0 };
 
 extern int race_resolve_track_sector(RaceState *race, int index, struct Vec3 *pos);
 
+/* Convert planar course-line coordinates to track coordinates and resolve the sector from the supplied starting index. */
 static int race_resolve_course_line_point_sector(int x, int z, int index)
 {
     struct Vec3 { long x, y, z; } pos;
@@ -22,6 +23,7 @@ struct CourseLineEntry {
     int type, x, z, pad[3], radius, pad2[2], angle;
 };
 
+/* Follow a straight or circular segment through successive track sectors and return the sector at its endpoint. */
 static int race_trace_course_line_segment_sector(struct CourseLineEntry *line, int point, int sector, int mode)
 {
     int prev = point - 1;
@@ -75,6 +77,7 @@ static int race_trace_course_line_segment_sector(struct CourseLineEntry *line, i
     return sector;
 }
 
+/* Sample the center and four heading-relative offsets to derive height, pitch and bank. Require a center hit and at least one valid sample on each axis. */
 static int race_sample_course_line_surface(int *height, int *pitch, int *bank, int *surface0, int *surface1, int *flags, int x, int z, int angle, unsigned int sector)
 {
     struct PlaceSurfaceQuery query;
@@ -126,6 +129,7 @@ static int race_sample_course_line_surface(int *height, int *pitch, int *bank, i
     return 1;
 }
 
+/* Try the selected course line's sectors in order and return the first valid surface height and resolved sector. */
 static int race_find_surface_from_course_line_sectors(unsigned int *out_sector, int x, int z, int *out_y)
 {
     struct CourseLineEntry {
@@ -165,7 +169,8 @@ static int race_find_surface_from_course_line_sectors(unsigned int *out_sector, 
 }
 
 
-int race_setup_course_section20(unsigned int arg1)
+/* Relocate course-line offsets once, then populate point sectors, track distances and applicable surface attributes in setup order. */
+int race_setup_course_section20(unsigned int course_lines_address)
 {
     struct Vec3 { int x, y, z, pad; } pos;
     struct Course { int pad[4]; int *nodes; };
@@ -187,7 +192,7 @@ int race_setup_course_section20(unsigned int arg1)
     int i, j, mode, count;
     struct Point *points, *p;
 
-    g_race_course_lines = (int *)arg1;
+    g_race_course_lines = (int *)course_lines_address;
     half = length / 2;
     i = 0;
     do {
@@ -248,6 +253,7 @@ next:
     return 1;
 }
 
+/* Clamp and wrap the requested distance, then sample the course line at that position and ten units ahead to obtain placement and direction. */
 int race_compute_car_placement_at_distance(int *out_value, int *out_x, int *out_y, int *out_dx,
                   int *out_dy, int distance)
 {
@@ -343,10 +349,11 @@ int race_compute_car_placement_at_distance(int *out_value, int *out_x, int *out_
     return distance;
 }
 
-unsigned int race_initial_car_reverse_index(unsigned int arg1)
+/* Return eight minus the car index when course-line slot four exists, otherwise return zero. */
+unsigned int race_initial_car_reverse_index(unsigned int car_index)
 {
     if (*(void * *)(24 + (char *)*(void * *)&g_race_course_lines) == 0) {
         return 0;
     }
-    return 8 - arg1;
+    return 8 - car_index;
 }

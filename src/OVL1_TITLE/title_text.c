@@ -39,7 +39,7 @@ void title_draw_bar_alternate_text(void *context, void *draw, int x, int y, int 
 
 extern char g_title_pair_row_labels[];
 extern int crt_sprintf_gtos_alias(char *, const char *, ...);
-extern void drawTextWithFixedWidthDigitsRightAligned(TitleText *, char *, int, int, int, int, int);
+extern void drawTextWithFixedWidthDigitsRightAligned(void *font, char *s, int x, int y, int spacing, int digitXOffset, int mode);
 
 static void title_draw_pair_value_rows(int *values, void *draw, int x, int y, int alpha, int selection, char *label)
 {

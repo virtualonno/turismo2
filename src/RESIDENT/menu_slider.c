@@ -11,6 +11,7 @@ typedef struct FadeTri FadeTri;
 
 void *gpu_alloc_flat_triangle(void *ot, long color);
 
+/* Restore the minimum value and disable slider input and drawing. */
 void resetMenuSlider(MenuSliderResetState *slider)
 {
     slider->currentValue = slider->minimumValue;
@@ -19,6 +20,7 @@ void resetMenuSlider(MenuSliderResetState *slider)
 
 void play_menu_sfx(int index);
 
+/* Clamp directional changes to the slider range and play the configured sound on change. Return the confirmed value, -1 for cancel, or -2 while pending. */
 int updateMenuSlider(short *slider, unsigned int *input)
 {
     int result = -2;
@@ -114,7 +116,7 @@ void drawMenuSlider(void *sliderState, unsigned long *ot, void *textContext)
     }
 }
 
-char gMenuDialogPartSettings[28] = {
+static char gMenuDialogPartSettings[28] = {
     0x80, 0x02, GT2_FADE_FRAMES, 0x00, 0x20, 0x00, GT2_REFRESH_HZ, 0x00, GT2_THIRD_SECOND_FRAMES, 0x00, 0x02, 0x01, 0xe1, 0x00, 0x00, 0x00,
     0x00, 0x00, 0x00, 0x00, 0xe0, 0xe0, 0xe0, 0x00, 0xff, 0xff, 0xff, 0x00,
 };
@@ -126,9 +128,9 @@ void initMenuDialog(void *dialogStorage, void *configData)
         unsigned short x, y;
         int arg, partColor, unkC, unk10;
         unsigned char flags;
-        signed char unk15;
-        unsigned char unk16;
-        int unk18;
+        signed char textSlotOverride;
+        unsigned char textStyleOption;
+        int textStyleParameter;
     } *src = configData;
     struct MenuDialogPart {
         char pad[10];
@@ -173,12 +175,12 @@ void initMenuDialog(void *dialogStorage, void *configData)
     dst->width = dialogWidth;
     dst->height = dialogHeight;
     settings = (struct MenuDialogPartSettings *)gMenuDialogPartSettings;
-    settings->unk10 = src->unk18;
-    settings->unkB = src->unk16;
+    settings->unk10 = src->textStyleParameter;
+    settings->unkB = src->textStyleOption;
     settings->unk14 = src->partColor;
     part = &dst->part;
     initTextSlot(part, settings, src->arg);
-    value = src->unk15;
+    value = src->textSlotOverride;
     part->unkA = value;
     dst->flags = src->flags;
     dst->unk34 = src->unkC;
@@ -188,6 +190,7 @@ void initMenuDialog(void *dialogStorage, void *configData)
 
 extern void startTextSlotReveal(struct SlotItem *slot, int duration);
 
+/* Begin the text reveal, restart the blink timer and return the flags with the opening bit set. */
 unsigned int openMenuDialog(unsigned int dialogAddress)
 {
     unsigned int flagsAddress;
@@ -203,6 +206,7 @@ unsigned int openMenuDialog(unsigned int dialogAddress)
     return openingFlags;
 }
 
+/* Mark both the dialog timer and embedded text slot inactive. */
 void resetMenuDialog(MenuDialogState *dialog)
 {
     dialog->blinkTimer = -1;
@@ -211,6 +215,7 @@ void resetMenuDialog(MenuDialogState *dialog)
 
 void startTextSlotFadeOut(void *arg);
 
+/* Start the text fade-out and set the dialog close delay. */
 void startMenuDialogClose(MenuDialogState *dialog)
 {
     dialog->blinkTimer = GT2_DIALOG_CLOSE_DELAY_FRAMES;
@@ -219,6 +224,7 @@ void startMenuDialogClose(MenuDialogState *dialog)
 
 void updateTextSlotTimer(void *);
 
+/* Advance dialog timing and return 0 for confirm, -1 for cancel or -2 while pending. Cancel takes precedence over confirm. */
 int updateMenuDialog(MenuDialogState *dialog, const unsigned int *input)
 {
     int result = -2;

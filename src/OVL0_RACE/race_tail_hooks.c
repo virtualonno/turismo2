@@ -17,7 +17,7 @@ void race_champion_page_enter(void)
 
 extern unsigned int g_race_champion_intro_color, g_race_champion_title_color, g_race_champion_reward_color;
 extern Vec3 g_race_font_body;
-extern int drawSpacedTextCentered(void *, const char *, int, int, int);
+extern void drawSpacedTextCentered(void *font, char *s, int x, int y, int spacing);
 
 #if GT2_HAS_EMBEDDED_RACE_LABELS
 extern char g_race_champion_intro_text[], g_race_champion_title_text[];
@@ -38,7 +38,7 @@ extern RacePage g_race_champion_next_page[1];
 extern void play_menu_sfx(int index);
 extern void push_page__9QuickMenuP12BaseMenuPage(void *menu, void *page);
 
-int race_champion_page_tick(int active_flags)
+static int race_champion_page_tick(int active_flags)
 {
     TailMenu *menu = quick_menu();
     TailPadInput *pad_input = &menu->input;
@@ -61,7 +61,7 @@ int race_champion_page_tick(int active_flags)
     return page_pushed;
 }
 
-void race_champion_page_draw(TailPage *page)
+static void race_champion_page_draw(TailPage *page)
 {
     KeyText text_storage;
     KeyText *text;

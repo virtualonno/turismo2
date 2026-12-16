@@ -8,12 +8,12 @@ int g_race_record_next_page RACE_BSS = 0;
 extern unsigned char g_arcade_tt_choice_4_enabled;
 extern int isScreenTransitionMode3FlagSet(void);
 
-unsigned int race_message_page_a_init(void)
+static unsigned int race_message_page_a_init(void)
 {
     return startScreenTransitionMode0();
 }
 
-int race_message_page_a_update(int active)
+static int race_message_page_a_update(int active)
 {
     TailPadInput *input = &quick_menu()->input;
     int action = 0;
@@ -31,17 +31,17 @@ int race_message_page_a_update(int active)
     return action;
 }
 
-unsigned int race_message_page_a_draw(struct RaceLateHookContext *ctx)
+static unsigned int race_message_page_a_draw(struct RaceLateHookContext *ctx)
 {
     return drawScreenTransitionLabelsAndItems((void *)(ctx->field_08 + 16));
 }
 
-unsigned int race_message_page_b_init(void)
+static unsigned int race_message_page_b_init(void)
 {
     return startScreenTransitionMode0Alternate();
 }
 
-int race_message_page_b_update(int active)
+static int race_message_page_b_update(int active)
 {
     TailPadInput *input = &quick_menu()->input;
     int action = 0;
@@ -59,17 +59,17 @@ int race_message_page_b_update(int active)
     return action;
 }
 
-unsigned int race_message_page_b_draw(struct RaceLateHookContext *ctx)
+static unsigned int race_message_page_b_draw(struct RaceLateHookContext *ctx)
 {
     return drawScreenTransitionLabelsAndItems((void *)(ctx->field_08 + 16));
 }
 
-unsigned int race_message_page_c_init(void)
+static unsigned int race_message_page_c_init(void)
 {
     return startScreenTransitionMode3();
 }
 
-int race_transition_message_page_update(int active)
+static int race_transition_message_page_update(int active)
 {
     TailPadInput *input = &quick_menu()->input;
     int action = 0;
@@ -95,7 +95,7 @@ int race_transition_message_page_update(int active)
     return action;
 }
 
-unsigned int race_transition_message_page_draw(struct RaceLateHookContext *ctx)
+static unsigned int race_transition_message_page_draw(struct RaceLateHookContext *ctx)
 {
     return drawScreenTransitionLabelsAndItems((void *)(ctx->field_08 + 16));
 }

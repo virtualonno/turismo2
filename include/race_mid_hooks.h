@@ -53,8 +53,8 @@ typedef struct {
     unsigned short clipMinY;
     unsigned short clipNear;
     unsigned short clipFar;
-    unsigned char field_0xd4;
-    unsigned char field_0xd5;
+    unsigned char ringEnabled;
+    unsigned char ringMode;
     unsigned char pad_0xd6[2];
     unsigned int tint;
 } RacePreviewViewState;
@@ -80,7 +80,8 @@ void race_draw_license_title_glyphs(unsigned int arg1, unsigned int arg2, unsign
 void race_draw_license_title_text(void *draw, int x, int y, int shade);
 void race_draw_license_instruction_glyphs(void *draw, int left, int y, int shade);
 void race_draw_license_instruction_text(void *draw, int x, int y, int shade);
-int race_license_choice_handler(int action, void *arg, int index);
+struct RaceLicenseChoiceArgs;
+int race_license_choice_handler(int action, struct RaceLicenseChoiceArgs *itemArgs, int index);
 unsigned int race_draw_license_car_and_targets(unsigned int draw, void *data, int x, int fade, int group, int index);
 void race_draw_license_rank_strip(unsigned int draw, int x, int y, unsigned int step, int page, int selected);
 

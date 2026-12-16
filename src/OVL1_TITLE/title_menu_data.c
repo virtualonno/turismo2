@@ -21,7 +21,6 @@
 extern unsigned char *g_title_load_state_ptr;
 
 struct TextureState;
-extern void texture_loader_rasterize_glyph_codes(struct TextureState *state, const unsigned char *entries);
 
 extern unsigned char g_arcade_record_gauge_label_0[];
 void resetTextureGlyphCache(struct TextureState *state);
@@ -116,7 +115,7 @@ struct TitlePageData g_title_menu_page_data_a = {
 };
 extern void title_draw_garage_list_menu(char **);
 #define TITLE_LIST_DRAW title_draw_garage_list_menu
-struct TitlePageData g_title_car_purchase_list_page = {
+static struct TitlePageData g_title_car_purchase_list_page = {
     title_setup_car_purchase_list, title_update_garage_list_menu, TITLE_LIST_DRAW, 0xd68c9a, TITLE_LABEL(0x6b0, 0x6d5, 0x6d9)
 };
 struct TitlePageData g_title_menu_page_data_b = {
@@ -520,8 +519,6 @@ static void title_prepare_car_purchase_message_glyphs(void)
 
 
 struct TextureGlyph;
-struct TextureGlyph *findOrAllocateTextureGlyph(struct TextureState *state, int code);
-struct TitleGlyphQuad *enqueueTextureGlyphQuad(struct TextureGlyph *glyph, unsigned int *ot, unsigned int color);
 
 static void title_draw_car_purchase_message_glyphs(unsigned int *ot, const unsigned char *text, int x, int y,
                    int centered, unsigned int color)
@@ -637,7 +634,7 @@ typedef struct {
 extern TitleSpriteDef g_title_menu_wide_sprite;
 extern void initKeyText(TitleText *, int);
 extern void applyFontStyle(Vec3 *d, Vec3 *s);
-extern void drawTextWithFixedWidthDigitsRightAligned(TitleText *, char *, int, int, int, int, int);
+extern void drawTextWithFixedWidthDigitsRightAligned(void *font, char *s, int x, int y, int spacing, int digitXOffset, int mode);
 extern unsigned long *gpu_alloc_draw_mode(unsigned long *ot, int mode);
 extern int get_car_variant_value_by_code(int, int);
 extern char *get_car_variant_trailing_data(int model);
@@ -807,7 +804,7 @@ extern void startMenuListOpen(short *list);
 extern int handleMenuListInput(short *list, void *input);
 extern void startMenuListClose(short *list);
 extern int slot_menu_update(TitleMenuItem *item, void *input);
-extern void slot_menu_open(TitleMenuItem *item);
+extern void slot_menu_open(void *menuData);
 extern void slot_menu_begin_close(TitleMenuItem *item);
 
 int title_update_garage_list_menu(int active)

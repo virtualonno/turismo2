@@ -32,4 +32,16 @@ extern struct MenuGridBox g_menu_grid_box;
 int handle_replay_block_count_selection(int phase);
 int handle_replay_discard_changes_prompt(int phase);
 
+typedef struct ReplayMenuRow { char slot, mode, enabled, spaceError; } ReplayMenuRow;
+
+typedef struct ReplayMatchContext { char pad[64]; int id; } ReplayMatchContext;
+
+typedef struct ReplayMatchRecord { char pad[66]; unsigned char type, pad2; int id; char tail[20]; } ReplayMatchRecord;
+
+typedef struct ReplaySelectionDirectory { char pad[512]; char count; char rest[1927]; struct ReplayMatchRecord records[40]; } ReplaySelectionDirectory;
+
+typedef struct ReplayCurrentIdentifier { char pad[64]; int id; } ReplayCurrentIdentifier;
+
+typedef struct ReplaySelectionRecord { char pad[66]; unsigned char type, pad2; int id; char tail[20]; } ReplaySelectionRecord;
+
 #endif

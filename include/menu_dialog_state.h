@@ -10,4 +10,14 @@ typedef struct MenuDialogState {
     short blinkTimer;
 } MenuDialogState;
 
+typedef struct MenuDialogConfig {
+    unsigned short x, y;
+    char *text;
+    int partColor, unkC, unk10;
+    unsigned char flags;
+    signed char textSlotOverride;
+    unsigned char textStyleOption;
+    int textStyleParameter;
+} MenuDialogConfig;
+
 #endif

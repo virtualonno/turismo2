@@ -9,4 +9,6 @@ void prepare_race_replay_card_entry(void);
 void prepare_single_car_replay_card_entry(void);
 void card_menu_init_controls(void);
 
+typedef struct CardMenuChoiceList { short pad[15], field_1e, size, pad22; unsigned char *buffer; } CardMenuChoiceList;
+
 #endif

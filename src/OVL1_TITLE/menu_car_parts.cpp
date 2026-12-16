@@ -1,6 +1,7 @@
 #include "gt2_config.h"
 #include "gt2_text_layout.h"
 #include "menu_race_data.h"
+#include "overlay_transition_state.h"
 
 struct TitleFade;
 extern unsigned char g_overlay_transition_state[];
@@ -724,7 +725,6 @@ extern "C" int exec__14ScreenViewLoop(void *);
 extern "C" void gpu_set_display_disable(int);
 extern "C" void GTMenuRunAndDispatchSession()
 {
-    struct State { char ready, mode, flag, choice, pad, action; };
     char task[2152];
     int result;
     GTMenuLoadRaceBlockRecord();
@@ -750,15 +750,15 @@ extern "C" void GTMenuRunAndDispatchSession()
     } while (1);
     gpu_set_display_disable(1);
     destroy_13GTLoadingMenu(task, 2);
-    switch (((State *)&g_overlay_transition_state)->action) {
+    switch (((OverlayTransitionState *)&g_overlay_transition_state)->action) {
     case 4:
         overlay_switch_to_entry(1, ovl1_title_entry, 0);
         break;
     case 3:
         g_gtmenu_event_directory = load_gtmenu_event_directory(g_gtmenu_shared_arena, 0x2c4c0);
         GTMenuBuildEventSessionConfig((unsigned)g_gtmenu_selected_event_name, 1, 0, 0);
-        ((State *)&g_overlay_transition_state)->mode = 4;
-        ((State *)&g_overlay_transition_state)->flag = 3;
+        ((OverlayTransitionState *)&g_overlay_transition_state)->mode = 4;
+        ((OverlayTransitionState *)&g_overlay_transition_state)->flag = 3;
         overlay_switch_to_entry(0, race_session_overlay_entry, 0);
         break;
     case 2: {
@@ -798,14 +798,14 @@ extern "C" void GTMenuRunAndDispatchSession()
                 GTMenuBuildEventSessionConfig((unsigned)name, 0, 0, 0);
             }
         }
-        ((State *)&g_overlay_transition_state)->mode = 4;
-        ((State *)&g_overlay_transition_state)->flag = 3;
+        ((OverlayTransitionState *)&g_overlay_transition_state)->mode = 4;
+        ((OverlayTransitionState *)&g_overlay_transition_state)->flag = 3;
         overlay_switch_to_entry(0, race_session_overlay_entry, 0);
         break;
     }
     default:
-        ((State *)&g_overlay_transition_state)->mode = 0;
-        ((State *)&g_overlay_transition_state)->flag = 0;
+        ((OverlayTransitionState *)&g_overlay_transition_state)->mode = 0;
+        ((OverlayTransitionState *)&g_overlay_transition_state)->flag = 0;
         overlay_switch_to_default_entry(1);
     }
     overlay_switch_to_default_entry(1);

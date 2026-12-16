@@ -3,6 +3,7 @@
 #include "gt2_config.h"
 #include "gt2_timing.h"
 #include "font_measure_ctx.h"
+#include "bitmap_font.h"
 struct SlotStyle {
     unsigned char speed;
     unsigned char unk1;
@@ -26,6 +27,7 @@ struct SlotItem {
     short length;
 };
 
+/* Copy the style and attach the text, leaving the slot hidden at its default brightness. */
 void initTextSlot(struct SlotItem *slot, struct SlotStyle *style, char *text)
 {
     slot->style = *style;
@@ -35,6 +37,7 @@ void initTextSlot(struct SlotItem *slot, struct SlotStyle *style, char *text)
 }
 
 
+/* Restart the reveal and cache the text length. A negative duration derives the timing from the style. */
 void startTextSlotReveal(struct SlotItem *slot, int duration)
 {
     short len;
@@ -48,6 +51,7 @@ void startTextSlotReveal(struct SlotItem *slot, int duration)
     }
 }
 
+/* Initialize reveal timing and advance directly to the fully visible phase. */
 void showTextSlotImmediately(struct SlotItem *slot)
 {
     startTextSlotReveal(slot, -1);
@@ -87,6 +91,7 @@ struct TextSlotItem {
     short length;
 };
 
+/* Advance the reveal and repeat its hold interval, or count a closing slot up to the hidden state. */
 void updateTextSlotTimer(struct TextSlotItem *slot)
 {
     if (slot->timer >= 0) {
@@ -125,12 +130,10 @@ struct TextSlotMeasureItem {
 
 
 extern void applyFontStyle(void *, void *);
-extern int getGlyphAdvance(struct FontMeasureCtx *, int, int);
 
 extern int measureTextSlotWidth(struct TextSlotMeasureItem *, struct FontMeasureCtx *);
 extern void drawSemiTransparentGradientRect(unsigned long *, void *);
 extern unsigned long *gpu_alloc_draw_mode(unsigned long *ot, int mode);
-extern void drawFontGlyph(void *font, int c, int x, int y);
 
 struct DrawFont {
     char pad[8];
@@ -302,6 +305,7 @@ setFade:
 #undef END
 }
 
+/* Sum glyph advances and spacing, using the fixed digit width for digits and spaces. */
 int measureTextSlotWidth(struct TextSlotMeasureItem *slot, struct FontMeasureCtx *ctx)
 {
     int width = 0;
@@ -364,6 +368,7 @@ struct UiAnimEvent {
 #define LIST_FOCUS_FRAMES (3 * LIST_FPS / 4)
 #define LIST_CLOSE_FRAMES (65 * LIST_FPS / 60)
 
+/* Reset list animation and selection, install the callback and initialize each row unless suppressed. */
 void initMenuList(struct UiAnimState *state, int (*callback)(int, void *, int), int arg)
 {
     struct UiAnimEvent ev;
@@ -387,6 +392,7 @@ void initMenuList(struct UiAnimState *state, int (*callback)(int, void *, int), 
     }
 }
 
+/* Restart the staggered row reveal and notify the current row unless opening notifications are disabled. */
 void startMenuListOpen(struct UiAnimState *state)
 {
     struct UiAnimEvent ev;
@@ -445,6 +451,7 @@ struct MenuListFadeState {
     int (*callback)(int, void *, int);
 };
 
+/* Return the list brightness on a 0128 scale, deriving the closing fade from the focus countdown. */
 int getMenuListFadeLevel(struct MenuListFadeState *state)
 {
     int fadeFrame;
@@ -619,6 +626,7 @@ struct MenuListCursorState {
     void (*callback)();
 };
 
+/* Clamp the requested row, restart blinking and notify the old and new rows when selection changes. */
 void setMenuListCursor(struct MenuListCursorState *state, int index)
 {
     struct UiAnimEvent ev;

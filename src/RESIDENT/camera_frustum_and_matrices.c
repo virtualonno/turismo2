@@ -10,6 +10,7 @@
 #include "display_state.h"
 #include "clip_input.h"
 #include "clip_point.h"
+#include "clip_buffer.h"
 
 struct TimBlock {
     int size;
@@ -51,6 +52,7 @@ struct DrawArea {
 extern void TransposeMatrix3x3(short [3][3], MATRIX *);
 MatrixRow *MultiplyRotationMatrices3x3(MatrixRow *dst, MatrixRow *left, MatrixRow *right);
 extern void TransformLongVector3x3(long *, short [3][3], long *);
+/* Initialize the packet cursor and ordering table, then build the camera transform and side planes with the requested clipping margin. */
 void camera_setup_render_target(struct DrawArea *a, MATRIX *camera, u_long *base, int margin)
 {
     short projection[3][3];
@@ -109,6 +111,7 @@ void camera_setup_render_target(struct DrawArea *a, MATRIX *camera, u_long *base
     TransformLongVector3x3(a->transform.t, a->transform.m, a->eye);
 }
 
+/* Queue the draw area and drawing offset with the supplied vertical displacement and inclusive rectangle extents. */
 void camera_set_draw_area_and_offset(struct DrawArea *region, int offset)
 {
     RECT r;
@@ -123,6 +126,7 @@ void camera_set_draw_area_and_offset(struct DrawArea *region, int offset)
     ot_set_draw_area_and_offset(region->ot, &r);
 }
 
+/* Allocate a colored menu rectangle covering the draw area's full local width and height. */
 void camera_fill_draw_area(struct DrawArea *area, unsigned int color)
 {
     KeyRect *r = menu_alloc_clip(area->ot, color);
@@ -223,7 +227,7 @@ void matrix_set_translation_xyz(struct Frustum *ctx, unsigned int highest_bit, u
 {
     int tshift = (int)precision - (int)shift;
     int mshift = (int)highest_bit - (int)precision - 2;
-    u_long r0, r1;
+    u_long evenGteWord, oddGteWord;
     int h, ofy, ofx;
     /* Keep the first load of each packed register group ordered with the COP2 writes. */
     const volatile struct Frustum *projection = ctx;
@@ -257,46 +261,47 @@ void matrix_set_translation_xyz(struct Frustum *ctx, unsigned int highest_bit, u
     h = ctx->focal;
     __asm__ volatile ("ctc2 %2, $24\n\tctc2 %1, $25\n\tctc2 %0, $26" : : "r"(h), "r"(ofy), "r"(ofx));
 
-    r1 = projection->scaled_t[0]; r0 = ctx->scaled_t[1];
-    __asm__ volatile ("ctc2 %0, $5" : : "r"(r1));
-    r1 = ctx->scaled_t[2];
-    __asm__ volatile ("ctc2 %0, $6" : : "r"(r0));
-    __asm__ volatile ("ctc2 %0, $7" : : "r"(r1));
+    oddGteWord = projection->scaled_t[0]; evenGteWord = ctx->scaled_t[1];
+    __asm__ volatile ("ctc2 %0, $5" : : "r"(oddGteWord));
+    oddGteWord = ctx->scaled_t[2];
+    __asm__ volatile ("ctc2 %0, $6" : : "r"(evenGteWord));
+    __asm__ volatile ("ctc2 %0, $7" : : "r"(oddGteWord));
 
-    r0 = projection->scaled_m[0]; r1 = ctx->scaled_m[1];
-    __asm__ volatile ("ctc2 %0, $0" : : "r"(r0));
-    r0 = ctx->scaled_m[2];
-    __asm__ volatile ("ctc2 %0, $1" : : "r"(r1));
-    r1 = ctx->scaled_m[3];
-    __asm__ volatile ("ctc2 %0, $2" : : "r"(r0));
-    r0 = ctx->scaled_m[4];
-    __asm__ volatile ("ctc2 %0, $3" : : "r"(r1));
-    __asm__ volatile ("ctc2 %0, $4" : : "r"(r0));
+    evenGteWord = projection->scaled_m[0]; oddGteWord = ctx->scaled_m[1];
+    __asm__ volatile ("ctc2 %0, $0" : : "r"(evenGteWord));
+    evenGteWord = ctx->scaled_m[2];
+    __asm__ volatile ("ctc2 %0, $1" : : "r"(oddGteWord));
+    oddGteWord = ctx->scaled_m[3];
+    __asm__ volatile ("ctc2 %0, $2" : : "r"(evenGteWord));
+    evenGteWord = ctx->scaled_m[4];
+    __asm__ volatile ("ctc2 %0, $3" : : "r"(oddGteWord));
+    __asm__ volatile ("ctc2 %0, $4" : : "r"(evenGteWord));
 
-    r0 = projection->horizontal[0]; r1 = ctx->horizontal[1];
-    __asm__ volatile ("ctc2 %0, $8" : : "r"(r0));
-    r0 = ctx->horizontal[2];
-    __asm__ volatile ("ctc2 %0, $9" : : "r"(r1));
-    r1 = ctx->horizontal[3];
-    __asm__ volatile ("ctc2 %0, $10" : : "r"(r0));
-    r0 = ctx->horizontal[4];
-    __asm__ volatile ("ctc2 %0, $11" : : "r"(r1));
-    __asm__ volatile ("ctc2 %0, $12" : : "r"(r0));
+    evenGteWord = projection->horizontal[0]; oddGteWord = ctx->horizontal[1];
+    __asm__ volatile ("ctc2 %0, $8" : : "r"(evenGteWord));
+    evenGteWord = ctx->horizontal[2];
+    __asm__ volatile ("ctc2 %0, $9" : : "r"(oddGteWord));
+    oddGteWord = ctx->horizontal[3];
+    __asm__ volatile ("ctc2 %0, $10" : : "r"(evenGteWord));
+    evenGteWord = ctx->horizontal[4];
+    __asm__ volatile ("ctc2 %0, $11" : : "r"(oddGteWord));
+    __asm__ volatile ("ctc2 %0, $12" : : "r"(evenGteWord));
 
-    r0 = projection->vertical[0]; r1 = ctx->vertical[1];
-    __asm__ volatile ("ctc2 %0, $16" : : "r"(r0));
-    r0 = ctx->vertical[2];
-    __asm__ volatile ("ctc2 %0, $17" : : "r"(r1));
-    r1 = ctx->vertical[3];
-    __asm__ volatile ("ctc2 %0, $18" : : "r"(r0));
-    r0 = ctx->vertical[4];
-    __asm__ volatile ("ctc2 %0, $19" : : "r"(r1));
-    __asm__ volatile ("ctc2 %0, $20" : : "r"(r0));
+    evenGteWord = projection->vertical[0]; oddGteWord = ctx->vertical[1];
+    __asm__ volatile ("ctc2 %0, $16" : : "r"(evenGteWord));
+    evenGteWord = ctx->vertical[2];
+    __asm__ volatile ("ctc2 %0, $17" : : "r"(oddGteWord));
+    oddGteWord = ctx->vertical[3];
+    __asm__ volatile ("ctc2 %0, $18" : : "r"(evenGteWord));
+    evenGteWord = ctx->vertical[4];
+    __asm__ volatile ("ctc2 %0, $19" : : "r"(oddGteWord));
+    __asm__ volatile ("ctc2 %0, $20" : : "r"(evenGteWord));
 
     __asm__ volatile ("ctc2 %0, $27" : : "r"(4096));
     __asm__ volatile ("ctc2 %0, $28" : : "r"(0));
 }
 
+/* Account for the scaled model extent when choosing the precision of the GTE clipping transform. */
 void SetupModelClipParameters(unsigned int context, unsigned int scale, unsigned int precision, unsigned int shift)
 {
     struct Frustum *frustum = (struct Frustum *)context;
@@ -306,6 +311,7 @@ void SetupModelClipParameters(unsigned int context, unsigned int scale, unsigned
     matrix_set_translation_xyz(frustum, result, precision, shift);
 }
 
+/* Test all eight bounding-box corners and return common rejection bits in the low half and accumulated frustum flags in the high half. */
 unsigned int TestModelBoundsClip(struct Frustum *frustum, SVECTOR *min, SVECTOR *max)
 {
     int x0 = min->vx, y0 = min->vy, z0 = min->vz;
@@ -387,6 +393,7 @@ MatrixRow *MultiplyRotationMatrices3x3(MatrixRow *dst, MatrixRow *left, MatrixRo
     return dst;
 }
 
+/* Transfer a VRAM rectangle in either direction, handling the remainder directly and returning the number of 16-word DMA blocks started. */
 int processTextureRect(RECT *rect, u_short *data, int read)
 {
     int words;
@@ -449,6 +456,7 @@ int processTextureRect(RECT *rect, u_short *data, int read)
     return words;
 }
 
+/* Upload one TIM block to the override rectangle or its embedded destination, wait for completion and return the following block. */
 struct TimBlock *gpu_upload_tim_block_to_rect(struct TimBlock *blk, RECT *rect)
 {
     if (rect == 0)
@@ -458,6 +466,7 @@ struct TimBlock *gpu_upload_tim_block_to_rect(struct TimBlock *blk, RECT *rect)
     return (struct TimBlock *)((char *)blk + blk->size);
 }
 
+/* Upload the optional TIM palette and return the pixel block whether or not a palette was present. */
 struct TimBlock *tim_upload_clut_to_rect(struct TimHeader *tim, RECT *rect)
 {
     unsigned char noclut = !tim->cf;
@@ -466,6 +475,7 @@ struct TimBlock *tim_upload_clut_to_rect(struct TimHeader *tim, RECT *rect)
     return gpu_upload_tim_block_to_rect((struct TimBlock *)(tim + 1), rect);
 }
 
+/* Skip the optional palette, upload the TIM pixel block and return the address immediately following it. */
 struct TimBlock *tim_upload_pixels_to_rect(struct TimHeader *tim, RECT *rect)
 {
     struct TimBlock *blk = (struct TimBlock *)(tim + 1);
@@ -474,29 +484,18 @@ struct TimBlock *tim_upload_pixels_to_rect(struct TimHeader *tim, RECT *rect)
     return gpu_upload_tim_block_to_rect(blk, rect);
 }
 
+/* Upload the optional CLUT followed by the image, using separate destination overrides for each block. */
 struct TimBlock *upload_tim_to_vram(struct TimHeader *tim, RECT *clut, RECT *image)
 {
     return gpu_upload_tim_block_to_rect(tim_upload_clut_to_rect(tim, clut), image);
 }
 
-struct ClipBuffer {
-    char pad[98];
-    unsigned short near_z;
-    char pad2[4];
-    unsigned int *cursor;
-    char pad3[48];
-    unsigned int *ot;
-    unsigned int color;
-    char pad4[4];
-    struct ClipInput input[4];
-    struct ClipPoint points[14], *head, *free;
-};
 
 void ClipAndSubmitGouraudPolygon(struct ClipBuffer *buf, int n)
 {
     struct ClipInput *src;
     struct ClipPoint *end, *p;
-    struct ClipPoint *last, *cur, *next, *b, *a, *tmp, *r;
+    struct ClipPoint *last, *cur, *next, *b, *a, *ringHead, *r;
     int any, all, plane, bit, count;
     int near_z;
     unsigned int *packet, *tail, *cur_pkt, *start, *ot, link, tri, quad;
@@ -556,15 +555,15 @@ void ClipAndSubmitGouraudPolygon(struct ClipBuffer *buf, int n)
     } while (p != end);
     buf->free = end;
     if (!all) {
-    tmp = buf->head;
+    ringHead = buf->head;
     --end;
-    tmp->prev = end;
-    end->next = tmp;
+    ringHead->prev = end;
+    end->next = ringHead;
     end = &buf->points[13];
     do { p[1].prev = p; p++; p[-1].next = p; } while (p != end);
-    tmp = buf->free;
-    tmp->prev = end;
-    end->next = tmp;
+    ringHead = buf->free;
+    ringHead->prev = end;
+    end->next = ringHead;
     do { plane = 0; } while (0);
     for (; ; ++plane) {
         int active;
@@ -691,40 +690,40 @@ void ClipAndSubmitGouraudPolygon(struct ClipBuffer *buf, int n)
     }
     {
         struct ClipPoint *p0 = buf->head;
-        struct ClipPoint *a4, *b4, *c4;
+        struct ClipPoint *reverseVertex, *b4, *c4;
         tail = buf->cursor;
         cur_pkt = tail;
         tri = buf->color & ~(8U << 24);
         quad = tri | (8U << 24);
         tri >>= 24;
         quad >>= 24;
-        a4 = p0->prev; b4 = p0->next; c4 = a4->prev;
+        reverseVertex = p0->prev; b4 = p0->next; c4 = reverseVertex->prev;
         packet = tail;
-        while (b4 != a4) {
+        while (b4 != reverseVertex) {
             tail = cur_pkt;
             if (b4 == c4) {
                 packet[0] = 6U << 24;
                 packet[2] = p0->xy;
-                packet[4] = a4->xy;
+                packet[4] = reverseVertex->xy;
                 packet[6] = b4->xy;
                 packet[1] = p0->color.word;
-                packet[3] = a4->color.word;
+                packet[3] = reverseVertex->color.word;
                 packet[5] = b4->color.word;
                 ((unsigned char *)packet)[7] = tri;
                 packet += 7; break;
             }
             tail[0] = (unsigned int)(unsigned long)(tail + 9) + 0x88000000U;
             tail[2] = p0->xy;
-            tail[4] = a4->xy;
+            tail[4] = reverseVertex->xy;
             tail[6] = b4->xy;
             tail[8] = c4->xy;
             tail[1] = p0->color.word;
-            tail[3] = a4->color.word;
+            tail[3] = reverseVertex->color.word;
             tail[5] = b4->color.word;
             tail[7] = c4->color.word;
             ((unsigned char *)tail)[7] = quad;
             cur_pkt = tail + 9;
-            p0 = b4; b4 = b4->next; a4 = c4; c4 = a4->prev;
+            p0 = b4; b4 = b4->next; reverseVertex = c4; c4 = reverseVertex->prev;
             packet = cur_pkt;
         }
     }

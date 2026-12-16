@@ -59,6 +59,7 @@ int race_drive_speed_difference_gain_q12(int difference)
     return difference;
 }
 
+/* Select or blend driven-axle speeds, account for reverse, and apply the current gear ratio to obtain nonnegative engine speed. */
 static int race_engine_speed_from_driven_axles(struct RaceCarMotion *car)
 {
     struct GearRatiosView {
@@ -114,6 +115,7 @@ static void race_update_single_gear_drive_state(struct RaceSingleGearDriveState 
         state->flag = 1;
 }
 
+/* Compute each wheel's signed Q12 longitudinal slip ratio, clamp it to unit magnitude and attenuate it at low reference speeds. */
 static void race_car_compute_longitudinal_slip_ratios(unsigned int car_address, int car_index)
 {
     struct Wheel {
@@ -216,6 +218,7 @@ loop:
     }
 }
 
+/* Evaluate each axle's paired tire curves at the signed wheel slip ratio and retain the absolute slip magnitude and both curve outputs. */
 static void race_evaluate_tire_slip_curves(void *cars, int count)
 {
     struct TireAxle {
@@ -455,6 +458,7 @@ void race_update_tire_wear_and_grip(void *cars, int count)
     }
 }
 
+/* Compute wheel travel angles and Q12 slip weights from planar velocity, suppressing slip at very low speeds. */
 void race_update_wheel_slip_angles_and_weights(void *cars, int count)
 {
     struct SlipWheel {
@@ -672,6 +676,7 @@ struct DriveEntry {
     char tail[2880 - 44 - sizeof(struct DriveBody)];
 };
 
+/* Advance free-running or coupled engine speed, resolve engagement transitions, and refresh the clamped RPM reading. */
 static inline void drive_engine_update(struct DriveBody *car, int i, struct DriveScratch *scratch)
 {
     struct DriveData *data = &car->data;
@@ -718,6 +723,7 @@ static inline void drive_engine_update(struct DriveBody *car, int i, struct Driv
     race_update_engine_rpm_clamped((struct RaceCarMotion *)car);
 }
 
+/* Accumulate load-weighted longitudinal and lateral slip wear on asphalt and cap the reported per-tick increment at 255. */
 static inline void drive_update_wear(struct DriveBody *car, struct DriveScratch *scratch)
 {
     struct DriveData *data = &car->data;
@@ -748,7 +754,8 @@ static inline void drive_update_wear(struct DriveBody *car, struct DriveScratch 
     }
 }
 
-void race_update_drivetrains_and_tire_forces(void *cars, int count)
+/* Advance drivetrain engagement, tire forces, vehicle motion and optional tire wear for one simulation tick. */
+void race_update_drivetrains_and_tire_forces(struct DriveEntry *cars, int count)
 {
     struct DriveScratch *work = DRIVE_SCRATCH;
     short x[4], z[4];
@@ -1357,6 +1364,7 @@ static unsigned int race_apply_setup_triplet_preset(unsigned int preset)
     return ret;
 }
 
+/* Convert setup values to fixed-point aerodynamic, surface and steering parameters and bind the resistance curve to its converted samples. */
 static void race_load_feedback_parameters(void)
 {
     /* The setup reader indexes the feedback and input rates as one parameter block. */
@@ -1412,6 +1420,7 @@ static void race_load_feedback_parameters(void)
 
 extern unsigned char g_race_render_options[];
 
+/* Build fixed-point tire response and wear parameters from course and race settings, then derive per-tick pedal response limits. */
 static void race_initialize_simulation_parameters(int unused)
 {
     struct TireParams {
@@ -1567,6 +1576,7 @@ unsigned int race_initialize_simulation_session(void)
     }
 }
 
+/* Initialize the collision cache and seed and update positions for all cars in the race context. */
 void race_initialize_car_collision_state(void)
 {
     struct RaceCollisionInitView {
@@ -1583,6 +1593,7 @@ void race_initialize_car_collision_state(void)
     race_update_car_positions(ptr, count);
 }
 
+/* Clear the 12-byte control buffer and populate it from replay playback or the selected controller. */
 void race_read_car_input_by_mode(void *controls, void *entry)
 {
     struct RaceCarInputArgs {
@@ -1631,7 +1642,7 @@ int race_compute_planar_magnitude(int x, int y)
 
 int race_compute_speed_from_velocity(int x, int y, int z)
 {
-    int temp;
+    int smaller_component;
 
     if (x < 0) {
         x = -x;
@@ -1643,14 +1654,14 @@ int race_compute_speed_from_velocity(int x, int y, int z)
         z = -z;
     }
     if (x < y) {
-        temp = x;
+        smaller_component = x;
         x = y;
-        y = temp;
+        y = smaller_component;
     }
     if (x < z) {
-        temp = x;
+        smaller_component = x;
         x = z;
-        z = temp;
+        z = smaller_component;
     }
     return x + ((y + z) >> 2);
 }

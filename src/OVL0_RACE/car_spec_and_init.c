@@ -5,6 +5,7 @@
 #include "race_block.h"
 #include "ovl0_sim_internal.h"
 #include "race_options.h"
+#include "race_context.h"
 
 static short steering_input[9] = { 0, 512, 1024, 1536, 2048, 2560, 3072, 3584, 4096 };
 static short steering_output[9] = { 0, 1720, 2600, 3160, 3510, 3730, 3880, 3980, 4096 };
@@ -27,6 +28,7 @@ int race_simulation_fps __attribute__((section(".sbss"))) = 0;
 signed char g_race_car_rank_order[8];
 int g_race_resistance_curve[4];
 
+/* Derive the maximum-RPM speed in top gear before estimating the car's attainable top speed. */
 static void race_car_finalize_speed_parameters(struct RaceCarData *car)
 {
     int sum, value;
@@ -41,11 +43,13 @@ static void race_car_finalize_speed_parameters(struct RaceCarData *car)
     race_car_estimate_top_speed(car);
 }
 
+/* Stores the setup options byte in the car's simulation data. */
 static void race_car_set_setup_options(unsigned char *state, unsigned char value)
 {
     state[0x1c] = value;
 }
 
+/* Select the grip table group from the transmission code: 1 and 2 use group 1; 3, 4 and 6 use group 2; 5 uses group 3. Other codes use group 0. */
 static int race_car_get_grip_group(int value)
 {
     int group = 0;
@@ -68,6 +72,7 @@ static int race_car_get_grip_group(int value)
 }
 
 #if GT2_RESET_DRIVING_MODE_UNCONDITIONALLY
+/* Set the car's control mode and apply the build-specific driving mode reset. */
 void race_car_set_control_mode(struct RaceCarMotion *car, int value)
 {
     car->data.field_45d = value;
@@ -91,6 +96,7 @@ typedef struct {
     unsigned char control_parameter;
 } RaceCarModeFlagView;
 
+/* Mode 0 accepts the supplied parameter, mode 2 clears it, and other modes retain the current value. */
 static void race_car_apply_control_parameter(RaceCarModeFlagView *car, int parameter)
 {
     switch (car->control_mode) {
@@ -103,9 +109,8 @@ static void race_car_apply_control_parameter(RaceCarModeFlagView *car, int param
     }
 }
 
-extern int fixed_div_shift(int a, int b, int shift);
-extern int ComputeSquareRoot(int, int);
 
+/* Fits three damping coefficients from two samples. Rejected sample pairs leave all coefficients zero. */
 static void race_fit_damper_curve(int *out0, int *out1, int *out2, short d, int e, short f, int g)
 {
     int det, num, a, b, c;
@@ -129,6 +134,7 @@ static void race_fit_damper_curve(int *out0, int *out1, int *out2, short d, int 
     *out1 = fixed_mul_q12_trunc(-*out2, ComputeSquareRoot(c, 6));
 }
 
+/* Interpolates the spring-rate setting between the configured outputs at stiffness 10 and 255. */
 static unsigned int race_interpolate_spring_rate(unsigned int stiffness)
 {
     unsigned int rate_at_10;
@@ -141,6 +147,7 @@ static unsigned int race_interpolate_spring_rate(unsigned int stiffness)
     return spring_rate;
 }
 
+/* Builds one axle's spring rate, bound and rebound curves, load limits and unsprung weight from its suspension settings. */
 static void race_init_axle_suspension_parameters(void *suspension, unsigned char *settings, unsigned char damper_percent, int build_flags)
 {
     struct SuspInitOut {
@@ -188,6 +195,7 @@ static void race_init_axle_suspension_parameters(void *suspension, unsigned char
     out->unsprung_weight = ((int)settings[3] * 4 * 0x9ccd) / 16384;
 }
 
+/* Derives static suspension position from sprung weight and ride height, then caps travel by the spring's force limit. */
 static void race_compute_suspension_travel_limits(void *car_data, void *suspension, void *spec_data, int axle_index)
 {
     struct CarBase {
@@ -209,7 +217,7 @@ static void race_compute_suspension_travel_limits(void *car_data, void *suspensi
         char reserved_before_travel_force_limit_q12[34];
         short travel_force_limit_q12;
     };
-    struct SpecData {
+    struct SuspensionTravelSpec {
         char reserved_before_travel_threshold_mm[414];
         unsigned char travel_threshold_mm[2];
         unsigned char additional_travel_mm[2];
@@ -227,7 +235,7 @@ static void race_compute_suspension_travel_limits(void *car_data, void *suspensi
         (((struct CarBase *)car_data)->wheel_radius_q12[axle_index] - ((struct CarBase *)car_data)->ride_height_q12[axle_index]);
     ((struct SuspState *)suspension)->travel_reference_q12 =
         ((struct SuspState *)suspension)->static_position_q12 - ((struct CarBase *)car_data)->wheel_radius_q12[axle_index];
-    val = ((int)((struct SpecData *)spec_data)->travel_threshold_mm[axle_index] << 12) / 1000;
+    val = ((int)((struct SuspensionTravelSpec *)spec_data)->travel_threshold_mm[axle_index] << 12) / 1000;
     if (((struct CarBase *)car_data)->ride_height_q12[axle_index] < val) {
         val = ((struct CarBase *)car_data)->ride_height_q12[axle_index];
     }
@@ -235,7 +243,7 @@ static void race_compute_suspension_travel_limits(void *car_data, void *suspensi
     ((struct SuspState *)suspension)->travel_limit_q12 =
         ((struct SuspState *)suspension)->travel_reference_q12 +
         (((struct CarBase *)car_data)->ride_height_q12[axle_index] +
-         (((int)((struct SpecData *)spec_data)->additional_travel_mm[axle_index] << 12) / 1000));
+         (((int)((struct SuspensionTravelSpec *)spec_data)->additional_travel_mm[axle_index] << 12) / 1000));
     limit = fixed_div_shift(((struct SuspState *)suspension)->travel_force_limit_q12,
                             ((struct SuspState *)suspension)->spring_rate_q12, 0);
     if (limit < ((struct SuspState *)suspension)->travel_limit_q12) {
@@ -243,6 +251,7 @@ static void race_compute_suspension_travel_limits(void *car_data, void *suspensi
     }
 }
 
+/* Rebind embedded curve pointers after copying a car. Both slip-grip curves share the same slip axis. */
 void race_car_rebind_curve_pointers(unsigned int base)
 {
     struct TireCurves {
@@ -294,11 +303,10 @@ void race_car_rebind_curve_pointers(unsigned int base)
     }
 }
 
-static void race_build_tire_slip_grip_curves(unsigned char *neg_slip, unsigned char *neg_grip_x, unsigned char *neg_grip_y, int neg_count,
-                   unsigned char *pos_slip, unsigned char *pos_grip_x, unsigned char *pos_grip_y, int pos_count,
-                   void *curve_out)
+/* Join negative and positive slip samples at zero, share the resulting axis between both grip curves, and record the slip at each peak longitudinal grip. */
+static void race_build_tire_slip_grip_curves(unsigned char *neg_slip, unsigned char *neg_grip_x, unsigned char *neg_grip_y, int neg_count, unsigned char *pos_slip, unsigned char *pos_grip_x, unsigned char *pos_grip_y, int pos_count, void *curve_out)
 {
-    struct TireCurveData {
+    struct TireSlipGripCurveData {
         char reserved_before_count1[44];
         short count1;
         short reserved_before_x_ptr1;
@@ -325,40 +333,41 @@ static void race_build_tire_slip_grip_curves(unsigned char *neg_slip, unsigned c
     neg_grip_y[0] = pos_grip_y[0];
 
     max_grip = 0;
-    ((struct TireCurveData *)curve_out)->peak_neg = 0;
+    ((struct TireSlipGripCurveData *)curve_out)->peak_neg = 0;
     for (i = 0; i < neg_count; i++) {
         idx = neg_count - 1 - i;
-        ((struct TireCurveData *)curve_out)->xs[idx] = (-(int)neg_slip[i] << 12) / 255;
-        ((struct TireCurveData *)curve_out)->y1s[idx] = ((int)neg_grip_x[i] << 12) / 200;
-        if (((struct TireCurveData *)curve_out)->y1s[idx] > max_grip) {
-            max_grip = ((struct TireCurveData *)curve_out)->y1s[idx];
-            ((struct TireCurveData *)curve_out)->peak_neg = ((struct TireCurveData *)curve_out)->xs[idx];
+        ((struct TireSlipGripCurveData *)curve_out)->xs[idx] = (-(int)neg_slip[i] << 12) / 255;
+        ((struct TireSlipGripCurveData *)curve_out)->y1s[idx] = ((int)neg_grip_x[i] << 12) / 200;
+        if (((struct TireSlipGripCurveData *)curve_out)->y1s[idx] > max_grip) {
+            max_grip = ((struct TireSlipGripCurveData *)curve_out)->y1s[idx];
+            ((struct TireSlipGripCurveData *)curve_out)->peak_neg = ((struct TireSlipGripCurveData *)curve_out)->xs[idx];
         }
-        ((struct TireCurveData *)curve_out)->y2s[idx] = ((int)neg_grip_y[i] << 12) / 200;
+        ((struct TireSlipGripCurveData *)curve_out)->y2s[idx] = ((int)neg_grip_y[i] << 12) / 200;
     }
 
     max_grip = 0;
-    ((struct TireCurveData *)curve_out)->peak_pos = 0;
+    ((struct TireSlipGripCurveData *)curve_out)->peak_pos = 0;
     for (i = 0; i < pos_count; i++) {
         int offset = i - 1;
         idx = neg_count + offset;
-        ((struct TireCurveData *)curve_out)->xs[idx] = ((int)pos_slip[i] << 12) / 255;
-        ((struct TireCurveData *)curve_out)->y1s[idx] = ((int)pos_grip_x[i] << 12) / 200;
-        if (((struct TireCurveData *)curve_out)->y1s[idx] > max_grip) {
-            max_grip = ((struct TireCurveData *)curve_out)->y1s[idx];
-            ((struct TireCurveData *)curve_out)->peak_pos = ((struct TireCurveData *)curve_out)->xs[idx];
+        ((struct TireSlipGripCurveData *)curve_out)->xs[idx] = ((int)pos_slip[i] << 12) / 255;
+        ((struct TireSlipGripCurveData *)curve_out)->y1s[idx] = ((int)pos_grip_x[i] << 12) / 200;
+        if (((struct TireSlipGripCurveData *)curve_out)->y1s[idx] > max_grip) {
+            max_grip = ((struct TireSlipGripCurveData *)curve_out)->y1s[idx];
+            ((struct TireSlipGripCurveData *)curve_out)->peak_pos = ((struct TireSlipGripCurveData *)curve_out)->xs[idx];
         }
-        ((struct TireCurveData *)curve_out)->y2s[idx] = ((int)pos_grip_y[i] << 12) / 200;
+        ((struct TireSlipGripCurveData *)curve_out)->y2s[idx] = ((int)pos_grip_y[i] << 12) / 200;
     }
 
-    ((struct TireCurveData *)curve_out)->count1 = neg_count + pos_count - 1;
-    ((struct TireCurveData *)curve_out)->x_ptr1 = ((struct TireCurveData *)curve_out)->xs;
-    ((struct TireCurveData *)curve_out)->y1_ptr = ((struct TireCurveData *)curve_out)->y1s;
-    ((struct TireCurveData *)curve_out)->count2 = neg_count + pos_count - 1;
-    ((struct TireCurveData *)curve_out)->x_ptr2 = ((struct TireCurveData *)curve_out)->xs;
-    ((struct TireCurveData *)curve_out)->y2_ptr = ((struct TireCurveData *)curve_out)->y2s;
+    ((struct TireSlipGripCurveData *)curve_out)->count1 = neg_count + pos_count - 1;
+    ((struct TireSlipGripCurveData *)curve_out)->x_ptr1 = ((struct TireSlipGripCurveData *)curve_out)->xs;
+    ((struct TireSlipGripCurveData *)curve_out)->y1_ptr = ((struct TireSlipGripCurveData *)curve_out)->y1s;
+    ((struct TireSlipGripCurveData *)curve_out)->count2 = neg_count + pos_count - 1;
+    ((struct TireSlipGripCurveData *)curve_out)->x_ptr2 = ((struct TireSlipGripCurveData *)curve_out)->xs;
+    ((struct TireSlipGripCurveData *)curve_out)->y2_ptr = ((struct TireSlipGripCurveData *)curve_out)->y2s;
 }
 
+/* Anchor the source curve at zero and convert up to eight samples into a Q10 axis and Q12 grip values. */
 static void race_build_tire_grip_curve8(unsigned char *src_x, unsigned char *src_y, unsigned char count, void *out)
 {
     struct Curve8 {
@@ -383,9 +392,8 @@ static void race_build_tire_grip_curve8(unsigned char *src_x, unsigned char *src
     curve->y_ptr = curve->ys;
 }
 
-static void race_build_tire_load_camber_curves(unsigned char *loads, unsigned char *load_grip, unsigned char load_count,
-                   unsigned char *camber_angles, unsigned char *camber_grip, unsigned char camber_count,
-                   short load_scale, int grip_scale, void *tire)
+/* Scale tire loads into force samples and convert camber samples into angles and Q12 grip factors. */
+static void race_build_tire_load_camber_curves(unsigned char *loads, unsigned char *load_grip, unsigned char load_count, unsigned char *camber_angles, unsigned char *camber_grip, unsigned char camber_count, short load_scale, int grip_scale, void *tire)
 {
     struct TireLoadCamber {
         char reserved_before_load_count[144];
@@ -427,7 +435,6 @@ static void race_build_tire_load_camber_curves(unsigned char *loads, unsigned ch
     ((struct TireLoadCamber *)tire)->camber_factor = ((struct TireLoadCamber *)tire)->factors;
 }
 
-int fixed_sum_products_q12_trunc64_shift(int a, int b, int c, int d, int shift);
 
 struct CarPhys {
     int front_extent;
@@ -893,6 +900,7 @@ static int race_car_build_physics_from_spec(struct CarPhys *car, struct CarSpec 
     return 0;
 }
 
+/* Clear slip and wear activity on all four tires, restoring initial wear and grip according to the tire-wear setting. */
 void race_car_reset_tire_state(void *car_state)
 {
     struct WheelTireState {
@@ -938,6 +946,7 @@ void race_car_reset_tire_state(void *car_state)
     }
 }
 
+/* Clear wheel angles, suspension forces, traction and surface feedback, setting each surface phase to 255. */
 static void race_car_reset_wheel_state(void *car_state)
 {
     struct WheelReset {
@@ -988,6 +997,7 @@ static void race_car_reset_wheel_state(void *car_state)
     }
 }
 
+/* Place the chassis at the requested heading, sample contact heights and initialize wheel loads before aligning pitch and roll. */
 static int race_car_place_on_track(struct PlaceCar *car, int sector, int x, int z, int heading_x, int heading_z)
 {
     struct PlaceCarData *data = &car->data;
@@ -1066,6 +1076,7 @@ static int race_car_place_on_track(struct PlaceCar *car, int sector, int x, int 
     return 0;
 }
 
+/* Clear rotational rates and errors and restart angle smoothing at the current yaw and pitch. */
 void race_car_reset_rotation_history(struct RaceCarMotion *car)
 {
     car->previous_yaw_accel = 0;
@@ -1077,11 +1088,10 @@ void race_car_reset_rotation_history(struct RaceCarMotion *car)
     car->smoothed_pitch = car->pitch;
 }
 
-extern int race_simulation_fps;
 
 /* Zeroes vehicle velocities, angular momentum, aero loads, contact flags, and
  * all four wheel states when placing a car on the grid or leaving pit lane. */
-void race_car_reset_motion_state(void *car_state)
+void race_car_reset_motion_state(struct RaceCarMotion *car_state)
 {
     struct WheelState {
         char reserved_before_angular_velocity[22];
@@ -1318,6 +1328,7 @@ void race_car_reset_motion_state(void *car_state)
         car->impulse[i] = 0;
 }
 
+/* Initializes a rolling start from speed in km/h, matching wheel speeds, gear, engine RPM and boost. */
 static void race_car_set_starting_speed(struct RaceCarMotion *car, int speed)
 {
     struct RaceCarData *data = &car->data;
@@ -1360,9 +1371,8 @@ static void race_car_set_starting_speed(struct RaceCarMotion *car, int speed)
         car->scaled[i] = fixed_mul_q12_trunc(car->data.scale[i], fixed_speed);
 }
 
-extern unsigned char g_race_timing_mode;
-extern unsigned char g_race_block_base;
 
+/* Build the vehicle physics and initialize track placement, checkpoint validity, motion, tires and AI targets unless a recorded car is restored. */
 int race_initialize_car(void *state, void *setup, int sector, int x, int y, int dx, int dy,
                   int control, int param, int mode, int options, int index, int distance)
 {
@@ -1399,15 +1409,10 @@ int race_initialize_car(void *state, void *setup, int sector, int x, int y, int 
         int ai_target_speed_q12;
         int ai_alternate_target_speed_q12;
     };
-    struct RaceCheckpointTable {
-        char reserved_before_checkpoints[36];
-        int checkpoints[32];
-        char rest[0xb534 - 164];
-    };
     struct RaceCarData *data = state;
     int result, failed, i, count;
     int *p;
-    struct RaceCheckpointTable *race;
+    struct RaceContext *race;
 
     ((struct Car *)state)->index = index;
     ((struct Car *)state)->mode = mode;
@@ -1429,7 +1434,7 @@ int race_initialize_car(void *state, void *setup, int sector, int x, int y, int 
     car_update_time_step(state);
     if (!failed) {
         i = 0;
-        race = (struct RaceCheckpointTable *)&g_race_context;
+        race = (struct RaceContext *)&g_race_context;
         race++;
         p = race->checkpoints;
         count = *p;

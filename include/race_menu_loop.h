@@ -122,9 +122,9 @@ public:
     virtual int step_setup_normal();
     virtual int step_race_normal();
     virtual int step_finish_normal();
-    virtual int step_setup_alt();
-    virtual int step_race_alt();
-    virtual int step_finish_alt();
+    virtual int step_setup_replay();
+    virtual int step_race_replay();
+    virtual int step_finish_replay();
 };
 
 extern "C" {
@@ -133,7 +133,7 @@ void race_ctx_bind_view(RaceContext *ctx, RaceViewLoop *view);
 void race_sim_init_once(RaceSimState *sim, int replay);
 void race_set_course_index_from_second_block_id(RaceContext *ctx);
 void race_init_row_reveal_task(void);
-void race_music_init_and_adjust_countdown(RaceViewLoop *view);
+void race_cd_stream_init_and_adjust_countdown(RaceViewLoop *view);
 void race_sim_start(RaceSimState *sim);
 void race_ctx_setup_cars(RaceContext *ctx);
 void race_load_course_assets_once(RaceContext *ctx);

@@ -444,7 +444,7 @@ static int arcade_handle_saved_car_list_row(int action, void *row, unsigned int 
     struct Row {
         struct Panel *panel;
         char *state;
-        int pad;
+        int recordData;
         short x, y, level;
         short pad2;
         char active;
@@ -1628,7 +1628,7 @@ unsigned int arcade_update_two_player_car_selection(unsigned int menuAddress, un
 
 unsigned int arcade_draw_two_player_car_selection(char *state, char *ctx)
 {
-    struct Item { char pad[16]; short x, y; char rest[24]; };
+    struct Item { char listState[16]; short x, y; char rest[24]; };
     ArcadeClipRect clip;
     char *frame = *(char **)(ctx + 8);
     void *arg = *(void **)(state + 452);

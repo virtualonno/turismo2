@@ -10,10 +10,10 @@
 #include "title_texture.h"
 
 extern unsigned char *g_title_load_state_ptr;
-extern int card_find_dir_entry(int, char *);
+extern unsigned char *card_find_dir_entry(int port, const char *name);
 
 extern unsigned char g_titleLoadContinuePromptText[];
-extern unsigned int g_title_menu_default_line_text[];
+extern unsigned int g_title_menu_default_line_text[1];
 void play_menu_sfx(int index);
 void slot_menu_open(void *arg);
 

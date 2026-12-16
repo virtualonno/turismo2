@@ -2,11 +2,11 @@
 #define ARCADE_TT_OPTION_TYPES_H
 
 typedef struct {
-    unsigned int field_0x0;
-    unsigned int field_0x4;
+    unsigned int listState;
+    unsigned int ot;
     unsigned char pad_0x8[4];
-    short field_0xc;
-    short field_0xe;
+    short x;
+    short y;
 } ArcadeTimeTrialOptionArgs;
 
 typedef struct {
@@ -29,5 +29,11 @@ typedef struct {
     unsigned short point5X;
     unsigned short point5Y;
 } ArcadeTimeTrialOptionOutline;
+
+typedef struct ArcadeTimeTrialChoiceDrawArgs { int listState; unsigned long *ot; int unused; short x, y, value; } ArcadeTimeTrialChoiceDrawArgs;
+
+typedef struct ArcadeTimeTrialChoiceLabel { int font[3]; unsigned short flags, unused; int field, color, rest[2]; char value, tail[7]; } ArcadeTimeTrialChoiceLabel;
+
+typedef struct ArcadeTimeTrialCourseRecord { unsigned int time; char pad4[12]; unsigned short speed; char pad12[2]; int value; char name[12]; } ArcadeTimeTrialCourseRecord;
 
 #endif

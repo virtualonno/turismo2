@@ -129,7 +129,7 @@ static int title_handle_hook_event(int event, struct TitleRowContext *ctx, int i
     return 1;
 }
 
-extern void initMenuList(short *list, int (*callback)(), int arg);
+extern void initMenuList(struct UiAnimState *state, int (*callback)(int, void *, int), int arg);
 void title_init_hook_menu(int param)
 {
     struct TitleTask *task = ((struct TitleEntryContext *)g_title_menu_ptr)->task;
@@ -151,7 +151,7 @@ static void *s_title_hook_menu_pages[4] = {
 };
 static char s_title_hook_row_style[4] = { 0x0e, 0x80, 0x40, 0x00 };
 
-extern void startMenuListOpen(short *list);
+extern void startMenuListOpen(struct UiAnimState *state);
 extern int handleMenuListInput(short *list, unsigned int *input);
 extern void startMenuListClose(short *list);
 extern void play_menu_sfx(int index);

@@ -19,7 +19,6 @@ struct CardMenuChoiceListConfig {
 };
 extern struct CardMenuChoiceListConfig g_mc_choice_list_config;
 extern unsigned int g_mc_slot_set_template[14];
-extern short g_mc_menu_list[26];
 
 
 static unsigned int (*s_cardMenuStateHandlers[38])();
@@ -28,7 +27,8 @@ struct SlotSet;
 extern void slot_menu_begin_close(struct SlotSet *);
 int card_begin_format(int);
 
-unsigned int mc_menu_handle_game_file_creation(int phase)
+/* Starts game file creation and waits for completion before writing the save block. Creation errors enter the save failure flow. */
+static unsigned int mc_menu_handle_game_file_creation(int phase)
 {
     ScreenTransitionState *state = g_screen_transition_state;
     unsigned int next = -1;
@@ -58,7 +58,8 @@ unsigned int mc_menu_handle_game_file_creation(int phase)
 
 extern void play_menu_sfx(int);
 extern void slot_menu_open(void *);
-unsigned int mc_menu_handle_overwrite_confirmation(int phase)
+/* Asks whether to replace an existing game file and rechecks the slot if its status changes. */
+static unsigned int mc_menu_handle_overwrite_confirmation(int phase)
 {
     ScreenTransitionState *state = g_screen_transition_state;
     int choice = state->slots[7].choice;
@@ -108,7 +109,8 @@ extern void menu_reset_meter_slots(void *);
 extern void level_meter_update(void *, int);
 extern void level_meter_draw(void *, unsigned int *);
 
-unsigned int mc_menu_handle_game_save_write(int phase, unsigned int *ot)
+/* Starts the save block write, tracks transfer progress and draws the meter during the draw phase. */
+static unsigned int mc_menu_handle_game_save_write(int phase, unsigned int *ot)
 {
     ScreenTransitionState *state = g_screen_transition_state;
     unsigned int next = -1;
@@ -154,7 +156,8 @@ unsigned int mc_menu_handle_game_save_write(int phase, unsigned int *ot)
     return next;
 }
 
-unsigned int mc_menu_handle_save_failure(int phase)
+/* Offers a change of slot or exit after a failed save. */
+static unsigned int mc_menu_handle_save_failure(int phase)
 {
     ScreenTransitionState *state = g_screen_transition_state;
     int choice = state->slots[5].choice;
@@ -194,7 +197,8 @@ unsigned int mc_menu_handle_save_failure(int phase)
     return next;
 }
 
-unsigned int mc_menu_handle_game_load_confirmation(int phase)
+/* Confirms loading from the selected slot while monitoring its readiness. */
+static unsigned int mc_menu_handle_game_load_confirmation(int phase)
 {
     ScreenTransitionState *state = g_screen_transition_state;
     int choice = state->slots[9].choice;
@@ -243,7 +247,8 @@ unsigned int mc_menu_handle_game_load_confirmation(int phase)
 }
 
 
-unsigned int mc_menu_handle_game_save_load(int phase, unsigned int *ot)
+/* Reads the game save with progress feedback and restores it only after block validation succeeds. */
+static unsigned int mc_menu_handle_game_save_load(int phase, unsigned int *ot)
 {
     ScreenTransitionState *state = g_screen_transition_state;
     unsigned int next = -1;
@@ -294,9 +299,8 @@ unsigned int mc_menu_handle_game_save_load(int phase, unsigned int *ot)
     return next;
 }
 
-void play_menu_sfx(int);
-void slot_menu_open(void *);
-unsigned int mc_menu_handle_loading_complete(int phase)
+/* Offers a change of slot or exit after loading completes. */
+static unsigned int mc_menu_handle_loading_complete(int phase)
 {
     ScreenTransitionState *state = g_screen_transition_state;
     int choice = state->slots[6].choice;
@@ -329,6 +333,7 @@ unsigned int mc_menu_handle_loading_complete(int phase)
     return next;
 }
 
+/* Counts down the initial menu delay before opening slot selection. */
 static unsigned int mc_menu_handle_initial_delay(int phase)
 {
     ScreenTransitionState *state = g_screen_transition_state;
@@ -348,9 +353,10 @@ static unsigned int mc_menu_handle_initial_delay(int phase)
     return next;
 }
 
-extern Vec3 g_screen_transition_third_vec;
+extern Vec3 g_screen_transition_third_vec __attribute__((section(".bss"), aligned(8)));
 extern void drawSpacedTextCentered(KeyText *, char *, int, int, int);
 
+/* Draws the pending error message and lets the user return to slot selection or exit. */
 static unsigned int mc_menu_handle_error_message(int phase, unsigned long *ot)
 {
     ScreenTransitionState *state = g_screen_transition_state;
@@ -398,7 +404,8 @@ static unsigned int mc_menu_handle_error_message(int phase, unsigned long *ot)
     return next;
 }
 
-unsigned int mc_menu_handle_slot_selection(int phase)
+/* Records the selected memory-card slot and requests a status check, or exits on cancellation. */
+static unsigned int mc_menu_handle_slot_selection(int phase)
 {
     ScreenTransitionState *state = g_screen_transition_state;
     int choice = state->slots[1].choice;
@@ -436,7 +443,7 @@ unsigned int mc_menu_handle_slot_selection(int phase)
 
 /* Inspects the chosen memory-card slot for save/replay presence and free block
  * capacity, branching to format, overwrite, error, or proceed transitions. */
-unsigned int card_menu_check_slot(int phase)
+static unsigned int card_menu_check_slot(int phase)
 {
     extern const unsigned char g_empty_menu_text[];
     struct CardData { unsigned char pad[670], count; };
@@ -587,7 +594,8 @@ unsigned int card_menu_check_slot(int phase)
     return next;
 }
 
-unsigned int card_menu_handle_missing_card(int phase)
+/* Keeps the missing-card prompt open while slot status is 2 and rechecks the slot when that status changes. */
+static unsigned int card_menu_handle_missing_card(int phase)
 {
     ScreenTransitionState *state = g_screen_transition_state;
     int choice = state->slots[2].choice;
@@ -628,7 +636,8 @@ unsigned int card_menu_handle_missing_card(int phase)
     return next;
 }
 
-unsigned int card_menu_confirm_format(int phase)
+/* Requests format confirmation only while the selected card remains unformatted. */
+static unsigned int card_menu_confirm_format(int phase)
 {
     ScreenTransitionState *state = g_screen_transition_state;
     int choice = state->slots[3].choice;
@@ -671,6 +680,7 @@ unsigned int card_menu_confirm_format(int phase)
     return next;
 }
 
+/* Formats the selected card asynchronously. Success proceeds to game file creation in save mode or rechecks the slot otherwise. */
 static unsigned int card_menu_format_card(int phase)
 {
     ScreenTransitionState *state = g_screen_transition_state;
@@ -704,7 +714,8 @@ static unsigned int card_menu_format_card(int phase)
     return result;
 }
 
-unsigned int card_menu_handle_insufficient_space_or_missing_replays(int phase)
+/* Reports insufficient blocks in save modes 0 and 4 or missing replays in modes 1 through 3. Rechecks the slot when its status invalidates the prompt. */
+static unsigned int card_menu_handle_insufficient_space_or_missing_replays(int phase)
 {
     ScreenTransitionState *state = g_screen_transition_state;
     int choice = state->slots[0].choice;
@@ -781,7 +792,8 @@ done:
 }
 
 
-unsigned int card_menu_handle_retry_or_exit(int phase)
+/* Returns to slot selection or exits, rechecking the card first if it is no longer ready. */
+static unsigned int card_menu_handle_retry_or_exit(int phase)
 {
     ScreenTransitionState *state = g_screen_transition_state;
     int choice = state->slots[0].choice;
@@ -821,7 +833,8 @@ unsigned int card_menu_handle_retry_or_exit(int phase)
     return next;
 }
 
-unsigned int card_menu_handle_missing_game_file(int phase)
+/* Reports a missing game file and rechecks the slot on card removal or a read error. */
+static unsigned int card_menu_handle_missing_game_file(int phase)
 {
     ScreenTransitionState *state = g_screen_transition_state;
     int choice = state->slots[0].choice;
@@ -864,11 +877,13 @@ unsigned int card_menu_handle_missing_game_file(int phase)
     return next;
 }
 
+/* Returns the no-transition sentinel while the card menu is inactive. */
 unsigned int card_menu_idle_handler(void)
 {
     return 0xffffffff;
 }
 
+/* Installs the indexed handler and returns its entry-phase result. A negative index installs the idle handler. */
 unsigned int card_menu_enter_state(int index)
 {
     ScreenTransitionState *state = g_screen_transition_state;
@@ -915,6 +930,7 @@ struct RaceReplayMetadataSource {
     unsigned char field_ec;
 };
 
+/* Packs a race replay and initializes its card entry with the default name, race metadata and display text. */
 void prepare_race_replay_card_entry(void)
 {
     unsigned char *base = (unsigned char *)g_screen_transition_state;
@@ -932,6 +948,7 @@ void prepare_race_replay_card_entry(void)
     SetReplayEntryDisplayText(dst, (const char *)&hdr->field_ec);
 }
 
+/* Packs a single-car replay and marks its card entry as single-car while copying the race metadata and display text. */
 void prepare_single_car_replay_card_entry(void)
 {
     unsigned char *base = (unsigned char *)g_screen_transition_state;
@@ -949,6 +966,7 @@ void prepare_single_car_replay_card_entry(void)
     SetReplayEntryDisplayText(dst, (const char *)&hdr->field_ec);
 }
 
+/* Initializes the card dialogs, replay list, slider, transfer meter template and choice list text buffer. */
 void card_menu_init_controls(void)
 {
     struct SlotSet { unsigned int words[14]; };
@@ -982,14 +1000,15 @@ void card_menu_init_controls(void)
     list = (struct List *)state->list;
     g_mc_choice_list_config.f8 = state->textStyle;
     initMenuChoiceList(list, &g_mc_choice_list_config);
-    list->buffer = state->pad_0x752;
+    list->buffer = state->choiceListBuffer;
     list->field_1e = 31;
     list->size = 256;
-    state->pad_0x752[0] = 0;
+    state->choiceListBuffer[0] = 0;
     state->messageLine2 = state->messageLine1 = (unsigned int)g_empty_menu_text;
     apply_paired_screen_transition();
 }
 
+/* Binds the card menu state, slot status table and drawing styles, then returns the first byte after the state workspace. */
 void *card_menu_bind_transition_state(struct TransitionSetup *setup)
 {
     ScreenTransitionState *state = setup->state;
@@ -1009,6 +1028,7 @@ int updateMenuSlider(short *, unsigned int *);
 int handleMenuListInput(short *, unsigned int *);
 int handleMenuChoiceListInput(void *, unsigned int *);
 
+/* Updates input and menu controls, then follows immediate state transitions until the handler waits or exits. Returns 0 while active and 1 or 2 on exit. */
 int card_menu_update(unsigned int *input)
 {
     ScreenTransitionState *state = g_screen_transition_state;
@@ -1019,7 +1039,7 @@ int card_menu_update(unsigned int *input)
     state->field_0x1c = 0;
     state->field_0x14 = 0;
     state->field_0x18 = 0;
-    state->field_0x20 = 0;
+    state->replayKeyChordActive = 0;
     if (input) {
         keys = input[0];
         state->field_0x18 = keys;
@@ -1028,7 +1048,7 @@ int card_menu_update(unsigned int *input)
         switch (state->mode) {
         case 0:
         case 2:
-            state->field_0x20 = (keys & 0x1010) == 0x1010;
+            state->replayKeyChordActive = (keys & 0x1010) == 0x1010;
             break;
         case 1:
         case 3:
@@ -1042,7 +1062,7 @@ int card_menu_update(unsigned int *input)
     state->slots[1].choice = slot_menu_update(state->slots[1].data, input);
     state->slots[2].choice = slot_menu_update(state->slots[2].data, input);
     state->slots[3].choice = slot_menu_update(state->slots[3].data, input);
-    state->field_0x852 = updateMenuSlider((short *)&g_menu_grid_box, input);
+    state->sliderChoice = updateMenuSlider((short *)&g_menu_grid_box, input);
     state->replayListChoice = handleMenuListInput(g_mc_menu_list, input);
     state->slots[4].choice = slot_menu_update(state->slots[4].data, input);
     state->slots[5].choice = slot_menu_update(state->slots[5].data, input);
@@ -1094,31 +1114,31 @@ short g_mc_menu_list[26] = {
     0, 0, 0, 0, 0,
     0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
 };
-struct McDialogDesc g_mc_retry_or_change_slot_dialog = {
+static struct McDialogDesc g_mc_retry_or_change_slot_dialog = {
     0x017c00b0U, g_global_text_table.error, g_global_text_table.retry, g_global_text_table.change_slot,
     0x020000c0U, 0x02c8c8c8U, 0x020000c0U, 0x02a08c78U, 0x00010004U, 0x00000010U, &g_screen_transition_second_triple, 6,
 };
-struct McDialogDesc g_mc_error_change_slot_or_exit_dialog = {
+static struct McDialogDesc g_mc_error_change_slot_or_exit_dialog = {
     0x017c00b0U, g_global_text_table.error, g_global_text_table.change_slot, g_global_text_table.exit_2,
     0x020000c0U, 0x02c8c8c8U, 0x020000c0U, 0x02a08c78U, 0x00010004U, 0x00000010U, &g_screen_transition_second_triple, 6,
 };
-struct McDialogDesc g_mc_success_change_slot_or_exit_dialog = {
+static struct McDialogDesc g_mc_success_change_slot_or_exit_dialog = {
     0x017c00b0U, g_global_text_table.ok, g_global_text_table.change_slot, g_global_text_table.exit_2,
     0x020c82aaU, 0x02c8c8c8U, 0x0280400cU, 0x02a08c78U, 0x0001000cU, 0x00000010U, &g_screen_transition_second_triple, 6,
 };
-struct McDialogDesc g_mc_confirm_overwrite_dialog = {
+static struct McDialogDesc g_mc_confirm_overwrite_dialog = {
     0x017c00b0U, g_global_text_table.do_you_want_to_overwrite, g_global_text_table.yes, g_global_text_table.no,
     0x020000c0U, 0x02c8c8c8U, 0x020000c0U, 0x02a08c78U, 0x0001000cU, 0x00000010U, &g_screen_transition_second_triple, 6,
 };
-struct McDialogDesc g_mc_confirm_save_dialog = {
+static struct McDialogDesc g_mc_confirm_save_dialog = {
     0x017c00b0U, g_global_text_table.save, g_global_text_table.yes, g_global_text_table.no,
     0x020000c0U, 0x02c8c8c8U, 0x020000c0U, 0x02a08c78U, 0x0001000cU, 0x00000010U, &g_screen_transition_second_triple, 6,
 };
-struct McDialogDesc g_mc_confirm_load_dialog = {
+static struct McDialogDesc g_mc_confirm_load_dialog = {
     0x017c00b0U, g_global_text_table.load, g_global_text_table.yes, g_global_text_table.no,
     0x020c82aaU, 0x02c8c8c8U, 0x0280400cU, 0x02a08c78U, 0x0001000cU, 0x00000010U, &g_screen_transition_second_triple, 6,
 };
-struct McDialogDesc g_mc_confirm_cancel_dialog = {
+static struct McDialogDesc g_mc_confirm_cancel_dialog = {
     0x017c00b0U, g_global_text_table.cancel, g_global_text_table.yes, g_global_text_table.no,
     0x020000c0U, 0x02c8c8c8U, 0x020000c0U, 0x02a08c78U, 0x0001000cU, 0x00000010U, &g_screen_transition_second_triple, 6,
 };

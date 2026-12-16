@@ -20,7 +20,7 @@
 #include <memory.h>
 #include "packed_table_directory.h"
 
-short g_gtmenu_item_panel_list_state[26] = {
+static short g_gtmenu_item_panel_list_state[26] = {
     1, 20, 9, 0, 416, 22, 2, 2568, 120, 120,
     GT2_TENTH_SECOND_FRAMES,
 };
@@ -41,18 +41,18 @@ typedef struct {
 #define GTMENU_PAGE_FILES(base) { GT2_VOL_GTMENU_PAGE_BASE + (base), \
     GT2_VOL_GTMENU_PAGE_BASE + (base) + 2, GT2_VOL_GTMENU_PAGE_BASE + (base) + 3, \
     GT2_VOL_GTMENU_PAGE_BASE + (base) + 1 }
-GTMenuPageFiles g_gtmenu_page_resource_file_ids[7] = {
+static GTMenuPageFiles g_gtmenu_page_resource_file_ids[7] = {
     GTMENU_PAGE_FILES(16), GTMENU_PAGE_FILES(24), GTMENU_PAGE_FILES(0),
     GTMENU_PAGE_FILES(4), GTMENU_PAGE_FILES(8), GTMENU_PAGE_FILES(12), GTMENU_PAGE_FILES(20)
 };
 #undef GTMENU_PAGE_FILES
 int g_gtmenu_panel_index_table = 0;
 static int s_gtmenu_panel_key_value_table = 0;
-unsigned int *g_gtmenu_shared_resource_offsets = 0;
+static unsigned int *g_gtmenu_shared_resource_offsets = 0;
 static unsigned int *s_gtmenu_panel_resource_offsets = 0;
 static unsigned char *s_gtmenu_shared_resource_buffer = 0;
 static unsigned char *s_gtmenu_panel_load_buffer = 0;
-int g_gtmenu_loaded_shared_resource_index = -1;
+static int g_gtmenu_loaded_shared_resource_index = -1;
 static int s_gtmenu_shared_resource_payload = 0;
 static int s_gtmenu_panel_tile_table = 0;
 static int s_gtmenu_panel_group_buffer = 0;
@@ -199,7 +199,6 @@ const short g_gtmenu_free_race_battle_params[4][2] = {
 };
 
 extern Record g_gtmenu_panel_text_record;
-void draw_ui_list(void *, unsigned long *);
 
 void GTMenuDrawEntryPanel(short *state, unsigned long *ot)
 {
@@ -210,11 +209,11 @@ void GTMenuDrawEntryPanel(short *state, unsigned long *ot)
     }
 }
 
-extern unsigned int menu_interpolate_color(unsigned char *, unsigned char *, int, int);
+extern unsigned int menu_interpolate_color(const unsigned char *start, const unsigned char *end, int step, int total);
 extern int GTMenu_GetSecondaryCarText(int);
 extern unsigned long *gpu_alloc_draw_mode(unsigned long *ot, int mode);
-extern int get_car_variant_value_by_code(int,int);
-extern unsigned char g_gtmenu_item_row_background_color[];
+extern unsigned int get_car_variant_value_by_code(unsigned int car_code, unsigned int variant_code);
+extern unsigned char g_gtmenu_item_row_background_color[4];
 extern int g_gtmenu_item_highlight_frame;
 extern int g_gtmenu_item_panel_car_entries;
 
@@ -326,7 +325,6 @@ typedef struct {
     short field_0x0;
     unsigned short field_0x2;
 } GTMenuItemPanelSelectionState;
-extern int g_gtmenu_item_highlight_frame;
 
 unsigned int GTMenuHandleItemPanelInput(GTMenuItemPanelSelectionState *state, unsigned int arg2, unsigned int active, unsigned int arg4)
 {
@@ -372,7 +370,6 @@ void GTMenuDrawItemPanel(short *state, unsigned long *ot)
     }
 }
 
-extern int g_gtmenu_item_panel_car_entries;
 
 unsigned int GTMenuGetSelectedItemCarId(short *list)
 {
@@ -429,7 +426,6 @@ void GTMenuSetPanelResourceBuffers(int arg, int base)
     s_gtmenu_panel_group_buffer = s_gtmenu_panel_tile_table + 0x2800;
 }
 
-extern unsigned char g_race_block_base;
 static unsigned int gtmenu_load_panel_index_and_records(char *buffer, unsigned int capacity);
 int race_load_arc_data(int file, unsigned int buffer);
 
@@ -701,7 +697,6 @@ void GTMenuDrawEventPanels(unsigned int ot, unsigned int first, unsigned int las
     __asm__ ("swl %1, 2(%2)" : "=m"(*(unsigned int *)ot) : "r"(first << 8), "r"(ot));
 }
 
-extern char g_gtmenu_panel_entries[][76];
 
 void *GTMenuGetPanelEntry(int index)
 {
@@ -728,7 +723,6 @@ typedef struct {
 StreamState g_gtmenu_texture_stream_state GTMENU_BSS;
 extern unsigned int g_volume_base_lba;
 int processTextureRect(void *, void *, int);
-extern void gpu_dma_sync(void);
 
 static unsigned int gtmenu_process_texture_stream_sector(StreamState *s)
 {
@@ -923,7 +917,7 @@ unsigned int GTMenuGetCarTable29Value(unsigned int id, unsigned int alternate)
     return value;
 }
 
-int g_gtmenu_last_packet_command = 0;
+static int g_gtmenu_last_packet_command = 0;
 static int s_gtmenu_packet_word_count = 0;
 int g_gtmenu_packet_chain_head GTMENU_BSS;
 unsigned int g_gtmenu_car_list_table_buffer[GTMENU_ITEM_BUFFER_WORDS] GTMENU_BSS8;

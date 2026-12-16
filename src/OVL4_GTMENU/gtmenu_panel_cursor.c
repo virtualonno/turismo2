@@ -66,14 +66,14 @@ static void *gtmenu_find_default_cursor_target(const struct GtMenuPanel *panel)
     return 0;
 }
 
-short g_gtmenu_cursor_direction_vectors[10][2] = {
+static short g_gtmenu_cursor_direction_vectors[10][2] = {
     { 0, 0 }, { 0, 0 }, { 0, -4096 }, { 0, 4096 }, { -4096, 0 }, { 4096, 0 },
     { 2896, -2896 }, { -2896, -2896 }, { 2896, 2896 }, { -2896, 2896 },
 };
-extern int GTMenuCheckPanelCursorEligibility(void *);
-extern int ComputeSquareRoot(int, int);
+extern unsigned int GTMenuCheckPanelCursorEligibility(void *arg1);
+extern int ComputeSquareRoot(unsigned x, int fraction);
 
-void *gtmenu_find_directional_cursor_target(unsigned char *list, int x, int y, int dir, void *exclude, int unused)
+static void *gtmenu_find_directional_cursor_target(unsigned char *list, int x, int y, int dir, void *exclude, int unused)
 {
     struct MenuRect {
         short x0;
@@ -512,7 +512,6 @@ static void gtmenu_start_blocked_cursor_bounce(MenuCursor *cursor, int dir)
     cursor->vy = vy;
 }
 
-extern int PlayMenuSound(int);
 
 /* Updates Q8 fixed-point cursor glide physics, directional target lookup across
  * panel widgets, blocked-edge bounce animations, and confirm/cancel actions. */

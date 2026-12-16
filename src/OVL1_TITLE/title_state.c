@@ -181,7 +181,7 @@ void menu_reset_meter_slots(struct ResidentSlots *);
 void level_meter_update(struct ResidentSlots *, int);
 void level_meter_draw(struct ResidentSlots *, int);
 void UpdateReplayDirectoryChecksum(void *);
-int card_start_replay_directory_write(void *arg0, int arg1);
+int card_start_replay_directory_write(unsigned char *directory_buffer, int port);
 extern char g_titleReplayWriteErrorText[];
 extern int g_cardTransferProgress;
 extern char g_titleReplayWriteProgressText;
@@ -597,7 +597,7 @@ int title_prepare_replay_copy_plan(int unused_phase, int unused_ot)
     return 13;
 }
 
-int card_start_replay_entry_read(void *, int, int, void *, void *);
+unsigned int card_start_replay_entry_read(unsigned char *directory_buffer, int port, int index, unsigned char *buffer, unsigned short *blocks);
 int ReadReplayDirectoryEntryData(void *, int, void *);
 int title_copy_read_replay_entry(int phase, int arg)
 {

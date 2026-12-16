@@ -8,11 +8,11 @@ typedef struct {
     unsigned short pad[3];
 } GtMenuLookupEntry;
 
-#define GTMENU_GLYPH_LOOKUP_A_ENTRY_COUNT GT2_GLYPH_A_COUNT
+#define GTMENU_GLYPH_TABLE_A_COUNT GT2_GLYPH_A_COUNT
 
 extern short g_gtmenu_lookup_a[256];
 extern short g_gtmenu_lookup_b[256];
-extern GtMenuLookupEntry g_gtmenu_table_a[GTMENU_GLYPH_LOOKUP_A_ENTRY_COUNT];
+extern GtMenuLookupEntry g_gtmenu_table_a[GTMENU_GLYPH_TABLE_A_COUNT];
 extern GtMenuLookupEntry g_gtmenu_table_b[24];
 
 void gtmenu_init_lookup_tables(void);

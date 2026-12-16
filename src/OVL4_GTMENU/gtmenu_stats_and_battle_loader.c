@@ -298,7 +298,6 @@ void battle_step_prepare(struct BattleWork *work)
     }
 }
 
-unsigned int get_car_variant_values_and_codes(unsigned int car_code, void *values_out, void *codes_out);
 
 void battle_step_finalize(struct BattleWork *work, void *res_a, void *res_b, int limit, int offset)
 {

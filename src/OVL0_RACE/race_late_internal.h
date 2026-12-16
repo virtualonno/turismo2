@@ -49,27 +49,27 @@ struct RaceMessage {
 
 typedef struct {
     unsigned char pad_0x0[10];
-    unsigned short field_0xa;
+    unsigned short slide;
     unsigned char pad_0xc[2];
-    unsigned short field_0xe;
+    unsigned short active;
     unsigned char pad_0x10[28];
-    unsigned short field_0x2c;
+    unsigned short panel_timer;
 } RaceSettingsOpenState;
 
 typedef struct {
     unsigned char pad_0x0[14];
-    unsigned short field_0xe;
+    unsigned short active;
     unsigned char pad_10[4];
-    unsigned short field_14;
+    unsigned short panel_start;
     unsigned char pad_16[2];
-    unsigned short field_0x18;
+    unsigned short panel_duration;
     unsigned char pad_0x1a[18];
-    unsigned short field_0x2c;
+    unsigned short panel_timer;
 } RaceSettingsCloseState;
 
 typedef struct {
     char pad_00[28];
-    short field_1c;
+    short textLength;
     short length;
     short scale;
     char *text;
@@ -182,5 +182,88 @@ void drawOpaqueGradientRect(void *, void *);
 unsigned long *gpu_alloc_draw_mode(void *, int);
 int gpu_alloc_flat_polyline5(void *, unsigned int);
 int crt_sprintf_gtos_alias(char *, const char *, ...);
+
+typedef struct RaceResultMenuItem { int listState; unsigned long *ot; int unused; short x, y, value; } RaceResultMenuItem;
+
+typedef struct RaceResultMenuEntry { char *text; signed char result, mode; char tail[2]; } RaceResultMenuEntry;
+
+typedef struct RaceResultEventConfig { char pad[10]; unsigned char type; char gap[1405]; unsigned flags; } RaceResultEventConfig;
+
+typedef struct RaceResultMenuLabel { int pad[3]; unsigned short flags, unused; int field, color, rest[2]; char value, tail[7]; } RaceResultMenuLabel;
+
+typedef struct RacePrizeTimBlock { unsigned size; short x, y, w, h; } RacePrizeTimBlock;
+
+typedef struct RaceRankedRecordBox { unsigned color; short x, y, w, h; } RaceRankedRecordBox;
+
+typedef struct RaceResultMenuItemArgs { int listState; unsigned long *ot; int unused; short x, y, value; } RaceResultMenuItemArgs;
+
+typedef struct RaceResultMenuPageState { short pad[10], timer, offset, mode; } RaceResultMenuPageState;
+
+typedef struct RacePostRacePrizeFlags { char pad[0x580]; signed char flag; } RacePostRacePrizeFlags;
+
+typedef struct RaceRankedRecordRow { int id; int recordData[4]; } RaceRankedRecordRow;
+
+typedef struct RaceRankedRecordTable { int count; struct RaceRankedRecordRow rows[8]; } RaceRankedRecordTable;
+
+typedef struct RaceSetupSliderEventContext {
+    struct RaceSetupSliderList *list;
+    void *draw;
+    TailPadInput *input;
+    short x, y, alpha;
+} RaceSetupSliderEventContext;
+
+typedef struct RaceSetupSliderList {
+    short pad[3], selected;
+    short gap[6], duration;
+    short reserved[7], frame, state;
+    int extra;
+    struct RaceSetupSliderPanel *panel;
+} RaceSetupSliderList;
+
+typedef struct RaceSettingsChoiceList { short pad0[3]; short selected; short pad1[5]; short base_y; short fade_max; short pad2[7]; short fade; short state; int pad3; char *extra; } RaceSettingsChoiceList;
+
+typedef struct RaceResultMenuItemContext { int listState; unsigned long *ot; int unused; short x, y, value; } RaceResultMenuItemContext;
+
+typedef struct RacePostRaceMenuEntry { char *text; signed char result, mode; char tail[2]; } RacePostRaceMenuEntry;
+
+typedef struct RacePostRaceEventSettings { char pad[10]; unsigned char type; char gap[1405]; unsigned flags; } RacePostRaceEventSettings;
+
+typedef struct RaceSettingsChoiceListState { short pad0[3]; short selected; short pad1[5]; short base_y; short fade_max; short pad2[7]; short fade; short state; int pad3; char *extra; } RaceSettingsChoiceListState;
+
+typedef struct RaceSettingsMenuState { short x, y; signed char mode, cat_sel, item_sel; signed char pad_7; short cat_count, slide, blink1, active, blink2; short pad_12; short panel[14]; int colors[2]; char loader[10780]; struct { short id, idx; } keys[16]; } RaceSettingsMenuState;
+
+typedef struct RaceResultMenuLink { char *text; signed char result; signed char mode; } RaceResultMenuLink;
+
+typedef struct RaceResultEventSettings { char pad[10]; unsigned char type; char gap[1405]; unsigned flags; } RaceResultEventSettings;
+
+typedef struct RaceResultRowLabel { int pad[3]; unsigned short flags, unused; int field, color, rest[2]; char value, tail[7]; } RaceResultRowLabel;
+
+typedef struct RaceRankedRecordEntry { int id; int recordData[4]; } RaceRankedRecordEntry;
+
+typedef struct RaceEventRankedRecordTable { int count; struct RaceRankedRecordEntry rows[8]; } RaceEventRankedRecordTable;
+
+typedef struct RaceSettingsPreviewMenuState { short x, y; signed char mode, cat_sel, item_sel, pad_7; short cat_count, slide, blink1, active, blink2, pad_12; char panel[36]; char loader[10780]; struct { short id; short idx; } keys[16]; } RaceSettingsPreviewMenuState;
+
+typedef struct RaceSetupCategoryDescriptor { char *title; unsigned char *desc; int listState; char icon, reserved[3]; struct { char **label; int value; } choices[1]; } RaceSetupCategoryDescriptor;
+
+typedef struct RaceResultEventSetupView { char pad[10]; unsigned char type; char gap[1405]; unsigned flags; } RaceResultEventSetupView;
+
+typedef struct RaceResultMenuTextSlot { int pad[3]; unsigned short flags, unused; int field, color, rest[2]; char value, tail[7]; } RaceResultMenuTextSlot;
+
+typedef struct RaceRankedRecordRowBox { unsigned color; short x, y, w, h; } RaceRankedRecordRowBox;
+
+typedef struct RaceRankedRecordDisplayRow { int id; int recordData[4]; } RaceRankedRecordDisplayRow;
+
+typedef struct RaceRankedRecordDisplayTable { int count; struct RaceRankedRecordDisplayRow rows[8]; } RaceRankedRecordDisplayTable;
+
+typedef struct LicenseRecordRowBox { unsigned color; short x, y, w, h; } LicenseRecordRowBox;
+
+typedef struct LicenseRecordsInput { int held, buttons, pad, repeat; } LicenseRecordsInput;
+
+typedef struct LicenseBriefingValueRow { short recordData[2], height, rest[9], offset, gap[1], text[24], end, extra; } LicenseBriefingValueRow;
+
+typedef struct LicenseRankTimeEntry { int value; int rest[4]; } LicenseRankTimeEntry;
+
+typedef struct LicenseTestRankTable { int header; LicenseRankTimeEntry entries[5]; char labels[5][12]; } LicenseTestRankTable;
 
 #endif

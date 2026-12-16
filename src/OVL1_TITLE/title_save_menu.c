@@ -351,7 +351,7 @@ unsigned int title_save_entry_list_callback(int phase, struct InputStream *arg2,
     return result;
 }
 
-extern int card_has_replay_file(char *, int);
+extern unsigned int card_has_replay_file(unsigned char *unused, int port);
 
 int title_are_replay_transfer_cards_ready(int arg1)
 {
@@ -373,7 +373,6 @@ struct TitleRecord {
 };
 extern struct TitleRecord g_title_text_table;
 extern char g_title_card2_status2_message, g_title_card2_status3_detail_message, g_title_card1_status4_message, g_title_card2_status4_message, g_title_card1_status1_message, g_title_card2_status1_message, g_title_card1_no_replay_message;
-int card_has_replay_file(char *, int);
 
 static int title_get_replay_transfer_status_messages(char **line1, char **line2, int detail)
 {

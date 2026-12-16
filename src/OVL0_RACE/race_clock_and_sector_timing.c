@@ -4,6 +4,7 @@
  */
 #include "race_block.h"
 #include "ovl0_sim_internal.h"
+#include "race_context.h"
 
 int g_race_elapsed_time = 0;
 unsigned char g_race_lap_split_crossing_state = 0;
@@ -14,6 +15,7 @@ static short sector_leader_laps[4];
 static signed char sector_crossing_counts[4];
 static signed char sector_processed_crossing_counts[4];
 
+/* Reset the race clock and sector crossing lists, then configure initial crossing and finish checks for the current race. */
 void race_reset_clock_and_sector_timing(void)
 {
     int i, j;
@@ -48,7 +50,7 @@ void race_reset_clock_and_sector_timing(void)
 static signed char sector_crossing_car_indices[4][6];
 extern void race_hook_noop(int, int);
 
-static void race_record_sector_crossing(int arg1, int lap, int sector, unsigned int time, int elapsed_lap_time, int car)
+static void race_record_sector_crossing(int car_address, int lap, int sector, unsigned int time, int elapsed_lap_time, int car)
 {
     int pos, i;
     int best = sector_leader_laps[sector];
@@ -82,11 +84,13 @@ static void race_record_sector_crossing(int arg1, int lap, int sector, unsigned 
     }
 }
 
+/* Return the course timing data within the race context. */
 static inline unsigned char *race_course_data(unsigned char *base)
 {
     return base + 0xb534;
 }
 
+/* Return the split count followed by the course split distances. */
 static inline unsigned char *race_split_data(unsigned char *base)
 {
     return base + 0xb558;
@@ -174,7 +178,7 @@ static int race_process_car_lap_and_split_crossings(struct LapCar *car, int old,
                     if (race_active_block(&g_race_block_base)->race_type == 3) {
                         car_record_sector_time(car, index, car->lap, car->split, elapsed);
                     } else {
-                        struct Race { unsigned char pad[0x5d30], id; } *race = (struct Race *)&g_race_context;
+                        struct RaceContext *race = (struct RaceContext *)&g_race_context;
                         finish = (((unsigned short *)get_course_entry(race->id))[4] & 0x20) &&
                             (car->split == ((struct Course *)race_course_data((unsigned char *)race))->splits - 1);
                         if (finish) {
@@ -260,6 +264,7 @@ static int race_process_car_lap_and_split_crossings(struct LapCar *car, int old,
     return result;
 }
 
+/* Refresh track distance and, after the countdown, process crossings, wrong-way notices and pit-stop state. */
 static void race_update_car_track_progress(struct PlaceCar *car, int index)
 {
     struct PlaceVec3 pos;
@@ -292,7 +297,8 @@ static void race_update_car_track_progress(struct PlaceCar *car, int index)
     race_update_pit_stop_state(car, car->track_dist, old);
 }
 
-void race_update_car_progress_and_sector_gaps(unsigned int arg1, int arg2)
+/* Update cars in rank order, then report newly recorded sector gaps relative to each sector's first crossing. */
+void race_update_car_progress_and_sector_gaps(unsigned int car_entries_base, int car_count)
 {
     struct RaceCarEntry {
         unsigned char pad0[44];
@@ -307,10 +313,10 @@ void race_update_car_progress_and_sector_gaps(unsigned int arg1, int arg2)
 
     for (i = 0; ; i++) {
         int idx;
-        if (i >= arg2)
+        if (i >= car_count)
             break;
         idx = g_race_car_rank_order[i];
-        race_update_car_track_progress(((struct RaceCarEntry *)arg1)[idx].data, idx);
+        race_update_car_track_progress(((struct RaceCarEntry *)car_entries_base)[idx].data, idx);
     }
 
     for (i = 0; ; i++) {
@@ -332,20 +338,16 @@ void race_update_car_progress_and_sector_gaps(unsigned int arg1, int arg2)
     }
 }
 
+/* Return whether the enabled race time limit has been exceeded. */
 int race_check_finish_condition(void)
 {
     return g_race_finish_check_state && (unsigned int)g_race_elapsed_time > 0x1499700;
 }
 
+/* Advance the race clock in thirds of a millisecond unless paused or waiting for the race-type timer. */
 void race_advance_elapsed_time(void)
 {
-    struct RaceClockState {
-        unsigned char pad0[0x20];
-        unsigned short paused;
-        unsigned char pad22[0x7bc - 0x22];
-        short timer;
-    };
-    struct RaceClockState *race = (struct RaceClockState *)&g_race_context;
+    struct RaceContext *race = (struct RaceContext *)&g_race_context;
     struct RaceBlock *block;
     int off = RACE_SETUP_OFFSET;
     int blocked;
@@ -361,6 +363,7 @@ void race_advance_elapsed_time(void)
     g_race_elapsed_time = (block->frame_interval == 1) ? g_race_elapsed_time + GT2_LAP_TIME_SCALE_HALF : g_race_elapsed_time + GT2_LAP_TIME_SCALE_NUM;
 }
 
+/* Return the displayed lap, using lap one before the first lap or when the timing mode requires it. */
 int race_get_car_display_lap(RaceCarStateView *car)
 {
     int value = car->current_lap;
@@ -370,6 +373,7 @@ int race_get_car_display_lap(RaceCarStateView *car)
     return value;
 }
 
+/* Clear two car timing status bytes and restore the unset time sentinel. */
 void race_reset_car_timing_fields(unsigned char *p)
 {
     p[0x751] = 0;

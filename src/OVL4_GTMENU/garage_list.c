@@ -103,7 +103,6 @@ void gtmenu_format_value_wide(short *out, int value)
 }
 
 extern int g_gtmenu_hundredths_format;
-int crt_sprintf_gtos_alias(char *, const char *, ...);
 
 void gtmenu_format_hundredths_wide(short *out, int value)
 {
@@ -116,7 +115,7 @@ void gtmenu_format_hundredths_wide(short *out, int value)
     }
 }
 
-const char gtmenu_signed_decimal_format[] = "%d";
+static const char gtmenu_signed_decimal_format[] = "%d";
 
 void gtmenu_format_signed_decimal_wide(short *out, int value)
 {

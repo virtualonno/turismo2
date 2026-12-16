@@ -19,27 +19,25 @@ int g_race_setup_category_description RACE_BSS = 0;
 int g_race_setup_item_description RACE_BSS = 0;
 int g_race_settings_menu_work_base RACE_BSS = 0;
 
-extern Vec3 g_race_font_body;
 extern short g_race_settings_bar_layout[], g_race_setup_bar_layout[];
-extern struct Icon g_race_menu_icons[];
+extern struct Icon g_race_menu_icons[9];
 extern int g_race_setup_color_slate_blue, g_race_setup_color_navy, g_race_setup_color_gray_94;
 extern char g_race_setup_gear_slider_left_label[], g_race_setup_slider_endpoint_labels[];
-void race_draw_double_byte_text(unsigned int, unsigned char *, int, int, int, unsigned int, int);
 int menu_get_gauge_transition_level(void *);
 void draw_ui_list(void *, unsigned long *);
 void menu_draw_fading_horizontal_arrow(void *, void *, int, int, int, int, int);
 void menu_draw_fading_vertical_arrow(void *, void *, int, int, int, int, int);
 
 extern SettingsPage *g_race_all_settings_pages[];
-extern SettingsPage *g_race_settings_pages_without_na_tuning[8];
-extern SettingsPage *g_race_settings_pages_without_turbo[7];
+extern SettingsPage *g_race_settings_pages_without_na_tuning[];
+extern SettingsPage *g_race_settings_pages_without_turbo[];
 extern unsigned int g_race_settings_menu_layout[];
 extern struct RaceWidget g_race_settings_text_widget;
 extern struct RaceResultsPanel g_race_settings_panel;
 extern int g_race_setup_color_gray_80;
 extern int g_race_setup_color_charcoal;
 extern int g_race_setup_color_blue;
-static int race_settings_choice_list_callback(void *, int, int);
+static int race_settings_choice_list_callback(int command, int context, int index);
 static void race_init_settings_preview_loader(unsigned int, unsigned int);
 
 extern unsigned int g_race_settings_color_black, g_race_settings_banner_color_black, g_race_settings_color_light_gray, g_race_settings_color_dark_gray;
@@ -49,6 +47,7 @@ void drawTextWithFixedWidthDigitsRightAligned(void *, char *, int, int, int, int
 void drawEngineGraphCurve(void *graph, unsigned int draw, void *curve, int series, int level);
 void drawEngineGraphAxes(void *graph, unsigned int draw);
 int drawSpacedTextRightAligned(void *, char *, int, int, int);
+/* Store the category description and refresh both description strings in the active double-byte glyph cache. */
 static void race_settings_set_category_description(int description)
 {
     int obj;
@@ -62,6 +61,7 @@ static void race_settings_set_category_description(int description)
     texture_loader_rasterize_glyph_codes(obj, g_race_settings_selection_description);
 }
 
+/* Store the selected item description and refresh both description strings in the active double-byte glyph cache. */
 static void race_settings_set_item_description(int description)
 {
     int obj;
@@ -75,7 +75,8 @@ static void race_settings_set_item_description(int description)
     texture_loader_rasterize_glyph_codes(obj, description);
 }
 
-static unsigned int race_forward_third_argument_first(int part_group, unsigned int variant, unsigned int parts)
+/* Applies the selected variant to its part group and returns the selection result. */
+static unsigned int race_apply_settings_part_choice(int part_group, unsigned int variant, unsigned int parts)
 {
     unsigned int result;
 
@@ -83,6 +84,7 @@ static unsigned int race_forward_third_argument_first(int part_group, unsigned i
     return result;
 }
 
+/* Count consecutive labeled settings rows, stopping at the first empty slot or eight rows. */
 static int race_settings_count_rows(unsigned int page)
 {
     int i;
@@ -94,6 +96,7 @@ static int race_settings_count_rows(unsigned int page)
     return 8;
 }
 
+/* Count the selected row's part choices up to the null label terminator. */
 static int race_settings_count_choices(unsigned int page, int row)
 {
     int n = 0;
@@ -107,10 +110,11 @@ static int race_settings_count_choices(unsigned int page, int row)
     }
 }
 
+/* Draw the category's labeled rows and installed part choices, fading the selected banner according to its highlight timer. */
 static void race_settings_draw_rows(void *menu, void *draw, int selected, int x, int y, int fade, int timer, int settings)
 {
-    struct Choice { char *label; int pad[2]; };
-    struct Row { char *label; int pad; struct Choice *choices; short id; unsigned char pad2, flags; };
+    struct RaceSettingsPartChoice { char *label; int pad[2]; };
+    struct Row { char *label; int recordData; struct RaceSettingsPartChoice *choices; short id; unsigned char pad2, flags; };
     struct Menu { int pad[4]; struct Row rows[8]; };
     enum { HIGHLIGHT_FRAMES = GT2_REPLAY_TIMER_TICKS };
     KeyText buf, *text;
@@ -126,7 +130,7 @@ static void race_settings_draw_rows(void *menu, void *draw, int selected, int x,
     }
     i = 0;
     while (1) {
-        struct Choice *choices;
+        struct RaceSettingsPartChoice *choices;
         int choice, dy;
         unsigned int *sprite;
         typeof(g_race_settings_banner_icon) *tile;
@@ -181,7 +185,8 @@ static void race_settings_draw_rows(void *menu, void *draw, int selected, int x,
     }
 }
 
-static void *race_settings_get_category_page(int category)
+/* Resolve a category index against the settings page table available for the current car. */
+static SettingsPage *race_settings_get_category_page(int category)
 {
     unsigned int offset = 0xc5394 + 3;
     void *work = (void *)(((unsigned long)&g_race_context + offset) & ~3);
@@ -194,6 +199,7 @@ static void *race_settings_get_category_page(int category)
         return g_race_settings_pages_without_turbo[category];
 }
 
+/* Return the category count for the current car's turbo upgrade availability. */
 static unsigned int race_settings_get_category_count(void)
 {
     unsigned int offset = 0xc5394 + 3;
@@ -206,12 +212,12 @@ static unsigned int race_settings_get_preview_power_ps(unsigned int, unsigned in
 
 /* Handles part-list queries and row rendering for the pre-race settings menu,
  * showing ownership badges, power-limit compliance, and selection highlights. */
-static int race_settings_choice_list_callback(void *command, int context, int index)
+static int race_settings_choice_list_callback(int command, int context, int index)
 {
     extern unsigned int g_race_settings_color_dark_red, g_race_settings_color_brown, g_race_settings_color_gray;
     extern unsigned int GetCarPartOwnershipStatus(void *, int);
 
-    struct Choice {
+    struct RaceSettingsPartChoice {
         char *label;
         unsigned char *desc;
         short flag;
@@ -219,8 +225,8 @@ static int race_settings_choice_list_callback(void *command, int context, int in
     };
     struct Row {
         char *label;
-        int pad;
-        struct Choice *choices;
+        int recordData;
+        struct RaceSettingsPartChoice *choices;
         short id;
         signed char icon;
         signed char pad2;
@@ -243,10 +249,10 @@ static int race_settings_choice_list_callback(void *command, int context, int in
         int pad3;
         void *extra;
     };
-    struct DrawCtx {
+    struct RaceSettingsChoiceDrawContext {
         struct Menu *menu;
         void *draw;
-        int pad;
+        int input;
         short x;
         short y;
         short alpha;
@@ -265,21 +271,21 @@ static int race_settings_choice_list_callback(void *command, int context, int in
     void *extra;
     struct Page *page;
     int x;
-    struct Choice *choice;
+    struct RaceSettingsPartChoice *choice;
     int y;
     void *draw;
 
     ret = 0;
     offset = 0xc5394 + 3;
     work = (void *)(((unsigned long)&g_race_context + offset) & ~3);
-    menu = ((struct DrawCtx *)context)->menu;
+    menu = ((struct RaceSettingsChoiceDrawContext *)context)->menu;
     extra = menu->extra;
     page = race_settings_get_category_page(g_race_settings_category_index);
     page_color = page->color;
-    x = ((struct DrawCtx *)context)->x - 48;
+    x = ((struct RaceSettingsChoiceDrawContext *)context)->x - 48;
     choice = &page->rows[g_race_settings_row_index].choices[index];
-    y = ((struct DrawCtx *)context)->y + 8;
-    draw = ((struct DrawCtx *)context)->draw;
+    y = ((struct RaceSettingsChoiceDrawContext *)context)->y + 8;
+    draw = ((struct RaceSettingsChoiceDrawContext *)context)->draw;
     initKeyText(&text, 6);
     {
         KeyText *tp = &text;
@@ -380,7 +386,7 @@ static int race_settings_choice_list_callback(void *command, int context, int in
                         int dx = fade - 128;
                         x -= dx;
                     }
-                    if (((struct DrawCtx *)context)->row_idx == 0) {
+                    if (((struct RaceSettingsChoiceDrawContext *)context)->row_idx == 0) {
                         struct RaceIcon *icon = &g_race_setting_choice_icons[page->rows[g_race_settings_row_index].icon];
                         int base_y = menu->base_y;
                         unsigned int *sprite = (unsigned int *)ot_alloc_sprite(draw, fade | (fade << 8) | (fade << 16) | 0x02000000);
@@ -397,8 +403,8 @@ static int race_settings_choice_list_callback(void *command, int context, int in
                         line[7] = line[9] = base_y + 66;
                         gpu_alloc_draw_mode(draw, 544);
                     }
-                    fade = (fade * ((struct DrawCtx *)context)->alpha) >> 7;
-                    if (!((struct DrawCtx *)context)->enabled)
+                    fade = (fade * ((struct RaceSettingsChoiceDrawContext *)context)->alpha) >> 7;
+                    if (!((struct RaceSettingsChoiceDrawContext *)context)->enabled)
                         text_color = g_race_settings_color_brown;
                     if (!avail)
                         text_color = g_race_settings_color_dark_red;
@@ -455,6 +461,7 @@ static __inline__ void set_short_val(short *dst, int val)
     *dst = val;
 }
 
+/* Select a category, retaining the previous panel color for interpolation and updating the category description. */
 static void race_settings_select_category(int *menu, int index)
 {
     int *page = race_settings_get_category_page(index);
@@ -465,7 +472,8 @@ static void race_settings_select_category(int *menu, int index)
     race_settings_set_category_description(page[1]);
 }
 
-static void race_settings_select_row(void *menu, int index)
+/* Select a parts row, restart its highlight timer and refresh the item description from the current category. */
+static void race_settings_select_row(RaceSettingsMenuState *menu, int index)
 {
     char *page;
 
@@ -475,8 +483,9 @@ static void race_settings_select_row(void *menu, int index)
     race_settings_set_item_description(*(int *)(page + (index << 4) + 20));
 }
 
-const char g_race_settings_empty_text[] = "";
+static const char g_race_settings_empty_text[] = "";
 
+/* Initialize the parts menu at the first category and row, then prepare the choice list, preview loader and engine graph. */
 void race_settings_menu_init(short *menu, unsigned short kind, unsigned short value)
 {
     menu[0] = kind;
@@ -501,19 +510,21 @@ void race_settings_menu_init(short *menu, unsigned short kind, unsigned short va
     resetEngineGraphAnimation(&g_race_settings_text_widget);
 }
 
+/* Enable settings input and restart the panel transition with no category slide. */
 static void race_settings_begin_open(RaceSettingsOpenState *menu)
 {
-    menu->field_0xa = 0;
-    menu->field_0x2c = 0;
-    menu->field_0xe = 0;
+    menu->slide = 0;
+    menu->panel_timer = 0;
+    menu->active = 0;
 }
 
+/* Disable settings input and start the panel's reverse transition. */
 static void race_settings_begin_close(RaceSettingsCloseState *menu)
 {
-    unsigned short *p = &menu->field_14;
+    unsigned short *p = &menu->panel_start;
 
     p[12] = ~p[2];
-    *(short *)&menu->field_0xe = -1;
+    *(short *)&menu->active = -1;
 }
 
 static unsigned int race_step_settings_preview_loader(char *);
@@ -523,7 +534,7 @@ static void race_clear_settings_previews(char *);
 
 /* Updates category switching, part selection, async dyno-curve preview loading,
  * and power/torque graph animations inside the pre-race parts menu. */
-static int race_settings_update_menu(void *menu, TailPadInput *input, int active)
+static int race_settings_update_menu(RaceSettingsMenuState *menu, TailPadInput *input, int active)
 {
     extern void startEngineGraphAnimation(void *);
     extern void startEngineGraphFadeOut(void *);
@@ -531,7 +542,7 @@ static int race_settings_update_menu(void *menu, TailPadInput *input, int active
 
     struct Row {
         char *label;
-        int pad;
+        int recordData;
         void *choices;
         short id;
         signed char icon;
@@ -541,7 +552,7 @@ static int race_settings_update_menu(void *menu, TailPadInput *input, int active
         int pad[4];
         struct Row rows[8];
     };
-    struct Key {
+    struct RaceSettingsPreviewKey {
         short id;
         short idx;
     };
@@ -559,7 +570,7 @@ static int race_settings_update_menu(void *menu, TailPadInput *input, int active
         short pad_12;
         char panel[36];
         char loader[10780];
-        struct Key keys[16];
+        struct RaceSettingsPreviewKey keys[16];
     };
 
     int ret = -1;
@@ -739,7 +750,7 @@ static int race_settings_update_menu(void *menu, TailPadInput *input, int active
                 {
                     struct Page *page = race_settings_get_category_page(g_race_settings_category_index);
                     int id = page->rows[g_race_settings_row_index].id;
-                    race_forward_third_argument_first(id, choice, (unsigned int)work);
+                    race_apply_settings_part_choice(id, choice, (unsigned int)work);
                     ((struct MenuState *)menu)->blink2 = 0;
                     g_race_settings_bar_layout[12] = ~g_race_settings_bar_layout[2];
                     startMenuListClose(g_race_settings_menu_layout);
@@ -758,13 +769,13 @@ done:
     return ret;
 }
 
-static char *race_settings_get_preview_primary_text(char *, int);
-static unsigned int race_settings_get_preview_secondary_text(unsigned int, unsigned int);
+static char *race_settings_get_preview_primary_curve(char *, int);
+static unsigned int race_settings_get_preview_secondary_curve(unsigned int, unsigned int);
 static void race_settings_copy_preview_specs(unsigned int, struct InputStream *, unsigned int);
 
 /* Renders the pre-race parts list, category tabs, dyno curve and axes, spec
  * readouts, and directional scroll arrows with transition fade blending. */
-void race_settings_draw_menu(unsigned int menu, unsigned int draw, unsigned int unused_context, unsigned int unused_flags)
+static void race_settings_draw_menu(unsigned int menu, unsigned int draw, unsigned int unused_context, unsigned int unused_flags)
 {
     extern unsigned int g_race_settings_color_black, g_race_settings_color_dark_gray, g_race_settings_color_gray, g_race_settings_color_dark_teal_a, g_race_settings_color_dark_teal_b;
     extern char g_race_settings_spec_formats[];
@@ -774,7 +785,7 @@ void race_settings_draw_menu(unsigned int menu, unsigned int draw, unsigned int 
     extern int g_race_settings_selection_description;
     struct Row {
         char *label;
-        int pad;
+        int recordData;
         void *choices;
         short id;
         signed char icon;
@@ -805,7 +816,7 @@ void race_settings_draw_menu(unsigned int menu, unsigned int draw, unsigned int 
         char loader[10780];
     };
     KeyText text;
-    struct Spec {
+    struct RaceSettingsPreviewSpecs {
         int pad[3];
         unsigned short a, b, c, d;
         int pad2;
@@ -855,14 +866,14 @@ void race_settings_draw_menu(unsigned int menu, unsigned int draw, unsigned int 
         }
         loader = ((struct Menu *)menu)->loader;
         if (loader[10] != 0) {
-            drawEngineGraphCurve(&g_race_settings_text_widget, draw, race_settings_get_preview_primary_text(loader, 0), 0, 48);
-            drawEngineGraphCurve(&g_race_settings_text_widget, draw, race_settings_get_preview_secondary_text((unsigned int)loader, 0), 1, 48);
+            drawEngineGraphCurve(&g_race_settings_text_widget, draw, race_settings_get_preview_primary_curve(loader, 0), 0, 48);
+            drawEngineGraphCurve(&g_race_settings_text_widget, draw, race_settings_get_preview_secondary_curve((unsigned int)loader, 0), 1, 48);
         }
         if (((struct Menu *)menu)->mode == 2) {
             int idx = list[3] + 1;
             if ((loader + idx)[10] != 0) {
-                drawEngineGraphCurve(&g_race_settings_text_widget, draw, race_settings_get_preview_primary_text(loader, idx), 0, 128);
-                drawEngineGraphCurve(&g_race_settings_text_widget, draw, race_settings_get_preview_secondary_text((unsigned int)loader, idx), 1, 128);
+                drawEngineGraphCurve(&g_race_settings_text_widget, draw, race_settings_get_preview_primary_curve(loader, idx), 0, 128);
+                drawEngineGraphCurve(&g_race_settings_text_widget, draw, race_settings_get_preview_secondary_curve((unsigned int)loader, idx), 1, 128);
                 race_settings_copy_preview_specs((unsigned int)loader, (struct InputStream *)&spec, idx);
                 applyFontStyle(&tp->font, &g_race_font_small);
                 tp->color = menu_interpolate_color((unsigned char *)&g_race_settings_color_black, (unsigned char *)&g_race_settings_color_dark_teal_a, (list[18] << 7) / list[10], 128);
@@ -1030,6 +1041,7 @@ void race_settings_draw_menu(unsigned int menu, unsigned int draw, unsigned int 
     }
 }
 
+/* Store the category description and refresh both descriptions in the glyph cache when the active menu uses double-byte text. */
 static void race_setup_set_category_description(unsigned int description)
 {
     unsigned char inactive;
@@ -1047,6 +1059,7 @@ static void race_setup_set_category_description(unsigned int description)
     }
 }
 
+/* Store the item description and rebuild the active double-byte glyph cache in category-then-item order. */
 static void race_setup_set_item_description(unsigned int description)
 {
     unsigned char inactive;
@@ -1064,9 +1077,10 @@ static void race_setup_set_item_description(unsigned int description)
     }
 }
 
-const char g_race_setup_integer_format[] = "%d";
+static const char g_race_setup_integer_format[] = "%d";
 
-static unsigned int race_setup_draw_slider_bar(void *draw, short *range, int fade, int x, int y, int timer, int width, char *left, char *right, int number)
+/* Draw the bounded value marker, gradient track and optional endpoint labels and one-based position. A negative timer disables highlighting. */
+static unsigned int race_setup_draw_slider_bar(unsigned long *draw, short *range, int fade, int x, int y, int timer, int width, char *left, char *right, int number)
 {
     unsigned storage[8], *text;
     union {
@@ -1134,6 +1148,7 @@ static unsigned int race_setup_draw_slider_bar(void *draw, short *range, int fad
     return gpu_alloc_draw_mode(draw, 544);
 }
 
+/* Format a signed setup value using the low format nibble: 03 select decimal places, while 4 represents increments of 0.05. */
 static void race_setup_format_value(char *buf, int value, unsigned int format)
 {
     if (value < 0) {
@@ -1158,30 +1173,33 @@ static void race_setup_format_value(char *buf, int value, unsigned int format)
     }
 }
 
+/* Mark the setup slider inactive by setting its state to -1. */
 static void race_setup_disable_slider(struct RaceLateHookContext *slider)
 {
     slider->field_12 = 0xffff;
 }
 
+/* Initialize a setup slider with its display parameters and a copy of the value range, clearing its state and animation timer. */
 static void race_setup_init_slider(void *data, int a, int b, int type, void *range)
 {
-    struct Range { short value, min, max, extra; };
-    struct Slider { int a, b; char type; struct Range range; short state, timer; } *s = data;
+    struct RaceSetupValueRange { short value, min, max, extra; };
+    struct RaceSetupSliderControl { int a, b; char type; struct RaceSetupValueRange range; short state, timer; } *s = data;
     s->state = s->timer = 0;
     s->a = a;
     s->b = b;
     s->type = type;
-    s->range = *(struct Range *)range;
+    s->range = *(struct RaceSetupValueRange *)range;
 }
 
 typedef struct {
     char pad[10];
     short value, min, max;
-    short pad_10;
+    short range_index;
     short state, timer;
-} LateSlider;
+} RaceSetupSlider;
 
-static void race_setup_update_slider(LateSlider *control, TailPadInput *input)
+/* Advance an enabled slider's timer and clamp input adjustments to its bounds. Play the adjustment sound only when the value changes. */
+static void race_setup_update_slider(RaceSetupSlider *control, TailPadInput *input)
 {
     int value, step, old;
     unsigned int buttons;
@@ -1221,9 +1239,10 @@ static void race_setup_update_slider(LateSlider *control, TailPadInput *input)
     }
 }
 
-static unsigned int race_setup_draw_slider(void *const item, void *draw, int x, int y, int active, int fade)
+/* Draw the slider's endpoint labels or formatted value and unit, highlighting the track only when active. */
+static unsigned int race_setup_draw_slider(RaceSetupSlider *const item, unsigned long *draw, int x, int y, int active, int fade)
 {
-    struct Setting { char *name, *unit; signed char format; short range[4], state, timer; };
+    struct RaceSetupSliderDisplay { char *name, *unit; signed char format; short range[4], state, timer; };
     struct MenuSliderTextContext { int font[3]; unsigned :21; unsigned flags:2; unsigned :9; void *draw; unsigned color; int pad; char mode; } storage, *text, *valueText;
     enum { RIGHT_LABEL = GT2_RESULT_RIGHT_LABEL_OFFSET };
     char buf[64];
@@ -1235,7 +1254,7 @@ static unsigned int race_setup_draw_slider(void *const item, void *draw, int x, 
     text->draw = draw;
     applyFontStyle(text, &g_race_font_medium);
     text->flags = 1;
-    switch (((struct Setting *)item)->format & 15) {
+    switch (((struct RaceSetupSliderDisplay *)item)->format & 15) {
     case 5:
         text->color = menu_interpolate_color(&g_race_setup_color_black, &g_race_setup_color_brown, fade, 128);
         drawSpacedTextCentered(text, g_race_setup_gear_slider_left_label, x + 8, y, 1);
@@ -1253,23 +1272,23 @@ static unsigned int race_setup_draw_slider(void *const item, void *draw, int x, 
         drawSpacedTextCentered(text, g_race_setup_slider_endpoint_labels + 24, x + 124, y, 1);
         applyFontStyle(text, &g_race_font_medium);
         text->color = menu_interpolate_color(&g_race_setup_color_black, &g_race_setup_color_slate_blue, fade, 128);
-        drawSpacedTextCentered(text, ((struct Setting *)item)->name, x + 64, y, 1);
+        drawSpacedTextCentered(text, ((struct RaceSetupSliderDisplay *)item)->name, x + 64, y, 1);
         break;
     default:
         number = 0;
         valueText = &storage;
         valueText->color = menu_interpolate_color(&g_race_setup_color_black, &g_race_setup_color_slate_blue, fade, 128);
-        drawTextWithFixedWidthDigits(valueText, ((struct Setting *)item)->name, x, y, 1, -3, 0);
-        race_setup_format_value(buf, ((struct Setting *)item)->range[0], ((struct Setting *)item)->format);
+        drawTextWithFixedWidthDigits(valueText, ((struct RaceSetupSliderDisplay *)item)->name, x, y, 1, -3, 0);
+        race_setup_format_value(buf, ((struct RaceSetupSliderDisplay *)item)->range[0], ((struct RaceSetupSliderDisplay *)item)->format);
         valueText->color = menu_interpolate_color(&g_race_setup_color_black, &g_race_setup_color_gray_94, fade, 128);
         drawTextWithFixedWidthDigitsRightAligned(valueText, buf, x + 80, y, 1, -3, 0);
         valueText->color = menu_interpolate_color(&g_race_setup_color_black, &g_race_setup_color_brown, fade, 128);
-        drawTextWithFixedWidthDigits(valueText, ((struct Setting *)item)->unit, x + 84, y, 0, -2, 0);
+        drawTextWithFixedWidthDigits(valueText, ((struct RaceSetupSliderDisplay *)item)->unit, x + 84, y, 0, -2, 0);
     }
     timer = -1;
     if (active)
-        timer = ((struct Setting *)item)->timer;
-    return race_setup_draw_slider_bar(draw, ((struct Setting *)item)->range, fade, x + 8, y, timer, 112, 0, 0, number);
+        timer = ((struct RaceSetupSliderDisplay *)item)->timer;
+    return race_setup_draw_slider_bar(draw, ((struct RaceSetupSliderDisplay *)item)->range, fade, x + 8, y, timer, 112, 0, 0, number);
 }
 
 struct RaceSettingItem {
@@ -1279,9 +1298,10 @@ struct RaceSettingItem {
 };
 const char g_race_setup_unitless_text[] = "";
 
+/* Read the selected axle value for items 07 and 17, a ratio for 916, or a single setting for 2223. Item 5 uses a bias of 128. */
 static void race_setup_format_item_value(struct RaceSettingItem *entry, unsigned char *data, char *buf, int use_front_value, int unused)
 {
-    struct SettingTable { char pad[60]; unsigned short values[9]; };
+    struct RaceSetupRatioTable { char pad[60]; unsigned short values[9]; };
     int value = 0;
 
     switch (entry->index) {
@@ -1327,7 +1347,7 @@ static void race_setup_format_item_value(struct RaceSettingItem *entry, unsigned
         break;
     case 9: case 10: case 11: case 12:
     case 13: case 14: case 15: case 16:
-        value = ((struct SettingTable *)data)->values[entry->index - 8];
+        value = ((struct RaceSetupRatioTable *)data)->values[entry->index - 8];
         break;
     case 17:
         value = data[83];
@@ -1346,7 +1366,8 @@ static void race_setup_format_item_value(struct RaceSettingItem *entry, unsigned
 
 int get_car_setting_values_and_bounds(void *, unsigned int, void *);
 int is_suspension_last_byte_zero(void *);
-static void race_setup_draw_item_row(void *const item, void *draw, int x, int y, int fade, int active)
+/* Draw the setup label and its formatted values or bounded sliders. Items 1820 use paired tracks; items 2123 use single tracks. */
+static void race_setup_draw_item_row(struct RaceSettingItem *const item, unsigned long *draw, int x, int y, int fade, int active)
 {
     unsigned int storage[8], *text, *valueText;
     char buf[64];
@@ -1461,11 +1482,12 @@ static int race_setup_count_category_items(char *entry)
     }
 }
 
+/* Draw each setup item using its category enable flag, marking enabled rows with a colored bar. */
 static void race_setup_draw_category_items(void *menu, void *draw, int selected, int x, int y, int fade, int timer, int settings_work, signed char *flags)
 {
     extern unsigned int g_race_setup_banner_color_brown;
     struct Entry { void *item; short id; };
-    struct Category { int header[4]; struct Entry entries[16]; };
+    struct RaceSetupCategory { int header[4]; struct Entry entries[16]; };
     int n = race_setup_count_category_items((char *)menu);
     int i;
 
@@ -1478,7 +1500,7 @@ static void race_setup_draw_category_items(void *menu, void *draw, int selected,
         if (i >= n)
             break;
         enabled = *flags++;
-        item = ((struct Category *)menu)->entries[i].item;
+        item = ((struct RaceSetupCategory *)menu)->entries[i].item;
         if (enabled > 0) {
             short *rect = (short *)menu_alloc_clip(draw, menu_interpolate_color(&g_race_setup_color_black, &g_race_setup_banner_color_brown, fade, 128));
             rect[0] = x - 8;
@@ -1537,6 +1559,7 @@ unsigned int has_type_five_differential(unsigned int parts);
 unsigned int has_setting_14_controller(unsigned int parts);
 unsigned int has_setting_15_controller(unsigned int parts);
 
+/* Build the tuning page list from installed suspension, transmission, brake and differential options, and return its page count. */
 static unsigned int race_build_active_setup_pages(void)
 {
     struct Menu { int header[4]; struct { void *label; short id; } items[6]; };
@@ -1585,11 +1608,12 @@ static unsigned int race_build_active_setup_pages(void)
     return count;
 }
 
-static int race_handle_setup_slider_event(int event, void *context, int index)
+/* Event 0 does nothing; 3 updates sliders with input only for the selected row; 4 draws with transition fading; 6 resets unselected timers; 8 reports the row selectable. */
+static int race_handle_setup_slider_event(int event, RaceSetupSliderEventContext *context, int index)
 {
     struct Panel {
         char pad[164];
-        struct { LateSlider control; short pad; } sliders[16];
+        struct { RaceSetupSlider control; short pad; } sliders[16];
     };
     struct List {
         short pad[3], selected;
@@ -1609,7 +1633,7 @@ static int race_handle_setup_slider_event(int event, void *context, int index)
     struct List *list = ((struct Context *)context)->list;
     void *draw = ((struct Context *)context)->draw;
     int y = ((struct Context *)context)->y;
-    LateSlider *slider = &list->panel->sliders[index].control;
+    RaceSetupSlider *slider = &list->panel->sliders[index].control;
     TailPadInput *input = 0;
 
     switch (event) {
@@ -1649,11 +1673,9 @@ static int race_handle_setup_slider_event(int event, void *context, int index)
 
 extern unsigned int g_race_setup_menu_layout[];
 extern struct RaceResultsPanel g_race_setup_panel;
-extern unsigned short g_race_setup_category_index;
-extern unsigned short g_race_setup_row_index;
-extern unsigned short g_race_setup_slider_count;
 static void race_select_setup_category(char *state, int index);
 
+/* Build the car's available setup pages, select the first category and initialize the slider list with every slider disabled. */
 static void race_init_setup_menu(unsigned int menu, unsigned int origin_x, unsigned int origin_y)
 {
     struct Panel { int data[6]; short index, pad; };
@@ -1694,6 +1716,7 @@ typedef struct {
     unsigned short panel_timer;
 } RaceSetupOpenState;
 
+/* Enable the setup menu and restart its panel transition without a category slide. */
 static void race_open_setup_menu(RaceSetupOpenState *menu)
 {
     menu->slide = 0;
@@ -1712,6 +1735,7 @@ typedef struct {
     unsigned short panel_timer;
 } RaceSetupCloseState;
 
+/* Disable setup input and start the panel's reverse transition. */
 static void race_close_setup_menu(RaceSetupCloseState *menu)
 {
     unsigned short *state = &menu->panel_start;
@@ -1720,6 +1744,7 @@ static void race_close_setup_menu(RaceSetupCloseState *menu)
     *(short *)&menu->active = -1;
 }
 
+/* Refresh the selected category's setting values, bounds and description, reusing the result for repeated setting ID 8. */
 static void race_select_setup_category(char *state, int index)
 {
     struct Menu { int header[4]; struct { void *label; short id; } items[6]; } *menu;
@@ -1755,6 +1780,7 @@ typedef struct {
     unsigned short row_blink;
 } RaceSetupItemSelectionState;
 
+/* Select a setup row, restart its highlight and display its item description. */
 static void race_select_setup_item(RaceSetupItemSelectionState *menu, unsigned int item_index)
 {
     unsigned int slot;
@@ -1784,7 +1810,7 @@ static int race_update_setup_menu(struct MenuState {
         short slide;
         short blink1;
         short blink2;
-        struct Range { short value, min, max, extra; } ranges[16];
+        struct RaceSetupValueRange { short value, min, max, extra; } ranges[16];
         signed char avail[16];
         char pad_a2[2];
         char sliders[16 * 24];
@@ -1793,9 +1819,9 @@ static int race_update_setup_menu(struct MenuState {
 {
     extern void reset_car_setting_to_defaults(void *, int);
     extern void apply_car_setting_values(void *, int, void *, int);
-    struct ItemDesc { char *name; char *desc; char *unit; signed char index; unsigned char format; };
-    struct Entry { struct ItemDesc *item; short id; };
-    struct Category { int header[4]; struct Entry entries[16]; };
+    struct RaceSetupItemDescriptor { char *name; char *desc; char *unit; signed char index; unsigned char format; };
+    struct Entry { struct RaceSetupItemDescriptor *item; short id; };
+    struct RaceSetupCategory { int header[4]; struct Entry entries[16]; };
     int ret = -1, sel, id, n;
     unsigned int offset = 0xc5394 + 3;
     void *work = (void *)(((unsigned long)&g_race_context + offset) & ~3);
@@ -1868,12 +1894,12 @@ static int race_update_setup_menu(struct MenuState {
                 ret = -6;
                 m->mode = 0;
             } else if (btn & 0x10000) {
-                id = ((struct Category **)g_race_active_setup_pages)[*(short *)&g_race_setup_category_index]->entries[m->item_sel].id;
+                id = ((struct RaceSetupCategory **)g_race_active_setup_pages)[*(short *)&g_race_setup_category_index]->entries[m->item_sel].id;
                 reset_car_setting_to_defaults(work, id);
             } else if (btn & 0xa00) {
                 char *label = (char *)&g_race_setup_unitless_text;
-                struct Category *cat = ((struct Category **)g_race_active_setup_pages)[*(short *)&g_race_setup_category_index];
-                struct ItemDesc *item = cat->entries[m->item_sel].item;
+                struct RaceSetupCategory *cat = ((struct RaceSetupCategory **)g_race_active_setup_pages)[*(short *)&g_race_setup_category_index];
+                struct RaceSetupItemDescriptor *item = cat->entries[m->item_sel].item;
                 int selected = 0;
                 int count;
                 id = cat->entries[m->item_sel].id;
@@ -1939,7 +1965,7 @@ ranges_done:
                     if (--sel < 0)
                         sel = 0;
                 }
-                n = race_setup_count_category_items((char *)((struct Category **)g_race_active_setup_pages)[*(short *)&g_race_setup_category_index]);
+                n = race_setup_count_category_items((char *)((struct RaceSetupCategory **)g_race_active_setup_pages)[*(short *)&g_race_setup_category_index]);
                 if (btn & 2) {
                     if (++sel >= n)
                         sel = n - 1;
@@ -1967,9 +1993,9 @@ ranges_done:
             break;
         default: {
             int i;
-            int id = ((struct Category **)g_race_active_setup_pages)[*(short *)&g_race_setup_category_index]->entries[m->item_sel].id;
+            int id = ((struct RaceSetupCategory **)g_race_active_setup_pages)[*(short *)&g_race_setup_category_index]->entries[m->item_sel].id;
             for (i = 0; i < (short)g_race_setup_slider_count; i++) {
-                m->ranges[i] = *(struct Range *)(m->sliders + 10 + i * 24);
+                m->ranges[i] = *(struct RaceSetupValueRange *)(m->sliders + 10 + i * 24);
             }
             apply_car_setting_values(work, id, m->ranges, (short)g_race_setup_slider_count);
             m->blink2 = 0;
@@ -1987,16 +2013,16 @@ ranges_done:
 
 /* Draws the vehicle tuning screen with scrollable category headers, per-item
  * value sliders, range labels, and animated horizontal/vertical arrows. */
-void race_draw_setup_menu(unsigned int menu, unsigned int draw)
+static void race_draw_setup_menu(unsigned int menu, unsigned int draw)
 {
     struct Item {
         char *title;
         unsigned char *desc;
-        int pad;
+        int listState;
         char icon, reserved[3];
         struct { char **label; int value; } choices[1];
     };
-    struct TextCtx {
+    struct RaceSetupTextContext {
         unsigned int font[3];
         unsigned int flags;
         void *draw;
@@ -2014,7 +2040,7 @@ void race_draw_setup_menu(unsigned int menu, unsigned int draw)
         short panel[14];
         int colors[2];
     };
-    struct TextCtx text;
+    struct RaceSetupTextContext text;
     char arrow, vertical;
     int index;
     int dy, y;
@@ -2027,7 +2053,7 @@ void race_draw_setup_menu(unsigned int menu, unsigned int draw)
     struct MapRect *rect;
     short *list;
     unsigned int offset;
-    struct TextCtx *tp;
+    struct RaceSetupTextContext *tp;
 
     index = ((struct Menu *)menu)->index;
     dy = ((struct Menu *)menu)->scroll * (60 / (RACE_FADE_FRAMES / 2)) - 28;
@@ -2101,7 +2127,7 @@ void race_draw_setup_menu(unsigned int menu, unsigned int draw)
                 int mode = ((struct Menu *)menu)->mode;
                 if (mode < 2) {
                     if (mode >= 0 && g_race_setup_menu_active) {
-                        struct TextCtx *tp2 = &text;
+                        struct RaceSetupTextContext *tp2 = &text;
                         tp2->flags = (tp2->flags & ~0x600000) | 0x200000;
                         applyFontStyle(&tp2->font, &g_race_font_medium);
                         tp2->color = 0x2503c28;
@@ -2114,7 +2140,7 @@ void race_draw_setup_menu(unsigned int menu, unsigned int draw)
             level = fade * 96 / 128;
             applyFontStyle(&text.font, &g_race_font_body);
             {
-                struct TextCtx *tp3 = &text;
+                struct RaceSetupTextContext *tp3 = &text;
                 char *title;
                 int tx, ty;
                 tp3->color = level | (level << 8) | (level << 16) | 0x2000000;
@@ -2149,7 +2175,7 @@ void race_draw_setup_menu(unsigned int menu, unsigned int draw)
                 applyFontStyle(&text.font, &g_race_font_body);
                 col = menu_interpolate_color(&g_race_setup_color_black, &g_race_setup_color_gray_96, menu_get_gauge_transition_level(g_race_setup_bar_layout), 128);
                 {
-                    struct TextCtx *tp4 = &text;
+                    struct RaceSetupTextContext *tp4 = &text;
                     char *choice_label;
                     tp4->color = col;
                     choice_label = *item->choices[((struct Menu *)menu)->choice].label;
@@ -2173,7 +2199,7 @@ void race_draw_setup_menu(unsigned int menu, unsigned int draw)
                     else {
                         applyFontStyle(&text.font, &g_race_font_body);
                         {
-                            struct TextCtx *tp5 = &text;
+                            struct RaceSetupTextContext *tp5 = &text;
                             tp5->color = 0x2808080;
                             drawSpacedTextCentered(tp5, g_race_setup_item_description, 176, 444, 1);
                         }
@@ -2193,7 +2219,7 @@ void race_draw_setup_menu(unsigned int menu, unsigned int draw)
                     else {
                         applyFontStyle(&text.font, &g_race_font_body);
                         {
-                            struct TextCtx *tp6 = &text;
+                            struct RaceSetupTextContext *tp6 = &text;
                             tp6->color = 0x2808080;
                             drawSpacedTextCentered(tp6, g_race_setup_item_description, 176, 444, 1);
                         }
@@ -2208,8 +2234,8 @@ void race_draw_setup_menu(unsigned int menu, unsigned int draw)
     }
 }
 
-extern int g_race_settings_menu_work_base;
 
+/* Store the settings workspace base and return the first address following the menu workspace. */
 unsigned int race_bind_settings_menu_workspace(unsigned int workspace)
 {
     *(unsigned int *)&g_race_settings_menu_work_base = workspace;
@@ -2219,22 +2245,23 @@ unsigned int race_bind_settings_menu_workspace(unsigned int workspace)
 void build_selected_car_part_refs(void *, void *);
 int buildCarSettingsTable(void *, void *);
 extern void compute_car_performance_summary(void *settings, unsigned char *summary);
-extern void copyTableValuesToRecord(void *, const void *);
+extern void copyTableValuesToRecord(struct TableRecord *record, const struct TableInput *in);
 
+/* Rebuild the selected parts and settings record, then update the current race entry and the applicable car list's performance summary. */
 static void race_commit_car_settings(void)
 {
     struct Parts { short data[224]; };
     struct Input { int data[50]; struct Parts parts; } input;
     struct Summary { unsigned short a, b, c; unsigned char d; } summary;
     struct Record { int data[33]; };
-    struct Work { struct Record record; int rest[1497]; };
-    struct Entry { int pad[2]; struct Record record; int gap[2]; unsigned short a, c, b; char tail[10]; };
+    struct RaceCarSettingsWork { struct Record record; int rest[1497]; };
+    struct Entry { int rowMode[2]; struct Record record; int gap[2]; unsigned short a, c, b; char tail[10]; };
     struct List { int count; struct Entry entries[100]; } *list;
     unsigned char *base = &g_race_block_base;
     unsigned char *setup = base + RACE_SETUP_OFFSET;
     struct Entry *current = (struct Entry *)(setup + 92);
     unsigned char *race = (unsigned char *)&g_race_context;
-    struct Work *work = (struct Work *)(((unsigned long)race + 0xc5397) & ~3);
+    struct RaceCarSettingsWork *work = (struct RaceCarSettingsWork *)(((unsigned long)race + 0xc5397) & ~3);
     struct Parts *parts = (struct Parts *)(base + 0x14fda);
     int index;
     struct Entry *entry;
@@ -2274,8 +2301,8 @@ done:
     if (setup[10] == 1) {
         unsigned char *race = (unsigned char *)&g_race_context;
         unsigned char *base = &g_race_block_base;
-        struct Work *dest = (struct Work *)(((unsigned long)base + 0x10bd8) & ~3);
-        *dest = *(struct Work *)(((unsigned long)race + 0xc5397) & ~3);
+        struct RaceCarSettingsWork *dest = (struct RaceCarSettingsWork *)(((unsigned long)base + 0x10bd8) & ~3);
+        *dest = *(struct RaceCarSettingsWork *)(((unsigned long)race + 0xc5397) & ~3);
     }
 }
 
@@ -2324,6 +2351,7 @@ int race_update_settings_menu_page(int active)
     return result;
 }
 
+/* Draw the bound parts settings workspace on the menu's ordering-table layer. */
 void race_draw_settings_menu_page(struct RaceLateHookContext *context, unsigned int unused, unsigned int draw_context, unsigned int draw_flags)
 {
     unsigned int menu;
@@ -2334,13 +2362,13 @@ void race_draw_settings_menu_page(struct RaceLateHookContext *context, unsigned 
     race_settings_draw_menu(menu, layer, draw_context, draw_flags);
 }
 
+/* Initialize the setup page and defer opening its panel until the fade countdown expires. */
 void race_init_setup_menu_page(void)
 {
     late_menu()->state->countdown = RACE_FADE_FRAMES;
     race_init_setup_menu(g_race_settings_menu_work_base + 0x2a7c, 0, 100);
 }
 
-extern RacePage g_race_settings_menu_page;
 int race_update_setup_menu_page(int active)
 {
     LateMenu *menu = late_menu();
@@ -2403,10 +2431,10 @@ static void race_init_settings_preview_loader(unsigned int loader, unsigned int 
 
 static void race_queue_settings_previews(void *arg, int count, unsigned value, void *data)
 {
-    struct Key { char bytes[4]; };
-    struct Entry { struct Key key; char pad[1072]; };
+    struct RaceSettingsPreviewKey { char bytes[4]; };
+    struct Entry { struct RaceSettingsPreviewKey key; char rowMode[1072]; };
     struct List { unsigned value; struct Entry *entries; unsigned char index, count, flags[1]; };
-    struct Key *keys = data;
+    struct RaceSettingsPreviewKey *keys = data;
     int i;
 
     ((struct List *)arg)->index = 0;
@@ -2422,6 +2450,7 @@ static void race_queue_settings_previews(void *arg, int count, unsigned value, v
     }
 }
 
+/* Reset preview loading state and invalidate all ten engine graph preview slots. */
 static void race_clear_settings_previews(char *state)
 {
     int i;
@@ -2439,6 +2468,7 @@ unsigned short compute_car_max_power(void *spec, unsigned short *dyno);
 void ResamplePairedRpmCurves(int, void *, void *, void *, void *, void *);
 void build_car_part_refs_with_override(void *, void *, int, int);
 
+/* Process one queued dyno preview, using the installed parts for the first entry and an available part override for subsequent entries. */
 static unsigned int race_step_settings_preview_loader(char *state)
 {
     struct Entry {
@@ -2506,7 +2536,8 @@ static void race_get_settings_preview_maxima(unsigned int loader, RaceSettingsSt
     maxima->max_torque = max_torque;
 }
 
-static char *race_settings_get_preview_primary_text(char *state, int index)
+/* Returns the first engine graph series for a loaded preview, or null if unavailable. */
+static char *race_settings_get_preview_primary_curve(char *state, int index)
 {
     char *result = 0;
 
@@ -2515,7 +2546,8 @@ static char *race_settings_get_preview_primary_text(char *state, int index)
     return result;
 }
 
-static unsigned int race_settings_get_preview_secondary_text(unsigned int loader, unsigned int index)
+/* Returns the second engine graph series address for a loaded preview, or zero if unavailable. */
+static unsigned int race_settings_get_preview_secondary_curve(unsigned int loader, unsigned int index)
 {
     unsigned int result = 0;
 
@@ -2549,6 +2581,7 @@ static void race_settings_copy_preview_specs(unsigned int loader, struct InputSt
     }
 }
 
+/* Return the preview's power in PS, or UINT_MAX if the requested preview is not ready. */
 static unsigned int race_settings_get_preview_power_ps(unsigned int loader, unsigned int index)
 {
     unsigned char unavailable;

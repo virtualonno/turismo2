@@ -18,7 +18,7 @@ typedef struct {
 extern struct ArcadeFontTable g_arcade_ui_font_table;
 extern char arcade_record_pair_value_format[];
 extern int crt_sprintf_gtos_alias(char *, const char *, ...);
-extern void drawTextWithFixedWidthDigitsRightAligned(KeyText *, char *, int, int, int, int, int);
+extern void drawTextWithFixedWidthDigitsRightAligned(void *font, char *s, int x, int y, int spacing, int digitXOffset, int mode);
 
 void arcade_record_pair_view_reset(ArcadeRecordView *view)
 {
@@ -115,7 +115,7 @@ struct ArcadeLapRecord {
 extern char arcade_lap_record_missing_text[];
 extern int get_lap_record_split_time(struct ArcadeLapRecord *, int);
 extern char *get_car_variant_trailing_data(int);
-extern void format_lap_record_time(char *, int);
+extern int format_lap_record_time(char *out, unsigned int time);
 extern int drawSpacedTextRightAligned(KeyText *, char *, int, int, int);
 extern void drawNumericTextRightAligned(KeyText *, char *, int, int, int, int, int, int);
 extern unsigned long *gpu_alloc_draw_mode(unsigned long *ot, int mode);

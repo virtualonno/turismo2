@@ -22,27 +22,30 @@ extern void startTextSlotFadeOut(void *arg);
 extern void showTextSlotImmediately(void *);
 typedef struct TailMenu TailMenu;
 
+/* Set whether the initial transition shows results and clear any pending retry. */
 void arcade_tt_prepare(int first_race)
 {
-    struct RaceFlags { char pad[6]; signed char retry; };
+    struct ArcadeTTSessionFlags { char pad[6]; signed char retry; };
     unsigned char *base = &g_race_block_base;
-    struct RaceFlags *flags = (struct RaceFlags *)(0xbcc4 + base);
+    struct ArcadeTTSessionFlags *flags = (struct ArcadeTTSessionFlags *)(0xbcc4 + base);
 
     *(unsigned char *)&g_arcade_tt_show_results = first_race;
     flags->retry = 0;
 }
 
+/* Return whether the time-trial session has requested a retry. */
 unsigned int arcade_tt_should_retry(void)
 {
-    struct RaceFlags { char pad[6]; signed char retry; };
+    struct ArcadeTTSessionFlags { char pad[6]; signed char retry; };
     unsigned char *base = &g_race_block_base;
-    struct RaceFlags *flags = (struct RaceFlags *)(0xbcc4 + base);
+    struct ArcadeTTSessionFlags *flags = (struct ArcadeTTSessionFlags *)(0xbcc4 + base);
 
     return flags->retry != 0;
 }
 
 extern unsigned int g_arcade_tt_transition_handle;
 
+/* Set the transition mode and countdown, then initialize both message buffers in the settings workspace. */
 void arcade_tt_begin_transition(int transitionMode)
 {
     short *page = *(short **)((char *)g_race_tail_menu + 0x1c8);
@@ -57,6 +60,7 @@ void arcade_tt_begin_transition(int transitionMode)
 }
 
 extern RacePage g_arcade_tt_name_entry_page, g_arcade_tt_split_results_page, g_arcade_tt_choice_page;
+/* After the delay, exit or start the menu track and select the next page. A new best lap requires name entry before results. */
 unsigned int arcade_tt_step_transition(void)
 {
     struct LapResult {
@@ -95,10 +99,12 @@ unsigned int arcade_tt_step_transition(void)
     return result;
 }
 
+/* The transition page has no drawing of its own. */
 void arcade_tt_draw_transition(void)
 {
 }
 
+/* Stop the CD stream and allow one third of a second before leaving the page. */
 void arcade_tt_begin_stream_stop(void)
 {
     short *page = *(short **)((char *)g_race_tail_menu + 0x1c8);
@@ -107,6 +113,7 @@ void arcade_tt_begin_stream_stop(void)
     call_cd_stream_stop();
 }
 
+/* Signal exit only after the page countdown passes zero. */
 unsigned int arcade_tt_step_exit_delay(void)
 {
     short *page = g_race_tail_menu->currentPage;
@@ -114,6 +121,7 @@ unsigned int arcade_tt_step_exit_delay(void)
     return --page[10] < 0 ? 4 : 0;
 }
 
+/* The exit countdown requires no page-specific drawing. */
 void arcade_tt_draw_exit_delay(void)
 {
 }
@@ -123,21 +131,22 @@ int drawTransitionScreenDetail(unsigned int, unsigned int, unsigned int, unsigne
 extern unsigned int initMenuChoiceList(unsigned int, void *);
 extern RaceNameInput g_arcade_tt_name_field_config[];
 
+/* Bind the name field to the race name buffer with an eleven-character limit and unit scale. */
 void arcade_tt_init_name_entry(void)
 {
-    struct NameField {
+    struct ArcadeTTNameEntryField {
         char pad[30];
         short length;
         short scale;
         char *text;
     };
     short *page = *(short **)((char *)g_race_tail_menu + 0x1c8);
-    struct NameField *state;
+    struct ArcadeTTNameEntryField *state;
     char *base;
 
     page[10] = RACE_FPS * 2 / 5;
     initMenuChoiceList((unsigned int)g_race_result_state + 1100, g_arcade_tt_name_field_config);
-    state = (struct NameField *)((char *)g_race_result_state + 1100);
+    state = (struct ArcadeTTNameEntryField *)((char *)g_race_result_state + 1100);
     base = (char *)&g_race_block_base;
     state->text = base + 0x7c8f;
     state->length = 11;
@@ -150,29 +159,30 @@ extern int handleMenuChoiceListInput(void *, unsigned int *);
 extern void play_menu_sfx(int index);
 extern void *get_current_course_record(void);
 
+/* Open the keyboard after the delay and commit the course-record details on confirmation before showing split results. */
 unsigned int arcade_tt_update_name_entry(void)
 {
-    struct NameField {
+    struct ArcadeTTNameEntryField {
         char pad[28];
         short cursor, length, scale;
         char *text;
     };
     struct Entry {
-        char pad[20];
+        char rowMode[20];
         int value;
         char name[12];
     };
     short *page = g_race_tail_menu->currentPage;
     unsigned int *input = &g_race_tail_menu->inputState;
     unsigned int result = 0;
-    struct NameField *state;
+    struct ArcadeTTNameEntryField *state;
     char *base;
     char *record;
     struct Entry *entry;
 
     if (page[10] > 0 && --page[10] == 0) {
         openTextEntryKeyboard(&g_race_result_state->nameField);
-        state = (struct NameField *)(1100 + (char *)g_race_result_state);
+        state = (struct ArcadeTTNameEntryField *)(1100 + (char *)g_race_result_state);
         state->cursor = crt_strlen(state->text);
     }
     switch (handleMenuChoiceListInput(&g_race_result_state->nameField, input)) {
@@ -198,7 +208,8 @@ unsigned int arcade_tt_update_name_entry(void)
     return result;
 }
 
-unsigned int arcade_tt_draw_name_entry(unsigned int drawContext, unsigned int arg2, unsigned int arg3)
+/* Render the name field on the page draw layer and return the detail renderer's result. */
+unsigned int arcade_tt_draw_name_entry(unsigned int drawContext, unsigned int unusedDrawParam, unsigned int detailDrawParam)
 {
     unsigned int entry1;
     unsigned int drawLayer;
@@ -207,13 +218,14 @@ unsigned int arcade_tt_draw_name_entry(unsigned int drawContext, unsigned int ar
 
     drawLayer = *(unsigned int *)(void *)(8 + drawContext);
     nameFieldAddr = *(unsigned int *)&g_race_result_state + 1100;
-    drawResult = drawTransitionScreenDetail(nameFieldAddr, drawLayer, arg3, entry1);
+    drawResult = drawTransitionScreenDetail(nameFieldAddr, drawLayer, detailDrawParam, entry1);
     return drawResult;
 }
 
+/* Draw a visible split row using the list fade and row scale; report the row as selectable on query. */
 static unsigned int arcade_tt_split_row_handler(unsigned int event, struct InputStream *eventArgs, unsigned int selection, unsigned int unused)
 {
-    struct PanelState {
+    struct ArcadeTTListTransitionState {
         char pad0[20];
         short duration;
         char pad16[14];
@@ -221,7 +233,7 @@ static unsigned int arcade_tt_split_row_handler(unsigned int event, struct Input
         short visibility;
     };
     struct DrawArgs {
-        struct PanelState *state;
+        struct ArcadeTTListTransitionState *state;
         unsigned int draw;
         char pad8[6];
         short y;
@@ -237,7 +249,7 @@ static unsigned int arcade_tt_split_row_handler(unsigned int event, struct Input
     } text, *p;
     struct DrawArgs *args = (struct DrawArgs *)eventArgs;
     unsigned int draw = args->draw;
-    struct PanelState *state = args->state;
+    struct ArcadeTTListTransitionState *state = args->state;
     int y = args->y + 8;
     unsigned int result = 0;
 
@@ -274,16 +286,17 @@ extern short g_arcade_tt_option_timer;
 void drawSpacedTextCentered(void *, char *, int, int, int);
 void *gpu_alloc_flat_polyline5(void *, unsigned int);
 
+/* Write the fastest time for each of four splits across the ranked laps and the current lap. Unset splits retain the unsigned maximum. */
 static void arcade_tt_find_best_split_times(unsigned *best)
 {
-    struct Results {
+    struct ArcadeTTLapResults {
         int pad;
         short count, pad6;
         unsigned char entries[10][20];
         unsigned char current[20];
     };
     unsigned char *base = &g_race_block_base;
-    struct Results *results = (struct Results *)(0xc5a8 + base);
+    struct ArcadeTTLapResults *results = (struct ArcadeTTLapResults *)(0xc5a8 + base);
     int i, splitIndex;
     unsigned splitTime;
     unsigned *bestSplit;
@@ -316,7 +329,8 @@ static void arcade_tt_find_best_split_times(unsigned *best)
     }
 }
 
-static void arcade_tt_set_split_row_colors(int *colors, int highlightTotal, void *resultEntry, unsigned *bestSplits)
+/* Highlight each split that matches or beats its best time. The caller independently controls the total highlight. */
+static void arcade_tt_set_split_row_colors(int *colors, int highlightTotal, char resultEntry[20], unsigned *bestSplits)
 {
     int splitIndex;
     colors[0] = 0x214465a;
@@ -343,20 +357,21 @@ struct SizedRaceLabel {
 extern struct SizedRaceLabel g_arcade_tt_record_car_panel_config[], g_arcade_tt_record_name_panel_config[];
 extern RacePageLabel g_arcade_tt_player_panel_config[], g_arcade_tt_record_panel_config[];
 extern char g_arcade_tt_record_detail_labels[];
-extern struct RacePanel { int data[6]; short index, pad; } g_arcade_tt_split_panel_template;
-extern struct RaceFooter { int data[4]; short pad, index; } g_arcade_tt_footer_template;
+extern struct ArcadeTTSplitGauge { int data[6]; short index, pad; } g_arcade_tt_split_panel_template;
+extern struct ArcadeTTResultsFooter { int data[4]; short duration, index; } g_arcade_tt_footer_template;
 void initMenuList(void *list, int (*callback)(int, void *, int), int arg);
 
+/* Build the ranked split table and player and course-record comparisons, then schedule the results list reveal. */
 void arcade_tt_init_split_results(void)
 {
-    struct Results {
+    struct ArcadeTTLapResults {
         short pad, total, count, selected;
         char rows[10][20], player[20];
     };
     unsigned bestSplits[4];
     int colors[6], ctx[8];
     unsigned char *base = &g_race_block_base;
-    struct Results *results = (struct Results *)(base + 0xc5a8);
+    struct ArcadeTTLapResults *results = (struct ArcadeTTLapResults *)(base + 0xc5a8);
     int selected = results->selected;
     int i, firstRankIndex, width;
     void *row;
@@ -381,7 +396,7 @@ void arcade_tt_init_split_results(void)
     }
     arcade_tt_set_split_row_colors(colors, 1, results->player, bestSplits);
     race_init_split_time_row((void *)((char *)g_race_result_state + 636), selected + 1, (unsigned)results->player, (void *)colors);
-    *(struct RacePanel *)((char *)g_race_result_state + 668) = g_arcade_tt_split_panel_template;
+    *(struct ArcadeTTSplitGauge *)((char *)g_race_result_state + 668) = g_arcade_tt_split_panel_template;
     *(short *)((char *)g_race_result_state + 692) = -1;
     race_init_value_panel((char *)g_race_result_state + 696, g_arcade_tt_player_panel_config);
     for (i = 4; i >= 0; i--)
@@ -391,7 +406,7 @@ void arcade_tt_init_split_results(void)
         void *panel = (char *)g_race_result_state + 776;
         race_init_split_time_row(panel, -1, (unsigned)get_current_course_record(), (void *)colors);
     }
-    *(struct RacePanel *)((char *)g_race_result_state + 808) = g_arcade_tt_split_panel_template;
+    *(struct ArcadeTTSplitGauge *)((char *)g_race_result_state + 808) = g_arcade_tt_split_panel_template;
     *(short *)((char *)g_race_result_state + 832) = -1;
     race_init_value_panel((char *)g_race_result_state + 836, g_arcade_tt_record_panel_config);
     applyFontStyle(ctx, &g_race_font_medium);
@@ -409,8 +424,8 @@ void arcade_tt_init_split_results(void)
         g_arcade_tt_split_list[0] = count;
     }
     initMenuList(g_arcade_tt_split_list, (int (*)(int, void *, int))arcade_tt_split_row_handler, 0);
-    *(struct RaceFooter *)((char *)g_race_result_state + 1080) = g_arcade_tt_footer_template;
-    ((struct RaceFooter *)((char *)g_race_result_state + 1080))->index = -1;
+    *(struct ArcadeTTResultsFooter *)((char *)g_race_result_state + 1080) = g_arcade_tt_footer_template;
+    ((struct ArcadeTTResultsFooter *)((char *)g_race_result_state + 1080))->index = -1;
     ((short *)g_race_tail_menu->currentPage)[10] = RACE_FPS * 2 / 5;
 }
 
@@ -420,6 +435,7 @@ extern int handleMenuListInput(void *, void *);
 extern void menu_clamp_selection(void *, int, int);
 extern void menu_advance_rect_transition(void *);
 
+/* Advance the results reveal and handle dismissal. Mandatory results reject cancellation and continue to the choice page on acceptance. */
 unsigned int arcade_tt_update_split_results(unsigned int flags)
 {
     enum { panel_offset = GT2_EXIT_DELAY_FRAMES };
@@ -549,7 +565,7 @@ void arcade_tt_draw_split_results(unsigned int drawContext)
     } text, *p1, *p2;
     char speedText[64];
     char headingText[64];
-    struct PanelState {
+    struct ArcadeTTListTransitionState {
         char pad0[20];
         short duration;
         char pad16[14];
@@ -569,7 +585,7 @@ void arcade_tt_draw_split_results(unsigned int drawContext)
     };
     enum { SPEED_LABEL_OFFSET = GT2_RESULT_SPEED_LABEL_OFFSET };
     unsigned int draw = *(unsigned int *)(drawContext + 8);
-    struct PanelState *panel_state;
+    struct ArcadeTTListTransitionState *panel_state;
     struct Panel *panel;
     char *state;
     int i, x;
@@ -578,7 +594,7 @@ void arcade_tt_draw_split_results(unsigned int drawContext)
     p1 = &text;
     p1->mode = 1;
     race_draw_centered_label_panel((char *)g_race_result_state + 4, draw, 176, 94, p1);
-    panel_state = (struct PanelState *)g_arcade_tt_split_list;
+    panel_state = (struct ArcadeTTListTransitionState *)g_arcade_tt_split_list;
     draw_ui_list(panel_state, (unsigned long *)(draw + 8));
     if (panel_state->visibility >= 0) {
         int fade = (panel_state->elapsed << 7) / panel_state->duration;
@@ -586,7 +602,7 @@ void arcade_tt_draw_split_results(unsigned int drawContext)
         p1->flags = (p1->flags & ~0x600000) | 0x200000;
         p1->color = menu_interpolate_color(&g_arcade_tt_fade_base_color, &g_arcade_tt_split_heading_color, fade, 128);
         applyFontStyle(p1, &g_race_font_medium);
-        drawSpacedTextRightAligned(p1, &g_race_text_table, 42, 136, 1);
+        drawSpacedTextRightAligned(p1, &g_selected_race_text_record, 42, 136, 1);
         x = 74;
         for (i = 0; i < 4; i++, x += 60) {
             crt_sprintf_gtos_alias(headingText, g_arcade_tt_split_heading_format, i + 1);
@@ -674,12 +690,13 @@ void arcade_tt_draw_split_results(unsigned int drawContext)
 extern RaceTextBox g_arcade_tt_choice_label_style;
 extern int g_arcade_tt_choice_panel_template[7];
 extern struct RaceColorChoice g_arcade_tt_choices[];
-static int arcade_tt_choice_handler(int action, void *itemArgs, int index)
+/* Actions 04 initialize, reveal, close, advance and draw a choice. Action 5 clears highlighting, 6 highlights immediately, 7 highlights normally and 8 queries availability. */
+static int arcade_tt_choice_handler(int action, struct ArcadeTimeTrialChoiceArgs *itemArgs, int index)
 {
     int maxLabelWidth, i;
-    struct Entry { int pad, text; signed char result; };
+    struct Entry { int rowMode, text; signed char result; };
     struct Item {
-        int pad;
+        int listState;
         unsigned long *ot;
         int unused;
         short x, y, value;
@@ -775,6 +792,7 @@ static int arcade_tt_choice_handler(int action, void *itemArgs, int index)
 }
 
 #if GT2_LOCALE_EU
+/* Ignore reveal and close events (1 and 2), draw the animated race-type option on 4, and report it enabled on 8. */
 unsigned int arcade_tt_option_handler(int event, ArcadeTimeTrialOptionArgs *args, int index)
 #else
 static unsigned int arcade_tt_option_handler(int event, ArcadeTimeTrialOptionArgs *args, int index)
@@ -783,10 +801,10 @@ static unsigned int arcade_tt_option_handler(int event, ArcadeTimeTrialOptionArg
     struct MenuSliderTextContext { unsigned pad[3], flags, list, color, rest[2]; } text, *p;
     unsigned base, highlight, fill, gray;
     int top;
-    int x = args->field_0xc;
-    short *item = (short *)args->field_0x0;
-    int y = args->field_0xe;
-    unsigned list = args->field_0x4;
+    int x = args->x;
+    short *item = (short *)args->listState;
+    int y = args->y;
+    unsigned list = args->ot;
     int result = 0;
     int scale, phase;
     unsigned color;
@@ -854,7 +872,8 @@ extern short g_arcade_tt_choice_list[], g_arcade_tt_option_list[];
 extern void *g_race_preview_icon_data;
 void initArcadeRingGeometry(void *, int);
 
-void arcade_tt_init_choice_page(unsigned int resumePage, unsigned int arg2)
+/* Preserve the choice list when resuming, refresh option availability and prepare the model preview. */
+void arcade_tt_init_choice_page(unsigned int resumePage, unsigned int unusedInitParam)
 {
     struct Icon { short kind, count; void *value; char flag, mode; };
     struct TailMenu *menu = g_race_tail_menu;
@@ -921,6 +940,7 @@ extern unsigned char g_race_type_selection;
 extern struct RacePage g_race_settings_menu_page;
 extern RacePage g_race_shared_message_page, g_race_time_trial_message_page, g_race_transition_message_page, g_arcade_tt_exit_page;
 
+/* List results distinguish idle (-2), movement (-3), cancel (-1) and rejected choices (-4). Actions open race types (-7), time-trial messages (-6), settings (-5), splits (-4), transition messages (-3) or shared messages (-2); other actions exit. */
 int arcade_tt_update_choice_page(int active)
 {
     struct TailMenu *menu = g_race_tail_menu;
@@ -1041,6 +1061,7 @@ int arcade_tt_update_choice_page(int active)
 
 void *ot_alloc_sprite(void *, unsigned int);
 extern unsigned long *gpu_alloc_draw_mode(unsigned long *ot, int mode);
+/* Draw the choice and option lists, showing the model preview only while the page permits it. */
 void arcade_tt_draw_choice_page(unsigned long **ctx)
 {
     struct Sprite { short x, y; unsigned char u, v; short clut, w, h; } *sprite;
@@ -1090,9 +1111,9 @@ int g_arcade_tt_record_detail_color = 0x2464646;
 
 short g_arcade_tt_split_list[26] = { 40, 4, 6, 0, 128, 16, 4, 2566, 176, 150, GT2_RACE_TIMING(8, 6), 141 };
 
-struct RaceFooter g_arcade_tt_footer_template = { { 0x2422e1e, 0x2c0c0c0, 0x14e00b0, 0x20140 }, GT2_RACE_TIMING(8, 6), 0 };
+struct ArcadeTTResultsFooter g_arcade_tt_footer_template = { { 0x2422e1e, 0x2c0c0c0, 0x14e00b0, 0x20140 }, GT2_RACE_TIMING(8, 6), 0 };
 
-struct RacePanel g_arcade_tt_split_panel_template = { { 0x100160, GT2_RACE_TIMING(12, 10), 0x2000000, 0, 0xbcbcbc, 0 }, 0, 0 };
+struct ArcadeTTSplitGauge g_arcade_tt_split_panel_template = { { 0x100160, GT2_RACE_TIMING(12, 10), 0x2000000, 0, 0xbcbcbc, 0 }, 0, 0 };
 
 RacePageLabel g_arcade_tt_player_panel_config[1] = { {
     0x1018b6, 0x10115, RACE_TEXT(0x346, 0x34c, 0x334), 0x7d7d7d,

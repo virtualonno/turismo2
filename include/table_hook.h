@@ -4,7 +4,7 @@
 struct TableInput;
 struct TableOutput;
 
-int applyPackedTableOperations(void *entry, int source, int dest);
+int applyPackedTableOperations(const unsigned int *entry, int source, int dest);
 int interpolateTableSetting(int first, int last, int count, int index);
 void carSettingsTableNoOpHook(struct TableInput *in, struct TableOutput *out);
 

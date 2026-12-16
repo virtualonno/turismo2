@@ -25,7 +25,7 @@ typedef struct {
     void *draw;
     int field8;
     short x, y, alpha;
-} KeyContext;
+} KeyboardRowDrawContext;
 typedef struct { Vec3 font; unsigned int flags; void *orderingTable; unsigned int color; int rest[2]; } KeyText;
 extern unsigned char g_keyboardKeyBackgroundColor[], g_keyboardKeyOpeningColor[], g_keyboardFadeBlack[];
 extern unsigned int menu_interpolate_color(const unsigned char *start, const unsigned char *end, int step, int total);
@@ -34,16 +34,18 @@ extern void drawSpacedTextCentered(KeyText *, char *, int, int, int), drawFontGl
 extern unsigned long *gpu_alloc_draw_mode(unsigned long *ot, int mode);
 #define KEY_FRAMES GT2_REFRESH_HZ
 
-static __inline__ void key_text_draw(KeyText *text, void *draw)
+static __inline__ void configureKeyTextDrawMode(KeyText *text, void *draw)
 {
     text->orderingTable = draw;
     text->flags = (text->flags & ~0x600000) | 0x200000;
 }
-static __inline__ void key_text_color(KeyText *text, int shade)
+/* Set equal red, green and blue intensities while retaining the keyboard text command bits. */
+static __inline__ void setKeyTextShade(KeyText *text, int shade)
 {
     text->color = shade | (shade << 8) | (shade << 16) | 0x2000000;
 }
-static int drawKeyboardRow(int event, KeyContext *ctx, int row)
+/* Draw a sixteen-character keyboard row or the final Cancel and OK buttons during the list draw event. */
+static int drawKeyboardRow(int event, KeyboardRowDrawContext *ctx, int row)
 {
     KeyText text;
     KeyBox box;
@@ -58,7 +60,7 @@ static int drawKeyboardRow(int event, KeyContext *ctx, int row)
     KeyRect *r;
     initKeyText(&text, layout->style);
     applyFontStyle(&text.font, layout->font);
-    key_text_draw(&text, draw);
+    configureKeyTextDrawMode(&text, draw);
     if (event != 4)
         return 1;
     active = state->selection >= 0;
@@ -98,7 +100,7 @@ static int drawKeyboardRow(int event, KeyContext *ctx, int row)
                 drawAnimatedKeyBoxHighlight(draw, &box, layout->frame * 128 / KEY_FRAMES);
                 gpu_alloc_draw_mode(draw, 32);
             }
-            key_text_color(&text, shade);
+            setKeyTextShade(&text, shade);
             drawSpacedTextCentered(&text, g_global_text_table.cancel, x + (i >> 1), y + layout->baseline,
                           layout->spacing);
             r = menu_alloc_clip(draw, color);
@@ -108,7 +110,7 @@ static int drawKeyboardRow(int event, KeyContext *ctx, int row)
             r->h = h;
             gpu_alloc_draw_mode(draw, 544);
             x = ctx->x;
-            key_text_color(&text, shade);
+            setKeyTextShade(&text, shade);
             drawSpacedTextCentered(&text, g_global_text_table.ok, x + (i >> 1), y + layout->baseline,
                           layout->spacing);
             r = menu_alloc_clip(draw, color);
@@ -129,7 +131,7 @@ static int drawKeyboardRow(int event, KeyContext *ctx, int row)
                     drawAnimatedKeyBoxHighlight(draw, &box, layout->frame * 128 / KEY_FRAMES);
                     gpu_alloc_draw_mode(draw, 32);
                 }
-                key_text_color(&text, shade);
+                setKeyTextShade(&text, shade);
                 drawFontGlyph(&text, g_keyboardCharacters[row][i++] | 512, x, y + layout->baseline);
                 r = menu_alloc_clip(draw, color);
                 r->x = x - (w >> 1);
@@ -143,6 +145,7 @@ static int drawKeyboardRow(int event, KeyContext *ctx, int row)
     return 1;
 }
 
+/* Remove one byte from the editable string, shifting the terminating null with the suffix. */
 static void deleteKeyboardCharacterAt(char *p, int index)
 {
     p += index;
@@ -206,11 +209,11 @@ unsigned char g_keyboardKeyOpeningColor[4] = { 182, 182, 182, 2 };
 
 unsigned char g_keyboardFadeBlack[4] = { 0, 0, 0, 2 };
 
-int g_keyboardGaugeDefaults[7] = { 393216, GT2_FADE_FRAMES, 33554564, 33554466, 13948116, 0, 0 };
-int g_keyboardListDefaults[13] = { 262157, 5, 65664, 168165377, 0, GT2_FADE_FRAMES, 0, 0, 0, 0, 0, 0, 0 };
-extern void initMenuList(void *, int (*)(int, void *, int), int);
+static int g_keyboardGaugeDefaults[7] = { 393216, GT2_FADE_FRAMES, 33554564, 33554466, 13948116, 0, 0 };
+static int g_keyboardListDefaults[13] = { 262157, 5, 65664, 168165377, 0, GT2_FADE_FRAMES, 0, 0, 0, 0, 0, 0, 0 };
+extern void initMenuList(struct UiAnimState *state, int (*callback)(int, void *, int), int arg);
 
-void initMenuChoiceList(void *arg1, void *arg2)
+void initMenuChoiceList(void *keyboard, void *layoutConfig)
 {
     struct Init20 { int w[5]; };
     struct Gauge28 { int w[7]; };
@@ -219,16 +222,16 @@ void initMenuChoiceList(void *arg1, void *arg2)
         struct Init20 init;
         short fields3, frame, extra;
         char row, column;
-        short cursor, field30, width, field34;
+        short cursor, maxCharacters, width, field34;
         char *text;
         union {
             struct Gauge28 raw;
             short s[14];
         } gauge;
         struct List52 list;
-    } *entry = arg1;
+    } *entry = keyboard;
 
-    entry->init = *(struct Init20 *)arg2;
+    entry->init = *(struct Init20 *)layoutConfig;
     entry->fields3 = -1;
     entry->column = 0;
     entry->row = 0;
@@ -257,8 +260,9 @@ typedef struct {
     KeyList list;
 } KeyEntry;
 
-extern void startMenuListOpen(void *);
+extern void startMenuListOpen(struct UiAnimState *state);
 
+/* Reset keyboard selection and position the scrolling rows relative to the text field. */
 void openTextEntryKeyboard(KeyEntry *entry)
 {
     KeyList *list = &entry->list;
@@ -280,6 +284,7 @@ void openTextEntryKeyboard(KeyEntry *entry)
     startMenuListOpen(list);
 }
 
+/* Start the gauge and list closing transitions and hide the text field. */
 void closeTextEntryKeyboard(KeyEntry *entry)
 {
     short *gauge = entry->gauge;
@@ -294,12 +299,13 @@ extern void play_menu_sfx(int index);
 extern int measureSpacedText(void *font, char *s, int spacing);
 extern void setMenuListCursor(struct MenuListCursorState *state, int index);
 
-int handleMenuChoiceListInput(KeyEntry *entry, unsigned int *arg2)
+/* Update keyboard navigation and editing. Return 0 for OK, -1 for Cancel, -3 for navigation or -2 otherwise. */
+int handleMenuChoiceListInput(KeyEntry *entry, unsigned int *input)
 {
     KeyText text;
     int result = -2;
 
-    handleMenuListInput((short *)&entry->list, arg2);
+    handleMenuListInput((short *)&entry->list, input);
     menu_advance_gauge_transition(entry->gauge);
     if (entry->layout.fields[3] < 0) {
         if (entry->layout.fields[3] < -1)
@@ -315,9 +321,9 @@ int handleMenuChoiceListInput(KeyEntry *entry, unsigned int *arg2)
     if (++entry->layout.extra > KEY_FRAMES * 2 / 3)
         entry->layout.extra = 0;
 
-    if (arg2) {
-        unsigned int keys = arg2[1];
-        unsigned int repeat = arg2[3];
+    if (input) {
+        unsigned int keys = input[1];
+        unsigned int repeat = input[3];
         unsigned int saved = keys;
         if ((keys |= repeat) & 0x500) {
             if (entry->cursor > 0) {
@@ -428,7 +434,7 @@ void drawTransitionScreenDetail(void *detail, unsigned long *draw)
     applyFontStyle(&text.font, entry->layout.font);
     t = &text;
     color = (shade >> 1) | (shade << 8) | (shade << 16) | 0x2000000;
-    key_text_draw(t, draw);
+    configureKeyTextDrawMode(t, draw);
     t->color = color;
     drawSpacedText(t, entry->text, x, entry->layout.fields[1], entry->layout.spacing);
     t->flags = (t->flags & ~0x600000) | 0x400000;
@@ -446,6 +452,7 @@ void drawTransitionScreenDetail(void *detail, unsigned long *draw)
     gpu_alloc_draw_mode(draw, 32);
 }
 
+/* Hide the graph and set its frame limit to the reveal duration plus the hold interval. */
 void resetEngineGraphAnimation(unsigned short *p)
 {
     int base = p[0];
@@ -462,19 +469,21 @@ typedef struct {
 } EngineGraphAnimationState;
 static void computeEngineGraphScales(short *state);
 
-unsigned int startEngineGraphAnimation(EngineGraphAnimationState *arg1)
+/* Recalculate axis scales, start the reveal at frame zero and return the frame limit. */
+unsigned int startEngineGraphAnimation(EngineGraphAnimationState *state)
 {
     unsigned int var1;
     unsigned int var2;
 
-    computeEngineGraphScales((short *)arg1);
-    var1 = arg1->revealFrames;
-    arg1->animationFrame = 0;
+    computeEngineGraphScales((short *)state);
+    var1 = state->revealFrames;
+    state->animationFrame = 0;
     var2 = var1 + GT2_KEY_HOLD_FRAMES;
-    arg1->frameLimit = var2;
+    state->frameLimit = var2;
     return var2;
 }
 
+/* Begin the fade-out countdown only when the graph is active. */
 void startEngineGraphFadeOut(short *state)
 {
     if (state[19] >= 0) {
@@ -485,6 +494,7 @@ void startEngineGraphFadeOut(short *state)
 static void drawEngineGraphValueAxis(KeyState *state, unsigned long *draw, int layer);
 static void drawEngineGraphRpmAxis(KeyState *state, unsigned long *draw);
 
+/* Advance negative fade frames toward the hidden state or wrap active frames into the post-reveal interval. */
 void advanceEngineGraphAnimation(short *state)
 {
     int gap;
@@ -499,6 +509,7 @@ void advanceEngineGraphAnimation(short *state)
     }
 }
 
+/* Derive power and torque tick intervals and allocate four curve samples per thousand RPM. */
 static void computeEngineGraphScales(short *state)
 {
     int step, count;
@@ -522,9 +533,10 @@ extern int measureTextWithFixedWidthDigits(void *font, char *s, int spacing, int
 extern int drawTextWithFixedWidthDigits(void *font, char *s, int x, int y, int spacing, int offset, int mode);
 extern int crt_sprintf_gtos_alias(char *, const char *, ...);
 
+/* Reveal horsepower ticks on the left or torque ticks on the right, skipping labels that would overlap. */
 static void drawEngineGraphValueAxis(KeyState *state, unsigned long *draw, int layer)
 {
-    struct KeyGraph {
+    struct EngineGraphAxes {
         short span, x, top, width, height;
         signed char style, lineGap, spacing, fontHeight;
         Vec3 *font;
@@ -542,39 +554,39 @@ static void drawEngineGraphValueAxis(KeyState *state, unsigned long *draw, int l
     int count, x, i, value, limit;
     KeyRect *r;
 
-    height = ((struct KeyGraph *)state)->height;
+    height = ((struct EngineGraphAxes *)state)->height;
     if (layer) {
         unit = g_global_text_table.lb_ft;
-        count = ((struct KeyGraph *)state)->grid[4];
-        step = ((struct KeyGraph *)state)->grid[5];
-        scale = ((struct KeyGraph *)state)->grid[3];
-        x = ((struct KeyGraph *)state)->x + ((struct KeyGraph *)state)->width - 2;
-        color = ((struct KeyGraph *)state)->color[1];
+        count = ((struct EngineGraphAxes *)state)->grid[4];
+        step = ((struct EngineGraphAxes *)state)->grid[5];
+        scale = ((struct EngineGraphAxes *)state)->grid[3];
+        x = ((struct EngineGraphAxes *)state)->x + ((struct EngineGraphAxes *)state)->width - 2;
+        color = ((struct EngineGraphAxes *)state)->color[1];
     } else {
-        count = ((struct KeyGraph *)state)->grid[1];
-        step = ((struct KeyGraph *)state)->grid[2];
-        scale = ((struct KeyGraph *)state)->grid[0];
-        x = ((struct KeyGraph *)state)->x;
-        color = ((struct KeyGraph *)state)->color[0];
+        count = ((struct EngineGraphAxes *)state)->grid[1];
+        step = ((struct EngineGraphAxes *)state)->grid[2];
+        scale = ((struct EngineGraphAxes *)state)->grid[0];
+        x = ((struct EngineGraphAxes *)state)->x;
+        color = ((struct EngineGraphAxes *)state)->color[0];
         unit = g_global_text_table.hp;
     }
-    base = ((struct KeyGraph *)state)->top + (((struct KeyGraph *)state)->fontHeight >> 1);
-    initKeyText(&text, ((struct KeyGraph *)state)->style);
+    base = ((struct EngineGraphAxes *)state)->top + (((struct EngineGraphAxes *)state)->fontHeight >> 1);
+    initKeyText(&text, ((struct EngineGraphAxes *)state)->style);
     text.orderingTable = draw;
-    applyFontStyle(&text.font, ((struct KeyGraph *)state)->font);
+    applyFontStyle(&text.font, ((struct EngineGraphAxes *)state)->font);
     text.flags = (text.flags & ~0x600000) | 0x200000;
     bar = height / count - 2;
     if (bar <= 0)
         bar = 1;
-    limit = ((struct KeyGraph *)state)->top + height;
+    limit = ((struct EngineGraphAxes *)state)->top + height;
     value = step;
     for (i = 1;; i++) {
         int width, pos, shade, y, tx;
 
         if (count < i)
             break;
-        pos = ((struct KeyGraph *)state)->span * i / count;
-        tx = ((struct KeyGraph *)state)->level - pos;
+        pos = ((struct EngineGraphAxes *)state)->span * i / count;
+        tx = ((struct EngineGraphAxes *)state)->level - pos;
         if (tx < 0)
             break;
         shade = gridFade - tx;
@@ -582,13 +594,13 @@ static void drawEngineGraphValueAxis(KeyState *state, unsigned long *draw, int l
             shade = 0;
         dim = menu_interpolate_color((unsigned char *)&color, s_engineGraphHighlightColor, shade, gridFade);
         label = menu_interpolate_color((unsigned char *)&color, s_engineGraphHighlightColor, shade, gridFade * 2);
-        y = ((struct KeyGraph *)state)->top + height - height * value / scale;
+        y = ((struct EngineGraphAxes *)state)->top + height - height * value / scale;
         r = menu_alloc_clip(draw, dim);
         r->x = x;
         r->y = y;
         r->w = 2;
         r->h = bar;
-        shade = ((struct KeyGraph *)state)->fontHeight;
+        shade = ((struct EngineGraphAxes *)state)->fontHeight;
         pos = y + (shade >> 1);
         if ((pos < limit) & (base + shade + (shade >> 2) < pos)) {
             crt_sprintf_gtos_alias(buf, "%d", value);
@@ -602,13 +614,13 @@ static void drawEngineGraphValueAxis(KeyState *state, unsigned long *draw, int l
                 limit = x - 2;
             }
             text.color = label;
-            drawTextWithFixedWidthDigits(&text, buf, tx, pos, 0, ((struct KeyGraph *)state)->spacing, 0);
+            drawTextWithFixedWidthDigits(&text, buf, tx, pos, 0, ((struct EngineGraphAxes *)state)->spacing, 0);
             r = menu_alloc_clip(draw, dim);
             r->x = limit;
             r->y = y;
             r->w = 2;
             r->h = 1;
-            limit = pos - shade - ((struct KeyGraph *)state)->lineGap;
+            limit = pos - shade - ((struct EngineGraphAxes *)state)->lineGap;
         }
         if (i == count) {
             if (layer)
@@ -624,7 +636,7 @@ static void drawEngineGraphValueAxis(KeyState *state, unsigned long *draw, int l
     }
 }
 
-unsigned char g_engineGraphFadeBlack[4] = { 0, 0, 0, 2 };
+static unsigned char g_engineGraphFadeBlack[4] = { 0, 0, 0, 2 };
 int g_movie_sector_offsets[] = {
     0x00000000, 0x00000848, 0x00001090, 0x000018d8, 0x00002120, 0x00002968, 0x000031b0, 0x000039f8,
     0x00004240, 0x00004a88, 0x000052d0, 0x00005b18, 0x00006360, 0x00006ba8, 0x000073f0, 0x00007c38,
@@ -639,9 +651,10 @@ int g_movie_sector_offsets[] = {
 #endif
 };
 extern unsigned long *gpu_alloc_flat_line_vertices(unsigned long *ot, unsigned long rgb);
+/* Reveal thousand-RPM ticks and draw vertical grid lines where numeric labels fit. */
 static void drawEngineGraphRpmAxis(KeyState *state, unsigned long *draw)
 {
-    struct KeyGraph {
+    struct EngineGraphAxes {
         short span, x, top, width, height;
         signed char style, lineGap, spacing, fontHeight;
         Vec3 *font;
@@ -652,64 +665,65 @@ static void drawEngineGraphRpmAxis(KeyState *state, unsigned long *draw)
     KeyText text;
     unsigned int tick, label, line;
     int bar, base, limit;
-    int bottom, fontOffset, i, count = ((struct KeyGraph *)state)->count;
+    int bottom, fontOffset, i, count = ((struct EngineGraphAxes *)state)->count;
     enum { gap = GT2_REPLAY_TIMER_TICKS };
 
-    initKeyText(&text, ((struct KeyGraph *)state)->style);
+    initKeyText(&text, ((struct EngineGraphAxes *)state)->style);
     text.orderingTable = draw;
-    applyFontStyle(&text.font, ((struct KeyGraph *)state)->font);
+    applyFontStyle(&text.font, ((struct EngineGraphAxes *)state)->font);
     text.flags = (text.flags & ~0x600000) | 0x200000;
-    bar = ((struct KeyGraph *)state)->width / count - 1;
-    limit = ((struct KeyGraph *)state)->x;
-    bottom = ((struct KeyGraph *)state)->top + ((struct KeyGraph *)state)->height;
-    fontOffset = ((struct KeyGraph *)state)->fontHeight + 3;
+    bar = ((struct EngineGraphAxes *)state)->width / count - 1;
+    limit = ((struct EngineGraphAxes *)state)->x;
+    bottom = ((struct EngineGraphAxes *)state)->top + ((struct EngineGraphAxes *)state)->height;
+    fontOffset = ((struct EngineGraphAxes *)state)->fontHeight + 3;
     base = bottom + fontOffset;
     for (i = 0;; i++) {
         int pos, shade, x, width;
         KeyRect *r;
         if (i >= count)
             break;
-        pos = ((struct KeyGraph *)state)->span * i / count;
-        shade = ((struct KeyGraph *)state)->level - pos;
+        pos = ((struct EngineGraphAxes *)state)->span * i / count;
+        shade = ((struct EngineGraphAxes *)state)->level - pos;
         if (shade < 0)
             break;
         if (shade > gap)
             shade = gap;
-        tick = menu_interpolate_color(g_engineGraphFadeBlack, (unsigned char *)&((struct KeyGraph *)state)->color[2], shade, gap);
-        label = menu_interpolate_color(g_engineGraphFadeBlack, (unsigned char *)&((struct KeyGraph *)state)->color[2], shade, gap * 2);
-        line = menu_interpolate_color(g_engineGraphFadeBlack, (unsigned char *)&((struct KeyGraph *)state)->color[2], shade, gap * 4);
-        x = ((struct KeyGraph *)state)->x + ((struct KeyGraph *)state)->width * i / count;
+        tick = menu_interpolate_color(g_engineGraphFadeBlack, (unsigned char *)&((struct EngineGraphAxes *)state)->color[2], shade, gap);
+        label = menu_interpolate_color(g_engineGraphFadeBlack, (unsigned char *)&((struct EngineGraphAxes *)state)->color[2], shade, gap * 2);
+        line = menu_interpolate_color(g_engineGraphFadeBlack, (unsigned char *)&((struct EngineGraphAxes *)state)->color[2], shade, gap * 4);
+        x = ((struct EngineGraphAxes *)state)->x + ((struct EngineGraphAxes *)state)->width * i / count;
         r = menu_alloc_clip(draw, tick);
         r->x = x;
-        r->y = ((struct KeyGraph *)state)->top + ((struct KeyGraph *)state)->height;
+        r->y = ((struct EngineGraphAxes *)state)->top + ((struct EngineGraphAxes *)state)->height;
         r->w = bar;
         r->h = 2;
         crt_sprintf_gtos_alias(buf, "%d", i);
-        width = measureSpacedText(&text, buf, ((struct KeyGraph *)state)->spacing);
+        width = measureSpacedText(&text, buf, ((struct EngineGraphAxes *)state)->spacing);
         pos = x - (width >> 1) - 1;
         if (limit < pos) {
             int offset;
             short *p;
             text.color = label;
-            drawSpacedText(&text, buf, pos, base, ((struct KeyGraph *)state)->spacing);
+            drawSpacedText(&text, buf, pos, base, ((struct EngineGraphAxes *)state)->spacing);
             limit = pos + width + 1;
             offset = gap - shade;
             offset = offset * offset / gap;
             p = (short *)gpu_alloc_flat_line_vertices(draw, line);
             p[0] = p[2] = x;
-            p[1] = ((struct KeyGraph *)state)->top + ((struct KeyGraph *)state)->height * offset / gap;
-            p[3] = ((struct KeyGraph *)state)->top + ((struct KeyGraph *)state)->height;
+            p[1] = ((struct EngineGraphAxes *)state)->top + ((struct EngineGraphAxes *)state)->height * offset / gap;
+            p[3] = ((struct EngineGraphAxes *)state)->top + ((struct EngineGraphAxes *)state)->height;
         }
         if (i == count - 1) {
             text.color = label;
             shade = measureSpacedText(&text, g_global_text_table.text_1000rpm, 1);
-            shade = ((struct KeyGraph *)state)->x + ((struct KeyGraph *)state)->width - shade - 5;
+            shade = ((struct EngineGraphAxes *)state)->x + ((struct EngineGraphAxes *)state)->width - shade - 5;
             drawSpacedText(&text, g_global_text_table.text_1000rpm, shade,
-                          ((struct KeyGraph *)state)->top + ((struct KeyGraph *)state)->height - 2, 1);
+                          ((struct EngineGraphAxes *)state)->top + ((struct EngineGraphAxes *)state)->height - 2, 1);
         }
     }
 }
 
+/* Connect adjacent nonnegative samples at 250 RPM intervals up to the revealed position and engine RPM limit. */
 void drawEngineGraphCurve(short *graph, unsigned long *draw, short *samples, int layer, int fade)
 {
     enum { fade_steps = GT2_REPLAY_TIMER_TICKS };
@@ -753,6 +767,7 @@ void drawEngineGraphCurve(short *graph, unsigned long *draw, short *samples, int
     gpu_alloc_draw_mode(draw, 32);
 }
 
+/* Draw both value axes and the RPM axis while the graph animation frame is nonnegative. */
 void drawEngineGraphAxes(KeyState *state, unsigned long *draw)
 {
     if (state->selection == -1)

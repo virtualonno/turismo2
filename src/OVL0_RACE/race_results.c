@@ -11,8 +11,8 @@ extern Vec3 g_race_font_large, g_race_font_body;
 extern const char g_license_empty_prefix[];
 
 /* Race record and results pages. */
-extern unsigned int race_shared_record_page_init(unsigned int arg1, unsigned int arg2, unsigned int arg3, unsigned int arg4);
-extern unsigned int race_shared_record_page_draw(struct RaceLateHookContext *arg1, unsigned int arg2, unsigned int arg3, unsigned int arg4);
+extern unsigned int race_shared_record_page_init(void);
+extern unsigned int race_shared_record_page_draw(struct RaceLateHookContext *ctx);
 extern unsigned int race_results_name_entry_draw(struct RaceLateHookContext *arg1, unsigned int arg2, unsigned int arg3, unsigned int arg4);
 extern int race_shared_record_page_update(int active);
 extern void race_results_menu_init(int mode), race_results_menu_draw(void), race_detailed_results_init(void);

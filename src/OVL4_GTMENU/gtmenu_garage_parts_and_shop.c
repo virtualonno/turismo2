@@ -46,7 +46,6 @@ static void GTMenuApplySetting6AndCopySetup(void *arg1, void *arg2)
     *dst = *src;
 }
 
-extern short g_gtmenu_current_garage_car_index;
 void build_selected_car_part_refs(void *parts, void *refs);
 
 static void GTMenuMapPartToSettingAndGrade(int index, short *out)
@@ -162,7 +161,6 @@ static void GTMenuMapPartToSettingAndGrade(int index, short *out)
     out[0] = group;
 }
 
-extern GarageSlot g_gtmenu_garage;
 
 void GTMenuGarageCountLoop(void)
 {
@@ -210,7 +208,6 @@ void GTMenuLoadGarageCarIntoRaceBlock(int index)
     load_car_record_grades(work, &car->setup);
 }
 
-extern unsigned char g_race_hud_second_record_base[];
 static unsigned char s_gtmenu_two_column_text_layout[184] = {
     0, 0, 35, 0, 0, 0, 0, 0, 1, 0, 1, 0, 0, 0, 22, 0, 2, 0, 2,
     0, 0, 0, 44, 0, 3, 0, 39, 0, 0, 0, 66, 0, 4, 0, 39, 0, 0, 0,
@@ -283,7 +280,6 @@ unsigned int GTMenuCountSetting16Upgrades(void)
     return count_available_setting_16_upgrades(&g_gtmenu_car_parts_workspace);
 }
 
-extern short g_gtmenu_part34_variant_index;
 
 unsigned int GTMenu_SelectFirstUpgradeValue(void)
 {
@@ -296,7 +292,6 @@ unsigned int GTMenu_SelectFirstUpgradeValue(void)
     return ret;
 }
 
-extern int g_gtmenu_car_aspiration_code;
 
 unsigned int GTMenu_SelectNextUpgradeValue(void)
 {
@@ -317,7 +312,6 @@ unsigned int GTMenu_IsCurrentCarTurbo(void)
     return var1;
 }
 
-extern short g_gtmenu_car_race_mod_setting;
 
 unsigned int GTMenu_IsCurrentCarModified(void)
 {
@@ -530,7 +524,6 @@ int GTMenu_GetCarPartPrice(unsigned int arg1, unsigned int arg2)
     return result;
 }
 
-extern int g_race_prize_tally_total;
 
 
 int GTMenu_CheckPartPurchase(int index, int part, int player)
@@ -705,7 +698,7 @@ static const char s_gtmenu_car_code_gb2cn[] = "gb2cn";
 static const char s_gtmenu_car_code_gb52n[] = "gb52n";
 static const char s_gtmenu_car_code_gb74n[] = "gb74n";
 static const char s_gtmenu_car_code_gb84n[] = "gb84n";
-const char *g_gtmenu_excluded_car_codes[9] = {
+static const char *g_gtmenu_excluded_car_codes[9] = {
     s_gtmenu_car_code_gb0cn, s_gtmenu_car_code_gbc3n, s_gtmenu_car_code_gbc8n, s_gtmenu_car_code_gb28n, s_gtmenu_car_code_gb2cn,
     s_gtmenu_car_code_gb52n, s_gtmenu_car_code_gb74n, s_gtmenu_car_code_gb84n, 0,
 };
@@ -734,7 +727,7 @@ unsigned int GTMenu_HasAtLeast50RacePrizes(void)
     return var1;
 }
 
-unsigned short g_gtmenu_missing_car_name[8] = { 'N', 'o', ' ', 'N', 'a', 'm', 'e', 0 };
+static unsigned short g_gtmenu_missing_car_name[8] = { 'N', 'o', ' ', 'N', 'a', 'm', 'e', 0 };
 
 static int s_gtmenu_car_flag_off_text = 0;
 static int s_gtmenu_car_flag_on_text = 127;

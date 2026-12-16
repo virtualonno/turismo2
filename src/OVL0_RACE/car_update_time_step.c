@@ -19,6 +19,7 @@
 #include "race_progress.h"
 #include "sound_driver.h"
 #include "race_options.h"
+#include "race_context.h"
 
 extern int race_simulation_step_q16, race_simulation_fps;
 struct CarStep {
@@ -68,6 +69,7 @@ struct CourseTiming {
     char rest[0xb534 - 40];
 };
 
+/* Finish a sector-based test at its final sector; otherwise report the lap-relative sector split through the race hook. */
 void car_record_sector_time(CarSectorTimingView *car, unsigned int index, int lap,
                   unsigned int sector, unsigned int time)
 {
@@ -90,6 +92,7 @@ void car_record_sector_time(CarSectorTimingView *car, unsigned int index, int la
 
 extern struct CarSetup g_race_options;
 
+/* Finish a lap-based test at the configured lap count or report the lap boundary in the split-time sequence. */
 void car_record_lap_time(CarLapTimingView *car, unsigned int index, int lap,
                   unsigned int time, unsigned int elapsed, unsigned short lap_count)
 {
@@ -139,13 +142,9 @@ static int car_count_wheels_on_invalid_surface(const unsigned char *car)
     return invalid_wheel_count;
 }
 
+/* Compute the minimum and maximum track distances of the four wheels, wrapping positions near the finish line into negative distances. */
 static void car_get_wheel_course_position_range(unsigned char *car, int *out_min, int *out_max)
 {
-    struct RaceEntriesBlock {
-        char reserved_before_course_length[16];
-        int *course_length;
-        char rest[0xb534 - 20];
-    };
     struct CarWheel {
         char reserved_before_x[36];
         short x;
@@ -153,21 +152,21 @@ static void car_get_wheel_course_position_range(unsigned char *car, int *out_min
         short z;
         char rest[62];
     };
-    struct CarPos {
+    struct CarWheelPositionView {
         char reserved_before_wheels[1120];
         struct CarWheel wheels[4];
     };
     int block = 1;
     int min_pos = 0x7fffffff;
     int max_pos = -0x7fffffff;
-    int length = *((struct RaceEntriesBlock *)&g_race_context)[block].course_length;
+    int length = *((struct RaceContext *)&g_race_context)[block].course_length;
     int wrap_threshold = (length / 8) * 7;
     int wheel_index = 0;
 
     for (; is_wheel_index(wheel_index); ++wheel_index) {
         int pos[3];
         int course_pos;
-        struct CarPos *car_position = (struct CarPos *)car;
+        struct CarWheelPositionView *car_position = (struct CarWheelPositionView *)car;
 
         pos[0] = (*(int *)(1628 + car) + car_position->wheels[wheel_index].x) << 4;
         pos[1] = (*(int *)(car + 1636) + car_position->wheels[wheel_index].z) << 4;
@@ -251,6 +250,7 @@ static void car_check_test_failure_and_stop_zone(unsigned char *car)
     }
 }
 
+/* Decode an indexed two-byte record time into milliseconds; the second byte counts hundredths. */
 int race_decode_record_time_ms(unsigned char *record, int index)
 {
     unsigned char *packed_time;
@@ -263,6 +263,7 @@ int race_decode_record_time_ms(unsigned char *record, int index)
     return minutes * 60000 + seconds * 1000 + packed_time[1] * 10;
 }
 
+/* Evaluate a piecewise-linear curve with endpoint clamping. */
 int race_interpolate_curve(struct RaceCurve *curve, short value)
 {
     unsigned short last = curve->count - 1;
@@ -288,6 +289,7 @@ int race_interpolate_curve(struct RaceCurve *curve, short value)
 
 extern int race_aero_force_base;
 
+/* Evaluate two curves on the first curve's shared x coordinates, clamping both outputs at the endpoints. */
 int race_interpolate_curve_pair(struct RaceCurve *curve, struct RaceCurve *other, short value, short *out, short *other_out)
 {
     unsigned short last = curve->count - 1;
@@ -363,6 +365,7 @@ static void car_update_aerodynamic_forces(unsigned char *car)
 
 extern unsigned char race_wheel_limit_percent[8];
 
+/* Adjust axle limits for yaw deficit and apply lateral-slip correction to a front wheel before scaling each active wheel amount. */
 static void car_adjust_wheel_limits(unsigned char *car, int rate, int threshold)
 {
     struct Wheel {
@@ -462,6 +465,7 @@ struct CarTractionWheelView {
     short slip;
 };
 
+/* Reduce pedal demand according to the lowest loaded driven-wheel slip and its axle threshold, clamping the Q12 demand multiplier to unity. */
 static void car_apply_traction_control(unsigned char *car, int gain, int slip_scale, int grip_bias)
 {
     unsigned char *drivetrain_type;
@@ -543,6 +547,7 @@ typedef struct {
     unsigned short pedal_input;
 } CarSteeringInputSample;
 
+/* Convert digital or analog steering to signed percent and clear the full-throttle latch when pedal input falls below full demand. */
 static void car_update_steering_input_state(CarSteeringInputState *car, CarSteeringInputSample *input)
 {
     signed char *steer = (signed char *)&car->steering_percent;
@@ -583,7 +588,7 @@ extern int fixed_mul_q12_floor64_shift(int, int, int);
 
 /* Advances one simulation tick of aero loads, tire wear, slip angles, player
  * or AI inputs, and scratchpad longitudinal wheel-slip preparation for all cars. */
-static void race_update_car_control_inputs(void *cars, int count)
+static void race_update_car_control_inputs(struct RaceSimulationCarEntry *cars, int count)
 {
     struct Wheel {
         short angle;
@@ -593,7 +598,7 @@ static void race_update_car_control_inputs(void *cars, int count)
         short brake;
         char tail[18];
     };
-    struct Motion {
+    struct CarSimulationMotionView {
         char reserved_before_length[16];
         short length;
         char gap[11];
@@ -643,8 +648,8 @@ static void race_update_car_control_inputs(void *cars, int count)
     };
     struct Entry {
         char reserved_before_motion[44];
-        struct Motion motion;
-        char rest[2836 - sizeof(struct Motion)];
+        struct CarSimulationMotionView motion;
+        char rest[2836 - sizeof(struct CarSimulationMotionView)];
     };
     struct Params {
         char reserved_before_rate[24];
@@ -658,7 +663,7 @@ static void race_update_car_control_inputs(void *cars, int count)
 
     i = 0;
     while (1) {
-        struct Motion *m;
+        struct CarSimulationMotionView *m;
         if (i >= count) break;
         m = &((struct Entry *)cars)[i].motion;
         m->flag = flag;
@@ -675,7 +680,7 @@ static void race_update_car_control_inputs(void *cars, int count)
     }
     i = 0;
     while (1) {
-        struct Motion *m;
+        struct CarSimulationMotionView *m;
         if (i >= count) break;
         m = &((struct Entry *)cars)[i].motion;
         DRIVE_SCRATCH->dt = m->step;
@@ -684,7 +689,7 @@ static void race_update_car_control_inputs(void *cars, int count)
     }
     i = 0;
     while (1) {
-        struct Motion *m;
+        struct CarSimulationMotionView *m;
         if (i >= count) break;
         m = &((struct Entry *)cars)[i].motion;
         m->power = eval_engine_curve_clamped((char *)m + 124, m->rpm);
@@ -697,7 +702,7 @@ static void race_update_car_control_inputs(void *cars, int count)
     control = DRIVE_SCRATCH;
     offset = 868;
     while (1) {
-        struct Motion *m;
+        struct CarSimulationMotionView *m;
         if (i >= count) break;
         race_read_car_input_by_mode(input, &((struct Entry *)cars)[i]);
         m = &((struct Entry *)cars)[i].motion;
@@ -725,10 +730,10 @@ static void race_update_car_control_inputs(void *cars, int count)
     }
     i = 0;
     while (1) {
-        struct Motion *m;
+        struct CarSimulationMotionView *m;
         int angle, k;
         unsigned int j;
-        struct Motion *setup;
+        struct CarSimulationMotionView *setup;
         if (i >= count) break;
         m = &((struct Entry *)cars)[i].motion;
         setup = m;
@@ -773,7 +778,7 @@ static void race_update_car_control_inputs(void *cars, int count)
     race_update_longitudinal_slip_ratios(cars, count);
     control = DRIVE_SCRATCH;
     for (n = 0; ; n++) {
-        struct Motion *m;
+        struct CarSimulationMotionView *m;
         int angle, rotation, limit, value, steer, speed;
         if (n >= count) break;
         m = &((struct Entry *)cars)[n].motion;
@@ -816,9 +821,9 @@ static void race_update_car_control_inputs(void *cars, int count)
     }
     i = 0;
     while (1) {
-        struct Motion *m;
+        struct CarSimulationMotionView *m;
         struct Params *p;
-        struct Motion *settings;
+        struct CarSimulationMotionView *settings;
         int scale, bias;
         if (i >= count) break;
         m = &((struct Entry *)cars)[i].motion;
@@ -867,13 +872,14 @@ void car_update_ground_pose_from_wheels(unsigned char *car)
                   *(short *)(car + 0x6f4), *(short *)(car + 0x6f6), *(short *)(car + 0x648));
 }
 
-const int race_heading_spring_q12_by_mode[2] = { 122880, 409600 };
-const int race_heading_damping_q12_by_mode[2] = { 40960, 81920 };
+static const int race_heading_spring_q12_by_mode[2] = { 122880, 409600 };
+static const int race_heading_damping_q12_by_mode[2] = { 40960, 81920 };
 extern int fixed_mul_q16_low32_trunc(int a, int b);
 
-static void race_update_car_motion_and_orientation(void *cars, int count)
+/* Update suspension and feedback, integrate damped heading and tilt, then refresh wheel offsets, body axes, ground pose and axle speeds. */
+static void race_update_car_motion_and_orientation(struct Car *cars, int count)
 {
-    struct Motion {
+    struct CarSimulationMotionView {
         char reserved_before_vx[1576];
         int vx, vz;
         char reserved_before_pitch[20];
@@ -890,15 +896,15 @@ static void race_update_car_motion_and_orientation(void *cars, int count)
     };
     struct Entry {
         char reserved_before_motion[44];
-        struct Motion motion;
-        char tail[2880 - 44 - sizeof(struct Motion)];
+        struct CarSimulationMotionView motion;
+        char tail[2880 - 44 - sizeof(struct CarSimulationMotionView)];
     };
     int i, j;
     if (!g_race_start_countdown_frames)
         update_car_suspensions(cars, count);
     i = 0;
     while (1) {
-        struct Motion *m;
+        struct CarSimulationMotionView *m;
         if (i >= count)
             break;
         m = &((struct Entry *)cars)[i].motion;
@@ -910,7 +916,7 @@ static void race_update_car_motion_and_orientation(void *cars, int count)
      * 0x1F800000, leaving the last car's step active for every car in Loop 2. */
     i = 0;
     while (1) {
-        struct Motion *m;
+        struct CarSimulationMotionView *m;
         int target_heading, mode, spring, damping, accel, delta;
         if (i >= count)
             break;
@@ -949,7 +955,7 @@ static void race_update_car_motion_and_orientation(void *cars, int count)
     }
     i = 0;
     while (1) {
-        struct Motion *m;
+        struct CarSimulationMotionView *m;
         if (i >= count)
             break;
         m = &((struct Entry *)cars)[i].motion;
@@ -973,6 +979,7 @@ static void race_advance_motion_snapshot(unsigned int);
 static void car_adjust_time_scale_for_gap(struct CarStep *, struct CarStep *);
 static void race_apply_pair_catchup_scales(struct CarStep *, struct CarStep *);
 
+/* Return the race type from the active race block. */
 static inline int race_current_mode(void)
 {
     unsigned char *base = &g_race_block_base;
@@ -981,6 +988,7 @@ static inline int race_current_mode(void)
     return block->race_type;
 }
 
+/* Advance vehicle physics, progress and render poses by one tick. Mode 0 uses pair catch-up; modes 2, 4 and 12 use gap-based scaling. */
 void race_simulation_step(void)
 {
     struct Car {
@@ -1038,6 +1046,7 @@ void race_simulation_step(void)
     }
 }
 
+/* Return the unsigned byte sum of the 216-byte motion record for the empty-record check. */
 static unsigned int race_sum_car_record_bytes(unsigned char *data)
 {
     unsigned int sum = 0;
@@ -1048,10 +1057,10 @@ static unsigned int race_sum_car_record_bytes(unsigned char *data)
 }
 
 struct RaceCarPlaybackData {
-    unsigned char reserved_before_time_offset[2];
+    unsigned char recorded_start_fraction[2];
     unsigned char time_offset;
     signed char time_remainder;
-    unsigned char reserved_before_motion_record[4];
+    unsigned char timing_sentinel[4];
     unsigned char motion_record[216];
 };
 
@@ -1062,6 +1071,7 @@ struct RaceCarPlaybackSlot {
     unsigned char input_history[828];
 };
 
+/* Restore an enabled, nonempty motion record while retaining the destination car's slot and index. Return zero on rejection. */
 unsigned int race_try_load_recorded_car(unsigned char *car)
 {
     struct RaceCarPlaybackSlot *state = (struct RaceCarPlaybackSlot *)(race_get_session_state());
@@ -1085,6 +1095,7 @@ unsigned int race_try_load_recorded_car(unsigned char *car)
     return 1;
 }
 
+/* Blend two signed angles along the shorter arc using Q12 weights and a 4096-unit turn. */
 static int race_blend_wrapped_angles(int weight1, int angle1, int weight2, int angle2)
 {
     int delta;
@@ -1100,12 +1111,13 @@ static int race_blend_wrapped_angles(int weight1, int angle1, int weight2, int a
     return angle_wrap_signed((weight1 * angle1 + weight2 * angle2) / 4096);
 }
 
+/* Capture the motion and orientation values needed to interpolate a recorded car's pose. */
 static void race_capture_motion_snapshot(unsigned int snapshot_address, unsigned int motion)
 {
     struct Block {
         int words[9];
     };
-    struct Motion {
+    struct CarSimulationMotionView {
         char reserved_before_value[0x604];
         int value;
         char reserved_before_angles[0x3c];
@@ -1114,7 +1126,7 @@ static void race_capture_motion_snapshot(unsigned int snapshot_address, unsigned
         struct Block first, second;
         char reserved_before_x[0x50];
         short x, y;
-    } *src = (struct Motion *)motion;
+    } *src = (struct CarSimulationMotionView *)motion;
     struct Snapshot {
         struct Block first, second;
         int value;
@@ -1134,17 +1146,18 @@ static void race_capture_motion_snapshot(unsigned int snapshot_address, unsigned
     dst->y = src->y;
 }
 
+/* Restore both transform blocks and their associated motion value from a recorded snapshot. */
 static void race_restore_snapshot_transforms(unsigned int motion, unsigned int snapshot_address)
 {
     struct Block {
         int words[9];
     };
-    struct Motion {
+    struct CarSimulationMotionView {
         char reserved_before_value[0x604];
         int value;
         char reserved_before_first[0x54];
         struct Block first, second;
-    } *dst = (struct Motion *)motion;
+    } *dst = (struct CarSimulationMotionView *)motion;
     struct Snapshot {
         struct Block first, second;
         int value;
@@ -1157,15 +1170,11 @@ static void race_restore_snapshot_transforms(unsigned int motion, unsigned int s
 
 extern int fixed_mul_q12_trunc(int a, int b);
 
+/* Blend two course distances with Q12 weights, taking the shorter path across the lap boundary. */
 static int race_blend_course_positions(short weight1, int pos1, short weight2, int pos2)
 {
-    struct RaceEntriesBlock {
-        char reserved_before_course_length[16];
-        int *course_length;
-        char rest[0xb534 - 20];
-    };
     int block = 1;
-    int length = *((struct RaceEntriesBlock *)&g_race_context)[block].course_length;
+    int length = *((struct RaceContext *)&g_race_context)[block].course_length;
     int pos;
 
     if (pos1 + length / 2 < pos2) {
@@ -1190,7 +1199,7 @@ struct CarInterpolatedPoseView {
     unsigned char reserved_before_position_x[84];
     int position_x;
     int position_z;
-    unsigned char reserved_before_forward_axis[4];
+    unsigned char position_height[4];
     short forward_axis[4];
     short side_axis[4];
     short up_axis[4];
@@ -1202,6 +1211,7 @@ struct CarInterpolatedPoseView {
     short ground_up[4];
 };
 
+/* Capture the next motion sample and blend the recorded car's position, body and ground orientation, and course distance using the playback weight. */
 static void race_interpolate_recorded_car_pose(unsigned int index)
 {
     struct Sample {
@@ -1210,7 +1220,7 @@ static void race_interpolate_recorded_car_pose(unsigned int index)
     };
     struct Pair {
         struct Sample samples[2];
-        short current, reserved_before_weight[2], weight;
+        short current, pending_start_and_value[2], weight;
     };
     struct Entry { char reserved_before_motion[44], motion[2836]; };
     struct Header { char data[392]; };
@@ -1241,40 +1251,42 @@ static void race_interpolate_recorded_car_pose(unsigned int index)
     car->course_distance = race_blend_course_positions(current_weight, current_sample->distance, next_weight, next_sample->distance);
 }
 
+/* Restore the selected car's transforms from the inactive snapshot and make that snapshot current. */
 static void race_advance_motion_snapshot(unsigned int index)
 {
     struct CarEntry {
         char reserved_before_motion[44];
         char motion[2880 - 44];
     };
-    struct RecordPair {
+    struct RaceMotionSnapshotSlots {
         char data[2][92];
         short active;
     };
     struct RaceEntries *race = &g_race_context;
     struct CarEntry *cars = (struct CarEntry *)((char *)race + 392);
-    struct RecordPair *pair = race_get_timing_record_pair();
+    struct RaceMotionSnapshotSlots *pair = race_get_timing_record_pair();
     struct CarEntry *car = &cars[index];
 
     race_restore_snapshot_transforms((unsigned int)car->motion, (unsigned int)pair->data[1 - pair->active]);
     pair->active = 1 - pair->active;
 }
 
+/* Capture the initial motion record and initialize sampling offsets and the next frame's modulo-three timing phase. */
 void race_begin_car_recording(char *car, int sample_fraction, int sample_time_offset)
 {
-    struct RecordHeader {
+    struct RaceCarRecordingHeader {
         unsigned char active;
         unsigned char mode;
         unsigned short index;
     };
     struct RaceRecord {
-        unsigned short field0;
-        unsigned char field2;
+        unsigned short sample_fraction;
+        unsigned char sample_time_offset;
         unsigned char phase;
         int time;
         unsigned char data[4340];
     };
-    struct RecordHeader *header;
+    struct RaceCarRecordingHeader *header;
     struct RaceRecord *record;
     struct RaceBlock *block;
     unsigned int time;
@@ -1287,8 +1299,8 @@ void race_begin_car_recording(char *car, int sample_fraction, int sample_time_of
     header->mode = 1;
     header->active = 1;
     header->index = 0;
-    record->field0 = sample_fraction;
-    record->field2 = sample_time_offset;
+    record->sample_fraction = sample_fraction;
+    record->sample_time_offset = sample_time_offset;
     base = &g_race_block_base;
     offset = RACE_SETUP_OFFSET;
     block = (struct RaceBlock *)(base + offset);
@@ -1296,7 +1308,8 @@ void race_begin_car_recording(char *car, int sample_fraction, int sample_time_of
     record->phase = time % 3;
 }
 
-void race_begin_car_recording_zero_phase(void *car_motion)
+/* Capture the initial car motion in recording mode two with zero sample fraction, time offset and phase. */
+void race_begin_car_recording_zero_phase(struct RaceCarMotion *car_motion)
 {
     struct Prog *record_header;
     unsigned int record_address;
@@ -1318,6 +1331,7 @@ struct RaceSnapshotPair {
     int time_adjustment;
 };
 
+/* Synchronize playback to the recorded start fraction, deferring the start when the requested fraction has already passed it. */
 void race_start_recorded_car_playback(char *car, int value, int start_fraction)
 {
     unsigned char *state = race_get_session_state();
@@ -1363,6 +1377,7 @@ void race_start_recorded_car_playback(char *car, int value, int start_fraction)
     *(int *)(car + 1920) = (unsigned int)(g_race_elapsed_time + pair->time_adjustment - data->time_offset) / 3;
 }
 
+/* Restore the recorded car, seed both interpolation slots and rewind its input and timing state. */
 void race_reset_recorded_car_playback(unsigned char *car)
 {
     struct RaceCarPlaybackSlot *state = (struct RaceCarPlaybackSlot *)(race_get_session_state());
@@ -1401,6 +1416,7 @@ void race_reset_recorded_car_playback(unsigned char *car)
 extern unsigned int *get_course_entry(int);
 extern int g_race_course_id;
 
+/* Return the recorded-car status bits used during control updates, accounting for course-specific session-end handling. */
 static int race_get_car_playback_status(void)
 {
     unsigned short *state = race_get_session_state();
@@ -1416,6 +1432,7 @@ static int race_get_car_playback_status(void)
     return ended * 2;
 }
 
+/* Capture eligible recording and playback snapshots and start recorded-car playback when its countdown reaches one. */
 void race_update_car_record_snapshots(unsigned int car_address)
 {
     struct Record { unsigned short data[414]; };
@@ -1449,7 +1466,8 @@ struct RaceCarRecordSlotHeader {
     unsigned char playback_state;
 };
 
-void race_clear_car_record_slot(void *record_slot)
+/* Clear the 834-byte car record slot and reset both playback mode and playback state. */
+void race_clear_car_record_slot(struct RaceCarRecordSlotHeader *record_slot)
 {
     struct RaceCarRecordSlotHeader *state = (struct RaceCarRecordSlotHeader *)(record_slot);
 
@@ -1458,13 +1476,15 @@ void race_clear_car_record_slot(void *record_slot)
     state->playback_state = 0;
 }
 
-void race_reset_car_record_header(void *state)
+/* Clear the 224-byte car recording record and initialize its timing sentinel. */
+void race_reset_car_record_header(struct RaceCarPlaybackData *state)
 {
     memset(state, 0, 0xe0);
     ((int *)state)[1] = 0x157529ff;
 }
 
-void race_reset_motion_snapshot_pair(void *snapshot_pair)
+/* Clear both motion snapshots, select the first slot and reset interpolation to half weight with no pending start or timing adjustment. */
+void race_reset_motion_snapshot_pair(struct RaceSnapshotPair *snapshot_pair)
 {
     struct RaceSnapshotPair *state = snapshot_pair;
 
@@ -1477,6 +1497,7 @@ void race_reset_motion_snapshot_pair(void *snapshot_pair)
 
 char g_race_car_collision_cache[6 * 5 * 4 * 20];
 
+/* Reset both corner-history buffers and mark every ordered car pair as having no recorded contact. */
 void race_init_car_collision_cache(void)
 {
     int buffer_index, car_index, other_slot, k, n;
@@ -1514,6 +1535,7 @@ void race_init_car_collision_cache(void)
     s_collision_corner_buffer_index = 1;
 }
 
+/* Invalidate both corner-history buffers for every ordered vehicle pair involving the specified car. */
 void race_invalidate_car_collision_corners(int car, int count)
 {
     int buffer_index, other_slot, j, index;
@@ -1547,7 +1569,8 @@ void race_invalidate_car_collision_corners(int car, int count)
     }
 }
 
-void race_update_car_collision_corners(void *cars_arg, int count)
+/* Advance the collision history buffer and classify nearby cars' corners against each eligible car's local bounding rectangle. */
+void race_update_car_collision_corners(struct RaceSimulationCarEntry *cars_arg, int count)
 {
     struct CarMotion {
         int front;
@@ -1570,7 +1593,7 @@ void race_update_car_collision_corners(void *cars_arg, int count)
         char reserved_before_motion[44];
         struct CarMotion motion;
     };
-    union CornerState {
+    union RaceCollisionCornerState {
         unsigned char code[2];
         int words[5];
     };
@@ -1610,11 +1633,11 @@ void race_update_car_collision_corners(void *cars_arg, int count)
                         if (((-8192 - dz) ^ (8192 - dz)) <= 0) {
                             corner_index = 0;
                             while (1) {
-                                union CornerState *corner_state;
+                                union RaceCollisionCornerState *corner_state;
 
                                 if (corner_index >= 4)
                                     break;
-                                corner_state = &((union CornerState (*)[5][4])g_race_car_collision_cache)[i][other_idx][corner_index];
+                                corner_state = &((union RaceCollisionCornerState (*)[5][4])g_race_car_collision_cache)[i][other_idx][corner_index];
                                 for (m = 0; m < 2; m++)
                                     diff[m] = car_j->points[car_j->current][corner_index][m] - pos[m];
                                 if ((((-65536 - diff[1]) ^ (65535 - diff[1])) > 0) ||
@@ -1675,17 +1698,17 @@ extern int fixed_div_shift(int a, int b, int shift);
 
 static unsigned int collision_find_first_corner_edge_hit(int car, int other, void *car_bounds, int *corner, int *edge)
 {
-    struct Bounds {
+    struct RaceCarCollisionBounds {
         int front, rear;
         short width;
     };
-    struct Corner {
+    struct RaceCarCollisionCorner {
         unsigned char code[2];
         int x[2], y[2];
     };
     int cur, prev;
     int earliest_hit_time, hit_corner, hit_edge;
-    struct Bounds *bounds;
+    struct RaceCarCollisionBounds *bounds;
     int i;
 
     bounds = car_bounds;
@@ -1696,12 +1719,12 @@ static unsigned int collision_find_first_corner_edge_hit(int car, int other, voi
     hit_edge = -1;
     i = 0;
     while (1) {
-        struct Corner *p;
+        struct RaceCarCollisionCorner *p;
         int previous_outcode;
 
         if (i >= 4)
             break;
-        p = &((struct Corner (*)[5][4])g_race_car_collision_cache)[car][other][i];
+        p = &((struct RaceCarCollisionCorner (*)[5][4])g_race_car_collision_cache)[car][other][i];
         previous_outcode = p->code[prev];
 
         if (previous_outcode && previous_outcode != 15) {
@@ -1757,6 +1780,7 @@ static unsigned int collision_find_first_corner_edge_hit(int car, int other, voi
     return earliest_hit_time;
 }
 
+/* Cache the first corner-edge contact for each eligible ordered pair, omitting the car itself from its row. */
 void race_detect_car_pair_collisions(unsigned int cars, int count)
 {
     int row, i, j, other_slot, corner, edge;
@@ -1795,9 +1819,9 @@ extern int fixed_mul_q12_trunc_shift(int a, int b, int shift);
 
 /* Evaluates pairwise vehicle-to-vehicle contact tests from the pair hit-time
  * matrix and accumulates Q12 linear and yaw collision impulses. */
-void race_resolve_car_collision_impulses(void *cars, int count)
+void race_resolve_car_collision_impulses(struct RaceSimulationCarEntry *cars, int count)
 {
-    struct Body {
+    struct CarCollisionBody {
         char reserved_before_velocity[1576];
         int velocity[3];
         char gap[9];
@@ -1841,16 +1865,16 @@ void race_resolve_car_collision_impulses(void *cars, int count)
                     continue;
                 if (signedTimeA <= (short)timeB) {
                     impact_time = timeA;
-                    a = (struct Body *)(((unsigned char (*)[2880])cars)[i] + 44);
-                    b = (struct Body *)(((unsigned char (*)[2880])cars)[j] + 44);
+                    a = (struct CarCollisionBody *)(((unsigned char (*)[2880])cars)[i] + 44);
+                    b = (struct CarCollisionBody *)(((unsigned char (*)[2880])cars)[j] + 44);
                     sides = (signed char *)&s_car_pair_hit_edges;
                     sideAddr = j + row;
                     sideAddr = (unsigned long)(sides + sideAddr);
                     impact_edge = *(signed char *)sideAddr;
                 } else {
                     impact_time = timeB;
-                    a = (struct Body *)(((unsigned char (*)[2880])cars)[j] + 44);
-                    b = (struct Body *)(((unsigned char (*)[2880])cars)[i] + 44);
+                    a = (struct CarCollisionBody *)(((unsigned char (*)[2880])cars)[j] + 44);
+                    b = (struct CarCollisionBody *)(((unsigned char (*)[2880])cars)[i] + 44);
                     sideAddr = j * 5 - 1;
                     sides = (signed char *)&s_car_pair_hit_edges;
                     offset = i + sideAddr;
@@ -1906,8 +1930,8 @@ void race_resolve_car_collision_impulses(void *cars, int count)
                 }
                 CONTACT_SCRATCH->delta[0][3] = 0;
                 CONTACT_SCRATCH->delta[1][3] = 0;
-                hit1 = race_car_test_contact((unsigned int)a, (unsigned int)CONTACT_SCRATCH->delta[0], &da, 2);
-                hit2 = race_car_test_contact((unsigned int)b, (unsigned int)CONTACT_SCRATCH->delta[1], &db, 2);
+                hit1 = race_car_advance_and_test_wall_contact((unsigned int)a, (unsigned int)CONTACT_SCRATCH->delta[0], &da, 2);
+                hit2 = race_car_advance_and_test_wall_contact((unsigned int)b, (unsigned int)CONTACT_SCRATCH->delta[1], &db, 2);
                 if (hit1) {
                     if (!hit2) {
                         int scale = da;
@@ -1928,7 +1952,7 @@ void race_resolve_car_collision_impulses(void *cars, int count)
 
 /* Recomputes world-space bounding corners for cars flagged with active contact
  * and records updated corner geometry in the double-buffered collision table. */
-void race_refresh_impacted_car_corners(void *cars, int count)
+void race_refresh_impacted_car_corners(struct RaceSimulationCarEntry *cars, int count)
 {
     struct CarMotion {
         int front;
@@ -1951,7 +1975,7 @@ void race_refresh_impacted_car_corners(void *cars, int count)
         char reserved_before_motion[44];
         struct CarMotion motion;
     };
-    struct CornerState {
+    struct RaceCollisionCornerState {
         unsigned char code[2];
         int x[2];
         int z[2];
@@ -1995,11 +2019,11 @@ void race_refresh_impacted_car_corners(void *cars, int count)
                             if (((-8192 - dz) ^ (8192 - dz)) <= 0) {
                                 corner_index = 0;
                                 while (1) {
-                                    struct CornerState *corner_state;
+                                    struct RaceCollisionCornerState *corner_state;
 
                                     if (corner_index >= 4)
                                         break;
-                                    corner_state = &((struct CornerState (*)[5][4])g_race_car_collision_cache)[i][other_idx][corner_index];
+                                    corner_state = &((struct RaceCollisionCornerState (*)[5][4])g_race_car_collision_cache)[i][other_idx][corner_index];
                                     for (m = 0; m < 2; m++)
                                         diff[m] = car_j->points[car_j->current][corner_index][m] - pos[m];
                                     if ((((-65536 - diff[1]) ^ (65535 - diff[1])) > 0) ||
@@ -2101,7 +2125,7 @@ void race_compute_car_overlap_corrections(unsigned int cars, int count)
                 j = 0;
                 while (1) {
                     struct CarMotion *b;
-                    int side, has_inside_corner, dx, dz, local_x, local_z, rx, rz, depth, dir;
+                    int side, has_inside_corner, dx, dz, other_car_lateral_offset, other_car_longitudinal_offset, rx, rz, depth, dir;
                     short s, c;
                     if (j >= count)
                         break;
@@ -2139,13 +2163,13 @@ void race_compute_car_overlap_corrections(unsigned int cars, int count)
                                 c = gt_cos_tbl[angle];
                                 dx = b->pos[0] - a->pos[0];
                                 dz = b->pos[1] - a->pos[1];
-                                local_x = fixed_sum_products_q12_trunc64_shift(c, dx, s, dz, 0);
-                                local_z = fixed_sum_products_q12_trunc64_shift(-s, dx, c, dz, 0);
-                                rx = local_x;
+                                other_car_lateral_offset = fixed_sum_products_q12_trunc64_shift(c, dx, s, dz, 0);
+                                other_car_longitudinal_offset = fixed_sum_products_q12_trunc64_shift(-s, dx, c, dz, 0);
+                                rx = other_car_lateral_offset;
                                 if (rx < 0)
-                                    rx = -local_x;
+                                    rx = -other_car_lateral_offset;
                                 rx = (rx << 12) / reduced_half_width;
-                                rz = local_z >= 0 ? (local_z << 12) / front : (-local_z << 12) / rear;
+                                rz = other_car_longitudinal_offset >= 0 ? (other_car_longitudinal_offset << 12) / front : (-other_car_longitudinal_offset << 12) / rear;
                                 depth = 0;
                                 dir = -1;
                                 if (rx > rz) {
@@ -2157,13 +2181,13 @@ void race_compute_car_overlap_corrections(unsigned int cars, int count)
                                             break;
                                         if (inside[k]) {
                                             int d;
-                                            if (local_x > 0)
+                                            if (other_car_lateral_offset > 0)
                                                 d = fixed_div_shift(reduced_half_width - *xp, reduced_half_width * 2, 0);
                                             else
                                                 d = fixed_div_shift(reduced_half_width + *xp, reduced_half_width * 2, 0);
                                             if (d > depth) {
                                                 depth = d;
-                                                dir = local_x > 0 ? 3 : 2;
+                                                dir = other_car_lateral_offset > 0 ? 3 : 2;
                                             }
                                         }
                                         xp++;
@@ -2178,13 +2202,13 @@ void race_compute_car_overlap_corrections(unsigned int cars, int count)
                                             break;
                                         if (inside[l]) {
                                             int d;
-                                            if (local_z > 0)
+                                            if (other_car_longitudinal_offset > 0)
                                                 d = fixed_div_shift(front - *zp, front + rear, 0);
                                             else
                                                 d = fixed_div_shift(rear + *zp, front + rear, 0);
                                             if (d > depth) {
                                                 depth = d;
-                                                dir = local_z > 0 ? 0 : 1;
+                                                dir = other_car_longitudinal_offset > 0 ? 0 : 1;
                                             }
                                         }
                                         zp++;
@@ -2239,6 +2263,7 @@ void race_compute_car_overlap_corrections(unsigned int cars, int count)
     }
 }
 
+/* Return class 1 for test mode 3, or class 2 for eligible split-screen mode 0 and event modes 2, 4 and 12. Otherwise return 0. */
 unsigned int race_get_mode_rule_class(void)
 {
     unsigned int result = 0;
@@ -2278,7 +2303,7 @@ unsigned int race_get_mode_rule_class(void)
 
 unsigned int car_get_mode_rule_class(void *motion)
 {
-    struct Motion {
+    struct CarSimulationMotionView {
         char reserved_before_control_mode[0x45d];
         signed char control_mode;
         char reserved_before_driving_mode[0x786 - 0x45e];
@@ -2294,7 +2319,7 @@ unsigned int car_get_mode_rule_class(void *motion)
 
 int car_is_eligible_for_mode_3_or_6(void *motion)
 {
-    struct Motion {
+    struct CarSimulationMotionView {
         char reserved_before_control_mode[0x45d];
         signed char control_mode;
         char reserved_before_driving_mode[0x786 - 0x45e];
@@ -2315,6 +2340,7 @@ int car_is_eligible_for_mode_3_or_6(void *motion)
     return result;
 }
 
+/* Return nonzero unless the active race type is 3 or 6. */
 int race_is_outside_modes_3_and_6(void)
 {
     struct RaceBlock *blocks = (struct RaceBlock *)&g_race_block_base;
@@ -2383,11 +2409,11 @@ void car_copy_current_corners_to_previous(unsigned char *car)
 
 int car_probe_corner_wall_hits(unsigned char *car, int *out_hit_time, int *out_hit_corner)
 {
-    struct Corner { int x, z; };
+    struct RaceCarCollisionCorner { int x, z; };
     struct Car {
         char reserved_before_current[0x6b3];
         unsigned char current;
-        struct Corner corners[2][4];
+        struct RaceCarCollisionCorner corners[2][4];
     };
     unsigned i;
     int hit_corner_mask, corner_bit, first_hit_corner;
@@ -2448,6 +2474,7 @@ extern int g_race_scale_q12;
 #define RACE_TIME_SCALE_Q12 4096
 #endif
 
+/* Convert race-option percentages and gap thresholds to fixed-point time scales, or disable gap adjustments. */
 void race_configure_gap_time_scaling(int enable)
 {
     if (enable) {
@@ -2493,6 +2520,7 @@ static void car_set_pair_catchup_scale(struct CarStep *other, struct CarStep *ca
 #endif
 }
 
+/* Apply catch-up scaling to both cars using opposite signed lap and distance differences when boost is enabled. */
 static void race_apply_pair_catchup_scales(struct CarStep *car0, struct CarStep *car1)
 {
     int lap_diff, distance_diff;

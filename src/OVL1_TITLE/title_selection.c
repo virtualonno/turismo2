@@ -25,7 +25,7 @@ void initMenuList(short *, int (*)(), int);
 void startMenuListOpen(short *);
 void set_mode_flag__8BaseMenu(void *);
 
-void title_selection_page_init(void)
+static void title_selection_page_init(void)
 {
     int none;
     short *selected;
@@ -57,7 +57,7 @@ void title_selection_page_init(void)
 
 void play_menu_sfx(int index);
 
-int title_selection_page_handle_input(void)
+static int title_selection_page_handle_input(void)
 {
     char *ctx = (char *)g_title_menu_ptr;
     int ret = 0;
@@ -78,14 +78,14 @@ int title_selection_page_handle_input(void)
     return ret;
 }
 
-void title_selection_page_forward_entry_param(int *entry)
+static void title_selection_page_forward_entry_param(int *entry)
 {
     int param = entry[2];
 
     title_record_draw(s_title_choice_menu_record, param);
 }
 
-void title_selection_transition_init(int param)
+static void title_selection_transition_init(int param)
 {
     struct TitleTask *task = ((struct TitleEntryContext *)g_title_menu_ptr)->task;
 
@@ -96,7 +96,7 @@ void title_selection_transition_init(int param)
 static struct TitlePageData s_title_selection_page;
 extern void push_page__8BaseMenuP12BaseMenuPage(void *menu, void *page);
 
-int title_selection_transition_update(void)
+static int title_selection_transition_update(void)
 {
     struct TitleTask *task = ((struct TitleEntryContext *)g_title_menu_ptr)->task;
     int ret = 0;
@@ -113,19 +113,19 @@ int title_selection_transition_update(void)
     return ret;
 }
 
-void title_selection_transition_noop(void)
+static void title_selection_transition_noop(void)
 {
 }
 
 void base_menu_stop_cd_stream(int param);
 
-void title_selection_sound_transition_init(int param)
+static void title_selection_sound_transition_init(int param)
 {
     ((struct TitleEntryContext *)g_title_menu_ptr)->task->state = GT2_FADE_OUT_FRAMES;
     base_menu_stop_cd_stream(param);
 }
 
-int title_selection_sound_transition_update(void)
+static int title_selection_sound_transition_update(void)
 {
     struct TitleTask *task = ((struct TitleEntryContext *)g_title_menu_ptr)->task;
     int ret = 0;

@@ -9,7 +9,7 @@
 #include "transition_texture.h"
 #include "race_block_base.h"
 
-extern char g_screen_transition_mode3_flag __attribute__((section(".bss")));
+extern char g_single_car_replay_loaded __attribute__((section(".bss")));
 
 typedef struct {
     int head;
@@ -125,15 +125,15 @@ void startScreenTransitionMode3(void)
     g_screen_transition_state->mode = 3;
     card_menu_init_controls();
     card_menu_enter_state(0);
-    g_screen_transition_mode3_flag = 0;
+    g_single_car_replay_loaded = 0;
 }
 
 int isScreenTransitionMode3FlagSet(void)
 {
-    return g_screen_transition_mode3_flag != 0;
+    return g_single_car_replay_loaded != 0;
 }
 
-void card_init_game_save_header(void *buffer);
+void card_init_game_save_header(unsigned char *buffer);
 
 void startScreenTransitionMode4WithBuffer(void* buffer)
 {

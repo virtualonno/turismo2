@@ -6,7 +6,7 @@
 #include "boot_volume_key.h"
 #include "boot_course_resources.h"
 
-extern unsigned char g_boot_default_byte __attribute__((section(".sbss")));
+extern unsigned char g_boot_default_byte __attribute__((section(".sbss"), aligned(4)));
 
 void boot_set_default_byte_to_96(void)
 {

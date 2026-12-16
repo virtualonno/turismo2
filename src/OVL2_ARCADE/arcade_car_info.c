@@ -27,11 +27,11 @@ struct PanelIcon {
     struct PanelImage *image;
     short frame, tail;
 };
-struct PanelItem { short word,x,y; char data[62]; };
+struct ArcadeCarGraphItem { short word,x,y; char data[62]; };
 struct ArcadePanel {
     struct PanelCaption captions[2];
     struct PanelIcon icons[2];
-    struct PanelItem items[2];
+    struct ArcadeCarGraphItem items[2];
     signed char codes[2][3];
     char pad[2];
     char rows[2][3][52];
@@ -43,10 +43,10 @@ struct ArcadePanel {
 };
 static void arcade_draw_panel_icon(struct PanelIcon *, void *);
 extern void arcade_draw_graph_panel_item(void *arg1, void *arg2, void *arg3);
-extern void arcade_record_draw_color_swatches(void *, void *, int, int);
+extern void arcade_record_draw_color_swatches(ArcadeRecord *rec, unsigned long *ot, int x, int y);
 extern void arcade_update_caption(struct PanelCaption *);
 static void arcade_update_panel_icon(struct PanelIcon *);
-extern void arcade_update_graph_panel_item(struct PanelItem *);
+extern void arcade_update_graph_panel_item(void *item);
 struct ArcadePanelRow;
 static void arcade_update_rating_row(struct ArcadePanelRow *);
 static void arcade_update_car_spec_list(void *);
@@ -73,7 +73,7 @@ static __inline__ int arcade_display_power(int power)
     return GT2_PS_TO_DISPLAY_POWER(power);
 }
 
-static __inline__ void panel_item_text(ArcadePanelListItem *item, char *text)
+static __inline__ void set_panel_item_text_and_start_caption(ArcadePanelListItem *item, char *text)
 {
     item->text = text;
     arcade_start_caption(item, -1);
@@ -95,12 +95,12 @@ struct PanelImage *g_arcade_car_icons_by_region[] = {
 };
 
 
-ArcadePanelStyle g_arcade_car_caption_style = {
+static ArcadePanelStyle g_arcade_car_caption_style = {
     { 0x180, GT2_PANEL_TICKS(12), 24, GT2_PANEL_TICKS(60), GT2_PANEL_TICKS(40), 2, 64, 24 },
     &g_arcade_caption_font_table, 0xdedec0, 0xffffff
 };
-short g_arcade_car_icon_style[] = { 12, GT2_PANEL_TICKS(60), GT2_PANEL_TICKS(12), -128, 24, 128 };
-struct PanelItemStyle {
+static short g_arcade_car_icon_style[] = { 12, GT2_PANEL_TICKS(60), GT2_PANEL_TICKS(12), -128, 24, 128 };
+static struct ArcadeCarGraphStyle {
     short fields[8];
     int colors[3];
     void *font;
@@ -120,7 +120,7 @@ static ArcadePanelStyle carSpecValueStyle = {
     { 0x101, GT2_PANEL_TICKS(16), 16, GT2_PANEL_TICKS(60), GT2_PANEL_TICKS(40), 1, 0x61, 11 },
     &g_arcade_small_font_table, 0xb4a08c, 0xffffff
 };
-ArcadePanelStyle g_arcade_prompt_title_style = {
+static ArcadePanelStyle g_arcade_prompt_title_style = {
     { 0x280, GT2_PANEL_TICKS(16), 32, GT2_PANEL_TICKS(60), GT2_PANEL_TICKS(20), 2, 72, 12 },
     0, 0x0c70e0, 0xffffff
 };
@@ -401,17 +401,17 @@ typedef struct {
     unsigned short height;
 } ArcadeRatingBarRect;
 typedef struct {
-    unsigned short field_0x0;
-    unsigned short field_0x2;
-    unsigned short field_0x4;
-    unsigned short field_0x6;
+    unsigned short x;
+    unsigned short y;
+    unsigned short width;
+    unsigned short height;
 } ArcadeRatingBarBackdropRect;
 extern int g_arcade_unavailable_rating_text;
 extern struct ArcadeFontTable g_arcade_small_font_table;
 unsigned long * gpu_alloc_draw_mode(unsigned long *, int);
 void applyFontStyle(void *, void *);
 
-void arcade_draw_rating_row(struct ArcadePanelRow *row, void *ot, int x, int y, unsigned *font, int filledSegments)
+static void arcade_draw_rating_row(struct ArcadePanelRow *row, void *ot, int x, int y, unsigned *font, int filledSegments)
 {
     enum { panelRowFadeFrames = GT2_REPLAY_TIMER_TICKS, staggerFrames = GT2_MENU_DELAY_FRAMES };
     int r, g, b, i, segmentX, delay, elapsed, fade;
@@ -478,7 +478,7 @@ void arcade_draw_rating_row(struct ArcadePanelRow *row, void *ot, int x, int y, 
     }
 }
 
-static __inline__ ArcadePanelListItem *panel_item_style(ArcadePanelListItem *item, ArcadePanelStyle *style)
+static __inline__ ArcadePanelListItem *init_panel_item_with_style(ArcadePanelListItem *item, ArcadePanelStyle *style)
 {
     arcade_init_player_choice_panel(item, style);
     return item;
@@ -488,14 +488,14 @@ static void arcade_init_car_spec_list(ArcadePanelList *p)
 {
     enum { powerLabel = GT2_SPEC_POWER_LABEL, torqueLabel = GT2_SPEC_TORQUE_LABEL };
     carSpecLabelStyle.color = 0xc0c0c0;
-    panel_item_style(&p->first[0], &carSpecLabelStyle)->text = g_arcade_car_spec_strings;
-    panel_item_style(&p->first[1], &carSpecValueStyle)->text = g_arcade_car_spec_strings;
+    init_panel_item_with_style(&p->first[0], &carSpecLabelStyle)->text = g_arcade_car_spec_strings;
+    init_panel_item_with_style(&p->first[1], &carSpecValueStyle)->text = g_arcade_car_spec_strings;
     carSpecLabelStyle.color = 0x3e8ede;
-    panel_item_style(&p->second[0], &carSpecLabelStyle)->text = g_arcade_car_spec_strings + powerLabel;
-    panel_item_style(&p->second[1], &carSpecValueStyle)->text = g_arcade_car_spec_strings + powerLabel;
+    init_panel_item_with_style(&p->second[0], &carSpecLabelStyle)->text = g_arcade_car_spec_strings + powerLabel;
+    init_panel_item_with_style(&p->second[1], &carSpecValueStyle)->text = g_arcade_car_spec_strings + powerLabel;
     carSpecLabelStyle.color = 0xf08e3c;
-    panel_item_style(&p->third[0], &carSpecLabelStyle)->text = g_arcade_car_spec_strings + torqueLabel;
-    panel_item_style(&p->third[1], &carSpecValueStyle)->text = g_arcade_car_spec_strings + torqueLabel;
+    init_panel_item_with_style(&p->third[0], &carSpecLabelStyle)->text = g_arcade_car_spec_strings + torqueLabel;
+    init_panel_item_with_style(&p->third[1], &carSpecValueStyle)->text = g_arcade_car_spec_strings + torqueLabel;
     p->last = -1;
 }
 
@@ -505,18 +505,18 @@ static void arcade_format_car_spec_list(ArcadePanelList *p, short *spec, void *f
     ArcadePanelListItem *item;
     int rawTorque;
     int weight, n, maxLabelWidth, maxValueWidth;
-    panel_item_text(&p->first[0], g_arcade_car_spec_strings);
+    set_panel_item_text_and_start_caption(&p->first[0], g_arcade_car_spec_strings);
     weight = GT2_KG_TO_DISPLAY_WEIGHT(spec[4]);
     crt_sprintf_gtos_alias(p->data88, g_arcade_car_spec_strings + 8, weight);
-    panel_item_text(&p->first[1], p->data88);
-    panel_item_text(&p->second[0], g_arcade_car_spec_strings + powerLabel);
+    set_panel_item_text_and_start_caption(&p->first[1], p->data88);
+    set_panel_item_text_and_start_caption(&p->second[0], g_arcade_car_spec_strings + powerLabel);
 
     if (spec[1] == 0)
         crt_sprintf_gtos_alias(p->data240, g_arcade_car_spec_strings + powerFormat, arcade_display_power(spec[0]));
     else
         crt_sprintf_gtos_alias(p->data240, g_arcade_car_spec_strings + powerRpmFormat, arcade_display_power(spec[0]), spec[1]);
-    panel_item_text(&p->second[1], p->data240);
-    panel_item_text(&p->third[0], (g_arcade_torque_unit_text + torqueLabel));
+    set_panel_item_text_and_start_caption(&p->second[1], p->data240);
+    set_panel_item_text_and_start_caption(&p->third[0], (g_arcade_torque_unit_text + torqueLabel));
     rawTorque = spec[2];
     if (!rawTorque) {
         crt_sprintf_gtos_alias(p->data456, "-----");
@@ -530,7 +530,7 @@ static void arcade_format_car_spec_list(ArcadePanelList *p, short *spec, void *f
             crt_sprintf_gtos_alias(p->data456, (g_arcade_torque_unit_text + torqueLabel) + 18, (n - n % 10) / 10, n % 10, spec[3]);
     }
     item = &p->third[1];
-    panel_item_text(item, p->data456);
+    set_panel_item_text_and_start_caption(item, p->data456);
     maxLabelWidth = arcade_measure_caption_width(&p->first[0], font);
     n = arcade_measure_caption_width(&p->second[0], font);
     if (maxLabelWidth < n) maxLabelWidth = n;
@@ -584,34 +584,34 @@ extern unsigned long *gpu_alloc_flat_line_vertices(unsigned long *ot, unsigned l
 
 static void arcade_draw_car_spec_list(char *panel, unsigned long *draw, int x, int y, int fontContext)
 {
-    struct Caption {
+    struct ArcadeCaptionDrawState {
         char pad[16];
         short x, y;
     } *item;
     short *line;
 
     x -= *(short *)(panel + 586);
-    item = (struct Caption *)panel;
+    item = (struct ArcadeCaptionDrawState *)panel;
     item->x = x - 3;
     item->y = y;
     arcade_draw_player_choice_panel(item, draw, fontContext);
-    item = (struct Caption *)(panel + 44);
+    item = (struct ArcadeCaptionDrawState *)(panel + 44);
     item->x = x + 2;
     item->y = y;
     arcade_draw_player_choice_panel(item, draw, fontContext);
-    item = (struct Caption *)(panel + 152);
+    item = (struct ArcadeCaptionDrawState *)(panel + 152);
     item->x = x - 3;
     item->y = y + 16;
     arcade_draw_player_choice_panel(item, draw, fontContext);
-    item = (struct Caption *)(panel + 196);
+    item = (struct ArcadeCaptionDrawState *)(panel + 196);
     item->x = x + 2;
     item->y = y + 16;
     arcade_draw_player_choice_panel(item, draw, fontContext);
-    item = (struct Caption *)(panel + 368);
+    item = (struct ArcadeCaptionDrawState *)(panel + 368);
     item->x = x - 3;
     item->y = y + 32;
     arcade_draw_player_choice_panel(item, draw, fontContext);
-    item = (struct Caption *)(panel + 412);
+    item = (struct ArcadeCaptionDrawState *)(panel + 412);
     item->x = x + 2;
     item->y = y + 32;
     arcade_draw_player_choice_panel(item, draw, fontContext);
@@ -633,12 +633,12 @@ extern struct PanelImage g_arcade_car_icon_images[];
 static void arcade_init_panel_icon(unsigned int, unsigned int);
 extern void arcade_init_graph_panel_item(void *out, const void *in);
 
-static __inline__ void panel_item_set_first_buffer(struct PanelItem *item, char *text)
+static __inline__ void panel_item_set_power_samples(struct ArcadeCarGraphItem *item, char *text)
 {
     *(char **)&item->data[34] = text;
 }
 
-static __inline__ void panel_item_set_second_buffer(struct PanelItem *item, char *text)
+static __inline__ void panel_item_set_torque_samples(struct ArcadeCarGraphItem *item, char *text)
 {
     *(char **)&item->data[38] = text;
 }
@@ -648,7 +648,7 @@ static __inline__ void panel_icon_set_image(struct PanelIcon *icon, struct Panel
     icon->image = image;
 }
 
-static __inline__ int panel_index_valid(int index)
+static __inline__ int panel_index_below_slot_count(int index)
 {
     return index < 2;
 }
@@ -657,7 +657,7 @@ void arcade_init_car_info_display(unsigned int panelAddress)
 {
     struct ArcadePanel *panel = (struct ArcadePanel *)panelAddress;
     int i;
-    for (i = 0; panel_index_valid(i); i++) {
+    for (i = 0; panel_index_below_slot_count(i); i++) {
         struct ArcadePanelRow *row;
         ArcadePanelListItem *caption = (ArcadePanelListItem *)&panel->captions[i];
         panel->shown[i] = 0;
@@ -666,8 +666,8 @@ void arcade_init_car_info_display(unsigned int panelAddress)
         arcade_init_panel_icon(&panel->icons[i], g_arcade_car_icon_style);
         panel_icon_set_image(&panel->icons[i], g_arcade_car_icon_images);
         arcade_init_graph_panel_item(&panel->items[i], &g_arcade_car_graph_style);
-        panel_item_set_first_buffer(&panel->items[i], panel->other + i * 160 + 512);
-        panel_item_set_second_buffer(&panel->items[i], panel->other + i * 160 + 832);
+        panel_item_set_power_samples(&panel->items[i], panel->other + i * 160 + 512);
+        panel_item_set_torque_samples(&panel->items[i], panel->other + i * 160 + 832);
         row = (struct ArcadePanelRow *)panel->rows[i];
         arcade_init_rating_row(row, g_arcade_car_rating_row_labels);
         arcade_init_rating_row(row + 1, g_arcade_car_rating_row_labels + 19);
@@ -701,8 +701,8 @@ struct ArcadeRecord;
 
 typedef struct {
     unsigned char pad_0x0[176];
-    unsigned int field_0xb0;
-    unsigned int field_0xb4;
+    unsigned int powerSamplesAddress;
+    unsigned int torqueSamplesAddress;
 } ArcadePanelGraphBuffers;
 
 void arcade_set_car_info_selection(struct ArcadePanel *panel, int value)
@@ -710,10 +710,9 @@ void arcade_set_car_info_selection(struct ArcadePanel *panel, int value)
     arcade_record_set_selected_swatch((struct ArcadeRecord *)panel->labels[panel->selected], value);
 }
 
-extern void arcade_begin_graph_panel_item_exit(unsigned int item);
 static void arcade_hide_panel_icon(unsigned short *);
 
-static inline void clear_panel_entries(struct PanelCaption *caption, struct PanelIcon *icon)
+static inline void reset_panel_caption_and_icon(struct PanelCaption *caption, struct PanelIcon *icon)
 {
     caption->index = -1;
     icon->frame = -1;
@@ -736,7 +735,7 @@ void arcade_switch_car_info_slot(struct ArcadePanel *panel)
     if (++i >= 2)
         i = 0;
     panel->selected = i;
-    clear_panel_entries(&panel->captions[i], &panel->icons[i]);
+    reset_panel_caption_and_icon(&panel->captions[i], &panel->icons[i]);
     arcade_reset_car_spec_list((ArcadePanelList *)panel->lists[i]);
     panel->shown[i] = 0;
 }
@@ -762,26 +761,26 @@ extern void arcade_record_set_entries(ArcadeRecord *, int, const short *);
 extern void arcade_hide_graph_panel_item(unsigned int arg1);
 extern void arcade_start_graph_panel_item(void *);
 
-static __inline__ void panel_item_set_rpm(struct PanelItem *item, int rpm)
+static __inline__ void panel_item_set_max_rpm(struct ArcadeCarGraphItem *item, int rpm)
 {
     *(short *)(item->data + 26) = rpm;
 }
 
-static __inline__ void panel_item_set_hp(struct PanelItem *item, int hp)
+static __inline__ void panel_item_set_display_power(struct ArcadeCarGraphItem *item, int hp)
 {
     *(short *)(item->data + 28) = hp;
 }
 
-static __inline__ void panel_item_set_tq(struct PanelItem *item, int tq)
+static __inline__ void panel_item_set_display_torque(struct ArcadeCarGraphItem *item, int tq)
 {
     *(short *)(item->data + 30) = tq;
 }
 
 void arcade_set_car_info(struct ArcadePanel *const p, int image, void *curveData, void *ratingCodes, short *spec, int count, int entries, void *font)
 {
-    struct Curve { unsigned short power, a, torque, b, c, count; short rpm[16], hp[16], tq[16]; };
-    struct Codes { signed char code[3]; };
-    struct CodesLayout { char pad[272]; struct Codes codes[2]; };
+    struct ArcadeCarPerformanceCurve { unsigned short power, a, torque, b, c, count; short rpm[16], hp[16], tq[16]; };
+    struct ArcadeCarRatingCodes { signed char code[3]; };
+    struct ArcadePanelRatingCodes { char pad[272]; struct ArcadeCarRatingCodes codes[2]; };
     struct Graph { char pad[2044]; char text[2][256]; short hp[2][80], tq[2][80]; };
     int region = g_race_block_base;
     int hasCurve = curveData != 0;
@@ -794,10 +793,10 @@ void arcade_set_car_info(struct ArcadePanel *const p, int image, void *curveData
         arcade_format_power_text(((struct Graph *)p)->text[side], arcade_display_power(spec[0]));
     }
     crt_strcat(((struct Graph *)p)->text[side], g_arcade_power_unit_text);
-    panel_item_text((ArcadePanelListItem *)&p->captions[side], ((struct Graph *)p)->text[side]);
+    set_panel_item_text_and_start_caption((ArcadePanelListItem *)&p->captions[side], ((struct Graph *)p)->text[side]);
     panel_icon_set_image(&p->icons[side], &g_arcade_car_icons_by_region[region][image]);
     arcade_start_panel_icon(&p->icons[side]);
-    ((struct CodesLayout *)p)->codes[side] = *(struct Codes *)ratingCodes;
+    ((struct ArcadePanelRatingCodes *)p)->codes[side] = *(struct ArcadeCarRatingCodes *)ratingCodes;
     arcade_show_rating_row((struct ArcadePanelRow *)p->rows[side][0]);
     arcade_show_rating_row((struct ArcadePanelRow *)p->rows[side][1]);
     arcade_show_rating_row((struct ArcadePanelRow *)p->rows[side][2]);
@@ -806,16 +805,16 @@ void arcade_set_car_info(struct ArcadePanel *const p, int image, void *curveData
     if (!hasCurve) {
         arcade_hide_graph_panel_item((unsigned int)&p->items[side]);
     } else {
-        panel_item_set_rpm(&p->items[side], ((struct Curve *)curveData)->rpm[((struct Curve *)curveData)->count - 1]);
-        panel_item_set_hp(&p->items[side], arcade_display_power(spec[0]));
-        panel_item_set_tq(&p->items[side], GT2_KGFM_TO_DISPLAY_TORQUE(spec[2]));
+        panel_item_set_max_rpm(&p->items[side], ((struct ArcadeCarPerformanceCurve *)curveData)->rpm[((struct ArcadeCarPerformanceCurve *)curveData)->count - 1]);
+        panel_item_set_display_power(&p->items[side], arcade_display_power(spec[0]));
+        panel_item_set_display_torque(&p->items[side], GT2_KGFM_TO_DISPLAY_TORQUE(spec[2]));
         arcade_start_graph_panel_item(&p->items[side]);
-        sampleCount = ((struct Curve *)curveData)->count;
+        sampleCount = ((struct ArcadeCarPerformanceCurve *)curveData)->count;
         rpm[0] = hp[0] = tq[0] = -1;
         for (i = 0; i < sampleCount; i++) {
-            rpm[i+1] = ((struct Curve *)curveData)->rpm[i];
-            hp[i+1] = GT2_PS_TO_DISPLAY_POWER(((struct Curve *)curveData)->hp[i] * spec[0] / ((struct Curve *)curveData)->power);
-            tq[i+1] = GT2_KGFM_TO_DISPLAY_TORQUE(((struct Curve *)curveData)->tq[i] * spec[2] / ((struct Curve *)curveData)->torque);
+            rpm[i+1] = ((struct ArcadeCarPerformanceCurve *)curveData)->rpm[i];
+            hp[i+1] = GT2_PS_TO_DISPLAY_POWER(((struct ArcadeCarPerformanceCurve *)curveData)->hp[i] * spec[0] / ((struct ArcadeCarPerformanceCurve *)curveData)->power);
+            tq[i+1] = GT2_KGFM_TO_DISPLAY_TORQUE(((struct ArcadeCarPerformanceCurve *)curveData)->tq[i] * spec[2] / ((struct ArcadeCarPerformanceCurve *)curveData)->torque);
         }
         sampleCount++;
         upperSample = 1;
@@ -861,7 +860,7 @@ static __inline__ void position_icon(struct PanelIcon *p, int x, int y)
     p->y = y;
 }
 
-static __inline__ void position_item(struct PanelItem *p, int x, int y)
+static __inline__ void position_graph_panel_item(struct ArcadeCarGraphItem *p, int x, int y)
 {
     p->x = x;
     p->y = y;
@@ -894,7 +893,7 @@ void arcade_draw_car_info_element(struct ArcadePanel *panel, void *draw, int x, 
                 arcade_draw_panel_icon(&panel->icons[i], draw);
                 break;
             case 1:
-                position_item(&panel->items[i], x, y);
+                position_graph_panel_item(&panel->items[i], x, y);
                 arcade_draw_graph_panel_item(&panel->items[i], draw, fontContext);
                 break;
             case 2:
@@ -994,11 +993,11 @@ void arcade_init_player_choice_panel(ArcadePanelListItem *captionItem, void *cap
 {
     struct ArcadeTextStyle {
         unsigned char speed;
-        unsigned char unk1;
+        unsigned char fadeCharsPerFrame;
         short delay;
-        short unk4;
+        short shadowSpread;
         short hold;
-        short unk8;
+        short fadeFrames;
         signed char spacing;
         char pad_b;
         unsigned short flags;
@@ -1010,11 +1009,11 @@ void arcade_init_player_choice_panel(ArcadePanelListItem *captionItem, void *cap
     };
     struct ArcadeTextItem {
         unsigned char speed;
-        unsigned char unk1;
+        unsigned char fadeCharsPerFrame;
         short delay;
-        short unk4;
+        short shadowSpread;
         short hold;
-        short unk8;
+        short fadeFrames;
         signed char spacing;
         signed char height;
         unsigned short flags;
@@ -1036,11 +1035,11 @@ void arcade_init_player_choice_panel(ArcadePanelListItem *captionItem, void *cap
 
     if (captionStyle == 0) {
         dst->speed = 128;
-        dst->unk1 = 2;
+        dst->fadeCharsPerFrame = 2;
         dst->delay = GT2_HALF_SECOND_FRAMES;
-        dst->unk4 = 16;
+        dst->shadowSpread = 16;
         dst->hold = GT2_HALF_SECOND_FRAMES;
-        dst->unk8 = GT2_FADE_OUT_FRAMES;
+        dst->fadeFrames = GT2_FADE_OUT_FRAMES;
         dst->spacing = 1;
         dst->height = 16;
         dst->flags = 0;
@@ -1049,11 +1048,11 @@ void arcade_init_player_choice_panel(ArcadePanelListItem *captionItem, void *cap
         dst->end = 0xffffff;
     } else {
         dst->speed = src->speed;
-        dst->unk1 = src->unk1;
+        dst->fadeCharsPerFrame = src->fadeCharsPerFrame;
         v = src->delay; dst->delay = v;
-        v = src->unk4; dst->unk4 = v;
+        v = src->shadowSpread; dst->shadowSpread = v;
         v = src->hold; dst->hold = v;
-        v = src->unk8; dst->unk8 = v;
+        v = src->fadeFrames; dst->fadeFrames = v;
         v = src->spacing; dst->spacing = v;
         v = src->height; dst->height = v;
         dst->flags = src->flags;
@@ -1115,9 +1114,9 @@ extern int getGlyphAdvance(void *font, int c, int next);
  * RGB gradient interpolation, drop shadow, and optional clip backdrop. */
 void arcade_draw_player_choice_panel(void *item, unsigned long *ot, void *fontContext)
 {
-    struct Caption {
-        unsigned char speed, unk1;
-        short delay, unk4, hold, unk8;
+    struct ArcadeCaptionDrawState {
+        unsigned char speed, fadeCharsPerFrame;
+        short delay, shadowSpread, hold, fadeFrames;
         signed char spacing, height;
         unsigned short size;
         unsigned char level, pad;
@@ -1146,17 +1145,17 @@ void arcade_draw_player_choice_panel(void *item, unsigned long *ot, void *fontCo
     char glyph;
     unsigned char ch;
     short *rect;
-    s = ((struct Caption *)item)->text;
-    count = ((struct Caption *)item)->timer * ((struct Caption *)item)->speed;
-    flags = (unsigned short)((struct Caption *)item)->size;
-#define DELAY ((short)((struct Caption *)item)->delay)
-#define START(n) ((struct Caption *)item)->start[n]
-#define END(n) ((struct Caption *)item)->end[n]
-    applyFontStyle((struct DrawFont *)fontContext, ((struct Caption *)item)->font_mode);
-    half = ((struct Caption *)item)->height;
-    x = ((struct Caption *)item)->x;
+    s = ((struct ArcadeCaptionDrawState *)item)->text;
+    count = ((struct ArcadeCaptionDrawState *)item)->timer * ((struct ArcadeCaptionDrawState *)item)->speed;
+    flags = (unsigned short)((struct ArcadeCaptionDrawState *)item)->size;
+#define DELAY ((short)((struct ArcadeCaptionDrawState *)item)->delay)
+#define START(n) ((struct ArcadeCaptionDrawState *)item)->start[n]
+#define END(n) ((struct ArcadeCaptionDrawState *)item)->end[n]
+    applyFontStyle((struct DrawFont *)fontContext, ((struct ArcadeCaptionDrawState *)item)->font_mode);
+    half = ((struct ArcadeCaptionDrawState *)item)->height;
+    x = ((struct ArcadeCaptionDrawState *)item)->x;
     digit = ((struct DrawFont *)fontContext)->digit_width;
-    y = ((struct Caption *)item)->y;
+    y = ((struct ArcadeCaptionDrawState *)item)->y;
     switch (flags & 0x180) {
     case 0x100:
         x -= arcade_measure_caption_width(item, fontContext);
@@ -1166,10 +1165,10 @@ void arcade_draw_player_choice_panel(void *item, unsigned long *ot, void *fontCo
         break;
     }
     height = ((struct DrawFont *)fontContext)->thick ? 2 : 1;
-    if (((struct Caption *)item)->timer < 0) {
-        if (((struct Caption *)item)->timer < -1) {
+    if (((struct ArcadeCaptionDrawState *)item)->timer < 0) {
+        if (((struct ArcadeCaptionDrawState *)item)->timer < -1) {
             int start = DELAY + 1;
-            t = start + ((struct Caption *)item)->timer;
+            t = start + ((struct ArcadeCaptionDrawState *)item)->timer;
             width = arcade_measure_caption_width(item, fontContext);
             shadow = width * t / DELAY;
             half >>= 1;
@@ -1177,7 +1176,7 @@ void arcade_draw_player_choice_panel(void *item, unsigned long *ot, void *fontCo
             r = START(0) + (0 - START(0)) * t / DELAY;
             g = START(1) + (0 - START(1)) * t / DELAY;
             b = START(2) + (0 - START(2)) * t / DELAY;
-            offset = ((struct Caption *)item)->unk4 * t / DELAY;
+            offset = ((struct ArcadeCaptionDrawState *)item)->shadowSpread * t / DELAY;
             color = r | (g << 8) | (b << 16);
             grad.x = x + shadow;
             grad.y = y - half - fade;
@@ -1196,21 +1195,21 @@ void arcade_draw_player_choice_panel(void *item, unsigned long *ot, void *fontCo
     }
     i = 0;
     do {
-        if (i >= ((struct Caption *)item)->length)
+        if (i >= ((struct ArcadeCaptionDrawState *)item)->length)
             return;
         shadow = flags >> 6;
         shadow &= 1;
-        if (((struct Caption *)item)->timer >= ((struct Caption *)item)->duration) {
+        if (((struct ArcadeCaptionDrawState *)item)->timer >= ((struct ArcadeCaptionDrawState *)item)->duration) {
             count = 1;
             t = DELAY;
-            u = ((struct Caption *)item)->unk8;
+            u = ((struct ArcadeCaptionDrawState *)item)->fadeFrames;
             shadow = 0;
             if (flags & 8) {
-                u = ((struct Caption *)item)->timer - ((struct Caption *)item)->duration - i / ((struct Caption *)item)->unk1;
+                u = ((struct ArcadeCaptionDrawState *)item)->timer - ((struct ArcadeCaptionDrawState *)item)->duration - i / ((struct ArcadeCaptionDrawState *)item)->fadeCharsPerFrame;
                 t = u;
             }
         } else {
-            u = count / ((struct Caption *)item)->speed;
+            u = count / ((struct ArcadeCaptionDrawState *)item)->speed;
             t = u;
         }
         if (count <= 0)
@@ -1222,29 +1221,29 @@ void arcade_draw_player_choice_panel(void *item, unsigned long *ot, void *fontCo
         if (t < 0)
             t = DELAY;
         inv_t = DELAY - t;
-        if (((struct Caption *)item)->timer >= ((struct Caption *)item)->duration) {
-            if (u > ((struct Caption *)item)->unk8)
-                u = ((struct Caption *)item)->unk8;
+        if (((struct ArcadeCaptionDrawState *)item)->timer >= ((struct ArcadeCaptionDrawState *)item)->duration) {
+            if (u > ((struct ArcadeCaptionDrawState *)item)->fadeFrames)
+                u = ((struct ArcadeCaptionDrawState *)item)->fadeFrames;
             if (u < 0)
-                u = ((struct Caption *)item)->unk8;
-            u = ((struct Caption *)item)->unk8 - u;
-            r = START(0) + (END(0) - START(0)) * u / ((struct Caption *)item)->unk8;
-            g = START(1) + (END(1) - START(1)) * u / ((struct Caption *)item)->unk8;
-            b = START(2) + (END(2) - START(2)) * u / ((struct Caption *)item)->unk8;
+                u = ((struct ArcadeCaptionDrawState *)item)->fadeFrames;
+            u = ((struct ArcadeCaptionDrawState *)item)->fadeFrames - u;
+            r = START(0) + (END(0) - START(0)) * u / ((struct ArcadeCaptionDrawState *)item)->fadeFrames;
+            g = START(1) + (END(1) - START(1)) * u / ((struct ArcadeCaptionDrawState *)item)->fadeFrames;
+            b = START(2) + (END(2) - START(2)) * u / ((struct ArcadeCaptionDrawState *)item)->fadeFrames;
         } else {
             r = START(0) + (END(0) - START(0)) * inv_t / DELAY;
             g = START(1) + (END(1) - START(1)) * inv_t / DELAY;
             b = START(2) + (END(2) - START(2)) * inv_t / DELAY;
         }
 
-        r = r * ((struct Caption *)item)->level >> 8;
-        g = g * ((struct Caption *)item)->level >> 8;
-        b = b * ((struct Caption *)item)->level >> 8;
+        r = r * ((struct ArcadeCaptionDrawState *)item)->level >> 8;
+        g = g * ((struct ArcadeCaptionDrawState *)item)->level >> 8;
+        b = b * ((struct ArcadeCaptionDrawState *)item)->level >> 8;
         color = r | (g << 8) | (b << 16);
         glyph = *s;
         ch = *s;
         if (glyph == ' ') {
-            width = digit + ((struct Caption *)item)->spacing;
+            width = digit + ((struct ArcadeCaptionDrawState *)item)->spacing;
         } else {
             blend = (flags >> 4) & 2;
             blend <<= 24;
@@ -1256,20 +1255,20 @@ void arcade_draw_player_choice_panel(void *item, unsigned long *ot, void *fontCo
                 drawFontGlyph((struct DrawFont *)fontContext, (glyph & 255) | 256, x, y);
                 width = digit;
             } else if (ch >= '0' && ch <= '9') {
-                drawFontGlyph((struct DrawFont *)fontContext, (glyph & 255) | 512, x + ((digit + ((struct Caption *)item)->spacing) >> 1), y);
+                drawFontGlyph((struct DrawFont *)fontContext, (glyph & 255) | 512, x + ((digit + ((struct ArcadeCaptionDrawState *)item)->spacing) >> 1), y);
                 width = digit;
             } else {
                 drawFontGlyph((struct DrawFont *)fontContext, glyph & 255, x, y);
                 width = getGlyphAdvance(fontContext, glyph, s[1]);
             }
-            width += ((struct Caption *)item)->spacing;
+            width += ((struct ArcadeCaptionDrawState *)item)->spacing;
             if (shadow) {
                 int alpha = 0x2000000;
                 int sg, sb;
                 fade = r * inv_t / DELAY;
                 sg = g * inv_t / DELAY;
                 sb = b * inv_t / DELAY;
-                shadow = ((struct Caption *)item)->unk4 * inv_t / DELAY;
+                shadow = ((struct ArcadeCaptionDrawState *)item)->shadowSpread * inv_t / DELAY;
                 ((struct DrawFont *)fontContext)->ot = ot;
                 ((struct DrawFont *)fontContext)->mode = (((struct DrawFont *)fontContext)->mode & ~0x600000) | 0x200000;
                 ((struct DrawFont *)fontContext)->color = fade | (sg << 8) | (sb << 16) | alpha;
@@ -1298,11 +1297,11 @@ static int arcade_measure_caption_width(ArcadePanelListItem *captionItem, void *
 {
     struct ArcadeTextItem {
         unsigned char speed;
-        unsigned char unk1;
+        unsigned char fadeCharsPerFrame;
         short delay;
-        short unk4;
+        short shadowSpread;
         short hold;
-        short unk8;
+        short fadeFrames;
         signed char spacing;
         signed char height;
         unsigned short flags;
@@ -1353,19 +1352,19 @@ typedef struct {
 
 void arcade_init_choice_menu(void *p, void *cfg)
 {
-    struct Prompt {
+    struct ArcadeChoicePromptState {
         int head;
         ArcadePanelListItem title;
         ArcadePanelListItem options[2];
         signed char choice;
         unsigned char field_89;
-        unsigned char field_8a;
-        unsigned char field_8b;
+        unsigned char height;
+        unsigned char width;
         short timer;
         short delay;
         unsigned short flags;
     };
-    struct Config {
+    struct ArcadeChoiceMenuConfig {
         char *title, *options[2];
         unsigned char choice;
         unsigned short flags;
@@ -1373,43 +1372,43 @@ void arcade_init_choice_menu(void *p, void *cfg)
         int font;
     };
     extern ArcadePanelStyle g_arcade_prompt_title_style;
-    int font = ((struct Config *)cfg)->font;
+    int font = ((struct ArcadeChoiceMenuConfig *)cfg)->font;
     int height, width, spacing;
     ArcadePanelListItem *item, *first, *second;
     ArcadePanelStyle *style;
 
-    switch (((struct Config *)cfg)->flags & 12) {
+    switch (((struct ArcadeChoiceMenuConfig *)cfg)->flags & 12) {
     case 8: width = 96; height = 24; break;
     case 12: width = 128; height = 24; break;
     case 0:
     default: width = 80; height = 12; break;
     }
-    ((struct Prompt *)p)->field_8b = width;
-    ((struct Prompt *)p)->field_8a = height;
+    ((struct ArcadeChoicePromptState *)p)->width = width;
+    ((struct ArcadeChoicePromptState *)p)->height = height;
     style = &g_arcade_prompt_title_style;
     style->font = (void *)font;
-    item = &((struct Prompt *)p)->title;
+    item = &((struct ArcadeChoicePromptState *)p)->title;
     arcade_init_player_choice_panel(item, style);
-    item->text = ((struct Config *)cfg)->title;
-    first = &((struct Prompt *)p)->options[0];
+    item->text = ((struct ArcadeChoiceMenuConfig *)cfg)->title;
+    first = &((struct ArcadeChoicePromptState *)p)->options[0];
     arcade_init_player_choice_panel(first, 0);
     *(int *)&first->data[28] = font;
-    spacing = ((struct Config *)cfg)->spacing;
+    spacing = ((struct ArcadeChoiceMenuConfig *)cfg)->spacing;
     first->data[10] = spacing;
     *(short *)&first->data[12] = 64;
-    first->text = ((struct Config *)cfg)->options[0];
-    second = &((struct Prompt *)p)->options[1];
+    first->text = ((struct ArcadeChoiceMenuConfig *)cfg)->options[0];
+    second = &((struct ArcadeChoicePromptState *)p)->options[1];
     arcade_init_player_choice_panel(second, 0);
     *(int *)&second->data[28] = font;
-    spacing = ((struct Config *)cfg)->spacing;
+    spacing = ((struct ArcadeChoiceMenuConfig *)cfg)->spacing;
     second->data[10] = spacing;
     *(short *)&second->data[12] = 64;
-    second->text = ((struct Config *)cfg)->options[1];
-    ((struct Prompt *)p)->choice = ((struct Config *)cfg)->choice;
-    ((struct Prompt *)p)->flags = ((struct Config *)cfg)->flags;
-    ((struct Prompt *)p)->timer = -1;
-    ((struct Prompt *)p)->delay = 0;
-    ((struct Prompt *)p)->field_89 = 0;
+    second->text = ((struct ArcadeChoiceMenuConfig *)cfg)->options[1];
+    ((struct ArcadeChoicePromptState *)p)->choice = ((struct ArcadeChoiceMenuConfig *)cfg)->choice;
+    ((struct ArcadeChoicePromptState *)p)->flags = ((struct ArcadeChoiceMenuConfig *)cfg)->flags;
+    ((struct ArcadeChoicePromptState *)p)->timer = -1;
+    ((struct ArcadeChoicePromptState *)p)->delay = 0;
+    ((struct ArcadeChoicePromptState *)p)->field_89 = 0;
 }
 
 void arcade_open_choice_menu(ArcadePrompt *prompt)
@@ -1888,7 +1887,7 @@ typedef struct {
     unsigned int displayObject;
 } ArcadeListUnhighlightEntry;
 
-void arcade_clear_list_entry_highlight(ArcadeListUnhighlightEntry *item)
+static void arcade_clear_list_entry_highlight(ArcadeListUnhighlightEntry *item)
 {
     switch (item->flags & 1) {
     case 0:
@@ -1909,12 +1908,12 @@ void arcade_init_menu_list(void *listData)
         struct Item *items;
         int field_10;
         char field_14, field_15;
-        short field_16, field_18, field_1a, field_1c;
+        short field_16, transitionFrame, field_1a, field_1c;
     };
     int i;
 
     ((struct Panel *)listData)->field_14 = 0;
-    ((struct Panel *)listData)->field_18 = 0;
+    ((struct Panel *)listData)->transitionFrame = 0;
     ((struct Panel *)listData)->field_16 = 0;
     ((struct Panel *)listData)->field_15 = 0;
     ((struct Panel *)listData)->field_1c = -1;
@@ -1932,25 +1931,25 @@ struct PanelList {
     signed char last;
     unsigned char count;
     char pad16[2];
-    short field_18;
-    short field_1a;
-    short field_1c;
+    short blink;
+    short delay;
+    short timer;
 };
 void arcade_open_menu_list(struct PanelList *list)
 {
     int count = list->last - list->first;
     int i;
 
-    list->field_1c = 0;
+    list->timer = 0;
     if (count < 0) {
         count = 0;
     }
     for (i = 0; i < count; i++) {
         arcade_reveal_list_entry((ArcadeListRevealEntry *)(list->entries + i * 20));
     }
-    list->field_1a = GT2_TENTH_SECOND_FRAMES;
+    list->delay = GT2_TENTH_SECOND_FRAMES;
     list->count = count;
-    list->field_18 = GT2_HALF_SECOND_FRAMES;
+    list->blink = GT2_HALF_SECOND_FRAMES;
 }
 
 void arcade_close_menu_list(void *listData)
@@ -1977,7 +1976,7 @@ void arcade_close_menu_list(void *listData)
 void *arcade_update_menu_list(void *data, void *input)
 {
     struct Item {
-        unsigned char flags, pad[15];
+        unsigned char flags, listState[15];
         int action;
     };
     struct Panel {
@@ -2066,7 +2065,7 @@ struct ArcadeList {
     struct ArcadeListItem *items;
     short x, y;
     signed char cursor, pad15;
-    short step, blink, pad1A, focus;
+    short step, blink, revealDelay, focus;
 };
 
 /* Draws a vertically scrolling arcade menu list with interpolated scroll step,
@@ -2226,7 +2225,7 @@ unsigned int arcade_draw_menu_list(struct ArcadeList *list, unsigned long *ot, v
 static void arcade_init_panel_icon(iconAddress, data)
     unsigned int iconAddress, data;
 {
-    struct IconConfig {
+    struct ArcadePanelIconStyle {
         unsigned char flags, pad;
         unsigned short count, first;
         unsigned char shade, peak;
@@ -2234,7 +2233,7 @@ static void arcade_init_panel_icon(iconAddress, data)
         unsigned short scale;
     };
     struct PanelIcon *icon = (struct PanelIcon *)iconAddress;
-    const struct IconConfig *cfg = (const struct IconConfig *)data;
+    const struct ArcadePanelIconStyle *cfg = (const struct ArcadePanelIconStyle *)data;
 
     if (!cfg) {
         icon->count = 2;
@@ -2288,9 +2287,9 @@ static void arcade_update_panel_icon(struct PanelIcon *icon)
     }
 }
 
-extern void arcade_draw_band(void *, struct PanelBand *);
-extern void arcade_draw_scaled_image(void *, struct PanelImage *, int, int, int, int);
-extern void arcade_draw_image_xy_scaled(void *, struct PanelImage *, int, int, int, int, int);
+extern void arcade_draw_band(void *orderingTable, void *bandRect);
+extern void arcade_draw_scaled_image(void *draw, void *image, int x, int y, int shade, int scale);
+extern void arcade_draw_image_xy_scaled(void *draw, void *image, int x, int y, int shade, int scale, int blend);
 extern struct PanelSprite *ot_alloc_sprite(void *, unsigned);
 extern unsigned long *gpu_alloc_draw_mode(unsigned long *ot, int mode);
 

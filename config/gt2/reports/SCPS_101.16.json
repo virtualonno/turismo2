@@ -2704,37 +2704,37 @@
       "functions": [
         {
           "fuzzy_match_percent": 100.0,
-          "name": "mc_menu_handle_game_file_creation",
+          "name": "src/RESIDENT/resident_sentinel.c::mc_menu_handle_game_file_creation",
           "size": 212
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "mc_menu_handle_overwrite_confirmation",
+          "name": "src/RESIDENT/resident_sentinel.c::mc_menu_handle_overwrite_confirmation",
           "size": 276
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "mc_menu_handle_game_save_write",
+          "name": "src/RESIDENT/resident_sentinel.c::mc_menu_handle_game_save_write",
           "size": 316
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "mc_menu_handle_save_failure",
+          "name": "src/RESIDENT/resident_sentinel.c::mc_menu_handle_save_failure",
           "size": 260
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "mc_menu_handle_game_load_confirmation",
+          "name": "src/RESIDENT/resident_sentinel.c::mc_menu_handle_game_load_confirmation",
           "size": 280
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "mc_menu_handle_game_save_load",
+          "name": "src/RESIDENT/resident_sentinel.c::mc_menu_handle_game_save_load",
           "size": 368
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "mc_menu_handle_loading_complete",
+          "name": "src/RESIDENT/resident_sentinel.c::mc_menu_handle_loading_complete",
           "size": 208
         },
         {
@@ -2749,22 +2749,22 @@
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "mc_menu_handle_slot_selection",
+          "name": "src/RESIDENT/resident_sentinel.c::mc_menu_handle_slot_selection",
           "size": 220
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "card_menu_check_slot",
+          "name": "src/RESIDENT/resident_sentinel.c::card_menu_check_slot",
           "size": 804
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "card_menu_handle_missing_card",
+          "name": "src/RESIDENT/resident_sentinel.c::card_menu_handle_missing_card",
           "size": 236
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "card_menu_confirm_format",
+          "name": "src/RESIDENT/resident_sentinel.c::card_menu_confirm_format",
           "size": 260
         },
         {
@@ -2774,17 +2774,17 @@
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "card_menu_handle_insufficient_space_or_missing_replays",
+          "name": "src/RESIDENT/resident_sentinel.c::card_menu_handle_insufficient_space_or_missing_replays",
           "size": 400
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "card_menu_handle_retry_or_exit",
+          "name": "src/RESIDENT/resident_sentinel.c::card_menu_handle_retry_or_exit",
           "size": 220
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "card_menu_handle_missing_game_file",
+          "name": "src/RESIDENT/resident_sentinel.c::card_menu_handle_missing_game_file",
           "size": 268
         },
         {
@@ -3698,7 +3698,7 @@
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "sfx_play_entry",
+          "name": "src/RESIDENT/sound_driver.c::sfx_play_entry",
           "size": 248
         },
         {
@@ -12100,7 +12100,7 @@
       "functions": [
         {
           "fuzzy_match_percent": 100.0,
-          "name": "car_pose_to_matrix",
+          "name": "src/OVL0_RACE/car_pose.c::car_pose_to_matrix",
           "size": 132
         },
         {
@@ -12497,17 +12497,17 @@
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "step_setup_alt__12RaceMenuLoop",
+          "name": "step_setup_replay__12RaceMenuLoop",
           "size": 8
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "step_race_alt__12RaceMenuLoop",
+          "name": "step_race_replay__12RaceMenuLoop",
           "size": 56
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "step_finish_alt__12RaceMenuLoop",
+          "name": "step_finish_replay__12RaceMenuLoop",
           "size": 8
         },
         {
@@ -12706,7 +12706,7 @@
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "step_finish_alt__14ArcadeRaceLoop",
+          "name": "step_finish_replay__14ArcadeRaceLoop",
           "size": 8
         },
         {
@@ -12809,7 +12809,7 @@
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "step_finish_alt__19GranTurismoRaceLoop",
+          "name": "step_finish_replay__19GranTurismoRaceLoop",
           "size": 8
         },
         {
@@ -12872,7 +12872,7 @@
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "race_configure_engine_voice_pair",
+          "name": "src/OVL0_RACE/race_car_geometry_sound_and_sky.c::race_configure_engine_voice_pair",
           "size": 56
         },
         {
@@ -12892,7 +12892,7 @@
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "race_play_car_effect",
+          "name": "race_play_car_sound_effect",
           "size": 72
         },
         {
@@ -13595,7 +13595,7 @@
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "race_music_init_and_adjust_countdown",
+          "name": "race_cd_stream_init_and_adjust_countdown",
           "size": 392
         },
         {
@@ -13706,7 +13706,7 @@
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL0_RACE/race_hud.c::race_hud_update_countdown",
+          "name": "src/OVL0_RACE/race_hud.c::race_hud_update_countdown_audio",
           "size": 200
         },
         {
@@ -13836,7 +13836,7 @@
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "race_hud_draw_time_notifications",
+          "name": "src/OVL0_RACE/race_hud.c::race_hud_draw_time_notifications",
           "size": 984
         },
         {
@@ -14223,7 +14223,7 @@
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "race_car_test_contact",
+          "name": "race_car_advance_and_test_wall_contact",
           "size": 568
         },
         {
@@ -14459,7 +14459,7 @@
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL0_RACE/car_course_line_pit_and_ai.c::race_is_rule_class_2_or_override",
+          "name": "src/OVL0_RACE/car_course_line_pit_and_ai.c::race_is_rule_class_2_or_tire_wear_enabled",
           "size": 60
         },
         {
@@ -15876,47 +15876,47 @@
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "arcade_result_begin_transition",
+          "name": "src/OVL0_RACE/arcade_result_page.c::arcade_result_begin_transition",
           "size": 72
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "arcade_result_step_transition",
+          "name": "src/OVL0_RACE/arcade_result_page.c::arcade_result_step_transition",
           "size": 112
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "arcade_result_draw_transition",
+          "name": "src/OVL0_RACE/arcade_result_page.c::arcade_result_draw_transition",
           "size": 8
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "arcade_result_begin_stream_stop",
+          "name": "src/OVL0_RACE/arcade_result_page.c::arcade_result_begin_stream_stop",
           "size": 48
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "arcade_result_step_exit_delay",
+          "name": "src/OVL0_RACE/arcade_result_page.c::arcade_result_step_exit_delay",
           "size": 48
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "arcade_result_draw_exit_delay",
+          "name": "src/OVL0_RACE/arcade_result_page.c::arcade_result_draw_exit_delay",
           "size": 8
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "arcade_result_init_page",
+          "name": "src/OVL0_RACE/arcade_result_page.c::arcade_result_init_page",
           "size": 744
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "arcade_result_update_page",
+          "name": "src/OVL0_RACE/arcade_result_page.c::arcade_result_update_page",
           "size": 1184
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "arcade_result_draw_page",
+          "name": "src/OVL0_RACE/arcade_result_page.c::arcade_result_draw_page",
           "size": 444
         }
       ],
@@ -16097,7 +16097,7 @@
       "functions": [
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL0_RACE/race_license_ui_and_result_transition.c::gtmenu_prefix_index",
+          "name": "src/OVL0_RACE/race_license_ui_and_result_transition.c::race_license_group_from_test_key",
           "size": 120
         },
         {
@@ -16177,7 +16177,7 @@
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "license_test_prepare",
+          "name": "license_test_set_result_processing_enabled",
           "size": 12
         },
         {
@@ -16187,17 +16187,17 @@
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "license_test_begin_result_transition",
+          "name": "src/OVL0_RACE/race_license_ui_and_result_transition.c::license_test_begin_result_transition",
           "size": 104
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "license_test_step_result_transition",
+          "name": "src/OVL0_RACE/race_license_ui_and_result_transition.c::license_test_step_result_transition",
           "size": 532
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "license_test_draw_result_transition",
+          "name": "src/OVL0_RACE/race_license_ui_and_result_transition.c::license_test_draw_result_transition",
           "size": 8
         }
       ],
@@ -16278,7 +16278,7 @@
       "functions": [
         {
           "fuzzy_match_percent": 100.0,
-          "name": "race_late_menu_noop",
+          "name": "src/OVL0_RACE/race_license_pages.c::race_late_menu_noop",
           "size": 8
         },
         {
@@ -16288,32 +16288,32 @@
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "race_license_test_load_init",
+          "name": "src/OVL0_RACE/race_license_pages.c::race_license_test_load_init",
           "size": 48
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "race_license_test_load_update",
+          "name": "src/OVL0_RACE/race_license_pages.c::race_license_test_load_update",
           "size": 332
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "race_license_menu_noop",
+          "name": "src/OVL0_RACE/race_license_pages.c::race_license_menu_noop",
           "size": 8
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "race_init_license_name_entry_page",
+          "name": "src/OVL0_RACE/race_license_pages.c::race_init_license_name_entry_page",
           "size": 112
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "race_update_license_name_entry_page",
+          "name": "src/OVL0_RACE/race_license_pages.c::race_update_license_name_entry_page",
           "size": 384
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "race_draw_license_name_entry_page",
+          "name": "src/OVL0_RACE/race_license_pages.c::race_draw_license_name_entry_page",
           "size": 44
         },
         {
@@ -16323,27 +16323,27 @@
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "race_init_license_prize_page",
+          "name": "src/OVL0_RACE/race_license_pages.c::race_init_license_prize_page",
           "size": 236
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "race_update_license_prize_page",
+          "name": "src/OVL0_RACE/race_license_pages.c::race_update_license_prize_page",
           "size": 688
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "race_draw_license_prize_page",
+          "name": "src/OVL0_RACE/race_license_pages.c::race_draw_license_prize_page",
           "size": 216
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "race_init_license_test_menu_page",
+          "name": "src/OVL0_RACE/race_license_pages.c::race_init_license_test_menu_page",
           "size": 432
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "race_update_license_test_menu_page",
+          "name": "src/OVL0_RACE/race_license_pages.c::race_update_license_test_menu_page",
           "size": 1368
         },
         {
@@ -16353,7 +16353,7 @@
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "race_draw_license_test_menu_page",
+          "name": "src/OVL0_RACE/race_license_pages.c::race_draw_license_test_menu_page",
           "size": 1048
         },
         {
@@ -16373,17 +16373,17 @@
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "race_init_license_records_page",
+          "name": "src/OVL0_RACE/race_license_pages.c::race_init_license_records_page",
           "size": 124
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "race_update_license_records_page",
+          "name": "src/OVL0_RACE/race_license_pages.c::race_update_license_records_page",
           "size": 580
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "race_draw_license_test_page",
+          "name": "src/OVL0_RACE/race_license_pages.c::race_draw_license_records_page",
           "size": 260
         }
       ],
@@ -16421,47 +16421,47 @@
       "functions": [
         {
           "fuzzy_match_percent": 100.0,
-          "name": "race_message_page_a_init",
+          "name": "src/OVL0_RACE/race_message_pages.c::race_message_page_a_init",
           "size": 32
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "race_message_page_a_update",
+          "name": "src/OVL0_RACE/race_message_pages.c::race_message_page_a_update",
           "size": 96
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "race_message_page_a_draw",
+          "name": "src/OVL0_RACE/race_message_pages.c::race_message_page_a_draw",
           "size": 36
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "race_message_page_b_init",
+          "name": "src/OVL0_RACE/race_message_pages.c::race_message_page_b_init",
           "size": 32
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "race_message_page_b_update",
+          "name": "src/OVL0_RACE/race_message_pages.c::race_message_page_b_update",
           "size": 96
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "race_message_page_b_draw",
+          "name": "src/OVL0_RACE/race_message_pages.c::race_message_page_b_draw",
           "size": 36
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "race_message_page_c_init",
+          "name": "src/OVL0_RACE/race_message_pages.c::race_message_page_c_init",
           "size": 32
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "race_transition_message_page_update",
+          "name": "src/OVL0_RACE/race_message_pages.c::race_transition_message_page_update",
           "size": 144
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "race_transition_message_page_draw",
+          "name": "src/OVL0_RACE/race_message_pages.c::race_transition_message_page_draw",
           "size": 36
         },
         {
@@ -16667,7 +16667,7 @@
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL0_RACE/race_settings_and_setup_menus.c::race_forward_third_argument_first",
+          "name": "src/OVL0_RACE/race_settings_and_setup_menus.c::race_apply_settings_part_choice",
           "size": 48
         },
         {
@@ -16732,7 +16732,7 @@
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "race_settings_draw_menu",
+          "name": "src/OVL0_RACE/race_settings_and_setup_menus.c::race_settings_draw_menu",
           "size": 2628
         },
         {
@@ -16837,7 +16837,7 @@
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "race_draw_setup_menu",
+          "name": "src/OVL0_RACE/race_settings_and_setup_menus.c::race_draw_setup_menu",
           "size": 2000
         },
         {
@@ -16907,12 +16907,12 @@
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL0_RACE/race_settings_and_setup_menus.c::race_settings_get_preview_primary_text",
+          "name": "src/OVL0_RACE/race_settings_and_setup_menus.c::race_settings_get_preview_primary_curve",
           "size": 68
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/OVL0_RACE/race_settings_and_setup_menus.c::race_settings_get_preview_secondary_text",
+          "name": "src/OVL0_RACE/race_settings_and_setup_menus.c::race_settings_get_preview_secondary_curve",
           "size": 68
         },
         {
@@ -17224,12 +17224,12 @@
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "race_champion_page_tick",
+          "name": "src/OVL0_RACE/race_tail_hooks.c::race_champion_page_tick",
           "size": 224
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "race_champion_page_draw",
+          "name": "src/OVL0_RACE/race_tail_hooks.c::race_champion_page_draw",
           "size": 388
         }
       ],
@@ -17799,52 +17799,52 @@
       "functions": [
         {
           "fuzzy_match_percent": 100.0,
-          "name": "title_submenu_list_draw",
+          "name": "src/OVL1_TITLE/title_menu_options.c::title_submenu_list_draw",
           "size": 44
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "title_transition_mode1_enter",
+          "name": "src/OVL1_TITLE/title_menu_options.c::title_transition_mode1_enter",
           "size": 92
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "title_transition_mode1_update",
+          "name": "src/OVL1_TITLE/title_menu_options.c::title_transition_mode1_update",
           "size": 168
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "title_transition_mode1_draw",
+          "name": "src/OVL1_TITLE/title_menu_options.c::title_transition_mode1_draw",
           "size": 36
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "title_transition_mode2_enter",
+          "name": "src/OVL1_TITLE/title_menu_options.c::title_transition_mode2_enter",
           "size": 92
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "title_transition_mode2_update",
+          "name": "src/OVL1_TITLE/title_menu_options.c::title_transition_mode2_update",
           "size": 96
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "title_transition_mode2_draw",
+          "name": "src/OVL1_TITLE/title_menu_options.c::title_transition_mode2_draw",
           "size": 36
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "title_third_hook_enter",
+          "name": "src/OVL1_TITLE/title_menu_options.c::title_third_hook_enter",
           "size": 92
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "title_third_hook_update",
+          "name": "src/OVL1_TITLE/title_menu_options.c::title_third_hook_update",
           "size": 96
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "title_third_hook_draw",
+          "name": "src/OVL1_TITLE/title_menu_options.c::title_third_hook_draw",
           "size": 36
         },
         {
@@ -17854,7 +17854,7 @@
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "title_options_enter",
+          "name": "src/OVL1_TITLE/title_menu_options.c::title_options_enter",
           "size": 80
         },
         {
@@ -18550,7 +18550,7 @@
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "title_init_menu_controls",
+          "name": "src/OVL1_TITLE/title_menu_controller.c::title_init_menu_controls",
           "size": 396
         },
         {
@@ -18771,42 +18771,42 @@
       "functions": [
         {
           "fuzzy_match_percent": 100.0,
-          "name": "title_selection_page_init",
+          "name": "src/OVL1_TITLE/title_selection.c::title_selection_page_init",
           "size": 316
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "title_selection_page_handle_input",
+          "name": "src/OVL1_TITLE/title_selection.c::title_selection_page_handle_input",
           "size": 184
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "title_selection_page_forward_entry_param",
+          "name": "src/OVL1_TITLE/title_selection.c::title_selection_page_forward_entry_param",
           "size": 40
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "title_selection_transition_init",
+          "name": "src/OVL1_TITLE/title_selection.c::title_selection_transition_init",
           "size": 32
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "title_selection_transition_update",
+          "name": "src/OVL1_TITLE/title_selection.c::title_selection_transition_update",
           "size": 100
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "title_selection_transition_noop",
+          "name": "src/OVL1_TITLE/title_selection.c::title_selection_transition_noop",
           "size": 8
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "title_selection_sound_transition_init",
+          "name": "src/OVL1_TITLE/title_selection.c::title_selection_sound_transition_init",
           "size": 48
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "title_selection_sound_transition_update",
+          "name": "src/OVL1_TITLE/title_selection.c::title_selection_sound_transition_update",
           "size": 60
         }
       ],
@@ -21714,7 +21714,7 @@
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "arcade_draw_rating_row",
+          "name": "src/OVL2_ARCADE/arcade_car_info.c::arcade_draw_rating_row",
           "size": 756
         },
         {
@@ -21909,7 +21909,7 @@
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "arcade_clear_list_entry_highlight",
+          "name": "src/OVL2_ARCADE/arcade_car_info.c::arcade_clear_list_entry_highlight",
           "size": 92
         },
         {
@@ -22512,47 +22512,47 @@
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "arcade_course_selection_init",
+          "name": "src/OVL2_ARCADE/arcade_course_selection_menu.c::arcade_course_selection_init",
           "size": 356
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "arcade_course_selection_update",
+          "name": "src/OVL2_ARCADE/arcade_course_selection_menu.c::arcade_course_selection_update",
           "size": 1044
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "arcade_course_selection_draw",
+          "name": "src/OVL2_ARCADE/arcade_course_selection_menu.c::arcade_course_selection_draw",
           "size": 644
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "arcade_course_confirm_delay_init",
+          "name": "src/OVL2_ARCADE/arcade_course_selection_menu.c::arcade_course_confirm_delay_init",
           "size": 16
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "arcade_course_confirm_delay_update",
+          "name": "src/OVL2_ARCADE/arcade_course_selection_menu.c::arcade_course_confirm_delay_update",
           "size": 48
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "arcade_course_confirm_delay_draw_noop",
+          "name": "src/OVL2_ARCADE/arcade_course_selection_menu.c::arcade_course_confirm_delay_draw_noop",
           "size": 8
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "arcade_record_menu_init_hook",
+          "name": "src/OVL2_ARCADE/arcade_course_selection_menu.c::arcade_record_menu_init_hook",
           "size": 80
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "arcade_record_menu_update_hook",
+          "name": "src/OVL2_ARCADE/arcade_course_selection_menu.c::arcade_record_menu_update_hook",
           "size": 136
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "arcade_record_menu_draw_hook",
+          "name": "src/OVL2_ARCADE/arcade_course_selection_menu.c::arcade_record_menu_draw_hook",
           "size": 36
         }
       ],
@@ -22620,47 +22620,47 @@
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "arcade_init_course_record_menu",
+          "name": "src/OVL2_ARCADE/arcade_record_and_text_menus.c::arcade_init_course_record_menu",
           "size": 176
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "arcade_update_course_record_menu",
+          "name": "src/OVL2_ARCADE/arcade_record_and_text_menus.c::arcade_update_course_record_menu",
           "size": 392
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "arcade_draw_course_record_menu",
+          "name": "src/OVL2_ARCADE/arcade_record_and_text_menus.c::arcade_draw_course_record_menu",
           "size": 372
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "arcade_init_record_options_menu",
+          "name": "src/OVL2_ARCADE/arcade_record_and_text_menus.c::arcade_init_record_options_menu",
           "size": 176
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "arcade_update_record_options_menu",
+          "name": "src/OVL2_ARCADE/arcade_record_and_text_menus.c::arcade_update_record_options_menu",
           "size": 400
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "arcade_draw_record_options_menu",
+          "name": "src/OVL2_ARCADE/arcade_record_and_text_menus.c::arcade_draw_record_options_menu",
           "size": 232
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "arcade_init_record_option_countdown",
+          "name": "src/OVL2_ARCADE/arcade_record_and_text_menus.c::arcade_init_record_option_countdown",
           "size": 16
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "arcade_update_record_option_countdown",
+          "name": "src/OVL2_ARCADE/arcade_record_and_text_menus.c::arcade_update_record_option_countdown",
           "size": 68
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "arcade_draw_record_option_countdown_noop",
+          "name": "src/OVL2_ARCADE/arcade_record_and_text_menus.c::arcade_draw_record_option_countdown_noop",
           "size": 8
         },
         {
@@ -24901,7 +24901,7 @@
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "gtmenu_find_directional_cursor_target",
+          "name": "src/OVL4_GTMENU/gtmenu_panel_cursor.c::gtmenu_find_directional_cursor_target",
           "size": 512
         },
         {
@@ -26948,7 +26948,7 @@
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "boot_build_wheel_key_table",
+          "name": "src/BOOT/boot_vehicle_resource_indices.c::boot_build_wheel_key_table",
           "size": 196
         },
         {

@@ -89,7 +89,7 @@ public:
     virtual int step_post_race();
     virtual int step_setup_normal();
     virtual int step_finish_normal();
-    virtual int step_finish_alt();
+    virtual int step_finish_replay();
 
     RaceViewLoop m_race_view;
     PreQuickMenuIO m_pre_quick;
@@ -104,7 +104,7 @@ void race_load_arc_data(int id, void *dst);
 void *race_init_arc_heap(void *mem, unsigned int size);
 void arcade_tt_prepare(int first_race);
 signed char arcade_tt_should_retry(void);
-void license_test_prepare(int first_race);
+void license_test_set_result_processing_enabled(int first_race);
 }
 
 #endif

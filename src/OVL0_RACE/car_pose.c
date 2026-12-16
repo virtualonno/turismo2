@@ -81,7 +81,7 @@ static __inline__ void set_xyz(long *p, long x, long y, long z)
     p[1] = y;
     p[2] = z;
 }
-void car_pose_to_matrix(MATRIX *dst, struct CarPose *src)
+static void car_pose_to_matrix(MATRIX *dst, struct CarPose *src)
 {
     int component_x, component_z, component_y;
 

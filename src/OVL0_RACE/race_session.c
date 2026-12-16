@@ -14,19 +14,22 @@
 #include "race_input_control.h"
 
 static unsigned char s_race_session_state[2][834];
-static unsigned char s_race_session_tail[200];
+static unsigned char s_race_timing_record_pair[200];
 extern unsigned char g_split_recording_disabled;
 
+/* Returns the paired motion snapshots used for recording and playback timing. */
 void *race_get_timing_record_pair(void)
 {
-    return s_race_session_tail;
+    return s_race_timing_record_pair;
 }
 
+/* Returns the single-player lap record group. */
 static __inline__ struct RaceRecordGroup *race_record_group(struct RaceGameState *state)
 {
     return &state->records_1p;
 }
 
+/* Returns the current recording slot selected by the single-player lap ring index. */
 void *call_race_record_group(void)
 {
     struct RaceRecordGroup *group = race_record_group(&g_game_state);
@@ -39,11 +42,13 @@ static __inline__ unsigned char (*race_records_1p(struct RaceGameState *state))[
     return race_record_group(state)->records;
 }
 
+/* Returns the first timing record in the two-player group. */
 static __inline__ unsigned char *race_records_2p_0(struct RaceGameState *state)
 {
     return state->records_2p.records[0];
 }
 
+/* Selects the default two-player timing record or the indexed one-player replay record for the current session. */
 void *race_get_session_timing_data(void)
 {
     struct RaceEntries *race = &g_race_context;
@@ -53,11 +58,13 @@ void *race_get_session_timing_data(void)
     return race_records_1p(&g_game_state)[race->entries[0].replay_record_index];
 }
 
+/* Returns the recorded car's playback progress slot. */
 void *race_get_session_state(void)
 {
     return s_race_session_state[1];
 }
 
+/* Returns the current lap's recording progress slot, copied to playback state when a best lap is accepted. */
 void *race_get_session_progress_header(void)
 {
     return s_race_session_state[0];
@@ -65,6 +72,7 @@ void *race_get_session_progress_header(void)
 
 extern unsigned char g_race_block_base;
 
+/* Reports whether the active race type enables recorded-car playback. */
 int race_is_recorded_car_enabled(void)
 {
 
@@ -73,7 +81,8 @@ int race_is_recorded_car_enabled(void)
 
 extern struct InputStream *g_race_recorded_car_input_stream;
 
-static __inline__ char *race_car0_snap(struct RaceEntries *race)
+/* Returns the first car's simulation snapshot within the race entries. */
+static __inline__ char *race_car0_snapshot(struct RaceEntries *race)
 {
     return (char *)&race->entries[0] + 432;
 }
@@ -83,12 +92,13 @@ static void race_copy_car0_snapshot(void *dst)
     struct CarSnapshot {
         int words[279];
     };
-    *(struct CarSnapshot *)dst = *(struct CarSnapshot *)race_car0_snap(&g_race_context);
+    *(struct CarSnapshot *)dst = *(struct CarSnapshot *)race_car0_snapshot(&g_race_context);
     race_car_rebind_curve_pointers((unsigned int)dst);
 }
 
 extern int g_race_session_records_initialized;
 
+/* Resets both motion snapshots. On the first call, clears the timing and progress records if split recording is enabled. */
 void race_reset_motion_and_init_session_records(void)
 {
     race_reset_motion_snapshot_pair(race_get_timing_record_pair());
@@ -107,6 +117,7 @@ void race_reset_motion_and_init_session_records(void)
     }
 }
 
+/* Rewinds the recorded car's input stream and resets its playback step count. */
 void race_rewind_recorded_car_input(void)
 {
     unsigned short *state;
@@ -116,11 +127,13 @@ void race_rewind_recorded_car_input(void)
     state[1] = 0;
 }
 
+/* Returns the runtime car state for the indexed race entry. */
 static __inline__ char *race_car_at(struct RaceEntries *race, int idx)
 {
     return (char *)&race->entries[idx] + 388;
 }
 
+/* Consumes one set of recorded controls for the second car and advances the playback step count. */
 void race_step_recorded_car_input(void)
 {
     struct {
@@ -134,6 +147,7 @@ void race_step_recorded_car_input(void)
     state[1]++;
 }
 
+/* Treats a missing or exhausted second-car stream as finished unless the first entry's flag is set. */
 int race_session_has_ended(void)
 {
     struct InputStream *stream;
@@ -145,6 +159,7 @@ int race_session_has_ended(void)
     return stream->ended != 0;
 }
 
+/* Advances the four-slot lap ring, saturates its count at four and returns the new slot index. */
 int race_advance_lap_record_ring(void)
 {
     unsigned char *base = &g_race_block_base;
@@ -176,21 +191,25 @@ struct CarStreamState {
 extern unsigned char g_race_best_lap_updated;
 extern unsigned char g_arcade_tt_choice_4_enabled;
 
+/* Returns the race configuration embedded in the game state. */
 static __inline__ struct RaceSessionConfig *game_session_config(struct RaceGameState *state)
 {
     return &state->config;
 }
 
+/* Returns the event configuration embedded in the game state. */
 static __inline__ struct RaceEventState *game_event_state(struct RaceGameState *state)
 {
     return &state->config.event;
 }
 
+/* Returns the indexed car settings block used when copying the player's setup to the recorded car. */
 static __inline__ char *game_car_settings_slot(struct RaceGameState *state, int idx)
 {
     return (char *)state + (0x14fda + idx * 448);
 }
 
+/* Reorders a full lap ring from its current index and copies the player's car and settings into the recorded-car slot after a best lap. */
 void race_finalize_lap_records(void)
 {
     struct LapRecord {
@@ -211,7 +230,7 @@ void race_finalize_lap_records(void)
     struct Slot448 {
         char bytes[448];
     };
-    struct LapRecord tmp[4];
+    struct LapRecord ordered_lap_records[4];
     struct LapRecordGroup *group = (struct LapRecordGroup *)race_record_group(&g_game_state);
     int count = group->count;
     int index = group->index;
@@ -222,14 +241,14 @@ void race_finalize_lap_records(void)
         struct LapRecord *src;
         int j;
         for (i = 0; i < count; i++) {
-            tmp[i] = group->records[index];
+            ordered_lap_records[i] = group->records[index];
             if (++index >= 4) {
                 index = 0;
             }
         }
         dst = group->records;
         j = 3;
-        src = tmp;
+        src = ordered_lap_records;
         do {
             *dst = *src;
             dst++;
@@ -248,17 +267,19 @@ void race_finalize_lap_records(void)
         ptrs[1] = ptrs[0];
         cfg = game_session_config(&g_game_state);
         *(struct SessionCarData *)(&cfg->car + 1) = *(struct SessionCarData *)(&cfg->car);
-        game_event_state(&g_game_state)->field_8e = 2;
+        game_event_state(&g_game_state)->event_param_c = 2;
         *(struct Slot448 *)game_car_settings_slot(&g_game_state, 1) = *(struct Slot448 *)game_car_settings_slot(&g_game_state, 0);
     }
 }
 
+/* Returns the second car's snapshot used to preserve and replay a best lap. */
 static __inline__ char *race_second_car_snapshot(struct RaceEntries *race)
 {
     return (char *)&race->entries[1] + 432;
 }
 
-void race_process_car_finish_time(unsigned char *car, unsigned int time_val, int arg2, int arg3, int arg4, int arg5)
+/* Closes the current input recording, preserves an eligible best lap and optionally starts the next lap's recording and playback. */
+void race_process_car_finish_time(unsigned char *car, unsigned int time_val, int crossing_fraction, int crossing_remainder, int exclude_from_best_lap, int begin_next_lap)
 {
     struct S140 {
         int words[35];
@@ -306,7 +327,7 @@ void race_process_car_finish_time(unsigned char *car, unsigned int time_val, int
     if (time_val != 0x405f7dfd) {
         unsigned int lap_time = (time_val / 3U) - *(unsigned int *)(car + 1920);
         unsigned char is_best = 0;
-        if (arg4 == 0) {
+        if (exclude_from_best_lap == 0) {
             if (car1->active == 0) {
                 is_best = 1;
             } else {
@@ -352,20 +373,20 @@ void race_process_car_finish_time(unsigned char *car, unsigned int time_val, int
             race_start_car_voice(car1);
         }
     }
-    if (arg5 != 0) {
+    if (begin_next_lap != 0) {
         struct RaceRecordGroup *group;
         int idx;
         struct InputStream *stream;
 
         if (car1->active != 0) {
-            race_start_recorded_car_playback(race_second_car_snapshot(&g_race_context), *(short *)(car + 1544), (short)arg2);
+            race_start_recorded_car_playback(race_second_car_snapshot(&g_race_context), *(short *)(car + 1544), (short)crossing_fraction);
         }
         group = race_record_group(&g_game_state);
         idx = race_advance_lap_record_ring();
         stream = (struct InputStream *)((char *)group + idx * 4348 + 480);
         car0->stream = (struct S4124 *)stream;
         reset_car_buffer(stream, 0, 4096);
-        race_begin_car_recording((char *)car, arg2, arg3);
+        race_begin_car_recording((char *)car, crossing_fraction, crossing_remainder);
     }
 }
 
@@ -374,16 +395,19 @@ static void race_init_lap_record_stream(struct CarStreamState *);
 extern int g_race_reset_request;
 extern short gt_sin_tbl[];
 
+/* Returns the indexed car entry in the session configuration. */
 static __inline__ struct RaceSessionCar *game_session_car_entry(struct RaceSessionConfig *cfg, int idx)
 {
     return &cfg->car + idx;
 }
 
+/* Returns the single-player input stream used for full-session recording or playback. */
 static __inline__ char *game_record_stream_1p(struct RaceGameState *state)
 {
     return (char *)&state->records_1p + 252;
 }
 
+/* Returns the second player's input stream following the record header. */
 static __inline__ char *game_record_stream_2p(struct RaceGameState *state)
 {
     return (char *)&state->records_2p + 252;
@@ -407,9 +431,9 @@ void race_init_session_car(char *car, int index, unsigned char *car_slot)
     unsigned char *entries;
     int grid_slot;
     int yaw;
-    int arg_36;
+    int playback_mode;
     int ctrl_mode;
-    int param_8f;
+    int session_car_init_option;
     int handicap;
     int start_time;
     int replay;
@@ -443,11 +467,11 @@ void race_init_session_car(char *car, int index, unsigned char *car_slot)
     sector = resolve_track_sector(course->track_nodes, sector, (struct Vec3 *)(car + 2096));
 
     replay = 1;
-    arg_36 = 0;
+    playback_mode = 0;
     ctrl_mode = 0;
     start_time = 0;
     handicap = 0;
-    param_8f = session_car->field_8f;
+    session_car_init_option = session_car->field_8f;
     mode = session_car->field_8e;
     type = mode;
     switch (type) {
@@ -459,7 +483,7 @@ void race_init_session_car(char *car, int index, unsigned char *car_slot)
         } else {
             race_init_lap_record_stream((struct CarStreamState *)car);
             if (entries[24] != 0) {
-                arg_36 = 2;
+                playback_mode = 2;
             }
         }
         *(short *)(car + 24) = 2;
@@ -491,7 +515,7 @@ void race_init_session_car(char *car, int index, unsigned char *car_slot)
             void *stream = game_record_stream_2p(gs);
             *(void **)(car + 28) = stream;
             reset_car_buffer(stream, 1, 17408);
-            arg_36 = 1;
+            playback_mode = 1;
         } else {
             struct CarStreamSlot *slot = (struct CarStreamSlot *)((char *)gs + (RACE_LAP_LOG_OFFSET + *(short *)(car + 12) * (int)sizeof(struct CarStreamSlot)));
             struct InputStream *buffer = &slot->buffer;
@@ -508,7 +532,7 @@ void race_init_session_car(char *car, int index, unsigned char *car_slot)
                 car[15] = replay;
             }
             reset_car_buffer(stream, 1, 4096);
-            arg_36 = 2;
+            playback_mode = 2;
         }
         *(short *)(car + 24) = 1;
         break;
@@ -531,8 +555,8 @@ void race_init_session_car(char *car, int index, unsigned char *car_slot)
         gt_sin_tbl[yaw & 0xfff],
         gt_sin_tbl[(yaw & 0xfff) + 1024],
         ctrl_mode,
-        param_8f,
-        arg_36,
+        session_car_init_option,
+        playback_mode,
         0,
         index,
         -handicap
@@ -567,6 +591,7 @@ struct CarFinishState {
     int time;
 };
 
+/* Stops the car voice, closes non-playback input streams and saves the first player's dirt value when recording is enabled. */
 void race_process_car_finish_state(struct CarFinishState *car)
 {
     race_stop_car_voice_from_state((char *)car);
@@ -580,6 +605,7 @@ void race_process_car_finish_state(struct CarFinishState *car)
     }
 }
 
+/* Attaches the car's lap input buffer and resets it for recording or playback according to the split-recording setting. */
 static void race_init_lap_record_stream(struct CarStreamState *state)
 {
     unsigned char *base = &g_race_block_base;
@@ -594,6 +620,7 @@ static void race_init_lap_record_stream(struct CarStreamState *state)
     reset_car_buffer(state->buffer, g_split_recording_disabled != 0, 4096);
 }
 
+/* Selects and rewinds a recorded lap for playback. Returns one when the index reaches or exceeds the recorded count, otherwise zero. */
 int race_select_replay_slot(struct CarStreamState *state, int index)
 {
     unsigned char *base = &g_race_block_base;

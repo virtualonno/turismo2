@@ -391,7 +391,7 @@ static void resetFontTextureUpload(void)
 
 extern unsigned int g_volume_base_lba;
 extern unsigned int volume_file_sector(int id);
-extern unsigned int get_asset_pack_size(unsigned int arg1);
+extern unsigned int get_asset_pack_size(int id);
 
 void loadFontTexturePage(unsigned int page)
 {

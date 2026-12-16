@@ -258,7 +258,7 @@ int eval_engine_curve_clamped(void *, int);
 
 void race_car_reset_tire_state(void *arg1);
 void race_car_reset_rotation_history(struct RaceCarMotion *car);
-void race_car_reset_motion_state(void *arg1);
+void race_car_reset_motion_state(struct RaceCarMotion *car_state);
 struct DriveSpec;
 struct Transmission;
 void race_build_transmission_data(struct DriveSpec *spec, struct Transmission *gears, EngineCurve *eng, int build_flags);
@@ -273,5 +273,25 @@ void race_update_engine_rpm_clamped(struct RaceCarMotion *car);
 int race_find_peak_front_lateral_force_angle(void *arg1);
 void race_reset_clock_and_sector_timing(void);
 void race_reset_car_timing_fields(unsigned char *p);
+
+typedef struct LongitudinalSlipWheel { char reserved_before_speed[24]; int speed; char reserved_before_scale[14]; short scale; int x, z; char reserved_before_ratio[16]; short ratio; char reserved_after_ratio[34]; } LongitudinalSlipWheel;
+
+typedef struct DriveSlipRatioWheel { char reserved_before_speed[24]; int speed; char reserved_before_scale[14]; short scale; int x, z; char reserved_before_ratio[16]; short ratio; char reserved_after_ratio[34]; } DriveSlipRatioWheel;
+
+typedef struct WallMotionScratch { char pad[180]; char slots[6][16]; } WallMotionScratch;
+
+typedef struct WheelSlipRatioState { char reserved_before_speed[24]; int speed; char reserved_before_scale[14]; short scale; int x, z; char reserved_before_ratio[16]; short ratio; char reserved_after_ratio[34]; } WheelSlipRatioState;
+
+typedef struct WallImpactFeedbackParams { char pad[2]; unsigned char limit, percent; unsigned char alt_limit, alt_percent; } WallImpactFeedbackParams;
+
+typedef struct WallCollisionScratch { char pad[180]; char slots[6][16]; } WallCollisionScratch;
+
+typedef struct CourseLineTrackView { int pad[4]; int *nodes; } CourseLineTrackView;
+
+typedef struct CourseLineSetupPoint { int type, x, z, height; short sector; unsigned char surface0, surface1; int distance, radius, pitch, bank, angle; } CourseLineSetupPoint;
+
+typedef struct CourseLineSetupRecord { int count; struct CourseLineSetupPoint points[1]; } CourseLineSetupRecord;
+
+typedef struct CourseLineSection { int size, pad; struct CourseLineSetupRecord *lines[7]; } CourseLineSection;
 
 #endif

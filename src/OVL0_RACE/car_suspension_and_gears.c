@@ -11,7 +11,7 @@
 extern int fixed_mul_q12_low32_trunc(int a, int b);
 extern int fixed_mul_q12_trunc(int a, int b);
 extern int fixed_mul_q12_floor64(int, int);
-extern int ComputeSquareRoot(int, int);
+extern int ComputeSquareRoot(unsigned x, int fraction);
 
 struct SuspCar {
     char pad_00[1796];
@@ -49,6 +49,7 @@ struct SuspSpec {
     short preload;
 };
 
+/* Updates wheel compression and nonnegative preloaded load. Returns the spring and damper contribution before preload. */
 static int update_wheel_suspension_force(struct SuspCar *car, struct SuspWheel *wheel, int comp, struct SuspSpec *spec, int wheel_idx)
 {
     int clamped_comp;
@@ -104,6 +105,7 @@ static int update_wheel_suspension_force(struct SuspCar *car, struct SuspWheel *
     return spring_damper_force;
 }
 
+/* Accepts a target height at or above the current height and clears vertical velocity, pitch, roll and their angular velocities. */
 static unsigned int try_raise_limit_and_reset_state(unsigned int state_base, unsigned int limit_offset)
 {
     unsigned int limit_addr;
@@ -186,7 +188,7 @@ struct RaceCarMotion {
 extern int fixed_mul_q16_low32_trunc(int a, int b);
 extern int fixed_mul_q16_trunc_shift(int a, int b, int shift);
 extern int rotation_atan2_i32(int x, int y);
-extern int *g_race_course_lines;
+extern int *g_race_course_lines __attribute__((section(".sbss")));
 
 struct SuspCourseSeg {
     int angle;
@@ -299,6 +301,7 @@ struct SpadSusp {
 
 #define SPAD (PSX_SCRATCH(struct SpadSusp))
 
+/* Integrates wheel and body suspension forces across the car slots, then corrects excessive compression and downward velocity. */
 void update_car_suspensions(struct SuspCarSlot *cars, int count)
 {
     int i;
@@ -703,6 +706,7 @@ void update_car_suspensions(struct SuspCarSlot *cars, int count)
 }
 #undef SPAD
 
+/* Returns reverse for negative speed or selects a forward gear using the shift RPM plus a 500 RPM margin. */
 int select_gear_for_speed(struct RaceCarMotion *car, int speed)
 {
     struct CarGearConfig *trans = &car->trans;
@@ -729,6 +733,7 @@ int select_gear_for_speed(struct RaceCarMotion *car, int speed)
     return trans->num_gears;
 }
 
+/* Applies reverse and signed manual shift requests, returning -1 when no gear change is requested or permitted. */
 static __inline__ int manual_shift(struct RaceCarMotion *car, signed char *ctrl)
 {
     int gear = car->gear;
@@ -767,7 +772,7 @@ static __inline__ int manual_shift(struct RaceCarMotion *car, signed char *ctrl)
 
 /* Selects the next transmission gear for automatic and manual shift modes,
  * enforcing shift-lock timers, reverse transitions, and redline thresholds. */
-int determine_next_gear(struct RaceCarMotion *car, void *control_flags_arg)
+int determine_next_gear(struct RaceCarMotion *car, signed char *control_flags_arg)
 {
     signed char *control_flags = (signed char *)control_flags_arg;
     int transmission_mode;

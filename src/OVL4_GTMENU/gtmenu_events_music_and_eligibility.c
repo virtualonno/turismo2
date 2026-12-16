@@ -100,7 +100,7 @@ static unsigned int GTMenuCheckGTWPrerequisites(void)
 
 #endif
 
-const char g_gtmenu_gtw_event_prefix[4] = "GTW";
+static const char g_gtmenu_gtw_event_prefix[4] = "GTW";
 
 unsigned int GTMenuHasGTWEventPrefix(unsigned int arg1)
 {
@@ -190,9 +190,6 @@ unsigned int GTMenuGetFreeRaceIndex(const char *name)
     return 3;
 }
 
-extern const char *g_gtmenu_sorted_event_names[248];
-extern int g_gtmenu_event_code_count;
-extern short g_gtmenu_event_name_char_index[256];
 
 void GTMenuBuildEventNameSearchIndex(void)
 {
@@ -249,7 +246,7 @@ static void GTMenuCopyEventNameWithoutSuffix(char *dest, char *src)
     *dest = '\0';
 }
 
-int g_gtmenu_numbered_event_key_format[2] = { 807760677, 25650 };
+static int g_gtmenu_numbered_event_key_format[2] = { 807760677, 25650 };
 
 static unsigned int GTMenuFormatNumberedEventName(void *arg1, void *arg2, unsigned int arg3)
 {
@@ -277,8 +274,7 @@ static int GTMenuParseEventCountSuffix(char *name)
     return value;
 }
 
-extern unsigned int clear_adjusted_values_record(void *);
-extern int g_gtmenu_event_directory;
+extern unsigned int clear_adjusted_values_record(unsigned int record_addr);
 extern int disp_wait_vsync(int);
 struct CarSpec *packed_directory_find_row_by_name(void *directory, const char *name);
 signed char *packed_directory_get_name_entry(void *directory, int row);
@@ -345,7 +341,7 @@ static const char s_gtmenu_license_lib_test_format[] = "LIB%02d";
 static const char s_gtmenu_license_lic_test_format[] = "LIC%02d";
 static const char s_gtmenu_license_lja_test_format[] = "LJA%02d";
 static const char s_gtmenu_license_ljb_test_format[] = "LJB%02d";
-const char *g_gtmenu_license_test_formats[6] = {
+static const char *g_gtmenu_license_test_formats[6] = {
     s_gtmenu_license_lis_test_format, s_gtmenu_license_lia_test_format, s_gtmenu_license_lib_test_format, s_gtmenu_license_lic_test_format, s_gtmenu_license_lja_test_format,
     s_gtmenu_license_ljb_test_format,
 };
@@ -355,7 +351,7 @@ static const char s_gtmenu_license_code_lib[] = "LIB";
 static const char s_gtmenu_license_code_lic[] = "LIC";
 static const char s_gtmenu_license_code_lja[] = "LJA";
 static const char s_gtmenu_license_code_ljb[] = "LJB";
-const char *g_gtmenu_license_test_prefixes[6] = {
+static const char *g_gtmenu_license_test_prefixes[6] = {
     s_gtmenu_license_lis_prefix, s_gtmenu_license_code_lia, s_gtmenu_license_code_lib, s_gtmenu_license_code_lic, s_gtmenu_license_code_lja,
     s_gtmenu_license_code_ljb,
 };
@@ -553,7 +549,7 @@ static const char s_gtmenu_license_lib_prefix[] = "LIB";
 static const char s_gtmenu_license_lic_prefix[] = "LIC";
 static const char s_gtmenu_license_lja_prefix[] = "LJA";
 static const char s_gtmenu_license_ljb_prefix[] = "LJB";
-const char *g_gtmenu_random_course_names_and_license_formats[46] = {
+static const char *g_gtmenu_random_course_names_and_license_formats[46] = {
     s_gtmenu_course_name_autumn, s_gtmenu_course_name_grindel, s_gtmenu_course_name_short, s_gtmenu_course_name_circuit, s_gtmenu_course_name_testline,
     s_gtmenu_course_name_laguna, s_gtmenu_course_name_parma, s_gtmenu_course_name_new_parama_s, s_gtmenu_course_name_roma, s_gtmenu_course_name_roma_short,
     s_gtmenu_course_name_seattle, s_gtmenu_course_seatt_s, s_gtmenu_course_s_speed, s_gtmenu_course_tahiti_t, s_gtmenu_course_speed,
@@ -566,259 +562,259 @@ const char *g_gtmenu_random_course_names_and_license_formats[46] = {
     s_gtmenu_license_lis_format, s_gtmenu_license_lia_format, s_gtmenu_license_lib_format, s_gtmenu_license_lic_format, s_gtmenu_license_lja_format, s_gtmenu_license_ljb_format,
 };
 
-const char *g_gtmenu_license_group_prefixes[6] = {
+static const char *g_gtmenu_license_group_prefixes[6] = {
     s_gtmenu_license_group_lis_prefix, s_gtmenu_license_lia_prefix, s_gtmenu_license_lib_prefix, s_gtmenu_license_lic_prefix, s_gtmenu_license_lja_prefix, s_gtmenu_license_ljb_prefix,
 };
 
 /* The six event indices reference the same 248 names in lexical order. */
-const char g_gtmenu_event_name_4wd0001[8] = "4WD0001";
-const char g_gtmenu_event_name_4wd0002[8] = "4WD0002";
-const char g_gtmenu_event_name_4wd0003[8] = "4WD0003";
-const char g_gtmenu_event_name_7ln0001[8] = "7LN0001";
-const char g_gtmenu_event_name_7lr0001[8] = "7LR0001";
-const char g_gtmenu_event_name_80s0001[8] = "80S0001";
-const char g_gtmenu_event_name_80s0002[8] = "80S0002";
-const char g_gtmenu_event_name_80s0003[8] = "80S0003";
-const char g_gtmenu_code_80S0004[8] = "80S0004";
-const char g_gtmenu_code_80S0005[8] = "80S0005";
-const char g_gtmenu_code_A1N0001[8] = "A1N0001";
-const char g_gtmenu_code_A7N0001[8] = "A7N0001";
-const char g_gtmenu_code_ADN0001[8] = "ADN0001";
-const char g_gtmenu_code_ADR0001[8] = "ADR0001";
-const char g_gtmenu_code_ARN0001[8] = "ARN0001";
-const char g_gtmenu_code_ARR0001[8] = "ARR0001";
-const char g_gtmenu_code_BMN0001[8] = "BMN0001";
-const char g_gtmenu_code_BMR0001[8] = "BMR0001";
-const char g_gtmenu_code_BRN0001[8] = "BRN0001";
-const char g_gtmenu_code_BRR0001[8] = "BRR0001";
-const char g_gtmenu_code_BVN0001[8] = "BVN0001";
-const char g_gtmenu_code_BVR0001[8] = "BVR0001";
-const char g_gtmenu_code_CBM0001[8] = "CBM0001";
-const char g_gtmenu_code_CBM0002[8] = "CBM0002";
-const char g_gtmenu_race_code_CBM0003[8] = "CBM0003";
-const char g_gtmenu_race_code_CCN0001[8] = "CCN0001";
-const char g_gtmenu_race_code_CCR0001[8] = "CCR0001";
-const char g_gtmenu_race_code_DNN0001[8] = "DNN0001";
-const char g_gtmenu_race_code_DNR0001[8] = "DNR0001";
-const char g_gtmenu_race_code_DO20001[8] = "DO20001";
-const char g_gtmenu_race_code_DO20002[8] = "DO20002";
-const char g_gtmenu_race_code_DO20003[8] = "DO20003";
-const char g_gtmenu_race_code_DO30001[8] = "DO30001";
-const char g_gtmenu_race_code_DO30002[8] = "DO30002";
-const char g_gtmenu_race_code_DO30003[8] = "DO30003";
-const char g_gtmenu_race_code_DO70001[8] = "DO70001";
-const char g_gtmenu_race_code_DO70002[8] = "DO70002";
-const char g_gtmenu_race_code_DO70003[8] = "DO70003";
-const char g_gtmenu_race_code_DOC0001[8] = "DOC0001";
-const char g_gtmenu_race_code_DOC0002[8] = "DOC0002";
-const char g_gtmenu_race_filename_doc0003[8] = "DOC0003";
-const char g_gtmenu_race_filename_don0001[8] = "DON0001";
-const char g_gtmenu_race_filename_don0002[8] = "DON0002";
-const char g_gtmenu_race_filename_don0003[8] = "DON0003";
-const char g_gtmenu_race_filename_dot0001[8] = "DOT0001";
-const char g_gtmenu_race_filename_dot0002[8] = "DOT0002";
-const char g_gtmenu_race_filename_dot0003[8] = "DOT0003";
-const char g_gtmenu_race_filename_drc0001[8] = "DRC0001";
-const char g_gtmenu_race_filename_drc0002[8] = "DRC0002";
-const char g_gtmenu_race_filename_drc0003[8] = "DRC0003";
-const char g_gtmenu_race_filename_drn0001[8] = "DRN0001";
-const char g_gtmenu_race_filename_drn0002[8] = "DRN0002";
-const char g_gtmenu_race_filename_drn0003[8] = "DRN0003";
-const char g_gtmenu_race_filename_drt0001[8] = "DRT0001";
-const char g_gtmenu_race_filename_drt0002[8] = "DRT0002";
-const char g_gtmenu_race_filename_drt0003[8] = "DRT0003";
-const char g_gtmenu_code_DVN0001[8] = "DVN0001";
-const char g_gtmenu_code_DVR0001[8] = "DVR0001";
-const char g_gtmenu_code_EFM0001[8] = "EFM0001";
-const char g_gtmenu_code_EFN0001[8] = "EFN0001";
-const char g_gtmenu_code_EFR0001[8] = "EFR0001";
-const char g_gtmenu_code_EGV0001[8] = "EGV0001";
-const char g_gtmenu_code_ELS0001[8] = "ELS0001";
-const char g_gtmenu_code_EPL0001[8] = "EPL0001";
-const char g_gtmenu_code_EPL0002[8] = "EPL0002";
-const char g_gtmenu_code_EPL0003[8] = "EPL0003";
-const char g_gtmenu_code_EPS0001[8] = "EPS0001";
-const char g_gtmenu_code_ERM0001[8] = "ERM0001";
-const char g_gtmenu_code_ES50001[8] = "ES50001";
-const char g_gtmenu_code_EST0001[8] = "EST0001";
-const char g_gtmenu_code_ETM0001[8] = "ETM0001";
-const char g_gtmenu_code_FCN0001[8] = "FCN0001";
-const char g_gtmenu_event_code_fcr0001[8] = "FCR0001";
-const char g_gtmenu_event_code_ff_cup_1[8] = "FFC0001";
-const char g_gtmenu_event_code_ff_cup_2[8] = "FFC0002";
-const char g_gtmenu_event_code_ff_cup_3[8] = "FFC0003";
-const char g_gtmenu_event_code_fpm0001[8] = "FPM0001";
-const char g_gtmenu_event_code_fpn0001[8] = "FPN0001";
-const char g_gtmenu_event_code_fpr0001[8] = "FPR0001";
-const char g_gtmenu_event_code_fps0001[8] = "FPS0001";
-const char g_gtmenu_event_code_frc0001[8] = "FRC0001";
-const char g_gtmenu_event_code_frc0002[8] = "FRC0002";
-const char g_gtmenu_event_code_frc0003[8] = "FRC0003";
-const char g_gtmenu_event_code_freechamp0501[16] = "FREECHAMP0501";
-const char g_gtmenu_event_code_freechamp0502[16] = "FREECHAMP0502";
-const char g_gtmenu_event_code_freechamp0503[16] = "FREECHAMP0503";
-const char g_gtmenu_event_code_freechamp0504[16] = "FREECHAMP0504";
-const char g_gtmenu_event_code_freechamp0505[16] = "FREECHAMP0505";
-const char g_gtmenu_event_code_freerace01[12] = "FREERACE01";
-const char g_gtmenu_event_code_freerace02[12] = "FREERACE02";
-const char g_gtmenu_event_code_freerace03[12] = "FREERACE03";
-const char g_gtmenu_event_code_frn0001[8] = "FRN0001";
-const char g_gtmenu_event_code_frr0001[8] = "FRR0001";
-const char g_gtmenu_event_code_g1000[8] = "G1000";
-const char g_gtmenu_event_code_g400[8] = "G400";
-const char g_gtmenu_event_code_gan0001[8] = "GAN0001";
-const char g_gtmenu_event_code_gar0001[8] = "GAR0001";
-const char g_gtmenu_event_code_gbl0001[8] = "GBL0001";
-const char g_gtmenu_event_code_gbl0002[8] = "GBL0002";
-const char g_gtmenu_event_code_gbl0003[8] = "GBL0003";
-const char g_gtmenu_event_code_gbn0001[8] = "GBN0001";
-const char g_gtmenu_event_code_gcc0001[8] = "GCC0001";
-const char g_gtmenu_event_code_gcc0002[8] = "GCC0002";
-const char g_gtmenu_event_code_gcc0003[8] = "GCC0003";
-const char g_gtmenu_code_gfl0001[8] = "GFL0001";
-const char g_gtmenu_code_gfl0002[8] = "GFL0002";
-const char g_gtmenu_code_ggl0001[8] = "GGL0001";
-const char g_gtmenu_code_ggl0002[8] = "GGL0002";
-const char g_gtmenu_code_ggl0003[8] = "GGL0003";
-const char g_gtmenu_code_gil0001[8] = "GIL0001";
-const char g_gtmenu_code_gil0002[8] = "GIL0002";
-const char g_gtmenu_code_gjl0001[8] = "GJL0001";
-const char g_gtmenu_code_gjl0002[8] = "GJL0002";
-const char g_gtmenu_code_gjl0003[8] = "GJL0003";
-const char g_gtmenu_code_gmax[8] = "GMAX";
-const char g_gtmenu_code_gmn0001[8] = "GMN0001";
-const char g_gtmenu_code_gmr0001[8] = "GMR0001";
-const char g_gtmenu_code_gon0001[8] = "GON0001";
-const char g_gtmenu_code_gor0001[8] = "GOR0001";
-const char g_gtmenu_code_gt30501[8] = "GT30501";
-const char g_gtmenu_code_GT30502[8] = "GT30502";
-const char g_gtmenu_code_GT30503[8] = "GT30503";
-const char g_gtmenu_code_GT30504[8] = "GT30504";
-const char g_gtmenu_code_GT30505[8] = "GT30505";
-const char g_gtmenu_code_GT50501[8] = "GT50501";
-const char g_gtmenu_code_GT50502[8] = "GT50502";
-const char g_gtmenu_code_GT50503[8] = "GT50503";
-const char g_gtmenu_code_GT50504[8] = "GT50504";
-const char g_gtmenu_code_GT50505[8] = "GT50505";
-const char g_gtmenu_code_GTA0001[8] = "GTA0001";
-const char g_gtmenu_code_GTA0002[8] = "GTA0002";
-const char g_gtmenu_code_GTA0003[8] = "GTA0003";
-const char g_gtmenu_code_GTA0004[8] = "GTA0004";
-const char g_gtmenu_code_GTA0005[8] = "GTA0005";
-const char g_gtmenu_code_GTC0001[8] = "GTC0001";
-const char g_gtmenu_code_GTC0002[8] = "GTC0002";
-const char g_gtmenu_code_GTC0003[8] = "GTC0003";
-const char g_gtmenu_code_GTW0501[8] = "GTW0501";
-const char g_gtmenu_code_GTW0502[8] = "GTW0502";
-const char g_gtmenu_code_GTW0503[8] = "GTW0503";
-const char g_gtmenu_code_GTW0504[8] = "GTW0504";
-const char g_gtmenu_code_GTW0505[8] = "GTW0505";
-const char g_gtmenu_code_GUL0001[8] = "GUL0001";
-const char g_gtmenu_code_GUL0002[8] = "GUL0002";
-const char g_gtmenu_code_GUL0003[8] = "GUL0003";
-const char g_gtmenu_code_GVM0001[8] = "GVM0001";
-const char g_gtmenu_code_GVN0001[8] = "GVN0001";
-const char g_gtmenu_code_GVR0001[8] = "GVR0001";
-const char g_gtmenu_code_GVS0001[8] = "GVS0001";
-const char g_gtmenu_code_H2N0001[8] = "H2N0001";
-const char g_gtmenu_code_H2R0001[8] = "H2R0001";
-const char g_gtmenu_code_HBN0001[8] = "HBN0001";
-const char g_gtmenu_code_HCN0001[8] = "HCN0001";
-const char g_gtmenu_code_HCR0001[8] = "HCR0001";
-const char g_gtmenu_code_HNN0001[8] = "HNN0001";
-const char g_gtmenu_code_HRN0001[8] = "HRN0001";
-const char g_gtmenu_code_HTC0001[8] = "HTC0001";
-const char g_gtmenu_code_HTC0002[8] = "HTC0002";
-const char g_gtmenu_code_HTC0003[8] = "HTC0003";
-const char g_gtmenu_code_IAN0001[8] = "IAN0001";
-const char g_gtmenu_code_IAR0001[8] = "IAR0001";
-const char g_gtmenu_code_IIN0001[8] = "IIN0001";
-const char g_gtmenu_code_IIR0001[8] = "IIR0001";
-const char g_gtmenu_code_ILN0001[8] = "ILN0001";
-const char g_gtmenu_code_ILR0001[8] = "ILR0001";
-const char g_gtmenu_code_IOM0001[8] = "IOM0001";
-const char g_gtmenu_code_ION0001[8] = "ION0001";
-const char g_gtmenu_code_IOR0001[8] = "IOR0001";
-const char g_gtmenu_code_IOS0001[8] = "IOS0001";
-const char g_gtmenu_code_KZN0001[8] = "KZN0001";
-const char g_gtmenu_code_KZR0001[8] = "KZR0001";
-const char g_gtmenu_code_LIA00[8] = "LIA00";
-const char g_gtmenu_code_LIB00[8] = "LIB00";
-const char g_gtmenu_code_LIC00[8] = "LIC00";
-const char g_gtmenu_code_LIS00[8] = "LIS00";
-const char g_gtmenu_code_LJA00[8] = "LJA00";
-const char g_gtmenu_code_LJB00[8] = "LJB00";
-const char g_gtmenu_code_MEN0001[8] = "MEN0001";
-const char g_gtmenu_code_MMN0001[8] = "MMN0001";
-const char g_gtmenu_code_MMR0001[8] = "MMR0001";
-const char g_gtmenu_code_MRC0001[8] = "MRC0001";
-const char g_gtmenu_code_MRC0002[8] = "MRC0002";
-const char g_gtmenu_code_MRC0003[8] = "MRC0003";
-const char g_gtmenu_code_MSC0001[8] = "MSC0001";
-const char g_gtmenu_code_MSC0002[8] = "MSC0002";
-const char g_gtmenu_code_MSC0003[8] = "MSC0003";
-const char g_gtmenu_code_N1N0001[8] = "N1N0001";
-const char g_gtmenu_code_N1R0001[8] = "N1R0001";
-const char g_gtmenu_code_NGN0001[8] = "NGN0001";
-const char g_gtmenu_code_NGR0001[8] = "NGR0001";
-const char g_gtmenu_code_NMN0001[8] = "NMN0001";
-const char g_gtmenu_code_NMR0001[8] = "NMR0001";
-const char g_gtmenu_code_NPN0001[8] = "NPN0001";
-const char g_gtmenu_code_NSN0001[8] = "NSN0001";
-const char g_gtmenu_code_PFL0001[8] = "PFL0001";
-const char g_gtmenu_code_PFL0002[8] = "PFL0002";
-const char g_gtmenu_code_PFL0003[8] = "PFL0003";
-const char g_gtmenu_code_PSC0001[8] = "PSC0001";
-const char g_gtmenu_code_PSC0002[8] = "PSC0002";
-const char g_gtmenu_code_PSC0003[8] = "PSC0003";
-const char g_gtmenu_code_Q2N0001[8] = "Q2N0001";
-const char g_gtmenu_code_QMN0001[8] = "QMN0001";
-const char g_gtmenu_code_QMR0001[8] = "QMR0001";
-const char g_gtmenu_code_QSN0001[8] = "QSN0001";
-const char g_gtmenu_code_QSR0001[8] = "QSR0001";
-const char g_gtmenu_code_SAN0001[8] = "SAN0001";
-const char g_gtmenu_code_SAR0001[8] = "SAR0001";
-const char g_gtmenu_code_SIN0001[8] = "SIN0001";
-const char g_gtmenu_code_SLS0001[8] = "SLS0001";
-const char g_gtmenu_code_SLS0002[8] = "SLS0002";
-const char g_gtmenu_code_SLS0003[8] = "SLS0003";
-const char g_gtmenu_code_SND0001[8] = "SND0001";
-const char g_gtmenu_code_SND0002[8] = "SND0002";
-const char g_gtmenu_code_SND0003[8] = "SND0003";
-const char g_gtmenu_code_STT0001[8] = "STT0001";
-const char g_gtmenu_code_STT0002[8] = "STT0002";
-const char g_gtmenu_code_STT0003[8] = "STT0003";
-const char g_gtmenu_code_STT0004[8] = "STT0004";
-const char g_gtmenu_code_STT0005[8] = "STT0005";
-const char g_gtmenu_code_TAN0001[8] = "TAN0001";
-const char g_gtmenu_code_TAR0001[8] = "TAR0001";
-const char g_gtmenu_code_TCN0001[8] = "TCN0001";
-const char g_gtmenu_code_TCN0002[8] = "TCN0002";
-const char g_gtmenu_code_TCN0003[8] = "TCN0003";
-const char g_gtmenu_code_TCT0001[8] = "TCT0001";
-const char g_gtmenu_code_TCT0002[8] = "TCT0002";
-const char g_gtmenu_code_TCT0003[8] = "TCT0003";
-const char g_gtmenu_code_TLN0001[8] = "TLN0001";
-const char g_gtmenu_code_TLR0001[8] = "TLR0001";
-const char g_gtmenu_code_TMN0001[8] = "TMN0001";
-const char g_gtmenu_code_TSN0001[8] = "TSN0001";
-const char g_gtmenu_code_TVN0001[8] = "TVN0001";
-const char g_gtmenu_code_TVR0001[8] = "TVR0001";
-const char g_gtmenu_code_VTN0001[8] = "VTN0001";
-const char g_gtmenu_code_VTR0001[8] = "VTR0001";
-const char g_gtmenu_code_WGN0001[8] = "WGN0001";
-const char g_gtmenu_code_WGN0002[8] = "WGN0002";
-const char g_gtmenu_code_WGN0003[8] = "WGN0003";
-const char g_gtmenu_code_WLK0001[8] = "WLK0001";
-const char g_gtmenu_code_WLK0002[8] = "WLK0002";
-const char g_gtmenu_code_WLK0003[8] = "WLK0003";
-const char g_gtmenu_code_WOS0001[8] = "WOS0001";
-const char g_gtmenu_code_WOS0002[8] = "WOS0002";
-const char g_gtmenu_code_WOS0003[8] = "WOS0003";
-const char g_gtmenu_code_XAN0001[8] = "XAN0001";
-const char g_gtmenu_code_XAR0001[8] = "XAR0001";
-const char g_gtmenu_code_XCN0001[8] = "XCN0001";
-const char g_gtmenu_event_code_xcr0001[9] = "XCR0001";
+static const char g_gtmenu_event_name_4wd0001[8] = "4WD0001";
+static const char g_gtmenu_event_name_4wd0002[8] = "4WD0002";
+static const char g_gtmenu_event_name_4wd0003[8] = "4WD0003";
+static const char g_gtmenu_event_name_7ln0001[8] = "7LN0001";
+static const char g_gtmenu_event_name_7lr0001[8] = "7LR0001";
+static const char g_gtmenu_event_name_80s0001[8] = "80S0001";
+static const char g_gtmenu_event_name_80s0002[8] = "80S0002";
+static const char g_gtmenu_event_name_80s0003[8] = "80S0003";
+static const char g_gtmenu_code_80S0004[8] = "80S0004";
+static const char g_gtmenu_code_80S0005[8] = "80S0005";
+static const char g_gtmenu_code_A1N0001[8] = "A1N0001";
+static const char g_gtmenu_code_A7N0001[8] = "A7N0001";
+static const char g_gtmenu_code_ADN0001[8] = "ADN0001";
+static const char g_gtmenu_code_ADR0001[8] = "ADR0001";
+static const char g_gtmenu_code_ARN0001[8] = "ARN0001";
+static const char g_gtmenu_code_ARR0001[8] = "ARR0001";
+static const char g_gtmenu_code_BMN0001[8] = "BMN0001";
+static const char g_gtmenu_code_BMR0001[8] = "BMR0001";
+static const char g_gtmenu_code_BRN0001[8] = "BRN0001";
+static const char g_gtmenu_code_BRR0001[8] = "BRR0001";
+static const char g_gtmenu_code_BVN0001[8] = "BVN0001";
+static const char g_gtmenu_code_BVR0001[8] = "BVR0001";
+static const char g_gtmenu_code_CBM0001[8] = "CBM0001";
+static const char g_gtmenu_code_CBM0002[8] = "CBM0002";
+static const char g_gtmenu_race_code_CBM0003[8] = "CBM0003";
+static const char g_gtmenu_race_code_CCN0001[8] = "CCN0001";
+static const char g_gtmenu_race_code_CCR0001[8] = "CCR0001";
+static const char g_gtmenu_race_code_DNN0001[8] = "DNN0001";
+static const char g_gtmenu_race_code_DNR0001[8] = "DNR0001";
+static const char g_gtmenu_race_code_DO20001[8] = "DO20001";
+static const char g_gtmenu_race_code_DO20002[8] = "DO20002";
+static const char g_gtmenu_race_code_DO20003[8] = "DO20003";
+static const char g_gtmenu_race_code_DO30001[8] = "DO30001";
+static const char g_gtmenu_race_code_DO30002[8] = "DO30002";
+static const char g_gtmenu_race_code_DO30003[8] = "DO30003";
+static const char g_gtmenu_race_code_DO70001[8] = "DO70001";
+static const char g_gtmenu_race_code_DO70002[8] = "DO70002";
+static const char g_gtmenu_race_code_DO70003[8] = "DO70003";
+static const char g_gtmenu_race_code_DOC0001[8] = "DOC0001";
+static const char g_gtmenu_race_code_DOC0002[8] = "DOC0002";
+static const char g_gtmenu_race_filename_doc0003[8] = "DOC0003";
+static const char g_gtmenu_race_filename_don0001[8] = "DON0001";
+static const char g_gtmenu_race_filename_don0002[8] = "DON0002";
+static const char g_gtmenu_race_filename_don0003[8] = "DON0003";
+static const char g_gtmenu_race_filename_dot0001[8] = "DOT0001";
+static const char g_gtmenu_race_filename_dot0002[8] = "DOT0002";
+static const char g_gtmenu_race_filename_dot0003[8] = "DOT0003";
+static const char g_gtmenu_race_filename_drc0001[8] = "DRC0001";
+static const char g_gtmenu_race_filename_drc0002[8] = "DRC0002";
+static const char g_gtmenu_race_filename_drc0003[8] = "DRC0003";
+static const char g_gtmenu_race_filename_drn0001[8] = "DRN0001";
+static const char g_gtmenu_race_filename_drn0002[8] = "DRN0002";
+static const char g_gtmenu_race_filename_drn0003[8] = "DRN0003";
+static const char g_gtmenu_race_filename_drt0001[8] = "DRT0001";
+static const char g_gtmenu_race_filename_drt0002[8] = "DRT0002";
+static const char g_gtmenu_race_filename_drt0003[8] = "DRT0003";
+static const char g_gtmenu_code_DVN0001[8] = "DVN0001";
+static const char g_gtmenu_code_DVR0001[8] = "DVR0001";
+static const char g_gtmenu_code_EFM0001[8] = "EFM0001";
+static const char g_gtmenu_code_EFN0001[8] = "EFN0001";
+static const char g_gtmenu_code_EFR0001[8] = "EFR0001";
+static const char g_gtmenu_code_EGV0001[8] = "EGV0001";
+static const char g_gtmenu_code_ELS0001[8] = "ELS0001";
+static const char g_gtmenu_code_EPL0001[8] = "EPL0001";
+static const char g_gtmenu_code_EPL0002[8] = "EPL0002";
+static const char g_gtmenu_code_EPL0003[8] = "EPL0003";
+static const char g_gtmenu_code_EPS0001[8] = "EPS0001";
+static const char g_gtmenu_code_ERM0001[8] = "ERM0001";
+static const char g_gtmenu_code_ES50001[8] = "ES50001";
+static const char g_gtmenu_code_EST0001[8] = "EST0001";
+static const char g_gtmenu_code_ETM0001[8] = "ETM0001";
+static const char g_gtmenu_code_FCN0001[8] = "FCN0001";
+static const char g_gtmenu_event_code_fcr0001[8] = "FCR0001";
+static const char g_gtmenu_event_code_ff_cup_1[8] = "FFC0001";
+static const char g_gtmenu_event_code_ff_cup_2[8] = "FFC0002";
+static const char g_gtmenu_event_code_ff_cup_3[8] = "FFC0003";
+static const char g_gtmenu_event_code_fpm0001[8] = "FPM0001";
+static const char g_gtmenu_event_code_fpn0001[8] = "FPN0001";
+static const char g_gtmenu_event_code_fpr0001[8] = "FPR0001";
+static const char g_gtmenu_event_code_fps0001[8] = "FPS0001";
+static const char g_gtmenu_event_code_frc0001[8] = "FRC0001";
+static const char g_gtmenu_event_code_frc0002[8] = "FRC0002";
+static const char g_gtmenu_event_code_frc0003[8] = "FRC0003";
+static const char g_gtmenu_event_code_freechamp0501[16] = "FREECHAMP0501";
+static const char g_gtmenu_event_code_freechamp0502[16] = "FREECHAMP0502";
+static const char g_gtmenu_event_code_freechamp0503[16] = "FREECHAMP0503";
+static const char g_gtmenu_event_code_freechamp0504[16] = "FREECHAMP0504";
+static const char g_gtmenu_event_code_freechamp0505[16] = "FREECHAMP0505";
+static const char g_gtmenu_event_code_freerace01[12] = "FREERACE01";
+static const char g_gtmenu_event_code_freerace02[12] = "FREERACE02";
+static const char g_gtmenu_event_code_freerace03[12] = "FREERACE03";
+static const char g_gtmenu_event_code_frn0001[8] = "FRN0001";
+static const char g_gtmenu_event_code_frr0001[8] = "FRR0001";
+static const char g_gtmenu_event_code_g1000[8] = "G1000";
+static const char g_gtmenu_event_code_g400[8] = "G400";
+static const char g_gtmenu_event_code_gan0001[8] = "GAN0001";
+static const char g_gtmenu_event_code_gar0001[8] = "GAR0001";
+static const char g_gtmenu_event_code_gbl0001[8] = "GBL0001";
+static const char g_gtmenu_event_code_gbl0002[8] = "GBL0002";
+static const char g_gtmenu_event_code_gbl0003[8] = "GBL0003";
+static const char g_gtmenu_event_code_gbn0001[8] = "GBN0001";
+static const char g_gtmenu_event_code_gcc0001[8] = "GCC0001";
+static const char g_gtmenu_event_code_gcc0002[8] = "GCC0002";
+static const char g_gtmenu_event_code_gcc0003[8] = "GCC0003";
+static const char g_gtmenu_code_gfl0001[8] = "GFL0001";
+static const char g_gtmenu_code_gfl0002[8] = "GFL0002";
+static const char g_gtmenu_code_ggl0001[8] = "GGL0001";
+static const char g_gtmenu_code_ggl0002[8] = "GGL0002";
+static const char g_gtmenu_code_ggl0003[8] = "GGL0003";
+static const char g_gtmenu_code_gil0001[8] = "GIL0001";
+static const char g_gtmenu_code_gil0002[8] = "GIL0002";
+static const char g_gtmenu_code_gjl0001[8] = "GJL0001";
+static const char g_gtmenu_code_gjl0002[8] = "GJL0002";
+static const char g_gtmenu_code_gjl0003[8] = "GJL0003";
+static const char g_gtmenu_code_gmax[8] = "GMAX";
+static const char g_gtmenu_code_gmn0001[8] = "GMN0001";
+static const char g_gtmenu_code_gmr0001[8] = "GMR0001";
+static const char g_gtmenu_code_gon0001[8] = "GON0001";
+static const char g_gtmenu_code_gor0001[8] = "GOR0001";
+static const char g_gtmenu_code_gt30501[8] = "GT30501";
+static const char g_gtmenu_code_GT30502[8] = "GT30502";
+static const char g_gtmenu_code_GT30503[8] = "GT30503";
+static const char g_gtmenu_code_GT30504[8] = "GT30504";
+static const char g_gtmenu_code_GT30505[8] = "GT30505";
+static const char g_gtmenu_code_GT50501[8] = "GT50501";
+static const char g_gtmenu_code_GT50502[8] = "GT50502";
+static const char g_gtmenu_code_GT50503[8] = "GT50503";
+static const char g_gtmenu_code_GT50504[8] = "GT50504";
+static const char g_gtmenu_code_GT50505[8] = "GT50505";
+static const char g_gtmenu_code_GTA0001[8] = "GTA0001";
+static const char g_gtmenu_code_GTA0002[8] = "GTA0002";
+static const char g_gtmenu_code_GTA0003[8] = "GTA0003";
+static const char g_gtmenu_code_GTA0004[8] = "GTA0004";
+static const char g_gtmenu_code_GTA0005[8] = "GTA0005";
+static const char g_gtmenu_code_GTC0001[8] = "GTC0001";
+static const char g_gtmenu_code_GTC0002[8] = "GTC0002";
+static const char g_gtmenu_code_GTC0003[8] = "GTC0003";
+static const char g_gtmenu_code_GTW0501[8] = "GTW0501";
+static const char g_gtmenu_code_GTW0502[8] = "GTW0502";
+static const char g_gtmenu_code_GTW0503[8] = "GTW0503";
+static const char g_gtmenu_code_GTW0504[8] = "GTW0504";
+static const char g_gtmenu_code_GTW0505[8] = "GTW0505";
+static const char g_gtmenu_code_GUL0001[8] = "GUL0001";
+static const char g_gtmenu_code_GUL0002[8] = "GUL0002";
+static const char g_gtmenu_code_GUL0003[8] = "GUL0003";
+static const char g_gtmenu_code_GVM0001[8] = "GVM0001";
+static const char g_gtmenu_code_GVN0001[8] = "GVN0001";
+static const char g_gtmenu_code_GVR0001[8] = "GVR0001";
+static const char g_gtmenu_code_GVS0001[8] = "GVS0001";
+static const char g_gtmenu_code_H2N0001[8] = "H2N0001";
+static const char g_gtmenu_code_H2R0001[8] = "H2R0001";
+static const char g_gtmenu_code_HBN0001[8] = "HBN0001";
+static const char g_gtmenu_code_HCN0001[8] = "HCN0001";
+static const char g_gtmenu_code_HCR0001[8] = "HCR0001";
+static const char g_gtmenu_code_HNN0001[8] = "HNN0001";
+static const char g_gtmenu_code_HRN0001[8] = "HRN0001";
+static const char g_gtmenu_code_HTC0001[8] = "HTC0001";
+static const char g_gtmenu_code_HTC0002[8] = "HTC0002";
+static const char g_gtmenu_code_HTC0003[8] = "HTC0003";
+static const char g_gtmenu_code_IAN0001[8] = "IAN0001";
+static const char g_gtmenu_code_IAR0001[8] = "IAR0001";
+static const char g_gtmenu_code_IIN0001[8] = "IIN0001";
+static const char g_gtmenu_code_IIR0001[8] = "IIR0001";
+static const char g_gtmenu_code_ILN0001[8] = "ILN0001";
+static const char g_gtmenu_code_ILR0001[8] = "ILR0001";
+static const char g_gtmenu_code_IOM0001[8] = "IOM0001";
+static const char g_gtmenu_code_ION0001[8] = "ION0001";
+static const char g_gtmenu_code_IOR0001[8] = "IOR0001";
+static const char g_gtmenu_code_IOS0001[8] = "IOS0001";
+static const char g_gtmenu_code_KZN0001[8] = "KZN0001";
+static const char g_gtmenu_code_KZR0001[8] = "KZR0001";
+static const char g_gtmenu_code_LIA00[8] = "LIA00";
+static const char g_gtmenu_code_LIB00[8] = "LIB00";
+static const char g_gtmenu_code_LIC00[8] = "LIC00";
+static const char g_gtmenu_code_LIS00[8] = "LIS00";
+static const char g_gtmenu_code_LJA00[8] = "LJA00";
+static const char g_gtmenu_code_LJB00[8] = "LJB00";
+static const char g_gtmenu_code_MEN0001[8] = "MEN0001";
+static const char g_gtmenu_code_MMN0001[8] = "MMN0001";
+static const char g_gtmenu_code_MMR0001[8] = "MMR0001";
+static const char g_gtmenu_code_MRC0001[8] = "MRC0001";
+static const char g_gtmenu_code_MRC0002[8] = "MRC0002";
+static const char g_gtmenu_code_MRC0003[8] = "MRC0003";
+static const char g_gtmenu_code_MSC0001[8] = "MSC0001";
+static const char g_gtmenu_code_MSC0002[8] = "MSC0002";
+static const char g_gtmenu_code_MSC0003[8] = "MSC0003";
+static const char g_gtmenu_code_N1N0001[8] = "N1N0001";
+static const char g_gtmenu_code_N1R0001[8] = "N1R0001";
+static const char g_gtmenu_code_NGN0001[8] = "NGN0001";
+static const char g_gtmenu_code_NGR0001[8] = "NGR0001";
+static const char g_gtmenu_code_NMN0001[8] = "NMN0001";
+static const char g_gtmenu_code_NMR0001[8] = "NMR0001";
+static const char g_gtmenu_code_NPN0001[8] = "NPN0001";
+static const char g_gtmenu_code_NSN0001[8] = "NSN0001";
+static const char g_gtmenu_code_PFL0001[8] = "PFL0001";
+static const char g_gtmenu_code_PFL0002[8] = "PFL0002";
+static const char g_gtmenu_code_PFL0003[8] = "PFL0003";
+static const char g_gtmenu_code_PSC0001[8] = "PSC0001";
+static const char g_gtmenu_code_PSC0002[8] = "PSC0002";
+static const char g_gtmenu_code_PSC0003[8] = "PSC0003";
+static const char g_gtmenu_code_Q2N0001[8] = "Q2N0001";
+static const char g_gtmenu_code_QMN0001[8] = "QMN0001";
+static const char g_gtmenu_code_QMR0001[8] = "QMR0001";
+static const char g_gtmenu_code_QSN0001[8] = "QSN0001";
+static const char g_gtmenu_code_QSR0001[8] = "QSR0001";
+static const char g_gtmenu_code_SAN0001[8] = "SAN0001";
+static const char g_gtmenu_code_SAR0001[8] = "SAR0001";
+static const char g_gtmenu_code_SIN0001[8] = "SIN0001";
+static const char g_gtmenu_code_SLS0001[8] = "SLS0001";
+static const char g_gtmenu_code_SLS0002[8] = "SLS0002";
+static const char g_gtmenu_code_SLS0003[8] = "SLS0003";
+static const char g_gtmenu_code_SND0001[8] = "SND0001";
+static const char g_gtmenu_code_SND0002[8] = "SND0002";
+static const char g_gtmenu_code_SND0003[8] = "SND0003";
+static const char g_gtmenu_code_STT0001[8] = "STT0001";
+static const char g_gtmenu_code_STT0002[8] = "STT0002";
+static const char g_gtmenu_code_STT0003[8] = "STT0003";
+static const char g_gtmenu_code_STT0004[8] = "STT0004";
+static const char g_gtmenu_code_STT0005[8] = "STT0005";
+static const char g_gtmenu_code_TAN0001[8] = "TAN0001";
+static const char g_gtmenu_code_TAR0001[8] = "TAR0001";
+static const char g_gtmenu_code_TCN0001[8] = "TCN0001";
+static const char g_gtmenu_code_TCN0002[8] = "TCN0002";
+static const char g_gtmenu_code_TCN0003[8] = "TCN0003";
+static const char g_gtmenu_code_TCT0001[8] = "TCT0001";
+static const char g_gtmenu_code_TCT0002[8] = "TCT0002";
+static const char g_gtmenu_code_TCT0003[8] = "TCT0003";
+static const char g_gtmenu_code_TLN0001[8] = "TLN0001";
+static const char g_gtmenu_code_TLR0001[8] = "TLR0001";
+static const char g_gtmenu_code_TMN0001[8] = "TMN0001";
+static const char g_gtmenu_code_TSN0001[8] = "TSN0001";
+static const char g_gtmenu_code_TVN0001[8] = "TVN0001";
+static const char g_gtmenu_code_TVR0001[8] = "TVR0001";
+static const char g_gtmenu_code_VTN0001[8] = "VTN0001";
+static const char g_gtmenu_code_VTR0001[8] = "VTR0001";
+static const char g_gtmenu_code_WGN0001[8] = "WGN0001";
+static const char g_gtmenu_code_WGN0002[8] = "WGN0002";
+static const char g_gtmenu_code_WGN0003[8] = "WGN0003";
+static const char g_gtmenu_code_WLK0001[8] = "WLK0001";
+static const char g_gtmenu_code_WLK0002[8] = "WLK0002";
+static const char g_gtmenu_code_WLK0003[8] = "WLK0003";
+static const char g_gtmenu_code_WOS0001[8] = "WOS0001";
+static const char g_gtmenu_code_WOS0002[8] = "WOS0002";
+static const char g_gtmenu_code_WOS0003[8] = "WOS0003";
+static const char g_gtmenu_code_XAN0001[8] = "XAN0001";
+static const char g_gtmenu_code_XAR0001[8] = "XAR0001";
+static const char g_gtmenu_code_XCN0001[8] = "XCN0001";
+static const char g_gtmenu_event_code_xcr0001[9] = "XCR0001";
 
 
 const char *g_gtmenu_sorted_event_names[248] = {
@@ -899,7 +895,6 @@ static int GTMenuFindLicenseGroupByPrefix(unsigned int name)
     return group;
 }
 
-extern int g_license_s_rank_records;
 
 unsigned int GTMenuIsLicenseGroupComplete(unsigned int group)
 {
@@ -947,7 +942,6 @@ int GTMenuGetHighestCompletedLicenseGroup(void)
     return 6;
 }
 
-extern struct TableDirectory *override_table_directory;
 extern void *table_directory_get_entry(struct TableDirectory *, int, int);
 
 static unsigned int GTMenuGetEventAllowedCarList(int arg1)
@@ -1053,7 +1047,7 @@ void GTMenuBuildEventTables(void)
 unsigned int GTMenuGetEventPowerLimit(unsigned int arg1)
 {
     struct Entry {
-        char pad[30];
+        char rowMode[30];
         short value;
         char tail[4];
     };
@@ -1073,7 +1067,7 @@ unsigned int GTMenuEventRequiresPart45(unsigned int arg1)
         unsigned short race_mod : 2;
     };
     struct Entry {
-        char pad[28];
+        char rowMode[28];
         struct ReqFlags flags;
         char tail[6];
     };
@@ -1095,7 +1089,7 @@ unsigned int GTMenuEventAllowsMissingPart45(unsigned int arg1)
         unsigned short race_mod : 2;
     };
     struct Entry {
-        char pad[28];
+        char rowMode[28];
         struct ReqFlags flags;
         char tail[6];
     };
@@ -1113,7 +1107,7 @@ unsigned int GTMenuGetEventAspirationRequirement(unsigned int arg1)
         unsigned short bits;
     };
     struct Entry {
-        char pad[28];
+        char rowMode[28];
         struct ReqFlags flags;
         char tail[6];
     };
@@ -1140,7 +1134,7 @@ int GTMenuGetEventLicenseIndex(int index)
         unsigned short bits;
     };
     struct Entry {
-        char pad[28];
+        char rowMode[28];
         struct ReqFlags flags;
         char tail[6];
     };
@@ -1175,7 +1169,7 @@ int GTMenuGetEventLicenseIndex(int index)
 int GTMenuGetEventPowerLimitByIndex(unsigned int index)
 {
     struct Entry {
-        char pad[30];
+        char rowMode[30];
         short value;
         char tail[4];
     };
@@ -1184,7 +1178,7 @@ int GTMenuGetEventPowerLimitByIndex(unsigned int index)
     return entry->value;
 }
 
-int g_gtmenu_license_group_result_codes[6] = { -2147483627, -2147483626, -2147483628, -2147483630, -2147483629, -2147483629 };
+static int g_gtmenu_license_group_result_codes[6] = { -2147483627, -2147483626, -2147483628, -2147483630, -2147483629, -2147483629 };
 
 unsigned int GTMenuGetEventPrizeCredits(int index, int slot)
 {
@@ -1215,7 +1209,7 @@ int GTMenuCheckEventEntryEligibility(char *name, unsigned int *message)
         unsigned short bits;
     };
     struct Entry {
-        char pad[28];
+        char rowMode[28];
         struct ReqFlags flags;
         short limit;
         unsigned short first;
@@ -1414,7 +1408,6 @@ unsigned int GTMenuCheckGroupPrerequisite(unsigned int name, unsigned int *resul
     return 1;
 }
 
-extern int g_gtmenu_total_race_count;
 
 
 /* Race files are grouped by event and class. The names also occur
@@ -1423,7 +1416,7 @@ struct RaceFile { const char *name; int value; };
 
 enum { race_file_base = GT2_RACE_FILE_BASE };
 
-struct RaceFile g_gtmenu_race_file_map[28] = {
+static struct RaceFile g_gtmenu_race_file_map[28] = {
     { g_gtmenu_race_filename_don0001, race_file_base + 2 },
     { g_gtmenu_race_code_DO20001, race_file_base },
     { g_gtmenu_race_filename_dot0001, race_file_base + 6 },

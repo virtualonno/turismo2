@@ -16,6 +16,7 @@ struct CameraMatrix {
     Vec3i pos;
 };
 
+/* Returns the second race settings record in the session buffer. */
 static __inline__ struct RaceSettings *race_settings_1(unsigned char *base)
 {
     return (struct RaceSettings *)base + 1;

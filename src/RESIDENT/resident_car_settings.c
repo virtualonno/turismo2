@@ -103,6 +103,7 @@ typedef struct {
 
 int get_car_setting_values_and_bounds(unsigned char *state, unsigned int setting, SettingValue *values);
 
+/* Returns whether any of the three differential tuning categories exposes an adjustable value. */
 int has_adjustable_differential_settings(unsigned char *state)
 {
     SettingValue values[8];
@@ -168,8 +169,9 @@ void compute_car_performance_summary(void *car_state, unsigned char *summary)
 }
 
 struct State;
-int g_differential_setting_offsets[6] = { 110, 111, 112, 113, 114, 115 };
+static int g_differential_setting_offsets[6] = { 110, 111, 112, 113, 114, 115 };
 
+/* Applies one tuning category to the selected car, linking damper values when necessary and recalculating ratios for an automatic gear setting. */
 void apply_car_setting_values(unsigned char *state, unsigned int setting, SettingValue *values, int count)
 {
     struct GearSettings {
@@ -267,7 +269,7 @@ void apply_car_setting_values(unsigned char *state, unsigned int setting, Settin
     }
 }
 
-int g_differential_part_value_offsets[6][3] = {
+static int g_differential_part_value_offsets[6][3] = {
     { 13, 14, 15 },
     { 23, 24, 25 },
     { 16, 17, 18 },
@@ -275,7 +277,7 @@ int g_differential_part_value_offsets[6][3] = {
     { 19, 20, 21 },
     { 29, 30, 31 },
 };
-short g_differential_setting_indices[6] = { 0, 1, 2, 3, 4, 5 };
+static short g_differential_setting_indices[6] = { 0, 1, 2, 3, 4, 5 };
 
 /* Reads current values and hardware min/max bounds for a tuning category
  * (springs, ride height, dampers, camber, stabilizers, brakes, LSD, gears, aero). */
@@ -660,6 +662,7 @@ static char *decode_five_character_code_into(unsigned int code, char *out)
 
 unsigned char g_car_code_ascii_lookup[96];
 
+/* Packs five characters into six-bit lookup values, with the first character in the highest group. */
 unsigned int encode_five_character_code(InputSample *characters)
 {
     const char *s = (const char *)characters;
@@ -688,12 +691,14 @@ unsigned int find_code_by_range_index(unsigned int range_index)
 int g_regional_car_table_ptr;
 extern void volume_read_file(unsigned int arg1, unsigned int arg2);
 
+/* Records the regional car table base and loads the volume entry into that buffer. */
 void initialize_regional_car_table(unsigned int table_base)
 {
     *(unsigned int *)&g_regional_car_table_ptr = table_base;
     volume_read_file(GT2_VOL_REGIONAL_CAR_TABLE, table_base);
 }
 
+/* Binary-searches the regional car table by packed car code, returning index zero when no match is found. */
 unsigned int find_car_table_entry_index(unsigned int car_code)
 {
     unsigned int table_base;
@@ -720,7 +725,8 @@ unsigned int find_car_table_entry_index(unsigned int car_code)
     }
 }
 
-static unsigned int get_car_variant_block(unsigned int car_code, void *block_out)
+/* Writes the variant block address and returns the stored five-bit variant count plus one. */
+static unsigned int get_car_variant_block(unsigned int car_code, unsigned int *block_out)
 {
     unsigned int table_base;
     unsigned int entry_index;
@@ -747,6 +753,7 @@ unsigned int get_car_variant_trailing_data(unsigned int car_code)
     return block_base == 0 ? 0 : block_base + variant_count * 3 + 1;
 }
 
+/* Extracts the four region exclusion bits from the car entry's packed variant descriptor. */
 static unsigned int get_car_region_exclusion_mask(unsigned int car_code)
 {
     unsigned int table_base;
@@ -857,7 +864,7 @@ unsigned int get_car_variant_value_by_code(unsigned int car_code, unsigned int v
     return variant_value;
 }
 
-extern short g_wheel_key_table_count;
+extern short g_wheel_key_table_count __attribute__((section(".sbss")));
 unsigned int find_wheel_volume_file_index(unsigned int wheel_code)
 {
     int high;
@@ -884,7 +891,7 @@ unsigned int find_wheel_volume_file_index(unsigned int wheel_code)
     }
 }
 
-extern short g_engine_id_table_count;
+extern short g_engine_id_table_count __attribute__((section(".sbss")));
 unsigned int find_sorted_asset_code_index(unsigned int asset_code)
 {
     int low = 0;
@@ -899,7 +906,7 @@ unsigned int find_sorted_asset_code_index(unsigned int asset_code)
     }
 }
 
-extern int g_car_info_entry_count;
+extern int g_car_info_entry_count __attribute__((section(".sbss")));
 extern void volume_read_entry(int index, void *arg);
 
 void load_car_info_by_index(int car_info_index)
@@ -991,6 +998,7 @@ static unsigned char s_model_primitive_sizes[8] = { 0x10, 0x10, 0x18, 0x1c, 0x1c
 static unsigned char s_model_primitive_texture_offsets[8] = { 0x00, 0x00, 0x00, 0x00, 0x10, 0x10, 0x18, 0x1c };
 extern void model_lod_square_distance_thresholds(void *data);
 
+/* Relocates each LOD's geometry streams in place, adjusts textured primitives for the selected VRAM page and squares the LOD distance thresholds. */
 void relocate_car_model_and_set_texture_page(unsigned int model_address, unsigned int page)
 {
     struct Model {
@@ -1013,14 +1021,14 @@ void relocate_car_model_and_set_texture_page(unsigned int model_address, unsigne
         unsigned short uv, clut;
         unsigned int uv1:16, page:5, rest:11;
     };
-    struct ModelData {
+    struct CarModelResource {
         int pad;
         unsigned char *end;
         char pad8[56];
         unsigned int texture;
         char pad44[2084];
         struct ModelList list;
-    } *data = (struct ModelData *)model_address;
+    } *data = (struct CarModelResource *)model_address;
     struct ModelList *list = &data->list;
     int count = list->count;
     unsigned int x = (page & 15) << 2;
@@ -1124,7 +1132,7 @@ typedef struct {
     short inner_radius_scale;
     unsigned short width_offset;
 } RearWheelGeometryParams;
-int g_wheel_geometry_16_segments[130] = {
+static int g_wheel_geometry_16_segments[130] = {
     17, 53350400, 134219776, 53350400, -53342209, 134219776, -53342209, -152040048,
     134219776, -152040048, -227538672, 134219776, -227538672, -268434642, 134219776, -268434642,
     -268305198, 134219776, -268305198, -227477776, 134219776, -227477776, -151981456, 134219776,
@@ -1143,7 +1151,7 @@ int g_wheel_geometry_16_segments[130] = {
     227604208, -134154240, -227477776, 152105584, -134154240, -151981456, 53407744, -134154240,
     -53284864, 0,
 };
-int g_wheel_geometry_8_segments[70] = {
+static int g_wheel_geometry_8_segments[70] = {
     9, 111153152, 134219776, 111153152, -111144961, 134219776, -111144961, -268368224,
     134219776, -268368224, -268306080, 134219776, -268306080, -111087616, 134219776, -111087616,
     111210496, 134219776, 111210496, 268499296, 134219776, 268499296, 268437152, 134219776,
@@ -1215,38 +1223,38 @@ void initialize_four_wheel_transforms(void *wheel_object)
     struct src_item {
         unsigned short f0;
         unsigned short wheel_y;
-        unsigned short f4;
-        unsigned short f6;
+        unsigned short wheel_z;
+        unsigned short transform_x;
     };
-    struct src_table {
+    struct WheelTransformSourceTable {
         unsigned char pad[32];
         struct src_item items[4];
     };
     struct dst_item {
-        unsigned short f0;
+        unsigned short wheel_x;
         unsigned short wheel_y;
-        unsigned short f4;
+        unsigned short wheel_z;
         unsigned short f6;
         short side_angle;
         short fa;
         short fc;
         short fe;
     };
-    struct dst_obj {
+    struct WheelTransformObject {
         unsigned char pad0[12];
-        struct src_table *src;
+        struct WheelTransformSourceTable *src;
         unsigned char pad1[32];
         struct dst_item items[4];
     };
 
-    struct dst_obj *dst = (struct dst_obj *)wheel_object;
-    struct src_table *src = dst->src;
+    struct WheelTransformObject *dst = (struct WheelTransformObject *)wheel_object;
+    struct WheelTransformSourceTable *src = dst->src;
     int i;
 
     for (i = 0; i < 4; i++) {
-        dst->items[i].f0 = src->items[i].f6;
+        dst->items[i].wheel_x = src->items[i].transform_x;
         dst->items[i].wheel_y = src->items[i].wheel_y;
-        dst->items[i].f4 = src->items[i].f4;
+        dst->items[i].wheel_z = src->items[i].wheel_z;
         if ((i & 1) == 0) {
             dst->items[i].side_angle = -1024;
         } else {
@@ -1297,6 +1305,7 @@ typedef struct {
     unsigned short width_offset;
 } DefaultRearWheelParams;
 
+/* Builds front and rear wheel parameters from model dimensions using a common inner-radius scale and width offset. */
 void get_default_wheel_geometry_params(CarModelWheelDimensions *dimensions, DefaultFrontWheelParams *front_params, DefaultRearWheelParams *rear_params)
 {
     unsigned short front_radius;
@@ -1325,6 +1334,7 @@ typedef struct {
     short front_wheel_y;
 } FrontWheelHeightRecord;
 
+/* Returns sixteen times the difference between the front wheel radius and its model-space Y coordinate. */
 int compute_scaled_front_wheel_height_delta(FrontWheelHeightRecord *wheel_dimensions)
 {
     return (wheel_dimensions->front_radius - wheel_dimensions->front_wheel_y) * 16;
@@ -1353,7 +1363,6 @@ void load_car_model_companion_file(unsigned int model_file_index, unsigned int d
     volume_read_entry_alt(model_file_index + 1, destination);
 }
 
-extern void volume_read_entry(int index, void *arg);
 
 unsigned int load_wheel_file_by_code(unsigned int packed_wheel_code, unsigned int destination)
 {
@@ -1401,6 +1410,7 @@ unsigned int find_character_index_with_modulo_fallback(void *character_table, un
 
 static char s_decoded_five_character_code[8];
 
+/* Decodes a packed code into a shared buffer overwritten by subsequent calls. */
 char *decode_five_character_code(unsigned int packed_code)
 {
     return decode_five_character_code_into(packed_code, s_decoded_five_character_code);

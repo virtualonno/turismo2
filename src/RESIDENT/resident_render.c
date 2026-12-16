@@ -184,6 +184,7 @@ extern void *MultiplyRotationMatrices3x3(void *, void *, void *);
 extern unsigned int TestModelBoundsClip(void *, SVECTOR *, SVECTOR *);
 extern void render_transformed_vehicle_model(unsigned char *, unsigned char *, void **);
 
+/* Selects the vehicle body LOD, clips its bounds, and renders visible geometry and eligible wheels. Returns the selected LOD or -1 if no distance threshold matches. */
 int render_vehicle_model_lod(unsigned char *view, unsigned char *vehicle, int flag)
 {
     struct draw_state {
@@ -285,27 +286,29 @@ int render_vehicle_model_lod(unsigned char *view, unsigned char *vehicle, int fl
 void gpu_dma_sync(void);
 extern int processTextureRect(void *, void *, int);
 
+/* Transfers a four-row CLUT bank starting at page row 224 plus four rows per bank, then waits for GPU DMA. */
 void transfer_texture_page_clut_bank(unsigned int clut_data, unsigned int texture_page, unsigned int clut_bank_index)
 {
-    struct { unsigned short f0; unsigned short f2; unsigned short f4; unsigned short f6; } local_10;
+    struct { unsigned short f0; unsigned short f2; unsigned short f4; unsigned short f6; } clut_rect;
 
-    local_10.f0 = (texture_page & 15) << 6;
-    local_10.f2 = (texture_page << 4 & 256) + (clut_bank_index << 2) + 224;
-    local_10.f4 = 64;
-    local_10.f6 = 4;
-    processTextureRect(&local_10, clut_data, 0);
+    clut_rect.f0 = (texture_page & 15) << 6;
+    clut_rect.f2 = (texture_page << 4 & 256) + (clut_bank_index << 2) + 224;
+    clut_rect.f4 = 64;
+    clut_rect.f6 = 4;
+    processTextureRect(&clut_rect, clut_data, 0);
     gpu_dma_sync();
 }
 
+/* Transfers the 64-word by 224-row pixel area at the texture page origin and waits for GPU DMA. */
 void transfer_texture_page_pixels(unsigned int pixel_data, unsigned int texture_page)
 {
-    struct { unsigned short f0; unsigned short f2; unsigned short f4; unsigned short f6; } local_10;
+    struct { unsigned short f0; unsigned short f2; unsigned short f4; unsigned short f6; } pixel_rect;
 
-    local_10.f0 = (texture_page & 15) << 6;
-    local_10.f2 = texture_page << 4 & 256;
-    local_10.f4 = 64;
-    local_10.f6 = 224;
-    processTextureRect(&local_10, pixel_data, 0);
+    pixel_rect.f0 = (texture_page & 15) << 6;
+    pixel_rect.f2 = texture_page << 4 & 256;
+    pixel_rect.f4 = 64;
+    pixel_rect.f6 = 224;
+    processTextureRect(&pixel_rect, pixel_data, 0);
     gpu_dma_sync();
 }
 
@@ -317,7 +320,8 @@ typedef struct {
 extern void *tim_upload_clut_to_rect(void *, void *);
 extern void *tim_upload_pixels_to_rect(void *, void *);
 
-unsigned int place_tim_on_texture_page(unsigned int tim_address, unsigned int texture_page, unsigned int arg3)
+/* Rewrites the TIM pixel and CLUT positions in place, uploads pixels, and optionally uploads the CLUT at page row 224. Returns the last transfer result. */
+unsigned int place_tim_on_texture_page(unsigned int tim_address, unsigned int texture_page, unsigned int upload_clut)
 {
     struct {
         unsigned int size;
@@ -337,12 +341,13 @@ unsigned int place_tim_on_texture_page(unsigned int tim_address, unsigned int te
     pixel->x = x;
     pixel->y = y;
     transfer_result = (unsigned int)tim_upload_pixels_to_rect((void *)tim_address, 0);
-    if (arg3 != 0) {
+    if (upload_clut != 0) {
         transfer_result = (unsigned int)tim_upload_clut_to_rect((void *)tim_address, 0);
     }
     return transfer_result;
 }
 
+/* Blends 256 palette entries toward the target RGB using the GTE. Set bits in the mask following the source palette preserve the corresponding entries. */
 void blend_masked_clut_256(unsigned short *dst, unsigned short *src, unsigned int target_rgb, unsigned int blend_weight)
 {
     unsigned short *preserve_mask_ptr;

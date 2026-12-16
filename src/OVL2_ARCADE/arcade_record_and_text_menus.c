@@ -305,7 +305,7 @@ static int arcade_course_record_list_callback(int arg1, unsigned int arg2, unsig
     return arg1;
 }
 
-void arcade_init_course_record_menu(void *menu)
+static void arcade_init_course_record_menu(void *menu)
 {
     struct {
         void *ptr;
@@ -342,13 +342,12 @@ struct RecordChoice {
 extern struct RecordChoice g_arcade_record_option_choices[];
 extern int g_arcade_record_options_list[];
 
-extern int g_arcade_record_options_menu_entry[];
 extern void openMenuDialog(void *);
 extern void menu_clamp_selection(void *, int, int);
 extern int updateMenuDialog(void *, void *);
 extern void startMenuDialogClose(void *);
 
-int arcade_update_course_record_menu(struct ArcadeStack *menu, int active)
+static int arcade_update_course_record_menu(struct ArcadeStack *menu, int active)
 {
     struct ArcadeCountdown *p = *(struct ArcadeCountdown **)((char *)menu + 456);
     void *input = (char *)menu + 420;
@@ -402,7 +401,7 @@ extern unsigned int gArcadeRecordListPanelSprites[];
 extern unsigned char gArcadeRecordListCaptionColor[];
 extern char g_arcade_course_record_list_caption[];
 
-void arcade_draw_course_record_menu(unsigned char *menu, unsigned char *context)
+static void arcade_draw_course_record_menu(unsigned char *menu, unsigned char *context)
 {
     typedef struct { long vx, vy, vz; } Vec3;
     extern struct ArcadeFontTable g_arcade_ui_font_table;
@@ -453,7 +452,7 @@ void arcade_draw_course_record_menu(unsigned char *menu, unsigned char *context)
     }
 }
 
-void arcade_init_record_options_menu(unsigned int arg1)
+static void arcade_init_record_options_menu(unsigned int arg1)
 {
     struct ArcadeCountdown *q = *(struct ArcadeCountdown **)((char *)arg1 + 456);
     struct ArcadeCountdown *p = q;
@@ -472,10 +471,9 @@ void arcade_init_record_options_menu(unsigned int arg1)
     p->mode = 1;
 }
 
-extern int g_arcade_record_option_countdown_entry[];
 extern short g_arcade_selected_record_option;
 
-int arcade_update_record_options_menu(struct ArcadeStack *menu, int active)
+static int arcade_update_record_options_menu(struct ArcadeStack *menu, int active)
 {
     struct ArcadeCountdown *p = *(struct ArcadeCountdown **)(456 + (char *)menu);
     void *input = (char *)menu + 420;
@@ -530,7 +528,7 @@ int arcade_update_record_options_menu(struct ArcadeStack *menu, int active)
 
 extern unsigned int g_arcade_record_menu_center_sprite[];
 
-void arcade_draw_record_options_menu(unsigned char *menu, unsigned char *context)
+static void arcade_draw_record_options_menu(unsigned char *menu, unsigned char *context)
 {
     void *state = *(void **)(context + 8);
     int index = *(int *)(menu + 452);
@@ -555,13 +553,13 @@ void arcade_draw_record_options_menu(unsigned char *menu, unsigned char *context
     gpu_alloc_draw_mode(state, data[4]);
 }
 
-unsigned int arcade_init_record_option_countdown(unsigned int arg1)
+static unsigned int arcade_init_record_option_countdown(unsigned int arg1)
 {
     struct ArcadeCountdown *p = *(struct ArcadeCountdown **)(arg1 + 456);
     return p->timer = GT2_RECORD_MENU_TIMER;
 }
 
-int arcade_update_record_option_countdown(struct ArcadeStack *s)
+static int arcade_update_record_option_countdown(struct ArcadeStack *s)
 {
     struct ArcadeCountdown *p = *(struct ArcadeCountdown **)(456 + (char *)s);
     int result = 0;
@@ -574,7 +572,7 @@ int arcade_update_record_option_countdown(struct ArcadeStack *s)
     return result;
 }
 
-void arcade_draw_record_option_countdown_noop(void)
+static void arcade_draw_record_option_countdown_noop(void)
 {
 }
 
@@ -662,15 +660,6 @@ void ArcadeDrawAlignedText(unsigned long *ot, const unsigned char *text, int x, 
     }
 }
 
-extern char g_arcade_text_record_buffer[];
-extern char g_arcade_page_heading_2[];
-extern char g_arcade_page_heading_3[];
-extern char g_arcade_page_heading_4[];
-extern char g_arcade_page_heading_5[];
-extern char g_arcade_page_heading_6[];
-extern char g_arcade_pair_car_selection_heading[];
-extern char g_arcade_record_view_heading[];
-extern char g_arcade_page_heading_9[];
 extern char g_arcade_course_record_dialog_label[];
 extern char g_arcade_record_choice_0_icon[];
 extern char g_arcade_record_choice_1_icon[];
@@ -680,8 +669,8 @@ extern char g_arcade_course_record_heading[];
 
 /* Texture, dimensions and page for the record selection sprites. */
 unsigned int g_arcade_record_menu_center_sprite[] = { 0x7db00000, 0x003400d4, 28 };
-unsigned int g_arcade_record_choice_0_sprite[] = { 0x7db13400, 0x00550100, 28 };
-unsigned int g_arcade_record_choice_1_sprite[] = { 0x7db28900, 0x00550100, 28 };
+static unsigned int g_arcade_record_choice_0_sprite[] = { 0x7db13400, 0x00550100, 28 };
+static unsigned int g_arcade_record_choice_1_sprite[] = { 0x7db28900, 0x00550100, 28 };
 unsigned int g_arcade_record_indexed_row_sprite[] = { 0x7db3de00, 0x001800fc, 28 };
 unsigned int g_arcade_record_indexed_row_alternate_sprite[] = { 0x7db40000, 0x001800fc, 29 };
 unsigned int gArcadeRecordUnindexedRowSprite[] = { 0x7db51800, 0x001800fc, 29 };

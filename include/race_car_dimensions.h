@@ -14,5 +14,5 @@ struct RaceCarVoiceState;
 unsigned int race_init_car_voice(unsigned char *voice, int *banks, int mode);
 void race_update_car_voice(struct RaceCarVoiceState *p);
 void race_stop_car_voice(struct RaceCarVoiceState *p);
-void race_play_car_effect(void *voice, int index, int pan, int level);
+void race_play_car_sound_effect(struct RaceCarVoiceState *voice, int effect_index, int pan, int level);
 #endif

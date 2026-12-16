@@ -118,7 +118,7 @@ int ArcadeRaceLoop::step_post_race()
             m_retry_flag = arcade_tt_should_retry();
             break;
         case 3:
-            license_test_prepare(m_first_race != 0);
+            license_test_set_result_processing_enabled(m_first_race != 0);
             m_quick_menu.set_menu(&g_menu_arc_rally);
             for (;;) {
                 r = m_quick_menu.exec();
@@ -154,7 +154,7 @@ int ArcadeRaceLoop::step_post_race()
     return 7;
 }
 
-int ArcadeRaceLoop::step_finish_alt()
+int ArcadeRaceLoop::step_finish_replay()
 {
     return 6;
 }

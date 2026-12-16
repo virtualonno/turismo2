@@ -5,7 +5,7 @@ extern void unpack_race_replay(unsigned int src, int player);
 void title_unpack_replay_from_entry_blocks(signed char *base, signed char *out, int n)
 {
     struct Block { char data[128]; };
-    struct Entry { char pad[80]; short first, count; char rest[8]; };
+    struct Entry { char rowMode[80]; short first, count; char rest[8]; };
     struct Block *dst = (struct Block *)out;
     struct Links { short head, next[1]; } *links = (struct Links *)(516 + base);
     struct Block *blocks = (struct Block *)(5504 + base);

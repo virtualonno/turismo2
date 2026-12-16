@@ -52,6 +52,7 @@ struct TableRecord {
     struct TableValues values;
 };
 
+/* Copy the derived value, first byte and flags without replacing the record's reserved byte. */
 void copyTableValuesToRecord(struct TableRecord *record, const struct TableInput *in)
 {
     record->values.value = in->values.value;
@@ -61,6 +62,7 @@ void copyTableValuesToRecord(struct TableRecord *record, const struct TableInput
 
 extern int buildCarSettingsTable(struct TableInput *in, struct TableOutput *out);
 
+/* Expand the packed record, build its car settings and write the derived values back to the record. */
 int buildCarSettingsFromRecord(struct TableRecord *record, struct TableOutput *out)
 {
     struct {
@@ -77,12 +79,12 @@ int buildCarSettingsFromRecord(struct TableRecord *record, struct TableOutput *o
     return result;
 }
 
-static void addPackedTableScalar(int, const void *, void *);
-static void addScalarToPackedTableArray(int, int, const void *, char *);
+static void addPackedTableScalar(int width, const char *src, char *dst);
+static void addScalarToPackedTableArray(int width, int count, const char *src, char *dst);
 static void scalePackedTableElements(int, int, int, const char *, char *);
 
 
-extern struct TableMapping car_settings_filter_mappings[];
+extern struct TableMapping car_settings_filter_mappings[25];
 struct GroupedSettingsInput;
 struct GroupedSettingsOutput;
 struct PairedSettingsInput;
@@ -93,6 +95,7 @@ static void copyTableSettingPair(const struct TableInput *, struct TableOutput *
 static void copyTableWordSettings(unsigned int, unsigned int);
 static void interpolatePairedTableSettings(struct PairedSettingsInput *, struct PairedSettingsOutput *);
 
+/* Apply the part mappings and selector ranges, accumulate the bonus scale and install the fixed settings defaults. Types 14 and 16 apply extra scaling; type 11 adds before sharing type 8's bonus. */
 int buildCarSettingsTable(struct TableInput *in, struct TableOutput *out)
 {
     struct TableMapping *entry = car_settings_filter_mappings;
@@ -214,7 +217,8 @@ int buildCarSettingsTable(struct TableInput *in, struct TableOutput *out)
     return 1;
 }
 
-int applyPackedTableOperations(void *entry, int source, int dest)
+/* Interpret zero-terminated mapping words. Bits 2023 select scalar or array dimensions; opcodes 04 select percent scaling, per-mille scaling, broadcast addition, scalar addition and copying. */
+int applyPackedTableOperations(const unsigned int *entry, int source, int dest)
 {
     int width = 0;
     int count = 0;
@@ -257,7 +261,8 @@ int applyPackedTableOperations(void *entry, int source, int dest)
     return *(unsigned int *)entry;
 }
 
-static void addPackedTableScalar(int width, const void *src, void *dst)
+/* Add one unsigned source element to the destination at the selected byte width. */
+static void addPackedTableScalar(int width, const char *src, char *dst)
 {
     switch (width) {
     case 1:
@@ -272,7 +277,8 @@ static void addPackedTableScalar(int width, const void *src, void *dst)
     }
 }
 
-static void addScalarToPackedTableArray(int width, int count, const void *src, char *dst)
+/* Add the same source scalar to each consecutive destination element. */
+static void addScalarToPackedTableArray(int width, int count, const char *src, char *dst)
 {
     while (count != 0) {
         addPackedTableScalar(width, src, dst);
@@ -281,6 +287,7 @@ static void addScalarToPackedTableArray(int width, int count, const void *src, c
     }
 }
 
+/* Multiply corresponding destination and source elements and divide each product by the supplied scale. */
 static void scalePackedTableElements(int scale, int width, int count, const char *src, char *dst)
 {
     int value;
@@ -308,6 +315,7 @@ static void scalePackedTableElements(int scale, int width, int count, const char
     }
 }
 
+/* Interpolate a one-based selector between inclusive endpoints, returning the first endpoint for fewer than two steps. */
 int interpolateTableSetting(int first, int last, int stepCount, int selector)
 {
     if (stepCount < 2)
@@ -341,6 +349,7 @@ typedef struct {
     unsigned char secondRangeEnd;
 } PairedSettingsRangeRow;
 
+/* Resolve two independent selectors using their respective step counts and endpoint ranges. */
 static void interpolatePairedTableSettings(PairedSettingsInputView *inputView, PairedSettingsOutputView *outputView)
 {
     PairedSettingsRangeRow *rangeRow;
@@ -370,6 +379,7 @@ static void interpolatePairedTableSettings(PairedSettingsInputView *inputView, P
     outputView->secondSetting = secondSetting;
 }
 
+/* Transfer nine consecutive setting words and the separate trailing setting byte. */
 static void copyTableWordSettings(unsigned int inputAddress, unsigned int outputAddress)
 {
     unsigned int inputCursor;
@@ -395,6 +405,7 @@ static void copyTableWordSettings(unsigned int inputAddress, unsigned int output
     *(unsigned char *)(void *)(outputAddress + 427) = trailingSettingByte;
 }
 
+/* Copy both setting bytes in their original order. */
 static void copyTableSettingPair(const struct TableInput *in, struct TableOutput *out)
 {
     out->pair[0] = in->pair[0];
@@ -403,6 +414,7 @@ static void copyTableSettingPair(const struct TableInput *in, struct TableOutput
 
 static unsigned int sTableInputByteMap[7];
 
+/* Copy six selected input bytes into the output using the packed byte map. */
 static unsigned int applyTableInputByteMap(struct TableInput *in, struct TableOutput *out)
 {
     return applyPackedTableOperations(sTableInputByteMap, (int)in, (int)out);
@@ -485,6 +497,7 @@ typedef struct {
 } GroupedSettingsRangeRow;
 static unsigned int sGroupedSettingsByteMap[11];
 
+/* Apply the grouped byte map, then interpolate four setting pairs with shared step counts and two independent extra settings. */
 static void applyGroupedTableSettings(GroupedSettingsInputView *in, GroupedSettingsOutputView *out)
 {
     GroupedSettingsRangeRow *row;
@@ -517,6 +530,7 @@ static void applyGroupedTableSettings(GroupedSettingsInputView *in, GroupedSetti
     out->secondExtraSetting = interpolateTableSetting(row->secondExtraStart, row->secondExtraEnd, row->secondExtraStepCount, in->secondExtraSelector);
 }
 
+/* Leave both settings tables unchanged at the post-interpolation hook. */
 void carSettingsTableNoOpHook(struct TableInput *in, struct TableOutput *out)
 {
 }

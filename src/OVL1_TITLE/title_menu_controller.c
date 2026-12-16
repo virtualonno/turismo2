@@ -65,13 +65,13 @@ static unsigned int title_set_menu_handler(int index)
     return view->handler(0, 0);
 }
 
-TitleFourColorToggle g_title_transition_gauge_template = {
+static TitleFourColorToggle g_title_transition_gauge_template = {
     156, 16, GT2_GAUGE_FRAMES, 0, { 0x020a2278, 0x02000000, 0x02dedede, 0x02000000 }, 0, 0,
 };
-TitleTwoColorToggle g_title_transition_rect_template = {
+static TitleTwoColorToggle g_title_transition_rect_template = {
     { 0x020e427e, 0x02151515 }, 176, 198, 352, 2, GT2_FADE_FRAMES, 0,
 };
-int g_title_slot_menu_config_0[12] = {
+static int g_title_slot_menu_config_0[12] = {
     26214576,
     (int)g_global_text_table.error,
     (int)TITLE_LABEL(0x3e2, 0x3e3, 0x3e1),
@@ -79,7 +79,7 @@ int g_title_slot_menu_config_0[12] = {
     33554624, 46713032, 33554624,
     44076152, 65548, 16, (int)&g_title_small_font_style, 5,
 };
-int g_title_slot_menu_config_1[12] = {
+static int g_title_slot_menu_config_1[12] = {
     26214576,
     (int)g_global_text_table.error,
     (int)TITLE_LABEL(0x3e2, 0x3e3, 0x3e1),
@@ -87,7 +87,7 @@ int g_title_slot_menu_config_1[12] = {
     34374314, 46713032, 41959436,
     44076152, 65548, 16, (int)&g_title_small_font_style, 5,
 };
-int g_title_slot_menu_config_2[12] = {
+static int g_title_slot_menu_config_2[12] = {
     26214576,
     (int)TITLE_LABEL(0x3ee, 0x3ef, 0x3ed),
     (int)TITLE_LABEL(0x3d8, 0x3d9, 0x3d7),
@@ -95,7 +95,7 @@ int g_title_slot_menu_config_2[12] = {
     34374314, 46713032, 41959436,
     44076152, 65540, 16, (int)&g_title_small_font_style, 5,
 };
-int g_title_slot_menu_config_3[12] = {
+static int g_title_slot_menu_config_3[12] = {
     26214576,
     (int)g_global_text_table.do_you_want_to_format_2,
     (int)g_global_text_table.yes,
@@ -111,7 +111,7 @@ short g_title_save_entry_list[26] = {
     0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
 };
 
-int g_title_fifth_slot_menu_config[12] = {
+static int g_title_fifth_slot_menu_config[12] = {
     26214576,
     (int)g_global_text_table.ok,
     (int)TITLE_LABEL(0x3e2, 0x3e3, 0x3e1),
@@ -146,7 +146,7 @@ static TitleReplayHandler s_title_menu_handlers[21] = {
     title_copy_handle_empty_replay_directory_prompt,
 };
 
-void title_init_menu_controls(void)
+static void title_init_menu_controls(void)
 {
     TitleState *state = g_title_state;
 
