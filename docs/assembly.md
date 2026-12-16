@@ -52,11 +52,34 @@ Every linked Sony PsyQ 4.6 and 4.7 Runtime Library module (63 modules, 173 routi
 | `src/lib/gte/` | 0 | 2 | COP2/GTE matrix and geometry initialization patches (`msc00.s`, `patchgte.s`). |
 | `src/lib/cd/`, `etc/`, `libpad/`, `press/` | 20 | 0 | Compiled Sony C modules (no assembly units). |
 
-## Hardware-operation inline assembly, file-scope thunks, and headers
+## Hardware-operation headers and remaining inline assembly
 
-COP2/GTE inline operations (`mfc2`/`mtc2`/`ctc2`/`cfc2`/`cop2`), unaligned GPU ordering-table tag links (`lwl`/`swl`), hardware DMA/MMIO register definitions, and Scratchpad (`0x1f800000`) memory-barrier guards live in `include/psx_hw.h` and their owning C units.
+All compiled-unit hardware instructions that ANSI C89/GNU C++ 2.8.1 cannot express directly are consolidated into two project-defined headers (83 `__asm__` macro definitions total), leaving zero raw COP2/GTE, ordering-table splice, unaligned word, `HI`/`LO`, or `$sp` inline assembly inside `src/**/*.c{,pp}` and zero `<inline_c.h>` includes:
 
-To avoid a call frame when forwarding C or interrupt callbacks onto singleton state objects, 21 C units declare 47 file-scope `__asm__(".text\n...")` entry stubs directly above a `.L_*_body` C function. Each stub shifts incoming arguments (`$a0`/`$a1` to `$a1`/`$a2`), loads the singleton pointer (`g_display_vsync_state`, `g_cd_stream_state`, `g_card_manager_state`, `g_pad_ports_state`, `g_overlay_archive_table`, and related globals) into `$a0`, and falls directly into the compiled body:
+- **`include/gte_inline.h` (47 `__asm__` definitions):** covers all 451 lifted COP2/GTE call sites across 14 C units (533 individual COP2 instructions: 134 `mfc2`, 129 `ctc2`, 108 `mtc2`, 48 `lwc2`, 66 `c2` commands, 27 `swc2`, and 21 `cfc2`), plus the sole former `<inline_c.h>` site (`gte_ldlzc`/`gte_nop` in `src/RESIDENT/runtime_hooks.c::rotation_atan2_i32`). All 66 COP2 command invocations across 20 opcodes (`RTPS`, `RTPT`, `NCLIP`, `INTPL`, `SQR0`, `GPF0`, `GPF12`, `GPL0`, `GPL12`, and 11 `MVMVA` variants with `(sf, mx, v, cv, lm)` documented) are standardized onto GNU `as` `c2 0x<imm25>` syntax (previously 33 `c2` and 33 `cop2`). Leading-`nop` spacing uses `GTE_<OP>_B()` (0 `nop`s), `GTE_<OP>_N1()` (1 `nop`), and `GTE_<OP>()` (2 `nop`s), with `_NR` for `.set noreorder`, `_MEM` for `"memory"` clobbers, and `_NV` where a non-volatile transfer is required.
+- **`include/psx_hw.h` (36 `__asm__` definitions, alongside DMA/MMIO register definitions):**
+  - 24-bit GPU ordering-table tag splicing (`PSX_OT_LINK`, `PSX_OT_LINK_BYTES*`, `PSX_OT_GET_TAG*`, `PSX_OT_SET_TAG*`) using `lwl`/`swl` at byte `+2` to preserve each tag's upper length byte; covers all 98 tag-operation statements (32 three-instruction splices and 2 single-tag writes) and backs `ADD_PRIM24` in `include/race_prim.h`.
+  - Unaligned little-endian 32-bit loads and stores (`PSX_READ_U32_UNALIGNED*`, `PSX_WRITE_U32_UNALIGNED`, `PSX_LWR*`, `PSX_LWL*`, `PSX_SWR*`, `PSX_SWL*`); covers all 22 non-OT unaligned statements across `src/BOOT/boot_disc_index.cpp`, `src/BOOT/boot_overlay_loader.c`, `src/RESIDENT/crt_init.c`, `src/RESIDENT/font_and_prim_render.c`, `src/RESIDENT/lzss_decompress.c`, and `src/OVL0_RACE/race_course_render.c`. Direct `__attribute__((packed))` member reads alter GCC 2.8.1 output in both ISO 9660 boot loaders (`-20 B` in `boot_init_disc_file_index`, `+12 B` in `boot_load_gt2_overlay`), so both keep explicit `lwl`/`lwr` via `PSX_READ_U32_UNALIGNED_OFF*`.
+  - Asynchronous 32-bit `HI`/`LO` multiply and divide (`MIPS_DIV_START`, `MIPS_MULT_START`, `MIPS_MULTU_START`, `MIPS_MFLO`, `MIPS_MFLO_KEEP2`, `MIPS_MFHI`, `MIPS_MFHI_INOUT`, `MIPS_DIVMOD`, `MIPS_DIV_INPLACE`, `MIPS_MULTU_HILO`); covers all 53 `HI`/`LO` statements, overlapping multiply/divide latency with CPU or GTE work and using three-operand `div $0, a, b` to omit GNU `as`'s `break 7` divide-by-zero trap expansion (`MIPS_DIV_START` omits `hi`/`lo` clobbers because GCC 2.8.1 reload aborts on `hi`/`lo` in `race_render_car_lod_for_view`).
+  - Stack-pointer capture (`PSX_READ_SP`, reading `$29`) for `src/RESIDENT/runtime_hooks.c::check_stack_heap_gap`.
+
+`include/gte_inline.h` provides register-allocated `GTE_*` macros rather than Sony's `INLINE_C.H` or `INLINE_O.H` for three structural reasons:
+
+1. **No fixed scratch-register clobbers.** Zero `$12`–`$14` (`$t4`–`$t6`) fixed scratch-register clobbers appear anywhere in the codebase; GCC 2.8.1 allocates arbitrary GPRs (`"r"`/`"=r"`) and interleaves memory loads and arithmetic directly between coprocessor transfers.
+2. **No `DMPSX` post-processor.** The build runs GNU C/C++ 2.8.1, GNU `as` 2.9.1, and GNU `ld` 2.9.1 outputting MIPS ECOFF directly with native `c2 0x<imm25>` instructions, whereas PsyQ `INLINE_C.H` emits `.word 0x0000007f`-style `DMPSX` placeholders rewritten in PsyQ `LNK` objects.
+3. **Hand-pipelined hazard spacing.** Of the 66 COP2 commands in compiled C units, 45 (68%) carry zero leading `nop`s, 11 (17%) carry 1, only 9 (14%) carry 2, and 1 (`INTPL` in `src/RESIDENT/resident_render.c`) carries 3, whereas `INLINE_C.H` defaults to a two-`nop` (`nop; nop;`) prefix.
+
+### Remaining `__asm__` constructs in `src/**/*.c{,pp}` (99 total)
+
+| Category | Count | Location and role |
+| --- | ---: | --- |
+| File-scope singleton entry thunks | 47 | 21 C units (listed below); frameless `.text` stubs loading a singleton pointer into `$a0` and falling into a `.L_*` body. |
+| Symbol-alias declarations | 45 | 21 C/C++ units (39 in thunk-bearing units plus 6 in `src/OVL1_TITLE/menu_car_parts.cpp`, `src/OVL1_TITLE/title_race_setup_dispatch.cpp`, and `src/OVL2_ARCADE/arcade_dispatch.c`). |
+| Scratchpad memory barriers | 4 | `src/OVL0_RACE/race_car_geometry_sound_and_sky.c` (`__asm__ volatile ("" : : : "memory")` in `draw_sky_f3`, `draw_sky_g3`, `draw_sky_ft3`, and `draw_sky_gt3`). |
+| File-scope `.globl` aliases | 2 | `src/OVL1_TITLE/title_menu_dispatch.c` and `src/OVL2_ARCADE/arcade_work.c` (`g_screen_transition_state`). |
+| Alternate-stack `jal` | 1 | `src/RESIDENT/inflate_stream.c:83` (`inflate_stream_start`); saves `$sp` in `$v1` (`$3`) and switches `$sp` to the coroutine workspace stack in the `jal` delay slot before `inflate_stream_worker` (which exits via `longjmp`). Kept at its sole call site because C cannot switch `$sp` across a call and the sequence is unique to `inflate_stream_start`. |
+
+To avoid a call frame when forwarding C or interrupt callbacks onto singleton state objects, the 47 file-scope `__asm__(".text\n...")` entry stubs above each shift incoming arguments (`$a0`/`$a1` to `$a1`/`$a2`), load the singleton pointer (`g_display_vsync_state`, `g_cd_stream_state`, `g_card_manager_state`, `g_pad_ports_state`, `g_overlay_archive_table`, and related globals) into `$a0`, and fall directly into the compiled body:
 
 - `src/RESIDENT/` (43 thunks in 19 files): `display_state.c` (9), `cd_stream_driver.c` (7), `runtime_hooks.c` (5), `draw_entry.c` (2), `load_gtzip_tim.c` (2), `pad_port.c` (2), `resident_hooks.c` (2), `font_and_prim_render.c` (2), `volume_directory.c` (2), and 1 each in `card_op_busy.c`, `card_sector_transfer.c`, `card_vsync.c`, `cd_stream_seek.c`, `debug_text_and_gpu_utils.c`, `glyph_and_card_format.c`, `overlay_dispatch.c`, `runtime_hooks_tail.c`, `spu_dma.c`, and `spu_init_hardware.c`.
 - `src/OVL0_RACE/race_car_geometry_sound_and_sky.c` (3 thunks: row-reveal task entry points).

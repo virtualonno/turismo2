@@ -21,6 +21,8 @@
 #include "matrix.h"
 #include "resident_hooks.h"
 #include "psx_scratchpad.h"
+#include "gte_inline.h"
+#include "psx_hw.h"
 
 
 extern void render_packed_model_gte(void *model, void *matrix);
@@ -117,13 +119,13 @@ static void render_vehicle_wheel(unsigned char *view, MATRIX *transform, short *
     vertex_xy1 = face_vertices_xy[1];
     vertex_xy2 = face_vertices_xy[2];
     vertex_xy3 = face_vertices_xy[3];
-    __asm__ volatile (".set push\n\t.set noreorder\n\tmtc2 %0, $1\n\t.set pop" : : "r"(face_plane_z));
-    __asm__ volatile (".set push\n\t.set noreorder\n\tmtc2 %0, $3\n\t.set pop" : : "r"(face_plane_z));
-    __asm__ volatile (".set push\n\t.set noreorder\n\tmtc2 %0, $5\n\t.set pop" : : "r"(face_plane_z));
-    __asm__ volatile (".set push\n\t.set noreorder\n\tmtc2 %0, $0\n\t.set pop" : : "r"(vertex_xy0));
-    __asm__ volatile (".set push\n\t.set noreorder\n\tmtc2 %0, $2\n\t.set pop" : : "r"(vertex_xy1));
-    __asm__ volatile (".set push\n\t.set noreorder\n\tmtc2 %0, $4\n\t.set pop" : : "r"(vertex_xy2));
-    __asm__ volatile (".set push\n\t.set noreorder\n\tc2 0x280030\n\t.set pop" : : : "memory");
+    GTE_SET_VZ0_NR(face_plane_z);
+    GTE_SET_VZ1_NR(face_plane_z);
+    GTE_SET_VZ2_NR(face_plane_z);
+    GTE_SET_VXY0_NR(vertex_xy0);
+    GTE_SET_VXY1_NR(vertex_xy1);
+    GTE_SET_VXY2_NR(vertex_xy2);
+    GTE_RTPT_B_NR_MEM();
 
     packed_texture_info = ((struct model_header *)model)->texture + sp->texture;
     face_quads[0].tag = 0x09000000;
@@ -134,14 +136,14 @@ static void render_vehicle_wheel(unsigned char *view, MATRIX *transform, short *
     face_quads[0].uv1 = 0;
     face_quads[0].uv2 = 0x1717;
     face_quads[0].uv3 = 0x2f00;
-    __asm__ volatile ("cfc2 %0, $31" : "=r"(first_projection_flags));
-    __asm__ volatile ("swc2 $12, %0" : "=m"(face_quads[0].xy1));
-    __asm__ volatile ("swc2 $13, %0" : "=m"(face_quads[0].xy0));
-    __asm__ volatile ("swc2 $13, %0" : "=m"(face_quads[1].xy0));
-    __asm__ volatile ("swc2 $14, %0" : "=m"(face_quads[1].xy1));
-    __asm__ volatile ("mtc2 %0, $0" : : "r"(vertex_xy3));
-    __asm__ volatile ("mtc2 %0, $2" : : "r"(0));
-    __asm__ volatile ("c2 0x280030" : : : "memory");
+    GTE_GET_FLAG(first_projection_flags);
+    GTE_STORE_SXY0(face_quads[0].xy1);
+    GTE_STORE_SXY1(face_quads[0].xy0);
+    GTE_STORE_SXY1(face_quads[1].xy0);
+    GTE_STORE_SXY2(face_quads[1].xy1);
+    GTE_SET_VXY0(vertex_xy3);
+    GTE_SET_VXY1(0);
+    GTE_RTPT_B_MEM();
     depth_shift = sp->shift;
     face_quads[1].tag = 0x09000000;
     face_quads[1].color = 0x2c808080;
@@ -151,12 +153,12 @@ static void render_vehicle_wheel(unsigned char *view, MATRIX *transform, short *
     face_quads[1].uv1 = 0x2f2f;
     face_quads[1].uv2 = 0x1717;
     face_quads[1].uv3 = 0x2f00;
-    __asm__ volatile ("swc2 $12, %0" : "=m"(face_quads[0].xy3));
-    __asm__ volatile ("swc2 $12, %0" : "=m"(face_quads[1].xy3));
-    __asm__ volatile ("swc2 $13, %0" : "=m"(face_quads[0].xy2));
-    __asm__ volatile ("swc2 $13, %0" : "=m"(face_quads[1].xy2));
-    __asm__ volatile ("cfc2 %0, $31" : "=r"(second_projection_flags));
-    __asm__ volatile ("mfc2 %0, $18" : "=r"(depth));
+    GTE_STORE_SXY0(face_quads[0].xy3);
+    GTE_STORE_SXY0(face_quads[1].xy3);
+    GTE_STORE_SXY1(face_quads[0].xy2);
+    GTE_STORE_SXY1(face_quads[1].xy2);
+    GTE_GET_FLAG(second_projection_flags);
+    GTE_GET_SZ2(depth);
     if ((first_projection_flags | second_projection_flags) < 0)
         return;
     depth <<= depth_shift;
@@ -165,13 +167,13 @@ static void render_vehicle_wheel(unsigned char *view, MATRIX *transform, short *
         depth = 4095;
     slot = sp->state.ot + depth - 1;
     first_quad_link = (unsigned int)face_quads << 8;
-    __asm__ volatile ("lwl %0, 2+%1" : "=r"(previous_packet_link) : "o"(*slot));
-    __asm__ volatile ("swl %1, 2+%0" : "=o"(*(unsigned char (*)[3])slot) : "r"(first_quad_link));
-    __asm__ volatile ("swl %1, 2+%0" : "=o"(*(unsigned char (*)[3])face_quads) : "r"(previous_packet_link));
+    PSX_OT_GET_TAG_OV(previous_packet_link, slot);
+    PSX_OT_SET_TAG_OV(slot, first_quad_link);
+    PSX_OT_SET_TAG_OV(face_quads, previous_packet_link);
     second_quad_link = (unsigned int)(face_quads + 1) << 8;
-    __asm__ volatile ("lwl %0, 2+%1" : "=r"(previous_packet_link) : "o"(*slot));
-    __asm__ volatile ("swl %1, 2+%0" : "=o"(*(unsigned char (*)[3])slot) : "r"(second_quad_link));
-    __asm__ volatile ("swl %1, 2+%0" : "=o"(*(unsigned char (*)[3])(face_quads + 1)) : "r"(previous_packet_link));
+    PSX_OT_GET_TAG_OV(previous_packet_link, slot);
+    PSX_OT_SET_TAG_OV(slot, second_quad_link);
+    PSX_OT_SET_TAG_OV(face_quads + 1, previous_packet_link);
     sp->next = face_quads + 2;
 }
 
@@ -357,10 +359,10 @@ void blend_masked_clut_256(unsigned short *dst, unsigned short *src, unsigned in
 
     preserve_mask_ptr = src + 256;
     zero = 0;
-    __asm__ volatile ("mtc2 %0, $6" : : "r"(zero));
-    __asm__ volatile ("ctc2 %0, $21" : : "r"((target_rgb << 4) & 0xff0));
-    __asm__ volatile ("ctc2 %0, $22" : : "r"((target_rgb >> 4) & 0xff0));
-    __asm__ volatile ("ctc2 %0, $23" : : "r"((target_rgb >> 12) & 0xff0));
+    GTE_SET_RGBC(zero);
+    GTE_SET_RFC((target_rgb << 4) & 0xff0);
+    GTE_SET_GFC((target_rgb >> 4) & 0xff0);
+    GTE_SET_BFC((target_rgb >> 12) & 0xff0);
     palette_end = dst + 256;
     do {
         unsigned int mask = *preserve_mask_ptr;
@@ -369,16 +371,8 @@ void blend_masked_clut_256(unsigned short *dst, unsigned short *src, unsigned in
             unsigned int palette_color = *src++;
             if ((mask & 1) == 0) {
                 unsigned int original_color = palette_color;
-                __asm__ volatile (
-                    ".set noreorder\n\t"
-                    "mtc2 %0, $8\n\t"
-                    "mtc2 %1, $28\n\t"
-                    "nop\n\tnop\n\tnop\n\t"
-                    "cop2 0x980011\n\t"
-                    ".set reorder"
-                    : : "r"(blend_weight), "r"(original_color)
-                );
-                __asm__ volatile ("mfc2 %0, $29" : "=r"(palette_color));
+                GTE_SET_IR0_IRGB_INTPL_N3_NR(blend_weight, original_color);
+                GTE_GET_ORGB(palette_color);
                 if (original_color != 0 && palette_color == 0) {
                     palette_color = 0x8000;
                 } else {

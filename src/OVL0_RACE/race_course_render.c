@@ -3,6 +3,7 @@
 #include "race_prim.h"
 #include "race_state_hooks.h"
 #include "offsets.h"
+#include "gte_inline.h"
 
 void matrix_set_translation_xyz(void *, int, int, int);
 
@@ -30,14 +31,14 @@ static inline void race_finish_tree_batch(volatile struct CourseRenderScratch *s
     spad->primitive = prim;
     light_matrix_word0 = spad->view.light_matrix[0];
     light_matrix_word1 = spad->view.light_matrix[1];
-    __asm__ volatile ("ctc2 %0, $8" : : "r"(light_matrix_word0));
+    GTE_SET_LIGHT_WORD(0, light_matrix_word0);
     light_matrix_word2 = spad->view.light_matrix[2];
-    __asm__ volatile ("ctc2 %0, $9" : : "r"(light_matrix_word1));
+    GTE_SET_LIGHT_WORD(1, light_matrix_word1);
     light_matrix_word3 = spad->view.light_matrix[3];
-    __asm__ volatile ("ctc2 %0, $10" : : "r"(light_matrix_word2));
+    GTE_SET_LIGHT_WORD(2, light_matrix_word2);
     light_matrix_word4 = spad->view.light_matrix[4];
-    __asm__ volatile ("ctc2 %0, $11" : : "r"(light_matrix_word3));
-    __asm__ volatile ("ctc2 %0, $12" : : "r"(light_matrix_word4));
+    GTE_SET_LIGHT_WORD(3, light_matrix_word3);
+    GTE_SET_LIGHT_WORD(4, light_matrix_word4);
 }
 
 /* Builds each trackside object transform in scratchpad RAM, selects its LOD
@@ -142,11 +143,11 @@ static void race_render_course_object_list(unsigned int view_context, unsigned i
                 tree_record_bytes_or_yaw_sine = (unsigned short)spad->yaw_sine.value;
                 tree_billboard_word = (unsigned short)spad->yaw_cosine.value;
                 packed_negative_yaw_sine = -(tree_record_bytes_or_yaw_sine << 16);
-                __asm__ volatile ("ctc2 %0, $8" : : "r"(tree_billboard_word));
-                __asm__ volatile ("ctc2 %0, $9" : : "r"(packed_negative_yaw_sine));
-                __asm__ volatile ("ctc2 %0, $10" : : "r"(0));
-                __asm__ volatile ("ctc2 %0, $11" : : "r"(0));
-                __asm__ volatile ("ctc2 %0, $12" : : "r"(0));
+                GTE_SET_LIGHT_WORD(0, tree_billboard_word);
+                GTE_SET_LIGHT_WORD(1, packed_negative_yaw_sine);
+                GTE_SET_LIGHT_WORD(2, 0);
+                GTE_SET_LIGHT_WORD(3, 0);
+                GTE_SET_LIGHT_WORD(4, 0);
 
                 do {
                     unsigned int tree_dimensions = *(unsigned int *)(tree_record + 8);
@@ -161,8 +162,8 @@ static void race_render_course_object_list(unsigned int view_context, unsigned i
 
                     tree_billboard_word = tree_dimensions & 0xffff;
                     tree_dimensions >>= 16;
-                    __asm__ volatile ("mtc2 %0, $9" : : "r"(tree_billboard_word));
-                    __asm__ volatile ("nop\n\tnop\n\tc2 0x4be012");
+                    GTE_SET_IR1(tree_billboard_word);
+                    GTE_LLIR();
                     tree_base_y = pos >> 16;
                     tree_top_y = tree_base_y + tree_dimensions;
                     spad->object.corners[0][1] = tree_top_y;
@@ -171,8 +172,8 @@ static void race_render_course_object_list(unsigned int view_context, unsigned i
                     spad->object.corners[3][1] = tree_base_y;
 
                     do {
-                        __asm__ volatile ("mfc2 %0, $9" : "=r"(tree_half_width_x));
-                        __asm__ volatile ("mfc2 %0, $10" : "=r"(tree_half_width_z));
+                        GTE_GET_IR1(tree_half_width_x);
+                        GTE_GET_IR2(tree_half_width_z);
 
                         rotation_angle_z = pos - tree_half_width_x;
                         tree_depth1_or_ot_index = tree_z_or_depth_shift + tree_half_width_z;
@@ -183,20 +184,13 @@ static void race_render_course_object_list(unsigned int view_context, unsigned i
                         spad->object.corners[2][0] = rotation_angle_z;
                         spad->object.corners[3][0] = tree_right_x;
 
-                        __asm__ volatile (
-                            ".set noreorder\n\t"
-                            "mtc2 %0, $1\n\t"
-                            "mtc2 %1, $3\n\t"
-                            "mtc2 %1, $5\n\t"
-                            ".set reorder"
-                            : : "r"(pos), "r"(tree_depth1_or_ot_index)
-                        );
+                        GTE_SET_VZ0_VZ12_NR(pos, tree_depth1_or_ot_index);
                     } while (0);
 
-                    __asm__ volatile ("lwc2 $0, 164(%0)" : : "r"(spad));
-                    __asm__ volatile ("lwc2 $2, 156(%0)" : : "r"(spad));
-                    __asm__ volatile ("lwc2 $4, 172(%0)" : : "r"(spad));
-                    __asm__ volatile ("c2 0x280030");
+                    GTE_LOAD_VXY0_OFF(spad, 164);
+                    GTE_LOAD_VXY1_OFF(spad, 156);
+                    GTE_LOAD_VXY2_OFF(spad, 172);
+                    GTE_RTPT_B();
 
                     tree_billboard_word = *(unsigned int *)(tree_record + 16);
                     rotation_angle_z = *(unsigned int *)(tree_record + 20);
@@ -204,22 +198,13 @@ static void race_render_course_object_list(unsigned int view_context, unsigned i
                     *(unsigned int *)(prim + 12) = tree_billboard_word;
                     *(unsigned int *)(prim + 20) = rotation_angle_z;
                     *(unsigned int *)(prim + 28) = tree_packet_word_or_flags;
-                    __asm__ volatile ("swl %1, %0" : "=m"(prim[37]) : "r"(tree_packet_word_or_flags));
+                    PSX_SWL_MEM(tree_packet_word_or_flags, prim[37]);
 
-                    __asm__ volatile ("cfc2 %0, $31" : "=r"(rotation_angle_z));
-                    __asm__ volatile ("mfc2 %0, $17" : "=r"(tree_depth1_or_ot_index));
-                    __asm__ volatile ("mfc2 %0, $18" : "=r"(tree_depth2));
-                    __asm__ volatile ("mfc2 %0, $19" : "=r"(tree_depth3));
-                    __asm__ volatile (
-                        ".set noreorder\n\t"
-                        "lwc2 $0, 180(%2)\n\t"
-                        "swc2 $12, %0\n\t"
-                        "swc2 $13, %1\n\t"
-                        "c2 0x180001\n\t"
-                        ".set reorder"
-                        : "=m"(*(unsigned int *)(prim + 16)), "=m"(*(unsigned int *)(prim + 8))
-                        : "r"(spad)
-                    );
+                    GTE_GET_FLAG(rotation_angle_z);
+                    GTE_GET_SZ1(tree_depth1_or_ot_index);
+                    GTE_GET_SZ2(tree_depth2);
+                    GTE_GET_SZ3(tree_depth3);
+                    GTE_LOAD_VXY0_STORE_SXY01_RTPS_NR(*(unsigned int *)(prim + 16), *(unsigned int *)(prim + 8), spad, 180);
 
                     do {
                         ot_base = spad->view.ordering_table;
@@ -229,14 +214,14 @@ static void race_render_course_object_list(unsigned int view_context, unsigned i
                         *(unsigned int *)(prim + 4) = tree_billboard_word;
                         tree_z_or_depth_shift = *(int *)&spad->object_depth_shift;
                     } while (0);
-                    __asm__ volatile ("cfc2 %0, $31" : "=r"(fourth_vertex_flags));
-                    __asm__ ("swc2 $13, %0" : "=m"(*(unsigned int *)(prim + 24)));
+                    GTE_GET_FLAG(fourth_vertex_flags);
+                    GTE_STORE_SXY1_NV(*(unsigned int *)(prim + 24));
                     tree_packet_word_or_flags = rotation_angle_z | fourth_vertex_flags;
-                    __asm__ ("swc2 $14, %0" : "=m"(*(unsigned int *)(prim + 32)));
+                    GTE_STORE_SXY2_NV(*(unsigned int *)(prim + 32));
 
                     if (tree_packet_word_or_flags >= 0) {
                         unsigned char *ot_ptr;
-                        __asm__ volatile ("mfc2 %0, $19" : "=r"(tree_depth4));
+                        GTE_GET_SZ3(tree_depth4);
                         tree_depth1_or_ot_index = (tree_depth1_or_ot_index + tree_depth2 + tree_depth3 + tree_depth4) >> 2;
                         tree_depth1_or_ot_index <<= tree_z_or_depth_shift;
                         tree_depth1_or_ot_index >>= 13;
@@ -245,9 +230,9 @@ static void race_render_course_object_list(unsigned int view_context, unsigned i
                         ot_ptr = ot_base + (tree_depth1_or_ot_index << 2);
                         do {
                             unsigned int addr = (unsigned int)prim << 8;
-                            __asm__("lwl %0, 2(%1)" : "=r"(rotation_angle_z) : "r"(ot_ptr), "m"(*(unsigned int *)ot_ptr));
-                            __asm__("swl %1, 2(%2)" : "=m"(*(unsigned int *)ot_ptr) : "r"(addr), "r"(ot_ptr));
-                            __asm__("swl %1, 2(%2)" : "=m"(*(unsigned int *)prim) : "r"(rotation_angle_z), "r"(prim));
+                            PSX_OT_GET_TAG(rotation_angle_z, ot_ptr);
+                            PSX_OT_SET_TAG(ot_ptr, addr);
+                            PSX_OT_SET_TAG(prim, rotation_angle_z);
                         } while (0);
                         prim += 40;
                     }
@@ -270,7 +255,7 @@ static void race_render_course_object_list(unsigned int view_context, unsigned i
                 int zero = 0;
 
 
-                __asm__ volatile ("ctc2 %0, $28" : : "r"(zero));
+                GTE_SET_DQB(zero);
 
                 do {
                     int u_left = 128;
@@ -281,18 +266,9 @@ static void race_render_course_object_list(unsigned int view_context, unsigned i
                     int projection_flags_or_scale_shift;
                     int light_depth_index;
 
-                    __asm__ volatile (
-                        ".set noreorder\n\t"
-                        "ctc2 %0, $27\n\t"
-                        "mtc2 %1, $0\n\t"
-                        "mtc2 %2, $1\n\t"
-                        "nop\n\t"
-                        "c2 0x180001\n\t"
-                        ".set reorder"
-                        : : "r"((int)packed_light_z_scale >> 16), "r"(packed_light_xy), "r"(packed_light_z_scale)
-                    );
-                    __asm__ volatile ("cfc2 %0, $31" : "=r"(projection_flags_or_scale_shift));
-                    __asm__ volatile ("mfc2 %0, $19" : "=r"(light_depth_index));
+                    GTE_SET_DQA_V0_RTPS_N1_NR((int)packed_light_z_scale >> 16, packed_light_xy, packed_light_z_scale);
+                    GTE_GET_FLAG(projection_flags_or_scale_shift);
+                    GTE_GET_SZ3(light_depth_index);
 
                     if (projection_flags_or_scale_shift >= 0) {
                         int projected_light_scale;
@@ -309,8 +285,8 @@ static void race_render_course_object_list(unsigned int view_context, unsigned i
                         int light_lower_left_corner_y, light_lower_right_corner_y;
                         unsigned char *ot_ptr;
 
-                        __asm__ volatile ("mfc2 %0, $24" : "=r"(projected_light_scale));
-                        __asm__ volatile ("mfc2 %0, $14" : "=r"(packed_screen_xy));
+                        GTE_GET_MAC0(projected_light_scale);
+                        GTE_GET_SXY2(packed_screen_xy);
 
                         light_depth_index <<= depth_shift;
                         light_depth_index >>= 13;
@@ -402,13 +378,7 @@ static void race_render_course_object_list(unsigned int view_context, unsigned i
                         prim->u1 = u_left; prim->v1 = 64;
                         prim->u2 = 160; prim->v2 = 96;
                         prim->u3 = u_left; prim->v3 = 96;
-                        {
-                            unsigned int prev;
-                            unsigned int addr = (unsigned int)prim << 8;
-                            __asm__("lwl %0, %1" : "=r"(prev) : "m"(ot_ptr[2]));
-                            __asm__("swl %1, %0" : "=m"(ot_ptr[2]) : "r"(addr));
-                            __asm__("swl %1, 2(%2)" : "=m"(prim->tag) : "r"(prev), "r"(prim));
-                        }
+                        PSX_OT_LINK_BYTES(ot_ptr, prim);
                         prim++;
 
                         /* Quad 1 */
@@ -423,13 +393,7 @@ static void race_render_course_object_list(unsigned int view_context, unsigned i
                         prim->u1 = 191; prim->v1 = 64;
                         prim->u2 = 160; prim->v2 = 96;
                         prim->u3 = 191; prim->v3 = 96;
-                        {
-                            unsigned int prev;
-                            unsigned int addr = (unsigned int)prim << 8;
-                            __asm__("lwl %0, %1" : "=r"(prev) : "m"(ot_ptr[2]));
-                            __asm__("swl %1, %0" : "=m"(ot_ptr[2]) : "r"(addr));
-                            __asm__("swl %1, 2(%2)" : "=m"(prim->tag) : "r"(prev), "r"(prim));
-                        }
+                        PSX_OT_LINK_BYTES(ot_ptr, prim);
                         prim++;
 
                         /* Quad 2 */
@@ -444,13 +408,7 @@ static void race_render_course_object_list(unsigned int view_context, unsigned i
                         prim->u1 = u_left; prim->v1 = 127;
                         prim->u2 = 160; prim->v2 = 96;
                         prim->u3 = u_left; prim->v3 = 96;
-                        {
-                            unsigned int prev;
-                            unsigned int addr = (unsigned int)prim << 8;
-                            __asm__("lwl %0, %1" : "=r"(prev) : "m"(ot_ptr[2]));
-                            __asm__("swl %1, %0" : "=m"(ot_ptr[2]) : "r"(addr));
-                            __asm__("swl %1, 2(%2)" : "=m"(prim->tag) : "r"(prev), "r"(prim));
-                        }
+                        PSX_OT_LINK_BYTES(ot_ptr, prim);
                         prim++;
 
                         /* Quad 3 */
@@ -465,13 +423,7 @@ static void race_render_course_object_list(unsigned int view_context, unsigned i
                         prim->u1 = 191; prim->v1 = 127;
                         prim->u2 = 160; prim->v2 = 96;
                         prim->u3 = 191; prim->v3 = 96;
-                        {
-                            unsigned int prev;
-                            unsigned int addr = (unsigned int)prim << 8;
-                            __asm__("lwl %0, %1" : "=r"(prev) : "m"(ot_ptr[2]));
-                            __asm__("swl %1, %0" : "=m"(ot_ptr[2]) : "r"(addr));
-                            __asm__("swl %1, 2(%2)" : "=m"(prim->tag) : "r"(prev), "r"(prim));
-                        }
+                        PSX_OT_LINK_BYTES(ot_ptr, prim);
                         prim++;
                     }
                     light_record += 20;
@@ -581,7 +533,7 @@ static inline void render_lights_inline(unsigned char *part)
         int cos_val = gt_sin_tbl[1280];
         int zero = 0;
 
-        __asm__ volatile ("ctc2 %0, $28" : : "r"(zero));
+        GTE_SET_DQB(zero);
 
         do {
             unsigned int packed_light_xy = *(unsigned int *)light_record;
@@ -591,12 +543,12 @@ static inline void render_lights_inline(unsigned char *part)
             int projection_flags;
             int projected_depth;
 
-            __asm__ volatile ("ctc2 %0, $27" : : "r"((int)packed_light_z_scale >> 16));
-            __asm__ volatile ("mtc2 %0, $0" : : "r"(packed_light_xy));
-            __asm__ volatile ("mtc2 %0, $1" : : "r"(packed_light_z_scale));
-            __asm__ volatile ("nop\n\tc2 0x180001");
-            __asm__ volatile ("cfc2 %0, $31" : "=r"(projection_flags));
-            __asm__ volatile ("mfc2 %0, $19" : "=r"(projected_depth));
+            GTE_SET_DQA((int)packed_light_z_scale >> 16);
+            GTE_SET_VXY0(packed_light_xy);
+            GTE_SET_VZ0(packed_light_z_scale);
+            GTE_RTPS_N1();
+            GTE_GET_FLAG(projection_flags);
+            GTE_GET_SZ3(projected_depth);
 
             if (projection_flags >= 0) {
                 int projected_light_scale;
@@ -614,8 +566,8 @@ static inline void render_lights_inline(unsigned char *part)
                 int light_lower_left_corner_y, light_lower_right_corner_y;
                 unsigned char *ot_ptr;
 
-                __asm__ volatile ("mfc2 %0, $24" : "=r"(projected_light_scale));
-                __asm__ volatile ("mfc2 %0, $14" : "=r"(packed_screen_xy));
+                GTE_GET_MAC0(projected_light_scale);
+                GTE_GET_SXY2(packed_screen_xy);
 
                 light_depth_index = projected_depth >> (depth_shift + 3);
                 screen_center_x = (short)packed_screen_xy;
@@ -772,13 +724,7 @@ unsigned int race_render_course_sectors(unsigned int view_context, unsigned int 
     struct SectorNode *current_node;
     struct SectorNode *nearest_sector_node;
 
-#define LINK_LIGHT_PRIM(ot_p, pr) { \
-    unsigned int _prev; \
-    unsigned int _addr = (unsigned int)(pr) << 8; \
-    __asm__ volatile ("lwl %0, %1" : "=r"(_prev) : "m"((ot_p)[2])); \
-    __asm__ volatile ("swl %1, %0" : "=m"((ot_p)[2]) : "r"(_addr)); \
-    __asm__ volatile ("swl %1, 2(%2)" : "=m"((pr)->tag) : "r"(_prev), "r"(pr)); \
-}
+#define LINK_LIGHT_PRIM(ot_p, pr) PSX_OT_LINK_BYTES_V(ot_p, pr)
 
 #define RENDER_LIGHTS_LOCAL(base, count) { \
     unsigned char *p = *(unsigned char **)((base) + 40); \
@@ -790,7 +736,7 @@ unsigned int race_render_course_sectors(unsigned int view_context, unsigned int 
         int cos_val = gt_sin_tbl[1280]; \
         unsigned char *ot = COURSE_MEMBER(view.ordering_table) - 32; \
         int zero = 0; \
-        __asm__ volatile ("ctc2 %0, $28" : : "r"(zero)); \
+        GTE_SET_DQB(zero); \
         do { \
             int u_left = 128; \
             int u_mid = 160; \
@@ -804,17 +750,8 @@ unsigned int race_render_course_sectors(unsigned int view_context, unsigned int 
             unsigned int col = *(unsigned int *)(p + 16); \
             int sector_visibility_mode; \
             int otz; \
-            __asm__ volatile ( \
-                ".set noreorder\n\t" \
-                "ctc2 %0, $27\n\t" \
-                "mtc2 %1, $0\n\t" \
-                "mtc2 %2, $1\n\t" \
-                "nop\n\t" \
-                "c2 0x180001\n\t" \
-                ".set reorder" \
-                : : "r"((int)zw >> 16), "r"(xy), "r"(zw) \
-            ); \
-            __asm__ volatile ("cfc2 %0, $31\n\tmfc2 %1, $19" : "=r"(sector_visibility_mode), "=r"(otz)); \
+            GTE_SET_DQA_V0_RTPS_N1_NR((int)zw >> 16, xy, zw); \
+            GTE_GET_FLAG_SZ3(sector_visibility_mode, otz); \
             if (sector_visibility_mode >= 0) { \
                 int h_scale; \
                 unsigned int sxy; \
@@ -829,8 +766,8 @@ unsigned int race_render_course_sectors(unsigned int view_context, unsigned int 
                 int x_ll, x_lr; \
                 int y_tl, y_bl; \
                 unsigned char *ot_ptr; \
-                __asm__ volatile ("mfc2 %0, $24" : "=r"(h_scale)); \
-                __asm__ volatile ("mfc2 %0, $14" : "=r"(sxy)); \
+                GTE_GET_MAC0(h_scale); \
+                GTE_GET_SXY2(sxy); \
                 otz = otz >> (zshift + 3); \
                 sx = (short)sxy; \
                 sy = (int)sxy >> 16; \
@@ -971,31 +908,24 @@ unsigned int race_render_course_sectors(unsigned int view_context, unsigned int 
     (tree_y_texture_or_depth2) = *(unsigned int *)((src) + 4); \
     width = wh & 0xffff; \
     wh >>= 16; \
-    __asm__ volatile ("mtc2 %0, $9" : : "r"(width)); \
-    __asm__ volatile ("nop\n\tnop\n\tc2 0x4be012"); \
+    GTE_SET_IR1(width); \
+    GTE_LLIR(); \
     (pz) = (int)(pos) >> 16; \
     ytop = (tree_y_texture_or_depth2) + wh; \
-    __asm__ volatile ( \
-        ".set noreorder\n\t" \
-        "mtc2 %0, $1\n\t" \
-        "mtc2 %1, $3\n\t" \
-        "mtc2 %1, $5\n\t" \
-        ".set reorder" \
-        : : "r"(tree_y_texture_or_depth2), "r"(ytop) \
-    ); \
-    __asm__ volatile ("mfc2 %0, $9" : "=r"(dx)); \
-    __asm__ volatile ("mfc2 %0, $10" : "=r"(dz)); \
+    GTE_SET_VZ0_VZ12_NR(tree_y_texture_or_depth2, ytop); \
+    GTE_GET_IR1(dx); \
+    GTE_GET_IR2(dz); \
     SET_TREE_XZ(spad->object.corners[0], x, z, (pos) - (dx), (pz) + (dz)); \
     SET_TREE_XZ(spad->object.corners[1], x, z, (pos) + (dx), (pz) - (dz)); \
-    __asm__ volatile ("lwc2 $0, 156(%0)" : : "r"(spad)); \
-    __asm__ volatile ("lwc2 $2, 156(%0)" : : "r"(spad)); \
-    __asm__ volatile ("lwc2 $4, 164(%0)" : : "r"(spad)); \
+    GTE_LOAD_VXY0_OFF(spad, 156); \
+    GTE_LOAD_VXY1_OFF(spad, 156); \
+    GTE_LOAD_VXY2_OFF(spad, 164); \
 } while (0)
 
 #define PROJECT_TREE(spad, tree_texture_entry, base, tree_y_texture_or_depth2) do { \
     (base) = (spad)->tree_textures; \
     (tree_texture_entry) = (tree_y_texture_or_depth2) >> 16; \
-    __asm__ volatile ("c2 0x280030"); \
+    GTE_RTPT_B(); \
     (tree_texture_entry) = (base) + ((tree_texture_entry) << 5); \
 } while (0)
 
@@ -1098,11 +1028,11 @@ unsigned int race_render_course_sectors(unsigned int view_context, unsigned int 
                 tree_record_bytes_or_yaw_sine = (unsigned short)spad->yaw_sine.value;
                 packed_yaw_sine = tree_record_bytes_or_yaw_sine << 16;
                 tree_billboard_word = (unsigned short)spad->yaw_cosine.value;
-                __asm__ volatile ("ctc2 %0, $8" : : "r"(tree_billboard_word));
-                __asm__ volatile ("ctc2 %0, $9" : : "r"(packed_yaw_sine));
-                __asm__ volatile ("ctc2 %0, $10" : : "r"(0));
-                __asm__ volatile ("ctc2 %0, $11" : : "r"(0));
-                __asm__ volatile ("ctc2 %0, $12" : : "r"(0));
+                GTE_SET_LIGHT_WORD(0, tree_billboard_word);
+                GTE_SET_LIGHT_WORD(1, packed_yaw_sine);
+                GTE_SET_LIGHT_WORD(2, 0);
+                GTE_SET_LIGHT_WORD(3, 0);
+                GTE_SET_LIGHT_WORD(4, 0);
 
                 do {
                     unsigned int tree_y_texture_or_depth2;
@@ -1119,38 +1049,29 @@ unsigned int race_render_course_sectors(unsigned int view_context, unsigned int 
                     *(unsigned int *)(prim + 12) = tree_billboard_word;
                     *(unsigned int *)(prim + 20) = tree_half_width_x_or_projection_flags;
                     *(unsigned int *)(prim + 28) = tree_uv_pair_or_clip_flags;
-                    __asm__ volatile ("swl %1, %0" : "=m"(prim[37]) : "r"(tree_uv_pair_or_clip_flags));
+                    PSX_SWL_MEM(tree_uv_pair_or_clip_flags, prim[37]);
 
-                    __asm__ volatile ("cfc2 %0, $31" : "=r"(tree_half_width_x_or_projection_flags));
-                    __asm__ volatile ("mfc2 %0, $17" : "=r"(tree_depth1_or_ot_index));
-                    __asm__ volatile ("mfc2 %0, $18" : "=r"(tree_y_texture_or_depth2));
+                    GTE_GET_FLAG(tree_half_width_x_or_projection_flags);
+                    GTE_GET_SZ1(tree_depth1_or_ot_index);
+                    GTE_GET_SZ2(tree_y_texture_or_depth2);
                     tree_depth2 = tree_y_texture_or_depth2;
-                    __asm__ volatile ("mfc2 %0, $19" : "=r"(tree_z_or_depth3));
-                    __asm__ volatile (
-                        ".set noreorder\n\t"
-                        "lwc2 $0, 164(%2)\n\t"
-                        "swc2 $12, %0\n\t"
-                        "swc2 $13, %1\n\t"
-                        "c2 0x180001\n\t"
-                        ".set reorder"
-                        : "=m"(*(unsigned int *)(prim + 24)), "=m"(*(unsigned int *)(prim + 8))
-                        : "r"(spad)
-                    );
+                    GTE_GET_SZ3(tree_z_or_depth3);
+                    GTE_LOAD_VXY0_STORE_SXY01_RTPS_NR(*(unsigned int *)(prim + 24), *(unsigned int *)(prim + 8), spad, 164);
 
                     tree_packed_xz_or_ot_base = (unsigned int)spad->view.ordering_table;
                     tree_billboard_word = *(unsigned int *)(tree_record + 12);
                     tree_tag_or_fourth_vertex_flags = 0x09000000;
                     *(unsigned int *)prim = tree_tag_or_fourth_vertex_flags;
                     *(unsigned int *)(prim + 4) = tree_billboard_word;
-                    __asm__ volatile ("cfc2 %0, $31" : "=r"(tree_tag_or_fourth_vertex_flags));
-                    __asm__ ("swc2 $13, %0" : "=m"(*(unsigned int *)(prim + 16)));
+                    GTE_GET_FLAG(tree_tag_or_fourth_vertex_flags);
+                    GTE_STORE_SXY1_NV(*(unsigned int *)(prim + 16));
                     tree_uv_pair_or_clip_flags = tree_half_width_x_or_projection_flags | tree_tag_or_fourth_vertex_flags;
-                    __asm__ ("swc2 $14, %0" : "=m"(*(unsigned int *)(prim + 32)));
+                    GTE_STORE_SXY2_NV(*(unsigned int *)(prim + 32));
 
                     if ((int)tree_uv_pair_or_clip_flags >= 0) {
                         int tree_depth_shift;
                         unsigned char *ot_ptr;
-                        __asm__ volatile ("mfc2 %0, $19" : "=r"(tree_depth4));
+                        GTE_GET_SZ3(tree_depth4);
                         tree_depth_shift = spad->sector_depth_shift;
                         tree_depth1_or_ot_index = (tree_depth1_or_ot_index + tree_depth2 + tree_z_or_depth3 + tree_depth4) >> (tree_depth_shift + 5);
                         if (tree_depth1_or_ot_index >= 4096)
@@ -1215,13 +1136,13 @@ static void race_reset_gte_translation_and_far_color(void *render_scratch)
 {
     matrix_set_translation_xyz(render_scratch, 0, 0, 0);
     /* GTE: clear the translation vector (TRX, TRY, TRZ) */
-    __asm__ volatile ("ctc2 $0, $5");
-    __asm__ volatile ("ctc2 $0, $6");
-    __asm__ volatile ("ctc2 $0, $7");
+    GTE_ZERO_TRX();
+    GTE_ZERO_TRY();
+    GTE_ZERO_TRZ();
     /* GTE: clear the far colour (RFC, BFC, GFC) */
-    __asm__ volatile ("ctc2 $0, $21");
-    __asm__ volatile ("ctc2 $0, $23");
-    __asm__ volatile ("ctc2 $0, $22");
+    GTE_ZERO_RFC();
+    GTE_ZERO_BFC();
+    GTE_ZERO_GFC();
 }
 
 struct RaceOffset { int pad[8]; int x, y, z; };
@@ -1271,8 +1192,8 @@ static unsigned int race_classify_bbox_clip(struct RaceOffset *view_scratch, str
             magnitude_mask |= abs_dy;
             abs_dz = dz < 0 ? -dz : dz;
             magnitude_mask |= abs_dz;
-            __asm__ volatile("mtc2 %0, $30" : : "r"(magnitude_mask));
-            __asm__ volatile("nop\n\tnop\n\tmfc2 %0, $31" : "=r"(leading_zero_count));
+            GTE_SET_LZCS(magnitude_mask);
+            GTE_GET_LZCR_N2(leading_zero_count);
             corner_scale_shift = corner_shift_bias - leading_zero_count;
             if (corner_scale_shift >= 0) {
                 dx >>= corner_scale_shift;

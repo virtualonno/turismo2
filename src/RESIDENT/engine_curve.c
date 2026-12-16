@@ -1,4 +1,5 @@
 #include "engine_curve.h"
+#include "psx_hw.h"
 
 extern int resolve_drivetrain_settings(unsigned char *, unsigned char *, unsigned char *, short *, short *);
 extern short calculate_tire_dimensions_q12(unsigned char *, int, short *, short *, short *);
@@ -336,60 +337,60 @@ unsigned short compute_car_max_power(void *spec, unsigned short *dyno)
 int fixed_mul_q12_low32_trunc(int a, int b)
 {
     int product, bias;
-    __asm__ volatile ("mult %0,%1" : : "r"(a), "r"(b) : "hi", "lo");
+    MIPS_MULT_START(a, b);
     bias = ((a ^ b) >> 31) & ((1 << 12) - 1);
-    __asm__ volatile ("mflo %0" : "=r"(product) : "r"(a), "r"(b));
+    MIPS_MFLO_KEEP2(product, a, b);
     return (product + bias) >> 12;
 }
 
 int fixed_mul_q16_low32_trunc(int a, int b)
 {
     int product, bias;
-    __asm__ volatile ("mult %0,%1" : : "r"(a), "r"(b) : "hi", "lo");
+    MIPS_MULT_START(a, b);
     bias = ((a ^ b) >> 31) & ((1 << 16) - 1);
-    __asm__ volatile ("mflo %0" : "=r"(product) : "r"(a), "r"(b));
+    MIPS_MFLO_KEEP2(product, a, b);
     return (product + bias) >> 16;
 }
 
 int fixed_mul_q8_low32_trunc(int a, int b)
 {
     int product, bias;
-    __asm__ volatile ("mult %0,%1" : : "r"(a), "r"(b) : "hi", "lo");
+    MIPS_MULT_START(a, b);
     bias = ((a ^ b) >> 31) & ((1 << 8) - 1);
-    __asm__ volatile ("mflo %0" : "=r"(product) : "r"(a), "r"(b));
+    MIPS_MFLO_KEEP2(product, a, b);
     return (product + bias) >> 8;
 }
 
 int fixed_mul_q12_low32_trunc_shift(int a, int b, int shift)
 {
     int product, bias, mask;
-    __asm__ volatile ("mult %0,%1" : : "r"(a), "r"(b) : "hi", "lo");
+    MIPS_MULT_START(a, b);
     shift += 12;
     mask = (1 << shift) - 1;
     bias = ((a ^ b) >> 31) & mask;
-    __asm__ volatile ("mflo %0" : "=r"(product) : "r"(a), "r"(b));
+    MIPS_MFLO_KEEP2(product, a, b);
     return (product + bias) >> shift;
 }
 
 int fixed_mul_q16_low32_trunc_shift(int a, int b, int shift)
 {
     int product, bias, mask;
-    __asm__ volatile ("mult %0,%1" : : "r"(a), "r"(b) : "hi", "lo");
+    MIPS_MULT_START(a, b);
     shift += 16;
     mask = (1 << shift) - 1;
     bias = ((a ^ b) >> 31) & mask;
-    __asm__ volatile ("mflo %0" : "=r"(product) : "r"(a), "r"(b));
+    MIPS_MFLO_KEEP2(product, a, b);
     return (product + bias) >> shift;
 }
 
 int fixed_mul_q8_low32_trunc_shift(int a, int b, int shift)
 {
     int product, bias, mask;
-    __asm__ volatile ("mult %0,%1" : : "r"(a), "r"(b) : "hi", "lo");
+    MIPS_MULT_START(a, b);
     shift += 8;
     mask = (1 << shift) - 1;
     bias = ((a ^ b) >> 31) & mask;
-    __asm__ volatile ("mflo %0" : "=r"(product) : "r"(a), "r"(b));
+    MIPS_MFLO_KEEP2(product, a, b);
     return (product + bias) >> shift;
 }
 
@@ -398,10 +399,10 @@ int fixed_mul_q12_trunc(int a, int b)
     unsigned int lo;
     unsigned int hi;
     int bias, fraction;
-    __asm__ volatile ("mult %0,%1" : : "r"(a), "r"(b) : "hi", "lo");
+    MIPS_MULT_START(a, b);
     bias = ((a ^ b) >> 31) & 0xfff;
-    __asm__ volatile ("mflo %0" : "=r"(lo));
-    __asm__ volatile ("mfhi %0" : "=r"(a) : "0"(a));
+    MIPS_MFLO(lo);
+    MIPS_MFHI(a);
     fraction = lo & 0xfff;
     hi = (unsigned)a << 20;
     lo = (lo >> 12) | hi;
@@ -413,10 +414,10 @@ int fixed_mul_q16_trunc(int a, int b)
     unsigned int lo;
     unsigned int hi;
     int bias, fraction;
-    __asm__ volatile ("mult %0,%1" : : "r"(a), "r"(b) : "hi", "lo");
+    MIPS_MULT_START(a, b);
     bias = ((a ^ b) >> 31) & 0xffff;
-    __asm__ volatile ("mflo %0" : "=r"(lo));
-    __asm__ volatile ("mfhi %0" : "=r"(a) : "0"(a));
+    MIPS_MFLO(lo);
+    MIPS_MFHI(a);
     fraction = lo & 0xffff;
     hi = (unsigned)a << 16;
     lo = (lo >> 16) | hi;
@@ -428,10 +429,10 @@ int fixed_mul_q8_trunc(int a, int b)
     unsigned int lo;
     unsigned int hi;
     int bias, fraction;
-    __asm__ volatile ("mult %0,%1" : : "r"(a), "r"(b) : "hi", "lo");
+    MIPS_MULT_START(a, b);
     bias = ((a ^ b) >> 31) & 0xff;
-    __asm__ volatile ("mflo %0" : "=r"(lo));
-    __asm__ volatile ("mfhi %0" : "=r"(a) : "0"(a));
+    MIPS_MFLO(lo);
+    MIPS_MFHI(a);
     fraction = lo & 0xff;
     hi = (unsigned)a << 24;
     lo = (lo >> 8) | hi;
@@ -443,13 +444,13 @@ int fixed_mul_q12_trunc_shift(int a, int b, int shift)
     unsigned int lo, hi;
     unsigned int bias, fraction, mask;
     int high_word_shift;
-    __asm__ volatile ("mult %0,%1" : : "r"(a), "r"(b) : "hi", "lo");
+    MIPS_MULT_START(a, b);
     shift += 12;
     high_word_shift = 32 - shift;
     mask = (1U << shift) - 1;
     bias = ((a ^ b) >> 31) & mask;
-    __asm__ volatile ("mflo %0" : "=r"(lo));
-    __asm__ volatile ("mfhi %0" : "+r"(a));
+    MIPS_MFLO(lo);
+    MIPS_MFHI_INOUT(a);
     fraction = lo & mask;
     hi = (unsigned)a << high_word_shift;
     return ((lo >> shift) | hi) + ((fraction + bias) >> shift);
@@ -460,13 +461,13 @@ int fixed_mul_q16_trunc_shift(int a, int b, int shift)
     unsigned int lo, hi;
     unsigned int bias, fraction, mask;
     int high_word_shift;
-    __asm__ volatile ("mult %0,%1" : : "r"(a), "r"(b) : "hi", "lo");
+    MIPS_MULT_START(a, b);
     shift += 16;
     high_word_shift = 32 - shift;
     mask = (1U << shift) - 1;
     bias = ((a ^ b) >> 31) & mask;
-    __asm__ volatile ("mflo %0" : "=r"(lo));
-    __asm__ volatile ("mfhi %0" : "+r"(a));
+    MIPS_MFLO(lo);
+    MIPS_MFHI_INOUT(a);
     fraction = lo & mask;
     hi = (unsigned)a << high_word_shift;
     return ((lo >> shift) | hi) + ((fraction + bias) >> shift);
@@ -477,13 +478,13 @@ int fixed_mul_q8_trunc_shift(int a, int b, int shift)
     unsigned int lo, hi;
     unsigned int bias, fraction, mask;
     int high_word_shift;
-    __asm__ volatile ("mult %0,%1" : : "r"(a), "r"(b) : "hi", "lo");
+    MIPS_MULT_START(a, b);
     shift += 8;
     high_word_shift = 32 - shift;
     mask = (1U << shift) - 1;
     bias = ((a ^ b) >> 31) & mask;
-    __asm__ volatile ("mflo %0" : "=r"(lo));
-    __asm__ volatile ("mfhi %0" : "+r"(a));
+    MIPS_MFLO(lo);
+    MIPS_MFHI_INOUT(a);
     fraction = lo & mask;
     hi = (unsigned)a << high_word_shift;
     return ((lo >> shift) | hi) + ((fraction + bias) >> shift);

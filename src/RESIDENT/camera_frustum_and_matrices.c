@@ -11,6 +11,8 @@
 #include "clip_input.h"
 #include "clip_point.h"
 #include "clip_buffer.h"
+#include "gte_inline.h"
+#include "psx_hw.h"
 
 struct TimBlock {
     int size;
@@ -157,9 +159,9 @@ static unsigned int ComputeFrustumPointClipMasks(struct Frustum *area, SVECTOR *
     int near_z, width, height;
 
     /* RTPS runs one point ahead, including a final lookahead load. */
-    __asm__ volatile ("lwc2 $0, %0\n\tlwc2 $1, %1" : : "o"(points->vx), "o"(points->vz), "m"(*points));
+    GTE_LOAD_V0_MEM(points->vx, points->vz, *points);
     any = 0;
-    __asm__ volatile ("cop2 0x180001");
+    GTE_RTPS_B();
     all = ~0U;
     screen_all = ~0U;
     do {
@@ -177,32 +179,32 @@ static unsigned int ComputeFrustumPointClipMasks(struct Frustum *area, SVECTOR *
         if (!count) break;
         next_xy = *(u_long *)&points[1].vx;
         next_z = *(u_long *)&points[1].vz;
-        __asm__ volatile ("cfc2 %0, $31" : "=r"(flag));
-        __asm__ volatile ("mfc2 %0, $9" : "=r"(x));
-        __asm__ volatile ("mfc2 %0, $10" : "=r"(y));
-        __asm__ volatile ("mfc2 %0, $11" : "=r"(z));
-        __asm__ volatile ("mfc2 %0, $14" : "=r"(xy));
+        GTE_GET_FLAG(flag);
+        GTE_GET_IR1(x);
+        GTE_GET_IR2(y);
+        GTE_GET_IR3(z);
+        GTE_GET_SXY2(xy);
 
         /* Test IR against the horizontal planes, then reuse it in V1
            for the vertical planes while V0 receives the next point. */
-        __asm__ volatile ("cop2 0x4be012");
+        GTE_LLIR_B();
         --count;
         ++points;
-        __asm__ volatile (".set noreorder\n\tmtc2 %0, $2\n\t.set reorder" : : "r"((x & 0xffff) | ((unsigned int)y << 16)));
-        __asm__ volatile (".set noreorder\n\tmtc2 %0, $3\n\t.set reorder" : : "r"(z));
-        __asm__ volatile (".set noreorder\n\tmtc2 %0, $0\n\t.set reorder" : : "r"(next_xy));
-        __asm__ volatile (".set noreorder\n\tmtc2 %0, $1\n\t.set reorder" : : "r"(next_z));
-        __asm__ volatile ("mfc2 %0, $9" : "=r"(left));
-        __asm__ volatile ("mfc2 %0, $10" : "=r"(right));
-        __asm__ volatile ("cop2 0x4ce012");
+        GTE_SET_VXY1_NR((x & 0xffff) | ((unsigned int)y << 16));
+        GTE_SET_VZ1_NR(z);
+        GTE_SET_VXY0_NR(next_xy);
+        GTE_SET_VZ0_NR(next_z);
+        GTE_GET_IR1(left);
+        GTE_GET_IR2(right);
+        GTE_LCV1_B();
 
         mask = (unsigned int)(z - near_z) >> 31;
         mask |= (left >> 31) & 2;
         mask |= (right >> 31) & 4;
         if (flag < 0) mask |= 32;
-        __asm__ volatile ("mfc2 %0, $9" : "=r"(top));
-        __asm__ volatile ("mfc2 %0, $10" : "=r"(bottom));
-        __asm__ volatile ("cop2 0x180001");
+        GTE_GET_IR1(top);
+        GTE_GET_IR2(bottom);
+        GTE_RTPS_B();
 
         sx = (unsigned int)xy << 16;
         sx >>= 16;
@@ -259,46 +261,46 @@ void matrix_set_translation_xyz(struct Frustum *ctx, unsigned int highest_bit, u
     ofx = projection->center_x;
     ofy = projection->center_y;
     h = ctx->focal;
-    __asm__ volatile ("ctc2 %2, $24\n\tctc2 %1, $25\n\tctc2 %0, $26" : : "r"(h), "r"(ofy), "r"(ofx));
+    GTE_SET_SCREEN_OFFSET_H(ofx, ofy, h);
 
     oddGteWord = projection->scaled_t[0]; evenGteWord = ctx->scaled_t[1];
-    __asm__ volatile ("ctc2 %0, $5" : : "r"(oddGteWord));
+    GTE_SET_TRX(oddGteWord);
     oddGteWord = ctx->scaled_t[2];
-    __asm__ volatile ("ctc2 %0, $6" : : "r"(evenGteWord));
-    __asm__ volatile ("ctc2 %0, $7" : : "r"(oddGteWord));
+    GTE_SET_TRY(evenGteWord);
+    GTE_SET_TRZ(oddGteWord);
 
     evenGteWord = projection->scaled_m[0]; oddGteWord = ctx->scaled_m[1];
-    __asm__ volatile ("ctc2 %0, $0" : : "r"(evenGteWord));
+    GTE_SET_ROT_WORD(0, evenGteWord);
     evenGteWord = ctx->scaled_m[2];
-    __asm__ volatile ("ctc2 %0, $1" : : "r"(oddGteWord));
+    GTE_SET_ROT_WORD(1, oddGteWord);
     oddGteWord = ctx->scaled_m[3];
-    __asm__ volatile ("ctc2 %0, $2" : : "r"(evenGteWord));
+    GTE_SET_ROT_WORD(2, evenGteWord);
     evenGteWord = ctx->scaled_m[4];
-    __asm__ volatile ("ctc2 %0, $3" : : "r"(oddGteWord));
-    __asm__ volatile ("ctc2 %0, $4" : : "r"(evenGteWord));
+    GTE_SET_ROT_WORD(3, oddGteWord);
+    GTE_SET_ROT_WORD(4, evenGteWord);
 
     evenGteWord = projection->horizontal[0]; oddGteWord = ctx->horizontal[1];
-    __asm__ volatile ("ctc2 %0, $8" : : "r"(evenGteWord));
+    GTE_SET_LIGHT_WORD(0, evenGteWord);
     evenGteWord = ctx->horizontal[2];
-    __asm__ volatile ("ctc2 %0, $9" : : "r"(oddGteWord));
+    GTE_SET_LIGHT_WORD(1, oddGteWord);
     oddGteWord = ctx->horizontal[3];
-    __asm__ volatile ("ctc2 %0, $10" : : "r"(evenGteWord));
+    GTE_SET_LIGHT_WORD(2, evenGteWord);
     evenGteWord = ctx->horizontal[4];
-    __asm__ volatile ("ctc2 %0, $11" : : "r"(oddGteWord));
-    __asm__ volatile ("ctc2 %0, $12" : : "r"(evenGteWord));
+    GTE_SET_LIGHT_WORD(3, oddGteWord);
+    GTE_SET_LIGHT_WORD(4, evenGteWord);
 
     evenGteWord = projection->vertical[0]; oddGteWord = ctx->vertical[1];
-    __asm__ volatile ("ctc2 %0, $16" : : "r"(evenGteWord));
+    GTE_SET_COLOR_WORD(0, evenGteWord);
     evenGteWord = ctx->vertical[2];
-    __asm__ volatile ("ctc2 %0, $17" : : "r"(oddGteWord));
+    GTE_SET_COLOR_WORD(1, oddGteWord);
     oddGteWord = ctx->vertical[3];
-    __asm__ volatile ("ctc2 %0, $18" : : "r"(evenGteWord));
+    GTE_SET_COLOR_WORD(2, evenGteWord);
     evenGteWord = ctx->vertical[4];
-    __asm__ volatile ("ctc2 %0, $19" : : "r"(oddGteWord));
-    __asm__ volatile ("ctc2 %0, $20" : : "r"(evenGteWord));
+    GTE_SET_COLOR_WORD(3, oddGteWord);
+    GTE_SET_COLOR_WORD(4, evenGteWord);
 
-    __asm__ volatile ("ctc2 %0, $27" : : "r"(4096));
-    __asm__ volatile ("ctc2 %0, $28" : : "r"(0));
+    GTE_SET_DQA(4096);
+    GTE_SET_DQB(0);
 }
 
 /* Account for the scaled model extent when choosing the precision of the GTE clipping transform. */
@@ -338,14 +340,14 @@ MatrixRow *MultiplyRotationMatrices3x3(MatrixRow *dst, MatrixRow *left, MatrixRo
 
     /* The GTE rotation matrix occupies five packed words. */
     rot0 = rot[0]; rot1 = rot[1];
-    __asm__ volatile ("ctc2 %0, $0" : : "r"(rot0));
+    GTE_SET_ROT_WORD(0, rot0);
     rot0 = rot[2];
-    __asm__ volatile ("ctc2 %0, $1" : : "r"(rot1));
+    GTE_SET_ROT_WORD(1, rot1);
     rot1 = rot[3];
-    __asm__ volatile ("ctc2 %0, $2" : : "r"(rot0));
+    GTE_SET_ROT_WORD(2, rot0);
     rot0 = rot[4];
-    __asm__ volatile ("ctc2 %0, $3" : : "r"(rot1));
-    __asm__ volatile ("ctc2 %0, $4" : : "r"(rot0));
+    GTE_SET_ROT_WORD(3, rot1);
+    GTE_SET_ROT_WORD(4, rot0);
 
     /* Unpack the columns of the right matrix into V0, V1 and V2. */
     m00_01 = m[0];
@@ -356,21 +358,21 @@ MatrixRow *MultiplyRotationMatrices3x3(MatrixRow *dst, MatrixRow *left, MatrixRo
     } while (0);
     high = m02_10 & 0xffff0000;
     xy = low | high;
-    __asm__ volatile (".set noreorder\n\tmtc2 %0, $0\n\t.set reorder" : : "r"(xy));
-    __asm__ volatile (".set noreorder\n\tmtc2 %0, $1\n\t.set reorder" : : "r"(m20_21));
+    GTE_SET_VXY0_NR(xy);
+    GTE_SET_VZ0_NR(m20_21);
     m11_12 = m[2];
-    __asm__ volatile ("cop2 0x486012");
+    GTE_RTV0_B();
 
     m00_01 >>= 16;
-    __asm__ volatile (".set noreorder\n\tmtc2 %0, $3\n\t.set reorder" : : "r"(m20_21 >> 16));
+    GTE_SET_VZ1_NR(m20_21 >> 16);
     high = m11_12 << 16;
     xy = m00_01 | high;
-    __asm__ volatile (".set noreorder\n\tmtc2 %0, $2\n\t.set reorder" : : "r"(xy));
-    __asm__ volatile ("mfc2 %0, $9" : "=r"(x0));
-    __asm__ volatile ("mfc2 %0, $10" : "=r"(y0));
-    __asm__ volatile ("mfc2 %0, $11" : "=r"(z0));
+    GTE_SET_VXY1_NR(xy);
+    GTE_GET_IR1(x0);
+    GTE_GET_IR2(y0);
+    GTE_GET_IR3(z0);
     do {
-        __asm__ volatile ("cop2 0x48e012");
+        GTE_RTV1_B();
     } while (0);
     m22 = m[4];
 
@@ -378,17 +380,17 @@ MatrixRow *MultiplyRotationMatrices3x3(MatrixRow *dst, MatrixRow *left, MatrixRo
     high = m11_12 & 0xffff0000;
     xy = low | high;
     dst[0][0] = x0; dst[1][0] = y0; dst[2][0] = z0;
-    __asm__ volatile (".set noreorder\n\tmtc2 %0, $4\n\t.set reorder" : : "r"(xy));
-    __asm__ volatile (".set noreorder\n\tmtc2 %0, $5\n\t.set reorder" : : "r"(m22));
-    __asm__ volatile ("mfc2 %0, $9" : "=r"(x1));
-    __asm__ volatile ("mfc2 %0, $10" : "=r"(y1));
-    __asm__ volatile ("mfc2 %0, $11" : "=r"(z1));
-    __asm__ volatile ("cop2 0x496012");
+    GTE_SET_VXY2_NR(xy);
+    GTE_SET_VZ2_NR(m22);
+    GTE_GET_IR1(x1);
+    GTE_GET_IR2(y1);
+    GTE_GET_IR3(z1);
+    GTE_RTV2_B();
     dst[0][1] = x1; dst[1][1] = y1; dst[2][1] = z1;
 
-    __asm__ volatile ("mfc2 %0, $9" : "=r"(x2));
-    __asm__ volatile ("mfc2 %0, $10" : "=r"(y2));
-    __asm__ volatile ("mfc2 %0, $11" : "=r"(z2));
+    GTE_GET_IR1(x2);
+    GTE_GET_IR2(y2);
+    GTE_GET_IR3(z2);
     dst[0][2] = x2; dst[1][2] = y2; dst[2][2] = z2;
     return dst;
 }
@@ -515,9 +517,9 @@ void ClipAndSubmitGouraudPolygon(struct ClipBuffer *buf, int n)
         p->color.word = src->color;
         x = src->pos.vx; y = src->pos.vy; z = src->pos.vz;
         /* GTE leading-sign count scales the vector before the second projection. */
-        __asm__ volatile ("mtc2 %0, $30" : : "r"((int)src->pos.pad));
-        __asm__ volatile (".set noreorder\n\tlwc2 $0, %1\n\tlwc2 $1, %2\n\tmfc2 %0, $31\n\t.set reorder" : "=r"(shift) : "o"(*(u_long *)&src->pos.vx), "o"(*(u_long *)&src->pos.vz));
-        __asm__ volatile ("cop2 0x180001");
+        GTE_SET_LZCS((int)src->pos.pad);
+        GTE_LOAD_V0_GET_LZCR_NR(shift, *(u_long *)&src->pos.vx, *(u_long *)&src->pos.vz);
+        GTE_RTPS_B();
         k = 19;
         shift = k - shift;
         if (shift >= 0) {
@@ -527,16 +529,16 @@ void ClipAndSubmitGouraudPolygon(struct ClipBuffer *buf, int n)
             x = (unsigned int)x << k; y = (unsigned int)y << k; z = (unsigned int)z << k;
         }
         p->pos.vx = x; p->pos.vy = y; p->pos.vz = z;
-        __asm__ volatile (".set noreorder\n\tlwc2 $0, %1\n\tlwc2 $1, %2\n\tcfc2 %0, $31\n\t.set reorder" : "=r"(mask) : "o"(p->pos.vx), "o"(p->pos.vz), "m"(p->pos));
-        __asm__ volatile ("cop2 0x180001");
-        if (mask < 0) __asm__ volatile ("swc2 $14, %0" : "=m"(p->xy));
+        GTE_LOAD_V0_GET_FLAG_MEM_NR(mask, p->pos.vx, p->pos.vz, p->pos);
+        GTE_RTPS_B();
+        if (mask < 0) GTE_STORE_SXY2(p->xy);
         /* The two matrix products give the four side-plane distances. */
-        __asm__ volatile ("cop2 0x4a6012");
-        __asm__ volatile ("mfc2 %0, $9" : "=r"(d1));
-        __asm__ volatile ("mfc2 %0, $10" : "=r"(d2));
-        __asm__ volatile ("cop2 0x4c6012");
-        __asm__ volatile ("mfc2 %0, $9" : "=r"(d3));
-        __asm__ volatile ("mfc2 %0, $10" : "=r"(d4));
+        GTE_LLV0_B();
+        GTE_GET_IR1(d1);
+        GTE_GET_IR2(d2);
+        GTE_LCV0_B();
+        GTE_GET_IR1(d3);
+        GTE_GET_IR2(d4);
         d0 = z - near_z;
         mask = d0 < 0;
         p->dist[0] = d0;
@@ -606,28 +608,28 @@ void ClipAndSubmitGouraudPolygon(struct ClipBuffer *buf, int n)
                 x = a->pos.vx;
                 y = a->pos.vy;
                 z = a->pos.vz;
-                __asm__ volatile (".set noreorder\n\tmtc2 %0, $8\n\t.set reorder" : : "r"(g));
-                __asm__ volatile (".set noreorder\n\tmtc2 %0, $9\n\t.set reorder" : : "r"(x));
-                __asm__ volatile (".set noreorder\n\tmtc2 %0, $10\n\t.set reorder" : : "r"(y));
-                __asm__ volatile (".set noreorder\n\tmtc2 %0, $11\n\t.set reorder" : : "r"(z));
-                __asm__ volatile (".set noreorder\n\tnop\n\tnop\n\tcop2 0x190003d\n\t.set reorder");
+                GTE_SET_IR0_NR(g);
+                GTE_SET_IR1_NR(x);
+                GTE_SET_IR2_NR(y);
+                GTE_SET_IR3_NR(z);
+                GTE_GPF0_NR();
                 x = b->pos.vx;
                 y = b->pos.vy;
                 z = b->pos.vz;
-                { int positionBlendFlags; __asm__ volatile ("cfc2 %0, $31" : "=r"(positionBlendFlags)); }
-                __asm__ volatile (".set noreorder\n\tmtc2 %0, $8\n\t.set reorder" : : "r"(f));
-                __asm__ volatile (".set noreorder\n\tmtc2 %0, $9\n\t.set reorder" : : "r"(x));
-                __asm__ volatile (".set noreorder\n\tmtc2 %0, $10\n\t.set reorder" : : "r"(y));
-                __asm__ volatile (".set noreorder\n\tmtc2 %0, $11\n\t.set reorder" : : "r"(z));
-                __asm__ volatile (".set noreorder\n\tnop\n\tnop\n\tcop2 0x1a0003e\n\t.set reorder");
-                __asm__ volatile ("mfc2 %0, $25" : "=r"(x));
-                __asm__ volatile ("mfc2 %0, $26" : "=r"(y));
-                __asm__ volatile ("mfc2 %0, $27" : "=r"(z));
+                { int positionBlendFlags; GTE_GET_FLAG(positionBlendFlags); }
+                GTE_SET_IR0_NR(f);
+                GTE_SET_IR1_NR(x);
+                GTE_SET_IR2_NR(y);
+                GTE_SET_IR3_NR(z);
+                GTE_GPL0_NR();
+                GTE_GET_MAC1(x);
+                GTE_GET_MAC2(y);
+                GTE_GET_MAC3(z);
                 m = x; if (x < 0) m = -x;
                 t = y; if (y < 0) t = -y; m |= t;
                 t = z; if (z < 0) t = -z; m |= t;
-                __asm__ volatile ("mtc2 %0, $30" : : "r"(m));
-                __asm__ volatile ("nop\n\tnop\n\tmfc2 %0, $31" : "=r"(shift));
+                GTE_SET_LZCS(m);
+                GTE_GET_LZCR_N2(shift);
                 shift = 19 - shift;
                 if (shift >= 0) {
                     x >>= shift; y >>= shift; z >>= shift;
@@ -639,34 +641,34 @@ void ClipAndSubmitGouraudPolygon(struct ClipBuffer *buf, int n)
                 red = a->color.rgb[0];
                 green = a->color.rgb[1];
                 blue = a->color.rgb[2];
-                __asm__ volatile (".set noreorder\n\tmtc2 %0, $8\n\t.set reorder" : : "r"(g));
-                __asm__ volatile (".set noreorder\n\tmtc2 %0, $9\n\t.set reorder" : : "r"(red));
-                __asm__ volatile (".set noreorder\n\tmtc2 %0, $10\n\t.set reorder" : : "r"(green));
-                __asm__ volatile (".set noreorder\n\tmtc2 %0, $11\n\t.set reorder" : : "r"(blue));
-                __asm__ volatile (".set noreorder\n\tnop\n\tnop\n\tcop2 0x198003d\n\t.set reorder");
+                GTE_SET_IR0_NR(g);
+                GTE_SET_IR1_NR(red);
+                GTE_SET_IR2_NR(green);
+                GTE_SET_IR3_NR(blue);
+                GTE_GPF12_NR();
                 red = b->color.rgb[0];
                 green = b->color.rgb[1];
                 blue = b->color.rgb[2];
-                { int colorBlendFlags; __asm__ volatile ("cfc2 %0, $31" : "=r"(colorBlendFlags)); }
-                __asm__ volatile (".set noreorder\n\tmtc2 %0, $8\n\t.set reorder" : : "r"(f));
-                __asm__ volatile (".set noreorder\n\tmtc2 %0, $9\n\t.set reorder" : : "r"(red));
-                __asm__ volatile (".set noreorder\n\tmtc2 %0, $10\n\t.set reorder" : : "r"(green));
-                __asm__ volatile (".set noreorder\n\tmtc2 %0, $11\n\t.set reorder" : : "r"(blue));
-                __asm__ volatile (".set noreorder\n\tnop\n\tnop\n\tcop2 0x1a8003e\n\t.set reorder");
-                __asm__ volatile ("mfc2 %0, $9" : "=r"(red));
-                __asm__ volatile ("mfc2 %0, $10" : "=r"(green));
-                __asm__ volatile ("mfc2 %0, $11" : "=r"(blue));
+                { int colorBlendFlags; GTE_GET_FLAG(colorBlendFlags); }
+                GTE_SET_IR0_NR(f);
+                GTE_SET_IR1_NR(red);
+                GTE_SET_IR2_NR(green);
+                GTE_SET_IR3_NR(blue);
+                GTE_GPL12_NR();
+                GTE_GET_IR1(red);
+                GTE_GET_IR2(green);
+                GTE_GET_IR3(blue);
                 r->color.rgb[0] = red;
                 r->color.rgb[1] = green;
                 r->color.rgb[2] = blue;
-                __asm__ volatile ("lwc2 $0, %0\n\tlwc2 $1, %1" : : "o"(*(u_long *)&r->pos.vx), "o"(*(u_long *)&r->pos.vz));
-                __asm__ volatile ("nop\n\tcop2 0x180001");
-                __asm__ volatile ("swc2 $14, %0" : "=m"(r->xy));
+                GTE_LOAD_V0(*(u_long *)&r->pos.vx, *(u_long *)&r->pos.vz);
+                GTE_RTPS_N1();
+                GTE_STORE_SXY2(r->xy);
                 /* The two matrix products give the four side-plane distances. */
-                __asm__ volatile ("cop2 0x4a6012");
-                __asm__ volatile ("mfc2 %0, $9\n\tmfc2 %1, $10" : "=r"(d1), "=r"(d2));
-                __asm__ volatile ("cop2 0x4c6012");
-                __asm__ volatile ("mfc2 %0, $9\n\tmfc2 %1, $10" : "=r"(d3), "=r"(d4));
+                GTE_LLV0_B();
+                GTE_GET_IR12(d1, d2);
+                GTE_LCV0_B();
+                GTE_GET_IR12(d3, d4);
                 d0 = z - buf->near_z;
                 mask = d0 < 0;
                 r->dist[1] = d1;
@@ -732,8 +734,8 @@ void ClipAndSubmitGouraudPolygon(struct ClipBuffer *buf, int n)
     ot = buf->ot;
     start_shifted = (unsigned long)start << 8;
     /* Link the packet chain through the low 24 bits of the GPU tags. */
-    __asm__ volatile ("lwl %0, 2(%1)" : "=r"(link) : "r"(ot), "m"(*ot));
-    __asm__ volatile ("swl %1, 2(%2)" : "=m"(*ot) : "r"(start_shifted), "r"(ot));
-    __asm__ volatile ("swl %1, 2(%2)" : "=m"(*tail) : "r"(link), "r"(tail));
+    PSX_OT_GET_TAG_V(link, ot);
+    PSX_OT_SET_TAG_V(ot, start_shifted);
+    PSX_OT_SET_TAG_V(tail, link);
     }
 }

@@ -13,11 +13,12 @@
 #include "runtime_hooks.h"
 #include "gpu_ports.h"
 #include "resident_hooks.h"
-#include <inline_c.h>
+#include "gte_inline.h"
 #include "cd_stream_state.h"
 #include "clip_input.h"
 #include "clip_point.h"
 #include "clip_buffer.h"
+#include "psx_hw.h"
 
 void gpu_dma_sync(void);
 
@@ -2012,9 +2013,9 @@ int ComputeSquareRoot(unsigned x, int fraction)
     if ((int)x < 0) count = 16;
     else {
         int zeros, highest;
-        __asm__ volatile ("mtc2 %0, $30" : : "r"(x));
+        GTE_SET_LZCS(x);
         highest = 31;
-        __asm__ volatile ("nop\n\tmfc2 %0, $31" : "=r"(zeros));
+        GTE_GET_LZCR_N1(zeros);
         count = (((highest - zeros) & ~1) + 2) >> 1;
     }
     rem = divisor = root = 0;
@@ -2061,43 +2062,43 @@ short *BuildRotationMatrixXYZ(short *m, int y, int x, int z)
     short *px = gt_sin_tbl + (x & 4095);
     int sx = px[0], sy = py[0], nx = -sx;
     int cy, cx, u, v;
-    __asm__ volatile("mult %0,%1" :: "r"(sy), "r"(nx) : "hi", "lo");
+    MIPS_MULT_START(sy, nx);
     cy = py[1024]; cx = px[1024];
-    __asm__ volatile("mflo %0" : "=r"(u));
+    MIPS_MFLO(u);
     u >>= 12;
-    __asm__ volatile("mult %0,%1" :: "r"(cy), "r"(nx) : "hi", "lo");
+    MIPS_MULT_START(cy, nx);
     {
         short *pz = gt_sin_tbl + (z & 4095);
         int sz = pz[0], cz = pz[1024];
         int a, b, c;
         int q;
         int xx, ny, zz, nz;
-        __asm__ volatile("mflo %0" : "=r"(v));
+        MIPS_MFLO(v);
         v >>= 12;
         u &= 65535;
-        __asm__ volatile("mult %0,%1" :: "r"(sy), "r"(cx) : "hi", "lo");
+        MIPS_MULT_START(sy, cx);
         xx = cx << 16; ny = -sy; zz = cz & 65535;
-        __asm__ volatile("ctc2 %0,$0" :: "r"(cy));
-        __asm__ volatile("ctc2 %0,$1" :: "r"(u));
-        __asm__ volatile("ctc2 %0,$2" :: "r"(xx));
-        __asm__ volatile("ctc2 %0,$3" :: "r"(ny));
-        __asm__ volatile(".set push\n\t.set noreorder\n\tctc2 %0,$4\n\t.set pop" :: "r"(v));
-        __asm__ volatile(".set push\n\t.set noreorder\n\tmtc2 %0,$0\n\t.set pop" :: "r"(zz));
-        __asm__ volatile(".set push\n\t.set noreorder\n\tmtc2 %0,$1\n\t.set pop" :: "r"(sz));
+        GTE_SET_ROT_WORD(0, cy);
+        GTE_SET_ROT_WORD(1, u);
+        GTE_SET_ROT_WORD(2, xx);
+        GTE_SET_ROT_WORD(3, ny);
+        GTE_SET_ROT_WORD_NR(4, v);
+        GTE_SET_VXY0_NR(zz);
+        GTE_SET_VZ0_NR(sz);
         nz = -sz & 65535;
-        __asm__ volatile("c2 0x486012");
-        __asm__ volatile(".set push\n\t.set noreorder\n\tmtc2 %0,$2\n\t.set pop" :: "r"(nz));
-        __asm__ volatile("mtc2 %0,$3" :: "r"(cz));
-        __asm__ volatile("mflo %0" : "=r"(q));
+        GTE_RTV0_B();
+        GTE_SET_VXY1_NR(nz);
+        GTE_SET_VZ1(cz);
+        MIPS_MFLO(q);
         m[2] = q >> 12;
-        __asm__ volatile("mult %0,%1" :: "r"(cy), "r"(cx) : "hi", "lo");
-        __asm__ volatile("mfc2 %0,$9\n\tmfc2 %1,$10\n\tmfc2 %2,$11" : "=r"(a), "=r"(b), "=r"(c));
+        MIPS_MULT_START(cy, cx);
+        GTE_GET_IR123(a, b, c);
         m[0] = a; m[3] = b;
-        __asm__ volatile("c2 0x48e012");
+        GTE_RTV1_B();
         m[6] = c; m[5] = sx;
-        __asm__ volatile("mflo %0" : "=r"(q));
+        MIPS_MFLO(q);
         m[8] = q >> 12;
-        __asm__ volatile("mfc2 %0,$9\n\tmfc2 %1,$10\n\tmfc2 %2,$11" : "=r"(a), "=r"(b), "=r"(c));
+        GTE_GET_IR123(a, b, c);
         m[1] = a; m[4] = b; m[7] = c;
     }
     return m;
@@ -2108,11 +2109,11 @@ unsigned long *ot_alloc_sprite(unsigned long *ot, unsigned long rgb)
     unsigned long *spritePacket;
     unsigned long link;
 
-    __asm__ ("lwl %0, 2(%1)" : "=r"(link) : "r"(ot), "m"(*ot));
+    PSX_OT_GET_TAG(link, ot);
     spritePacket = g_prim_buf_ptr;
     ((unsigned char *)spritePacket)[3] = 4;
-    __asm__ ("swl %1, 2(%2)" : "=m"(*spritePacket) : "r"(link), "r"(spritePacket));
-    __asm__ ("swl %1, 2(%2)" : "=m"(*ot) : "r"((unsigned long)spritePacket << 8), "r"(ot));
+    PSX_OT_SET_TAG(spritePacket, link);
+    PSX_OT_SET_TAG(ot, (unsigned long)spritePacket << 8);
     spritePacket[1] = rgb ^ 0x64000000;
     g_prim_buf_ptr = spritePacket + 5;
     return spritePacket + 2;
@@ -2142,20 +2143,20 @@ unsigned int matrix_rotate_svector_to_vector(unsigned int destinationVector, vol
 
     rt11_rt12 = rotationMatrix->rt11_rt12;
     rt13_rt21 = rotationMatrix->rt13_rt21;
-    __asm__ volatile ("ctc2 %0, $0" : : "r"(rt11_rt12));
+    GTE_SET_ROT_WORD(0, rt11_rt12);
     rt22_rt23 = rotationMatrix->rt22_rt23;
-    __asm__ volatile ("ctc2 %0, $1" : : "r"(rt13_rt21));
+    GTE_SET_ROT_WORD(1, rt13_rt21);
     rt31_rt32 = rotationMatrix->rt31_rt32;
-    __asm__ volatile ("ctc2 %0, $2" : : "r"(rt22_rt23));
+    GTE_SET_ROT_WORD(2, rt22_rt23);
     rt33 = rotationMatrix->rt33;
-    __asm__ volatile ("ctc2 %0, $3" : : "r"(rt31_rt32));
-    __asm__ volatile ("ctc2 %0, $4" : : "r"(rt33));
-    __asm__ volatile ("lwc2 $0, 0(%0)" : : "r"(sourceVector));
-    __asm__ volatile ("lwc2 $1, 4(%0)" : : "r"(sourceVector));
-    __asm__ volatile ("nop\n\tc2 0x406012") /* MVMVA */;
-    __asm__ volatile ("swc2 $25, 0(%0)" : : "r"(destinationVector) : "memory");
-    __asm__ volatile ("swc2 $26, 4(%0)" : : "r"(destinationVector) : "memory");
-    __asm__ volatile ("swc2 $27, 8(%0)" : : "r"(destinationVector) : "memory");
+    GTE_SET_ROT_WORD(3, rt31_rt32);
+    GTE_SET_ROT_WORD(4, rt33);
+    GTE_LOAD_VXY0_OFF(sourceVector, 0);
+    GTE_LOAD_VZ0_OFF(sourceVector, 4);
+    GTE_RTV0_SF0_N1() /* MVMVA */;
+    GTE_STORE_MAC1_OFF(destinationVector, 0);
+    GTE_STORE_MAC2_OFF(destinationVector, 4);
+    GTE_STORE_MAC3_OFF(destinationVector, 8);
     return destinationVector;
 }
 
@@ -2172,10 +2173,9 @@ unsigned int gte_svector_dot_q12(const volatile GteDotProductVector *row, const 
     rowZ = row->packedZ;
     vectorXY = vector->packedXY;
     vectorZ = vector->packedZ;
-    __asm__ volatile (".set noreorder\n\tctc2 %0, $0\n\tctc2 %1, $1\n\tmtc2 %2, $0\n\tmtc2 %3, $1\n\tnop\n\t.set reorder"
-                      : : "r"(rowXY), "r"(rowZ), "r"(vectorXY), "r"(vectorZ));
-    __asm__ volatile ("c2 0x486012") /* MVMVA */;
-    __asm__ volatile ("mfc2 %0, $9" : "=r"(dotProduct));
+    GTE_SET_ROT01_V0_N1_NR(rowXY, rowZ, vectorXY, vectorZ);
+    GTE_RTV0_B() /* MVMVA */;
+    GTE_GET_IR1(dotProduct);
     return dotProduct;
 }
 
@@ -2213,9 +2213,9 @@ void clip_and_emit_polygon(unsigned int clipBufferAddress, unsigned int vertexCo
         p->xy = src->xy;
         x = src->pos.vx; y = src->pos.vy; z = src->pos.vz;
         /* GTE leading-sign count scales the vector before the second projection. */
-        __asm__ volatile ("mtc2 %0, $30" : : "r"((int)src->pos.pad));
-        __asm__ volatile (".set noreorder\n\tlwc2 $0, %1\n\tlwc2 $1, %2\n\tmfc2 %0, $31\n\t.set reorder" : "=r"(shift) : "o"(src->pos.vx), "o"(src->pos.vz), "m"(src->pos));
-        __asm__ volatile ("cop2 0x180001");
+        GTE_SET_LZCS((int)src->pos.pad);
+        GTE_LOAD_V0_GET_LZCR_MEM_NR(shift, src->pos.vx, src->pos.vz, src->pos);
+        GTE_RTPS_B();
         k = 19;
         shift = k - shift;
         if (shift >= 0) {
@@ -2225,14 +2225,14 @@ void clip_and_emit_polygon(unsigned int clipBufferAddress, unsigned int vertexCo
             x = (unsigned int)x << k; y = (unsigned int)y << k; z = (unsigned int)z << k;
         }
         p->pos.vx = x; p->pos.vy = y; p->pos.vz = z;
-        __asm__ volatile (".set noreorder\n\tlwc2 $0, %1\n\tlwc2 $1, %2\n\tcfc2 %0, $31\n\t.set reorder" : "=r"(mask) : "o"(p->pos.vx), "o"(p->pos.vz), "m"(p->pos));
-        __asm__ volatile ("cop2 0x180001");
-        if (mask < 0) __asm__ volatile ("swc2 $14, %0" : "=m"(p->xy));
+        GTE_LOAD_V0_GET_FLAG_MEM_NR(mask, p->pos.vx, p->pos.vz, p->pos);
+        GTE_RTPS_B();
+        if (mask < 0) GTE_STORE_SXY2(p->xy);
         /* The two matrix products give the four side-plane distances. */
-        __asm__ volatile ("cop2 0x4a6012");
-        __asm__ volatile ("mfc2 %0, $9\n\tmfc2 %1, $10" : "=r"(d1), "=r"(d2));
-        __asm__ volatile ("cop2 0x4c6012");
-        __asm__ volatile ("mfc2 %0, $9\n\tmfc2 %1, $10" : "=r"(d3), "=r"(d4));
+        GTE_LLV0_B();
+        GTE_GET_IR12(d1, d2);
+        GTE_LCV0_B();
+        GTE_GET_IR12(d3, d4);
         d0 = z - near_z;
         mask = d0 < 0;
         p->dist[0] = d0;
@@ -2300,28 +2300,28 @@ void clip_and_emit_polygon(unsigned int clipBufferAddress, unsigned int vertexCo
                 x = a->pos.vx;
                 y = a->pos.vy;
                 z = a->pos.vz;
-                __asm__ volatile (".set noreorder\n\tmtc2 %0, $8\n\t.set reorder" : : "r"(g));
-                __asm__ volatile (".set noreorder\n\tmtc2 %0, $9\n\t.set reorder" : : "r"(x));
-                __asm__ volatile (".set noreorder\n\tmtc2 %0, $10\n\t.set reorder" : : "r"(y));
-                __asm__ volatile (".set noreorder\n\tmtc2 %0, $11\n\t.set reorder" : : "r"(z));
-                __asm__ volatile (".set noreorder\n\tnop\n\tnop\n\tcop2 0x190003d\n\t.set reorder");
+                GTE_SET_IR0_NR(g);
+                GTE_SET_IR1_NR(x);
+                GTE_SET_IR2_NR(y);
+                GTE_SET_IR3_NR(z);
+                GTE_GPF0_NR();
                 x = b->pos.vx;
                 y = b->pos.vy;
                 z = b->pos.vz;
-                { int gteBlendFlags; __asm__ volatile ("cfc2 %0, $31" : "=r"(gteBlendFlags)); }
-                __asm__ volatile (".set noreorder\n\tmtc2 %0, $8\n\t.set reorder" : : "r"(f));
-                __asm__ volatile (".set noreorder\n\tmtc2 %0, $9\n\t.set reorder" : : "r"(x));
-                __asm__ volatile (".set noreorder\n\tmtc2 %0, $10\n\t.set reorder" : : "r"(y));
-                __asm__ volatile (".set noreorder\n\tmtc2 %0, $11\n\t.set reorder" : : "r"(z));
-                __asm__ volatile (".set noreorder\n\tnop\n\tnop\n\tcop2 0x1a0003e\n\t.set reorder");
-                __asm__ volatile ("mfc2 %0, $25" : "=r"(x));
-                __asm__ volatile ("mfc2 %0, $26" : "=r"(y));
-                __asm__ volatile ("mfc2 %0, $27" : "=r"(z));
+                { int gteBlendFlags; GTE_GET_FLAG(gteBlendFlags); }
+                GTE_SET_IR0_NR(f);
+                GTE_SET_IR1_NR(x);
+                GTE_SET_IR2_NR(y);
+                GTE_SET_IR3_NR(z);
+                GTE_GPL0_NR();
+                GTE_GET_MAC1(x);
+                GTE_GET_MAC2(y);
+                GTE_GET_MAC3(z);
                 m = x; if (x < 0) m = -x;
                 t = y; if (y < 0) t = -y; m |= t;
                 t = z; if (z < 0) t = -z; m |= t;
-                __asm__ volatile ("mtc2 %0, $30" : : "r"(m));
-                __asm__ volatile ("nop\n\tnop\n\tmfc2 %0, $31" : "=r"(shift));
+                GTE_SET_LZCS(m);
+                GTE_GET_LZCR_N2(shift);
                 shift = 19 - shift;
                 if (shift >= 0) {
                     x >>= shift; y >>= shift; z >>= shift;
@@ -2329,14 +2329,14 @@ void clip_and_emit_polygon(unsigned int clipBufferAddress, unsigned int vertexCo
                     x = (unsigned int)x << -shift; y = (unsigned int)y << -shift; z = (unsigned int)z << -shift;
                 }
                 r->pos.vx = x; r->pos.vy = y; r->pos.vz = z;
-                __asm__ volatile ("lwc2 $0, %0\n\tlwc2 $1, %1" : : "o"(r->pos.vx), "o"(r->pos.vz), "m"(r->pos));
-                __asm__ volatile ("nop\n\tcop2 0x180001");
-                __asm__ volatile ("swc2 $14, %0" : "=m"(r->xy));
+                GTE_LOAD_V0_MEM(r->pos.vx, r->pos.vz, r->pos);
+                GTE_RTPS_N1();
+                GTE_STORE_SXY2(r->xy);
                 /* The two matrix products give the four side-plane distances. */
-                __asm__ volatile ("cop2 0x4a6012");
-                __asm__ volatile ("mfc2 %0, $9\n\tmfc2 %1, $10" : "=r"(d1), "=r"(d2));
-                __asm__ volatile ("cop2 0x4c6012");
-                __asm__ volatile ("mfc2 %0, $9\n\tmfc2 %1, $10" : "=r"(d3), "=r"(d4));
+                GTE_LLV0_B();
+                GTE_GET_IR12(d1, d2);
+                GTE_LCV0_B();
+                GTE_GET_IR12(d3, d4);
                 d0 = z - buf->near_z;
                 mask = d0 < 0;
                 r->dist[1] = d1;
@@ -2394,9 +2394,9 @@ void clip_and_emit_polygon(unsigned int clipBufferAddress, unsigned int vertexCo
     ot = buf->ot;
     start_shifted = (unsigned long)start << 8;
     /* Link the packet chain through the low 24 bits of the GPU tags. */
-    __asm__ volatile ("lwl %0, 2(%1)" : "=r"(link) : "r"(ot), "m"(*ot));
-    __asm__ volatile ("swl %1, 2(%2)" : "=m"(*ot) : "r"(start_shifted), "r"(ot));
-    __asm__ volatile ("swl %1, 2(%2)" : "=m"(*tail) : "r"(link), "r"(tail));
+    PSX_OT_GET_TAG_V(link, ot);
+    PSX_OT_SET_TAG_V(ot, start_shifted);
+    PSX_OT_SET_TAG_V(tail, link);
     }
 }
 
@@ -2419,15 +2419,6 @@ short *matrix3x3_shift_left(short *dst, short *src, int shift)
     return dst;
 }
 
-#ifndef MIPS_DIV_START
-#define MIPS_MULT(a, b) \
-    __asm__ volatile ("mult %0, %1" : : "r"(a), "r"(b) : "hi", "lo")
-#define MIPS_MFLO(q) \
-    __asm__ volatile ("mflo %0" : "=r"(q))
-#define MIPS_MFHI(h) \
-    __asm__ volatile ("mfhi %0" : "=r"(h))
-#endif
-
 int vec3_dot_svector(int *v, short *s)
 {
     int sx = s[0];
@@ -2441,20 +2432,20 @@ int vec3_dot_svector(int *v, short *s)
     unsigned int plo;
     unsigned int phi;
 
-    MIPS_MULT(sx, vx);
+    MIPS_MULT_START(sx, vx);
     sy = s[1];
     vy = v[1];
     MIPS_MFLO(lo);
     MIPS_MFHI(hi);
 
-    MIPS_MULT(sy, vy);
+    MIPS_MULT_START(sy, vy);
     sz = s[2];
     vz = v[2];
     MIPS_MFLO(plo);
     MIPS_MFHI(phi);
     lo += plo;
     hi += phi;
-    MIPS_MULT(sz, vz);
+    MIPS_MULT_START(sz, vz);
     hi += (lo < plo);
 
     MIPS_MFLO(plo);
@@ -2474,10 +2465,8 @@ int rotation_atan2_i32(int x, int y)
     scaleShift = y ^ (y >> 31);
     scaleShift |= x ^ (x >> 31);
 
-    gte_ldlzc(scaleShift);
-    gte_nop();
-    gte_nop();
-    __asm__ volatile ("mfc2 %0, $31" : "=r"(scaleShift));
+    GTE_SET_LZCS(scaleShift);
+    GTE_GET_LZCR_N2(scaleShift);
     scaleShift = 18 - scaleShift;
     if (scaleShift > 0) {
         y >>= scaleShift;
@@ -2561,11 +2550,11 @@ unsigned long *ot_alloc_12word_packet(unsigned long *ot)
     unsigned long *packet;
     unsigned long link;
 
-    __asm__ ("lwl %0, 2(%1)" : "=r"(link) : "r"(ot), "m"(*ot));
+    PSX_OT_GET_TAG(link, ot);
     packet = g_prim_buf_ptr;
     ((unsigned char *)packet)[3] = 12;
-    __asm__ ("swl %1, 2(%2)" : "=m"(*packet) : "r"(link), "r"(packet));
-    __asm__ ("swl %1, 2(%2)" : "=m"(*ot) : "r"((unsigned long)packet << 8), "r"(ot));
+    PSX_OT_SET_TAG(packet, link);
+    PSX_OT_SET_TAG(ot, (unsigned long)packet << 8);
     g_prim_buf_ptr = packet + 13;
     return packet + 1;
 }
@@ -2831,7 +2820,7 @@ int check_stack_heap_gap(void)
     unsigned end;
     int gap;
 
-    __asm__ volatile ("move %0, $29" : "=r"(stack));
+    PSX_READ_SP(stack);
     end = base + size;
     gap = stack - end;
     if (gap < 0) {

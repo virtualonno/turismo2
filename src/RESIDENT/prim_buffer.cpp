@@ -1,6 +1,7 @@
 #include "psx_view_loop.h"
 #include <sys/types.h>
 #include <libapi.h>
+#include "psx_hw.h"
 
 extern "C" unsigned long *g_prim_buf_ptr;
 extern "C" ViewRect g_draw_bounds;
@@ -39,11 +40,11 @@ extern "C" unsigned int *menu_alloc_textured_sprite(unsigned int *ot, unsigned i
     unsigned int link;
 
     /* The GPU tag links use only the low 24 address bits. */
-    __asm__ ("lwl %0, 2(%1)" : "=r"(link) : "r"(ot), "m"(*ot));
+    PSX_OT_GET_TAG(link, ot);
     p = (unsigned int *)g_prim_buf_ptr;
     ((unsigned char *)p)[3] = 5;
-    __asm__ ("swl %1, 2(%2)" : "=m"(*p) : "r"(link), "r"(p));
-    __asm__ ("swl %1, 2(%2)" : "=m"(*ot) : "r"((unsigned long)p << 8), "r"(ot));
+    PSX_OT_SET_TAG(p, link);
+    PSX_OT_SET_TAG(ot, (unsigned long)p << 8);
     p[1] = 0xe1000000;
     p[2] = color ^ 0x64000000;
     g_prim_buf_ptr = (unsigned long *)(p + 6);

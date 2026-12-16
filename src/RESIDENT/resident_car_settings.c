@@ -19,6 +19,7 @@
 #include "matrix.h"
 #include "resident_hooks.h"
 #include "psx_scratchpad.h"
+#include "gte_inline.h"
 
 void car_settings_noop(void)
 {
@@ -1432,17 +1433,17 @@ void transform_packed_model_vectors_to_xy(PackedModelVectorSource *model, const 
     int *vectors, *end;
     unsigned char *out = dst;
 
-    __asm__ volatile ("ctc2 %0, $5\n\tctc2 %0, $6" : : "r"(xy_translation));
+    GTE_CTC2_PAIR(GTE_CR_TRX, GTE_CR_TRY, xy_translation);
     m0 = word_cursor[0];
     m1 = word_cursor[1];
-    __asm__ volatile ("ctc2 %0, $0" : : "r"(m0));
+    GTE_SET_ROT_WORD(0, m0);
     m0 = word_cursor[2];
-    __asm__ volatile ("ctc2 %0, $1" : : "r"(m1));
+    GTE_SET_ROT_WORD(1, m1);
     m1 = word_cursor[3];
-    __asm__ volatile ("ctc2 %0, $2" : : "r"(m0));
+    GTE_SET_ROT_WORD(2, m0);
     m0 = word_cursor[4];
-    __asm__ volatile ("ctc2 %0, $3" : : "r"(m1));
-    __asm__ volatile ("ctc2 %0, $4" : : "r"(m0));
+    GTE_SET_ROT_WORD(3, m1);
+    GTE_SET_ROT_WORD(4, m0);
 
     vectors = (int *)model->packed_vectors;
     word_cursor = vectors;
@@ -1460,25 +1461,18 @@ void transform_packed_model_vectors_to_xy(PackedModelVectorSource *model, const 
         z = (int)m0 >> 22;
         do { m0 = transformed_y = 0; } while (0);
         do {
-            __asm__ volatile (
-                ".set noreorder\n\t"
-                "mtc2 %0, $9\n\t"
-                "mtc2 %1, $10\n\t"
-                "mtc2 %2, $11\n\t"
-                ".set reorder"
-                : : "r"(x), "r"(y), "r"(z)
-            );
+            GTE_SET_IR123_NR(x, y, z);
             x = (int)m1 << 20;
             y = (int)m1 << 10;
-            __asm__ volatile ("c2 0x498012");
+            GTE_RTIR_TR_B();
             z = (int)m1 >> 22;
             word_cursor++;
             m1 = word_cursor[1];
             out[0] = m0;
             out[1] = transformed_y;
             do { x >>= 22; y >>= 22; } while (0);
-            __asm__ volatile ("mfc2 %0, $9" : "=r"(m0));
-            __asm__ volatile ("mfc2 %0, $10" : "=r"(transformed_y));
+            GTE_GET_IR1(m0);
+            GTE_GET_IR2(transformed_y);
             out += 2;
         } while (word_cursor != end);
         out[0] = m0;

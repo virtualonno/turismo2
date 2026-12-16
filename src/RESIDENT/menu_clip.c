@@ -1,6 +1,7 @@
 #include "menu_draw.h"
 #include "key_rect.h"
 #include "cd_stream_state.h"
+#include "psx_hw.h"
 
 struct StreamDriver;
 extern struct StreamDriver g_cd_stream_state;
@@ -31,11 +32,11 @@ void *menu_alloc_clip(void *orderingTable, unsigned int rgb)
     unsigned long t;
 
     /* 24-bit ordering-table link through unaligned lwl/swl */
-    __asm__ ("lwl %0, 2(%1)" : "=r"(t) : "r"(ot), "m"(*ot));
+    PSX_OT_GET_TAG(t, ot);
     p = g_prim_buf_ptr;
     ((unsigned char *)p)[3] = 3;
-    __asm__ ("swl %1, 2(%2)" : "=m"(*p) : "r"(t), "r"(p));
-    __asm__ ("swl %1, 2(%2)" : "=m"(*ot) : "r"((unsigned long)p << 8), "r"(ot));
+    PSX_OT_SET_TAG(p, t);
+    PSX_OT_SET_TAG(ot, (unsigned long)p << 8);
     p[1] = rgb ^ 0x60000000;
     g_prim_buf_ptr = p + 4;
     return (KeyRect *)(p + 2);
@@ -47,11 +48,11 @@ unsigned long *gpu_alloc_flat_quad(unsigned long *ot, unsigned long rgb)
     unsigned long t;
 
     /* 24-bit ordering-table link through unaligned lwl/swl */
-    __asm__ ("lwl %0, 2(%1)" : "=r"(t) : "r"(ot), "m"(*ot));
+    PSX_OT_GET_TAG(t, ot);
     p = g_prim_buf_ptr;
     ((unsigned char *)p)[3] = 5;
-    __asm__ ("swl %1, 2(%2)" : "=m"(*p) : "r"(t), "r"(p));
-    __asm__ ("swl %1, 2(%2)" : "=m"(*ot) : "r"((unsigned long)p << 8), "r"(ot));
+    PSX_OT_SET_TAG(p, t);
+    PSX_OT_SET_TAG(ot, (unsigned long)p << 8);
     p[1] = rgb ^ 0x28000000;
     g_prim_buf_ptr = p + 6;
     return p + 1;

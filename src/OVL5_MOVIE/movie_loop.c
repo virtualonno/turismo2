@@ -1,4 +1,5 @@
 #include "movie_loop.h"
+#include "gte_inline.h"
 
 void *memset(void *dest, int value, unsigned int size);
 
@@ -224,7 +225,7 @@ void mdec_decode_bitstream(unsigned short *in_hdr, unsigned short *out)
         *dst++ = tmp;
 
         for (;; MDEC_CONSUME(n)) {
-            __asm__ volatile ("mtc2 %0, $30" : : "r"(buf));
+            GTE_SET_LZCS(buf);
             if ((int)buf < 0) {
                 int v;
                 tmp = buf >> 29;
@@ -243,7 +244,7 @@ void mdec_decode_bitstream(unsigned short *in_hdr, unsigned short *out)
                 int lz;
                 int tbl_off;
                 unsigned int val;
-                __asm__ ("mfc2 %0, $31" : "=r"(lz));
+                GTE_GET_LZCR_NV(lz);
                 tbl_off = lz << 8;
                 if ((buf >> 23) == 0) {
                     MDEC_CONSUME(9);

@@ -2,6 +2,7 @@
 #include "runtime_hooks.h"
 #include <sys/types.h>
 #include <libgte.h>
+#include "gte_inline.h"
 
 struct ModelLodThreshold { unsigned long distance_squared; long reserved; };
 struct ModelLodThresholdTable { long count; struct ModelLodThreshold entries[1]; };
@@ -39,13 +40,13 @@ unsigned long model_lod_compute_scaled_distance_squared(struct ModelLodThreshold
     x = position_q14[0] >> 14;
     y = position_q14[1] >> 14;
     z = position_q14[2] >> 14;
-    __asm__ volatile (".set noreorder\n\tmtc2 %0,$9\n\t.set reorder" : : "r"(x));
-    __asm__ volatile (".set noreorder\n\tmtc2 %0,$10\n\t.set reorder" : : "r"(y));
-    __asm__ volatile (".set noreorder\n\tmtc2 %0,$11\n\t.set reorder" : : "r"(z));
-    __asm__ volatile ("cop2 0xa00428");
-    __asm__ volatile ("mfc2 %0,$25" : "=r"(x));
-    __asm__ volatile ("mfc2 %0,$26" : "=r"(y));
-    __asm__ volatile ("mfc2 %0,$27" : "=r"(z));
+    GTE_SET_IR1_NR(x);
+    GTE_SET_IR2_NR(y);
+    GTE_SET_IR3_NR(z);
+    GTE_SQR0_B();
+    GTE_GET_MAC1(x);
+    GTE_GET_MAC2(y);
+    GTE_GET_MAC3(z);
     scaled_sum_of_squares = ((long long)(x + y + z) * distance_scale_q12) >> 12;
     return ((long long)scaled_sum_of_squares * distance_scale_q12) >> 12;
 }
@@ -232,9 +233,9 @@ long matrix_translation_highest_bit_with_margin(const MATRIX *m, long margin)
     if (z < 0) z = -z;
     combined_magnitude_bits |= z + margin;
     /* Allow the GTE leading-sign count to settle before reading LZCR. */
-    __asm__ volatile ("mtc2 %0,$30" : : "r"(combined_magnitude_bits));
+    GTE_SET_LZCS(combined_magnitude_bits);
     top_bit_index = 31;
-    __asm__ volatile ("nop\n\tmfc2 %0,$31" : "=r"(leading_sign_bits));
+    GTE_GET_LZCR_N1(leading_sign_bits);
     return top_bit_index - leading_sign_bits;
 }
 

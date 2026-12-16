@@ -15,6 +15,7 @@
 #include "race_entries.h"
 #include "race_timing.h"
 #include "race_view_setup.h"
+#include "psx_hw.h"
 
 struct RaceOtLayer {
     unsigned short id;
@@ -153,7 +154,7 @@ static void race_render_car_lod_for_view(struct RaceCarRenderState *car, struct 
     if (replay && cameraDistance >= 0x640000)
         return;
     /* Start hardware division early so it overlaps linked-list insertion before mflo. */
-    __asm__ ("div $0, %0, %1" : : "r"(attenuationScale), "r"(audioAttenuation + 1));
+    MIPS_DIV_START(attenuationScale, audioAttenuation + 1);
     car->camera_distance = cameraDistance;
     if (!replay) {
         previousCar = 0;
@@ -168,7 +169,7 @@ static void race_render_car_lod_for_view(struct RaceCarRenderState *car, struct 
             previousCar->next = car;
         car->next = sortedCar;
     }
-    __asm__ volatile ("mflo %0" : "=r"(audioAttenuation));
+    MIPS_MFLO(audioAttenuation);
     if (audioAttenuation > 16384)
         audioAttenuation = 16384;
     if (audioAttenuation < 1024 && car->kind < 2)

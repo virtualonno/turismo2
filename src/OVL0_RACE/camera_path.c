@@ -12,6 +12,7 @@
 #include "race_car_simulation.h"
 #include "race_hooks.h"
 #include "race_input_control.h"
+#include "gte_inline.h"
 
 static int g_camera_event_frac_q12;
 
@@ -652,9 +653,9 @@ static void camera_set_rotation_from_direction(struct CameraMatrix *mat, Vec3i *
         int x2, y2, z2;
         int len;
 
-        __asm__ volatile("mtc2 %0, $30" : : "r"(mask));
+        GTE_SET_LZCS(mask);
         highest = 31;
-        __asm__ volatile("nop\n\tmfc2 %0, $31" : "=r"(lz));
+        GTE_GET_LZCR_N1(lz);
         shift = (highest - lz) - 14;
         if (shift >= 0) {
             sx = x >> shift;
@@ -688,9 +689,9 @@ static void camera_set_rotation_from_direction(struct CameraMatrix *mat, Vec3i *
         int sx, sz;
         int len;
 
-        __asm__ volatile("mtc2 %0, $30" : : "r"(mask));
+        GTE_SET_LZCS(mask);
         highest = 31;
-        __asm__ volatile("nop\n\tmfc2 %0, $31" : "=r"(lz));
+        GTE_GET_LZCR_N1(lz);
         shift = (highest - lz) - 14;
         if (shift >= 0) {
             sx = x >> shift;

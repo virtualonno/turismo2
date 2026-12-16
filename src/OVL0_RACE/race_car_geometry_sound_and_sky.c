@@ -6,6 +6,7 @@
 #include "race_car_dimensions.h"
 #include "race_entries.h"
 #include "race_prim.h"
+#include "gte_inline.h"
 
 void matrix_set_translation_xyz(void *, int, int, int);
 
@@ -566,9 +567,9 @@ static void race_clear_sky_translation(void *sky_transform)
 {
     matrix_set_translation_xyz(sky_transform, 0, 0, 0);
     /* GTE: clear the translation vector (TRX, TRY, TRZ) */
-    __asm__ volatile ("ctc2 $0, $5");
-    __asm__ volatile ("ctc2 $0, $6");
-    __asm__ volatile ("ctc2 $0, $7");
+    GTE_ZERO_TRX();
+    GTE_ZERO_TRY();
+    GTE_ZERO_TRZ();
 }
 
 extern long *matrix_set_identity(long *m);
@@ -600,18 +601,18 @@ struct SkyScratch {
             int flag; \
             unsigned int sxy0, sxy1, sxy2; \
             unsigned int sxy_and; \
-            __asm__ volatile ("lwc2 $0, 0(%0)" : : "r"(vert0)); \
-            __asm__ volatile ("lwc2 $1, 4(%0)" : : "r"(vert0)); \
-            __asm__ volatile ("lwc2 $2, 0(%0)" : : "r"(vert1)); \
-            __asm__ volatile ("lwc2 $3, 4(%0)" : : "r"(vert1)); \
-            __asm__ volatile ("lwc2 $4, 0(%0)" : : "r"(vert2)); \
-            __asm__ volatile ("lwc2 $5, 4(%0)" : : "r"(vert2)); \
-            __asm__ volatile ("c2 0x280030"); \
+            GTE_LOAD_VXY0_OFF(vert0, 0); \
+            GTE_LOAD_VZ0_OFF(vert0, 4); \
+            GTE_LOAD_VXY1_OFF(vert1, 0); \
+            GTE_LOAD_VZ1_OFF(vert1, 4); \
+            GTE_LOAD_VXY2_OFF(vert2, 0); \
+            GTE_LOAD_VZ2_OFF(vert2, 4); \
+            GTE_RTPT_B(); \
             prim = p->poly[buf]; \
-            __asm__ volatile ("cfc2 %0, $31" : "=r"(flag)); \
-            __asm__ volatile ("mfc2 %0, $12" : "=r"(sxy0)); \
-            __asm__ volatile ("mfc2 %0, $13" : "=r"(sxy1)); \
-            __asm__ volatile ("mfc2 %0, $14" : "=r"(sxy2)); \
+            GTE_GET_FLAG(flag); \
+            GTE_GET_SXY0(sxy0); \
+            GTE_GET_SXY1(sxy1); \
+            GTE_GET_SXY2(sxy2); \
             sxy_and = sxy0 & sxy1 & sxy2; \
             if (flag >= 0 && (sxy_and & 0x80008000) == 0) { \
                 unsigned int *ot_p = ot; \
@@ -645,24 +646,24 @@ struct SkyScratch {
             int flag1, flag2; \
             unsigned int sxy0, sxy1, sxy2, sxy3; \
             unsigned int sxy_and; \
-            __asm__ volatile ("lwc2 $0, 0(%0)" : : "r"(vert0)); \
-            __asm__ volatile ("lwc2 $1, 4(%0)" : : "r"(vert0)); \
-            __asm__ volatile ("lwc2 $2, 0(%0)" : : "r"(vert1)); \
-            __asm__ volatile ("lwc2 $3, 4(%0)" : : "r"(vert1)); \
-            __asm__ volatile ("lwc2 $4, 0(%0)" : : "r"(vert2)); \
-            __asm__ volatile ("lwc2 $5, 4(%0)" : : "r"(vert2)); \
-            __asm__ volatile ("c2 0x280030"); \
+            GTE_LOAD_VXY0_OFF(vert0, 0); \
+            GTE_LOAD_VZ0_OFF(vert0, 4); \
+            GTE_LOAD_VXY1_OFF(vert1, 0); \
+            GTE_LOAD_VZ1_OFF(vert1, 4); \
+            GTE_LOAD_VXY2_OFF(vert2, 0); \
+            GTE_LOAD_VZ2_OFF(vert2, 4); \
+            GTE_RTPT_B(); \
             prim = p->poly[buf]; \
-            __asm__ volatile ("cfc2 %0, $31" : "=r"(flag1)); \
-            __asm__ volatile ("lwc2 $0, 0(%0)" : : "r"(vert3)); \
-            __asm__ volatile ("lwc2 $1, 4(%0)" : : "r"(vert3)); \
-            __asm__ volatile (".set noreorder\n\tmfc2 %0, $12\n\tmfc2 %1, $13\n\tmfc2 %2, $14\n\tc2 0x180001\n\t.set reorder" : "=r"(sxy0), "=r"(sxy1), "=r"(sxy2)); \
+            GTE_GET_FLAG(flag1); \
+            GTE_LOAD_VXY0_OFF(vert3, 0); \
+            GTE_LOAD_VZ0_OFF(vert3, 4); \
+            GTE_GET_SXY012_RTPS_NR(sxy0, sxy1, sxy2); \
             sxy_and = sxy0 & sxy1 & sxy2; \
             *(unsigned int *)(prim + XY0) = sxy0; \
             *(unsigned int *)(prim + XY1) = sxy1; \
             *(unsigned int *)(prim + XY3) = sxy2; \
-            __asm__ volatile ("cfc2 %0, $31" : "=r"(flag2)); \
-            __asm__ volatile ("mfc2 %0, $14" : "=r"(sxy3)); \
+            GTE_GET_FLAG(flag2); \
+            GTE_GET_SXY2(sxy3); \
             sxy_and &= sxy3; \
             if ((flag1 | flag2) >= 0 && (sxy_and & 0x80008000) == 0) { \
                 unsigned int *ot_p = ot; \

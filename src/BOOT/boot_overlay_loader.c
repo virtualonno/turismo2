@@ -1,5 +1,6 @@
 #include "boot_disc_index.h"
 #include "boot_overlay_loader.h"
+#include "psx_hw.h"
 
 extern unsigned g_volume_base_lba, g_overlay_archive_sector, g_overlay_archive_size;
 extern void *heap_alloc_best_fit(unsigned int size);
@@ -29,8 +30,7 @@ static inline void open_file(struct FilePos *pos, char *name)
     struct Record *record = boot_find_disc_file_record(name);
     unsigned extent;
 
-    __asm__ volatile ("lwl %0,5(%1)" : "=r"(extent) : "r"(record), "m"(*record));
-    __asm__ volatile ("lwr %0,2(%1)" : "=r"(extent) : "r"(record), "m"(*record), "0"(extent));
+    PSX_READ_U32_UNALIGNED_OFF_V(extent, record, 5, 2, *record);
     pos->sector = extent - g_volume_base_lba;
     pos->size = record->size;
 }
@@ -39,14 +39,12 @@ static inline void open_file(struct FilePos *pos, char *name)
 void boot_load_gt2_overlay(struct Overlay *overlay)
 {
     struct Record *record = boot_find_disc_file_record("gt2.ovl");
-    unsigned extent, fileSizePartial;
+    unsigned extent;
     unsigned sector;
 
-    __asm__ volatile ("lwl %0,5(%1)" : "=r"(extent) : "r"(record), "m"(*record));
-    __asm__ volatile ("lwr %0,2(%1)" : "=r"(extent) : "r"(record), "m"(*record), "0"(extent));
+    PSX_READ_U32_UNALIGNED_OFF_V(extent, record, 5, 2, *record);
     overlay->pos.sector = extent - g_volume_base_lba;
-    __asm__ ("lwl %0,13(%1)" : "=r"(fileSizePartial) : "r"(record), "m"(*record));
-    __asm__ ("lwr %0,10(%1)" : "=r"(overlay->pos.size) : "r"(record), "m"(*record), "0"(fileSizePartial));
+    PSX_READ_U32_UNALIGNED_OFF(overlay->pos.size, record, 13, 10, *record);
     sector = g_volume_base_lba + overlay->pos.sector;
     g_overlay_archive_sector = sector;
     g_overlay_archive_size = overlay->pos.size;

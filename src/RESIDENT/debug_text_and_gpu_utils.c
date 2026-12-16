@@ -6,6 +6,8 @@
 #include "debug_text_and_gpu_utils.h"
 #include "inflate_tables.h"
 #include "vector_copy.h"
+#include "gte_inline.h"
+#include "psx_hw.h"
 
 struct DebugTextContext {
     unsigned char pad0[10];
@@ -101,9 +103,9 @@ int scaleVectorTo13BitMagnitude(Vector3U16 *out, Vector3S32 *in)
     az = z < 0 ? -z : z;
     bits |= az;
 
-    __asm__ volatile ("mtc2 %0, $30" : : "r"(bits));
+    GTE_SET_LZCS(bits);
     shift = 19;
-    __asm__ volatile ("nop\n\tmfc2 %0, $31" : "=r"(count));
+    GTE_GET_LZCR_N1(count);
     shift -= count;
     if (shift >= 0) {
         x >>= shift;
@@ -131,31 +133,29 @@ int normalize_svector(SVECTOR *dst, const SVECTOR *src)
     x = src->vx;
     y = src->vy;
     z = src->vz;
-    __asm__ volatile (".set noreorder\n\tmtc2 %0, $9\n\tmtc2 %1, $10\n\tmtc2 %2, $11\n\t.set reorder"
-                      : : "r"(x), "r"(y), "r"(z));
-    __asm__ volatile ("cop2 0xa00428"); /* SQR without a fractional shift */
+    GTE_SET_IR123_NR(x, y, z);
+    GTE_SQR0_B(); /* SQR without a fractional shift */
 
     length = 0;
     if (x | y | z) {
         unsigned int xx, yy, zz;
 
-        __asm__ volatile ("mfc2 %0, $25" : "=r"(xx));
-        __asm__ volatile ("mfc2 %0, $26" : "=r"(yy));
-        __asm__ volatile ("mfc2 %0, $27" : "=r"(zz));
+        GTE_GET_MAC1(xx);
+        GTE_GET_MAC2(yy);
+        GTE_GET_MAC3(zz);
         length = ComputeSquareRoot(xx + yy + zz, 0);
 
-        __asm__ volatile ("div $0, %0, %1" : : "r"(1 << 24), "r"(length));
+        MIPS_DIV_START(1 << 24, length);
         x = src->vx;
         y = src->vy;
         z = src->vz;
-        __asm__ volatile (".set noreorder\n\tmtc2 %0, $9\n\tmtc2 %1, $10\n\tmtc2 %2, $11\n\t.set reorder"
-                          : : "r"(x), "r"(y), "r"(z));
-        __asm__ volatile ("mflo %0" : "=r"(scale));
-        __asm__ volatile ("mtc2 %0, $8" : : "r"(scale));
-        __asm__ volatile ("nop\n\tnop\n\tcop2 0x198003d");
-        __asm__ volatile ("mfc2 %0, $9" : "=r"(x));
-        __asm__ volatile ("mfc2 %0, $10" : "=r"(y));
-        __asm__ volatile ("mfc2 %0, $11" : "=r"(z));
+        GTE_SET_IR123_NR(x, y, z);
+        MIPS_MFLO(scale);
+        GTE_SET_IR0(scale);
+        GTE_GPF12();
+        GTE_GET_IR1(x);
+        GTE_GET_IR2(y);
+        GTE_GET_IR3(z);
     }
     dst->vx = x;
     dst->vy = y;
@@ -683,7 +683,7 @@ short rotation_atan2(short sy, short sx)
         denominator = ay;
         numerator = ax << 12;
     }
-    __asm__ volatile ("div $0, %0, %1" : : "r"(numerator), "r"(denominator));
+    MIPS_DIV_START(numerator, denominator);
     octant = (y >> 31) & 4;
     if (x < 0)
         octant |= 2;
@@ -692,7 +692,7 @@ short rotation_atan2(short sy, short sx)
     base = g_atan2_octant_base_angles[octant];
     mask = g_atan2_octant_masks[octant];
     table = k_atan_q12_ratio_table;
-    __asm__ volatile ("mflo %0" : "=r"(ratio));
+    MIPS_MFLO(ratio);
     ratio = (table[ratio] ^ mask) + base;
     return ratio;
 }
@@ -764,11 +764,11 @@ void ot_add_gpu_commands(unsigned long *ot, unsigned long w1, unsigned long w2, 
     unsigned long *p;
     unsigned long link;
 
-    __asm__ ("lwl %0, 2(%1)" : "=r"(link) : "r"(ot), "m"(*ot));
+    PSX_OT_GET_TAG(link, ot);
     p = g_prim_buf_ptr;
     ((unsigned char *)p)[3] = 3;
-    __asm__ ("swl %1, 2(%2)" : "=m"(*p) : "r"(link), "r"(p));
-    __asm__ ("swl %1, 2(%2)" : "=m"(*ot) : "r"((unsigned long)p << 8), "r"(ot));
+    PSX_OT_SET_TAG(p, link);
+    PSX_OT_SET_TAG(ot, (unsigned long)p << 8);
     p[1] = w1;
     p[2] = w2;
     p[3] = w3;

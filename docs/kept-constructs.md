@@ -1,15 +1,19 @@
 # Constructs the original's bytes need
 
-Across all 16,913 routines in Gran Turismo 2, zero `register` variable pins remain; inline
-assembly outside the 18 standalone `.s` units is limited to hardware COP2/GTE and unaligned
-GPU operations (`include/psx_hw.h`), Scratchpad (`0x1f800000`) memory-barrier guards, and
-file-scope singleton entry thunks ([assembly.md](assembly.md)). A small set of routines (36
-routines, 57 audited constructs below) retains explicit `do { ... } while (0);`
-scheduling/allocation boundaries, `volatile` loads, `goto` layouts, or duplicated/dead
-branches where every tested plainer form compiles to different bytes under GCC 2.8.1 (a
-negative result about what was tried, not a proof that no plainer C exists). Hardware COP2/GTE
-instructions (`include/psx_hw.h`) and GNU C++ 2.8.1 computed-`goto` tables have real machine
-semantics and are not compiler workarounds.
+Across all 16,913 routines in Gran Turismo 2, zero `register` variable pins remain. All
+compiled-unit COP2/GTE (`mfc2`/`mtc2`/`ctc2`/`cfc2`/`lwc2`/`swc2`/`c2`) operations live in
+`include/gte_inline.h`, and all 24-bit GPU ordering-table tag splices (`lwl`/`swl`),
+unaligned 32-bit loads/stores, asynchronous `HI`/`LO` multiply/divide ops, and `$sp` capture
+live in `include/psx_hw.h`. Outside the 18 standalone `.s` units and those two headers,
+`src/**/*.c{,pp}` retains 99 `__asm__` constructs: 47 file-scope singleton entry thunks, 45
+symbol-alias declarations, 4 Scratchpad (`0x1f800000`) `"memory"` barriers, 2 `.globl`
+aliases, and 1 alternate-stack `jal` in `src/RESIDENT/inflate_stream.c` ([assembly.md](assembly.md)).
+A small set of routines (36 routines, 57 audited constructs below) retains explicit
+`do { ... } while (0);` scheduling/allocation boundaries, `volatile` loads, `goto` layouts, or
+duplicated/dead branches where every tested plainer form compiles to different bytes under GCC
+2.8.1 (a negative result about what was tried, not a proof that no plainer C exists). Hardware
+COP2/GTE macros (`include/gte_inline.h`), MIPS R3000A primitives (`include/psx_hw.h`), and GNU
+C++ 2.8.1 computed-`goto` tables have real machine semantics and are not compiler workarounds.
 
 57 constructs in 36 routines: 57 whose cause is established and 0 whose cause is not.
 
@@ -29,7 +33,7 @@ Both arms of a test are the same statements: the compiler keeps one copy of them
 
 A loop that runs once whose body alone compiles differently; kept because the target bytes require the loop structure, without claiming whether the original source wrote the loop explicitly or expanded a macro. (27)
 
-- `src/OVL0_RACE/race_course_render.c`, `race_render_course_object_list`: `do { __asm__ volatile ("mfc2 %0, $9" : "=r"(tree_half_width_x)); __asm__ volatile ("mfc2 %0, $10" : "=r"(tree_half_width_z)); rotation_angle_z = pos - tree_half`; `do { ot_base = *(unsigned char **)(spad + 100); tree_packet_word_or_flags = 0x09000000; tree_billboard_word = *(unsigned int *)(tree_record + 12); *(unsigned in`; `do { unsigned int addr = (unsigned int)prim << 8; __asm__("lwl %0, 2(%1)" : "=r"(rotation_angle_z) : "r"(ot_ptr), "m"(*(unsigned int *)ot_ptr)); __asm__("swl %1`
+- `src/OVL0_RACE/race_course_render.c`, `race_render_course_object_list`: `do { GTE_GET_IR1(tree_half_width_x); GTE_GET_IR2(tree_half_width_z); rotation_angle_z = pos - tree_half`; `do { ot_base = *(unsigned char **)(spad + 100); tree_packet_word_or_flags = 0x09000000; tree_billboard_word = *(unsigned int *)(tree_record + 12); *(unsigned in`; `do { unsigned int addr = (unsigned int)prim << 8; PSX_OT_GET_TAG(rotation_angle_z, ot_ptr); PSX_OT_SET_TAG(ot_ptr, addr); PSX_OT_SET_TAG(prim, rotation_angle_z); } while (0);`
   Removing the loop wrappers changes saved-register priority and load order across the geometry reads in the compiler.
 - `src/OVL0_RACE/race_hooks.c`, `race_update_car_voice_params`: `do { offset = sizeof(g_race_context.header); entries = (char *)&g_race_context + offset; ref = *(int *)(entries + 23848); range = voiceView->range; ratio = 4096`
   GCC 2.8.1 uses the Doppler block's loop nesting to weight register allocation, and removing it changes saved-register assignments and instruction scheduling.
@@ -41,7 +45,7 @@ A loop that runs once whose body alone compiles differently; kept because the ta
   Prevents GCC from scheduling pointer arithmetic ahead of saved-register stores.
 - `src/RESIDENT/camera_frustum_and_matrices.c`, `ComputeFrustumPointClipMasks`: `do { near_z = area->near_z; width = area->width; height = area->height; } while (0);`
   GCC 2.8.1 moves the lookahead pointer addition ahead of the three unsigned-halfword loads when the bounds-load wrapper is removed.
-- `src/RESIDENT/camera_frustum_and_matrices.c`, `MultiplyRotationMatrices3x3`: `do { __asm__ volatile ("cop2 0x48e012"); } while (0);`
+- `src/RESIDENT/camera_frustum_and_matrices.c`, `MultiplyRotationMatrices3x3`: `do { GTE_RTV1_B(); } while (0);`
   GCC 2.8.1 changes the third-column load schedule and register allocation when the second COP2 rotation command loses its loop boundary.
 - `src/RESIDENT/camera_frustum_and_matrices.c`, `matrix_set_translation_xyz`: `do { tshift += mshift; ctx->tshift = tshift; ctx->mshift = mshift; tx = ctx->transform.t[0]; } while (0);`
   Stops the compiler from hoisting the Y and Z loads above the shift-field stores.

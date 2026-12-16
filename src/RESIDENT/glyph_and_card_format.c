@@ -5,6 +5,7 @@
 #include "card_sector_info.h"
 #include "font_glyph.h"
 #include "runtime_hooks.h"
+#include "psx_hw.h"
 
 unsigned char *texture_pixel_address_4bpp(struct TextureState *state, int x, int y)
 {
@@ -268,11 +269,11 @@ unsigned long *gpu_alloc_flat_line_vertices(unsigned long *ot, unsigned long rgb
     unsigned long *linePacket;
     unsigned long previousLink;
 
-    __asm__ ("lwl %0, 2(%1)" : "=r"(previousLink) : "r"(ot), "m"(*ot));
+    PSX_OT_GET_TAG(previousLink, ot);
     linePacket = g_prim_buf_ptr;
     ((unsigned char *)linePacket)[3] = 3;
-    __asm__ ("swl %1, 2(%2)" : "=m"(*linePacket) : "r"(previousLink), "r"(linePacket));
-    __asm__ ("swl %1, 2(%2)" : "=m"(*ot) : "r"((unsigned long)linePacket << 8), "r"(ot));
+    PSX_OT_SET_TAG(linePacket, previousLink);
+    PSX_OT_SET_TAG(ot, (unsigned long)linePacket << 8);
     linePacket[1] = rgb ^ 0x40000000;
     g_prim_buf_ptr = linePacket + 4;
     return linePacket + 2;

@@ -1,3 +1,5 @@
+#include "psx_hw.h"
+
 void *lzss_decompress(void *dest, const unsigned char *src, int remaining)
 {
     unsigned char *out = dest;
@@ -9,7 +11,7 @@ void *lzss_decompress(void *dest, const unsigned char *src, int remaining)
             flags = *src++;
         else
             flags >>= 1;
-        __asm__("lwr %0,%1" : "=r"(word) : "m"(*src));
+        PSX_LWR_MEM(word, *src);
         src++;
         if (!(flags & 1)) {
             *out++ = word;
@@ -18,7 +20,7 @@ void *lzss_decompress(void *dest, const unsigned char *src, int remaining)
             int length, distance, extended;
             unsigned char *from;
 
-            __asm__("lwl %0,%1" : "=r"(word) : "m"(src[2]), "0"(word));
+            PSX_LWL_MEM(word, src[2]);
             src++;
             length = word & 255;
             distance = word >> 8;
@@ -37,11 +39,9 @@ void *lzss_decompress(void *dest, const unsigned char *src, int remaining)
             from = out - distance;
             if (distance >= 4) {
                 while (length >= 4) {
-                    __asm__("lwr %0,0(%1)" : "=r"(word) : "r"(from) : "memory");
-                    __asm__("lwl %0,3(%1)" : "=r"(word) : "r"(from), "0"(word) : "memory");
+                    PSX_READ_U32_UNALIGNED(word, from);
                     length -= 4;
-                    __asm__ volatile("swr %0,0(%1)" : : "r"(word), "r"(out) : "memory");
-                    __asm__ volatile("swl %0,3(%1)" : : "r"(word), "r"(out) : "memory");
+                    PSX_WRITE_U32_UNALIGNED(word, out);
                     from += 4;
                     out += 4;
                 }

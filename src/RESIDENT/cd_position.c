@@ -2,6 +2,7 @@
 #include <libcd.h>
 
 #include "cd_position.h"
+#include "psx_hw.h"
 
 extern unsigned char cd_bcd_to_binary_table[];
 
@@ -17,8 +18,8 @@ CdlLOC *cd_lba_to_position(int lba, CdlLOC *pos)
 {
     int minutes, seconds, frames;
     lba += 150;
-    __asm__ volatile ("div $0,%2,%3\n\tmflo %1\n\tmfhi %0" : "=r"(frames), "=r"(lba) : "r"(lba), "r"(75) : "hi", "lo", "memory");
-    __asm__ volatile ("div $0,%2,%3\n\tmflo %1\n\tmfhi %0" : "=r"(seconds), "=r"(minutes) : "0"(lba), "r"(60) : "hi", "lo", "memory");
+    MIPS_DIVMOD(lba, 75, lba, frames);
+    MIPS_DIVMOD(lba, 60, minutes, seconds);
     pos->sector = cd_binary_to_bcd_table[(unsigned char)frames];
     pos->second = cd_binary_to_bcd_table[(unsigned char)seconds];
     pos->minute = cd_binary_to_bcd_table[(unsigned char)minutes];

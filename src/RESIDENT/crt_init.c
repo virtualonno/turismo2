@@ -1,4 +1,5 @@
 #include "crt_heap_init.h"
+#include "psx_hw.h"
 
 unsigned int g_crt_initial_sp = 0;
 
@@ -31,8 +32,7 @@ void *memset(void *dest, int value, unsigned int size)
         half = fill | (fill << 8);
         fill = half | (half << 16);
         if (count) {
-            __asm__ volatile ("swr %1, %0" : "=m"(*(unsigned char *)dest)
-                              : "r"(fill) : "memory");
+            PSX_SWR_MEM(fill, *(unsigned char *)dest);
             count = 4 - count;
             dest = (unsigned char *)dest + count;
             size -= count;
@@ -47,10 +47,7 @@ void *memset(void *dest, int value, unsigned int size)
         }
         if (tail) {
             /* SWL writes from the aligned word start through the last byte. */
-            __asm__ volatile ("swl %2, %0"
-                              : "=m"(*((unsigned char *)words + tail - 1)),
-                                "=m"(*(unsigned char *)words)
-                              : "r"(fill) : "memory");
+            PSX_SWL_SPAN(fill, *((unsigned char *)words + tail - 1), *(unsigned char *)words);
         }
     }
     /* The original returns the aligned destination after a leading SWR. */

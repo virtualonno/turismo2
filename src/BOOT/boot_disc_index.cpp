@@ -4,6 +4,7 @@
 #include "boot_iso_path.h"
 #include "boot_iso_current_directory.h"
 #include "boot_disc_index.h"
+#include "psx_hw.h"
 
 static struct IsoReader iso_reader;
 
@@ -30,9 +31,7 @@ void boot_init_disc_file_index(const char *path)
     record = (Record *)boot_resolve_iso_path((unsigned char *)&iso_reader, "gt2.vol");
     {
         unsigned *dest = &g_volume_base_lba;
-        unsigned extent;
-        __asm__ ("lwl %0,5(%1)" : "=r"(extent) : "r"(record), "m"(*record));
-        __asm__ ("lwr %0,2(%1)" : "=r"(*dest) : "r"(record), "m"(*record), "0"(extent));
+        PSX_READ_U32_UNALIGNED_OFF(*dest, record, 5, 2, *record);
     }
 
     record = (Record *)boot_resolve_iso_path((unsigned char *)&iso_reader, "music.dat");
@@ -44,8 +43,6 @@ void boot_init_disc_file_index(const char *path)
     record = (Record *)boot_resolve_iso_path((unsigned char *)&iso_reader, "stream.dat");
     if (record) {
         unsigned *dest = &g_movie_base_lba;
-        unsigned extent;
-        __asm__ ("lwl %0,5(%1)" : "=r"(extent) : "r"(record), "m"(*record));
-        __asm__ ("lwr %0,2(%1)" : "=r"(*dest) : "r"(record), "m"(*record), "0"(extent));
+        PSX_READ_U32_UNALIGNED_OFF(*dest, record, 5, 2, *record);
     }
 }

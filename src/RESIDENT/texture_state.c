@@ -1,5 +1,6 @@
 #include "runtime_hooks.h"
 #include "texture_state.h"
+#include "psx_hw.h"
 
 struct SpriteTile {
     unsigned char pad0[15];
@@ -19,11 +20,11 @@ unsigned long *enqueueTextureGlyphQuad(struct SpriteTile *tile, unsigned long *o
     int uv;
 
     /* 24-bit ordering-table link through unaligned lwl/swl */
-    __asm__ ("lwl %0, 2(%1)" : "=r"(previousOtLink) : "r"(ot), "m"(*ot));
+    PSX_OT_GET_TAG(previousOtLink, ot);
     p = (POLY_FT4 *)g_prim_buf_ptr;
     ((unsigned char *)p)[3] = 9;
-    __asm__ ("swl %1, 2(%2)" : "=m"(*p) : "r"(previousOtLink), "r"(p));
-    __asm__ ("swl %1, 2(%2)" : "=m"(*ot) : "r"((unsigned long)p << 8), "r"(ot));
+    PSX_OT_SET_TAG(p, previousOtLink);
+    PSX_OT_SET_TAG(ot, (unsigned long)p << 8);
     packedVOffset = 0x1700;
     if (!tile->tall) {
         packedVOffset = 0x0f00;

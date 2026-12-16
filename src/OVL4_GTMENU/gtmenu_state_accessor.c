@@ -19,6 +19,7 @@
 #include <libgpu.h>
 #include <memory.h>
 #include "packed_table_directory.h"
+#include "psx_hw.h"
 
 static short g_gtmenu_item_panel_list_state[26] = {
     1, 20, 9, 0, 416, 22, 2, 2568, 120, 120,
@@ -692,9 +693,9 @@ static void gtmenu_append_panel_entries(void *src, int count)
 void GTMenuDrawEventPanels(unsigned int ot, unsigned int first, unsigned int last)
 {
     unsigned int link;
-    __asm__ ("lwl %0, 2(%1)" : "=r"(link) : "r"(ot), "m"(*(unsigned int *)ot));
-    __asm__ ("swl %1, 2(%2)" : "=m"(*(unsigned int *)last) : "r"(link), "r"(last));
-    __asm__ ("swl %1, 2(%2)" : "=m"(*(unsigned int *)ot) : "r"(first << 8), "r"(ot));
+    PSX_OT_GET_TAG(link, ot);
+    PSX_OT_SET_TAG(last, link);
+    PSX_OT_SET_TAG(ot, first << 8);
 }
 
 
@@ -937,7 +938,7 @@ static void *gtmenu_reserve_panel_packet_words(unsigned int arg1, int arg2)
 
     if (len + arg2 > 16) {
         ((unsigned char *)g_gtmenu_packet_chain_head)[3] = len;
-        __asm__ ("swl %1, 2(%2)" : "=m"(*(unsigned int *)g_gtmenu_packet_chain_head) : "r"(p << 8), "r"(g_gtmenu_packet_chain_head));
+        PSX_OT_SET_TAG(g_gtmenu_packet_chain_head, p << 8);
         len = 0;
         g_gtmenu_packet_chain_head = p;
         p += 4;
@@ -965,7 +966,7 @@ static unsigned int gtmenu_emit_draw_mode_if_changed(unsigned int arg1, unsigned
 static unsigned int *gtmenu_finish_panel_packet_chain(void)
 {
     ((unsigned char *)g_gtmenu_packet_chain_head)[3] = *(unsigned char *)&s_gtmenu_packet_word_count;
-    __asm__ ("swl %1, 2(%2)" : "=m"(*(unsigned int *)g_gtmenu_packet_chain_head) : "r"(-256), "r"(g_gtmenu_packet_chain_head));
+    PSX_OT_SET_TAG(g_gtmenu_packet_chain_head, -256);
     return (unsigned int *)g_gtmenu_packet_chain_head;
 }
 

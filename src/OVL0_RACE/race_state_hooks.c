@@ -1,6 +1,7 @@
 #include "race_course_objects.h"
 #include "race_state_hooks.h"
 #include "offsets.h"
+#include "gte_inline.h"
 
 
 struct RaceTransformOrigin { int pad[11]; int radius, x, y, z; };
@@ -42,28 +43,28 @@ void race_setup_sector_gte_transform(struct RaceTransformOrigin *origin, struct 
         int evenRotationWord, oddRotationWord;
         evenRotationWord = rotationSource[0];
         oddRotationWord = rotationSource[1];
-        __asm__ volatile ("ctc2 %0,$0" : : "r"(evenRotationWord));
+        GTE_SET_ROT_WORD(0, evenRotationWord);
         evenRotationWord = rotationSource[2];
-        __asm__ volatile ("ctc2 %0,$1" : : "r"(oddRotationWord));
+        GTE_SET_ROT_WORD(1, oddRotationWord);
         oddRotationWord = rotationSource[3];
-        __asm__ volatile ("ctc2 %0,$2" : : "r"(evenRotationWord));
+        GTE_SET_ROT_WORD(2, evenRotationWord);
         evenRotationWord = rotationSource[4];
-        __asm__ volatile ("ctc2 %0,$3" : : "r"(oddRotationWord));
-        __asm__ volatile ("ctc2 %0,$4" : : "r"(evenRotationWord));
+        GTE_SET_ROT_WORD(3, oddRotationWord);
+        GTE_SET_ROT_WORD(4, evenRotationWord);
     }
     x = (stateX + (originX & originAlignmentMask)) >> 10;
     y = (stateY + (originY & originAlignmentMask)) >> 10;
     z = (stateZ + (originZ & originAlignmentMask)) >> 10;
-    __asm__ volatile (".set noreorder\n\tmtc2 %0,$9\n\t.set reorder" : : "r"(x));
-    __asm__ volatile (".set noreorder\n\tmtc2 %0,$10\n\t.set reorder" : : "r"(z));
-    __asm__ volatile (".set noreorder\n\tmtc2 %0,$11\n\t.set reorder" : : "r"(y));
-    __asm__ volatile ("nop\n\tcop2 0x49e012");
-    __asm__ volatile ("mfc2 %0,$25" : "=r"(x));
-    __asm__ volatile ("mfc2 %0,$26" : "=r"(y));
-    __asm__ volatile ("mfc2 %0,$27" : "=r"(z));
-    __asm__ volatile ("ctc2 %0,$5" : : "r"(x));
-    __asm__ volatile ("ctc2 %0,$6" : : "r"(y));
-    __asm__ volatile ("ctc2 %0,$7" : : "r"(z));
+    GTE_SET_IR1_NR(x);
+    GTE_SET_IR2_NR(z);
+    GTE_SET_IR3_NR(y);
+    GTE_RTIR_N1();
+    GTE_GET_MAC1(x);
+    GTE_GET_MAC2(y);
+    GTE_GET_MAC3(z);
+    GTE_SET_TRX(x);
+    GTE_SET_TRY(y);
+    GTE_SET_TRZ(z);
     {
         int *translationOut = state->translation;
         translationOut[0] = x; translationOut[1] = y; translationOut[2] = z;

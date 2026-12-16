@@ -4,6 +4,7 @@
 #include "camera_path.h"
 #include "race_track_nodes.h"
 #include "sound_driver.h"
+#include "gte_inline.h"
 
 struct Vec3 { long x, y, z; };
 struct Plane { char pad[24]; struct Vec3 origin; SVECTOR normal; };
@@ -101,7 +102,7 @@ miss:
             /* GTE: test projected edges with NCLIP; load the next edge and read the previous result back-to-back. */
             do {
                 z = (unsigned int)z << 16;
-                __asm__ volatile ("mtc2 %0, $12" : : "r"(i | z));
+                GTE_SET_SXY0(i | z);
             } while (0);
             last = face->last_vertex_and_surface_flags;
             first_vertex_address = cursor.index << 3;
@@ -114,17 +115,17 @@ miss:
                 vertex_address += (unsigned int)vertices;
             } while (0);
             packed_vertex_b = *(unsigned int *)vertex_address;
-            __asm__ volatile ("mtc2 %0, $13" : : "r"(packed_vertex_a));
+            GTE_SET_SXY1(packed_vertex_a);
             vertex_address = cursor.index >> 15;
             vertex_address &= 0xff8;
             vertex_address += (unsigned int)vertices;
             packed_vertex_c = *(unsigned int *)vertex_address;
-            __asm__ volatile ("mtc2 %0, $14" : : "r"(packed_vertex_b));
+            GTE_SET_SXY2(packed_vertex_b);
             vertex_address = last << 3;
             vertex_address &= 0xff8;
             vertex_address += (unsigned int)vertices;
             packed_vertex_d = *(unsigned int *)vertex_address;
-            __asm__ volatile ("c2 0x1400006");
+            GTE_NCLIP_B();
             next = next_face_slot[0];
             do {
                 flags = cursor.index;
@@ -133,30 +134,28 @@ miss:
                 current = face;
                 cursor.first = packed_vertex_a;
                 if ((int)flags >= 0) packed_vertex_d = packed_vertex_c;
-                __asm__ volatile (".set push\n\t.set noreorder\n\t"
-                                  "mtc2 %1, $13\n\tmfc2 %0, $24\n\t.set pop" : "=r"(edge_test_0) : "r"(packed_vertex_c));
+                GTE_SET_SXY1_GET_MAC0_NR(edge_test_0, packed_vertex_c);
                 last = next->last_vertex_and_surface_flags;
-                __asm__ volatile ("c2 0x1400006");
+                GTE_NCLIP_B();
                 first_vertex_address = cursor.index << 3;
                 first_vertex_address &= 0xff8;
                 first_vertex_address += (unsigned int)vertices;
                 vertex_address = cursor.index >> 6;
                 packed_vertex_a = *(unsigned int *)first_vertex_address;
-                __asm__ volatile (".set push\n\t.set noreorder\n\t"
-                                  "mtc2 %1, $14\n\tmfc2 %0, $24\n\t.set pop" : "=r"(edge_test_1) : "r"(packed_vertex_d));
+                GTE_SET_SXY2_GET_MAC0_NR(edge_test_1, packed_vertex_d);
                 vertex_address &= 0xff8;
-                __asm__ volatile ("c2 0x1400006");
+                GTE_NCLIP_B();
                 vertex_address += (unsigned int)vertices;
                 packed_vertex_b = *(unsigned int *)vertex_address;
                 vertex_address = cursor.index >> 15;
                 vertex_address &= 0xff8;
                 vertex_address += (unsigned int)vertices;
                 edge_test_0 = -edge_test_0;
-                __asm__ volatile ("mtc2 %0, $13" : : "r"(cursor.first));
+                GTE_SET_SXY1(cursor.first);
                 packed_vertex_c = *(unsigned int *)vertex_address;
-                __asm__ volatile ("mfc2 %0, $24" : "=r"(edge_test_2));
+                GTE_GET_MAC0(edge_test_2);
                 vertex_address = last << 3;
-                __asm__ volatile ("c2 0x1400006");
+                GTE_NCLIP_B();
                 vertex_address &= 0xff8;
                 vertex_address += (unsigned int)vertices;
                 packed_vertex_d = *(unsigned int *)vertex_address;
@@ -167,10 +166,10 @@ miss:
                 if (++next_face_slot == end) --next_face_slot;
                 face = next;
                 next = next_face_slot[0];
-                __asm__ volatile (".set push\n\t.set noreorder\n\tmtc2 %0, $13\n\tmtc2 %1, $14\n\t.set pop" : : "r"(packed_vertex_a), "r"(packed_vertex_b));
-                __asm__ volatile ("mfc2 %0, $24" : "=r"(edge_test_3));
+                GTE_SET_SXY12_NR(packed_vertex_a, packed_vertex_b);
+                GTE_GET_MAC0(edge_test_3);
                 cursor.first = packed_vertex_a;
-                __asm__ volatile ("c2 0x1400006");
+                GTE_NCLIP_B();
                 edge_test_3 = last | (edge_test_2 | edge_test_3);
                 ++p;
                 goto check;
@@ -342,8 +341,7 @@ static void test_track_node_wall_probes(struct TrackNode *node, struct WallProbe
     edge = walls->edges;
     verts = node->vertices;
     zero = 0;
-    __asm__ volatile (".set noreorder\n\tmtc2 %0, $1\n\tmtc2 %0, $3\n\t"
-                      "ctc2 %0, $4\n\tctc2 %0, $12\n\t.set reorder" : : "r"(zero));
+    GTE_SET_VZ01_RT33_L33_NR(zero);
     end = probes + 4;
     while (count != 0) {
         int edge_delta_z;
@@ -354,41 +352,41 @@ static void test_track_node_wall_probes(struct TrackNode *node, struct WallProbe
             packed_edge_start_xz = *(unsigned int *)&verts[edge_indices_or_end_xz & 0xffff];
         } while (0);
         edge_indices_or_end_xz = *(unsigned int *)&verts[edge_indices_or_end_xz >> 16];
-        __asm__ volatile ("ctc2 %0, $3\n\tctc2 %0, $8" : : "r"(packed_edge_start_xz));
+        GTE_CTC2_PAIR(GTE_CR_ROT3, GTE_CR_LIGHT0, packed_edge_start_xz);
         probe_end_x_or_edge_start_z = (int)packed_edge_start_xz >> 16;
         a = packed_edge_start_xz << 16;
-        __asm__ volatile ("ctc2 %0, $11" : : "r"(edge_indices_or_end_xz));
+        GTE_SET_LIGHT_WORD(3, edge_indices_or_end_xz);
         edge_delta_z = (int)edge_indices_or_end_xz >> 16;
         b = edge_indices_or_end_xz << 16;
         edge_delta_z -= probe_end_x_or_edge_start_z;
         b = (unsigned int)a - b;
-        __asm__ volatile ("mtc2 %0, $0" : : "r"((edge_delta_z & 0xffff) | b));
+        GTE_SET_VXY0((edge_delta_z & 0xffff) | b);
         do {
             p = probes;
             packed_probe_start = *(unsigned int *)&p->lx0;
             packed_probe_end = *(unsigned int *)&p->lz1;
         } while (0);
         do {
-            __asm__ volatile ("ctc2 %0, $0" : : "r"(packed_probe_start));
-            __asm__ volatile ("ctc2 %0, $1\n\tctc2 %0, $2" : : "r"(packed_probe_end));
-            __asm__ volatile ("c2 0x406012");
-            __asm__ volatile ("lwc2 $2, %0" : : "m"(*(unsigned int *)&p->neg_dz));
-            __asm__ volatile ("ctc2 %0, $9\n\tctc2 %0, $10" : : "r"(packed_probe_end));
+            GTE_SET_ROT_WORD(0, packed_probe_start);
+            GTE_CTC2_PAIR(GTE_CR_ROT1, GTE_CR_ROT2, packed_probe_end);
+            GTE_RTV0_SF0_B();
+            GTE_LOAD_VXY1(*(unsigned int *)&p->neg_dz);
+            GTE_CTC2_PAIR(GTE_CR_LIGHT1, GTE_CR_LIGHT2, packed_probe_end);
             packed_probe_start = *(unsigned int *)&p[1].lx0;
             packed_probe_end = *(unsigned int *)&p[1].lz1;
-            __asm__ volatile ("mfc2 %0, $27" : "=r"(mac3));
-            __asm__ volatile ("mfc2 %0, $25" : "=r"(mac1));
-            __asm__ volatile ("mfc2 %0, $26" : "=r"(mac2));
-            __asm__ volatile ("c2 0x42e012");
+            GTE_GET_MAC3(mac3);
+            GTE_GET_MAC1(mac1);
+            GTE_GET_MAC2(mac2);
+            GTE_LLV1_SF0_B();
             a = mac1 - mac3;
             mac3 = mac2 - mac3;
             intersection_denominator = a - mac3;
             b = a | intersection_denominator;
             if ((a ^ mac3) < 0 && b >= 0) {
                 int probe_mac2, probe_mac1, probe_mac3;
-                __asm__ volatile ("mfc2 %0, $26" : "=r"(probe_mac2));
-                __asm__ volatile ("mfc2 %0, $25" : "=r"(probe_mac1));
-                __asm__ volatile ("mfc2 %0, $27" : "=r"(probe_mac3));
+                GTE_GET_MAC2(probe_mac2);
+                GTE_GET_MAC1(probe_mac1);
+                GTE_GET_MAC3(probe_mac3);
                 b = probe_mac1 - probe_mac2;
                 probe_mac2 = probe_mac3 - probe_mac2;
                 if ((b ^ probe_mac2) < 0) {

@@ -13,6 +13,8 @@
 #include <libcd.h>
 #include <libgte.h>
 #include <libgpu.h>
+#include "gte_inline.h"
+#include "psx_hw.h"
 extern unsigned long *g_prim_buf_ptr;
 
 unsigned long *gpu_alloc_draw_mode(unsigned long *ot, int mode)
@@ -21,11 +23,11 @@ unsigned long *gpu_alloc_draw_mode(unsigned long *ot, int mode)
     unsigned long previousLink;
 
     /* 24-bit ordering-table link through unaligned lwl/swl */
-    __asm__ ("lwl %0, 2(%1)" : "=r"(previousLink) : "r"(ot), "m"(*ot));
+    PSX_OT_GET_TAG(previousLink, ot);
     packet = g_prim_buf_ptr;
     ((unsigned char *)packet)[3] = 1;
-    __asm__ ("swl %1, 2(%2)" : "=m"(*packet) : "r"(previousLink), "r"(packet));
-    __asm__ ("swl %1, 2(%2)" : "=m"(*ot) : "r"((unsigned long)packet << 8), "r"(ot));
+    PSX_OT_SET_TAG(packet, previousLink);
+    PSX_OT_SET_TAG(ot, (unsigned long)packet << 8);
     packet[1] = mode | 0xe1000000;
     g_prim_buf_ptr = packet + 2;
     return packet + 1;
@@ -177,7 +179,7 @@ int getGlyphAdvance(void *font, int c, int next)
     if (right < 0)
         goto fixed;
     kern = kerningAdjustment & 255;
-    __asm__ volatile ("multu %0,%1" : : "r"(kern), "r"(size) : "hi", "lo");
+    MIPS_MULTU_START(kern, size);
     kerningAdjustment = left >> 23;
     if (left < 0) {
 fixed:
@@ -194,10 +196,9 @@ fixed:
         if (size & 2)
             columnBitOffset += kerningColumn << 1;
         src += columnBitOffset >> 3;
-        __asm__ volatile ("mflo %0" : "=r"(kern));
+        MIPS_MFLO(kern);
         src += kern;
-        __asm__("lwr %0,%1" : "=r"(kern) : "m"(*src));
-        __asm__("lwl %0,%1" : "=r"(kern) : "m"(src[3]), "0"(kern));
+        PSX_READ_U32_UNALIGNED_MEM(kern, src);
         mask = (1 << size) - 1;
         kerningAdjustment = (kern >> (columnBitOffset & 7)) & mask;
     }
@@ -283,7 +284,7 @@ void drawFontGlyph(void *font, int c, int x, int y)
         color = rgb ^ high;
         high = sprite >> 27;
         clut = high & 3;
-        __asm__ ("lwl %0, 2(%1)" : "=r"(link) : "r"(ot), "m"(*ot));
+        PSX_OT_GET_TAG(link, ot);
     } while (0);
     p->mode = mode;
     do {
@@ -298,12 +299,12 @@ void drawFontGlyph(void *font, int c, int x, int y)
     } while (0);
     do {
         shiftedPacketAddress = (unsigned long)p << 8;
-        __asm__ ("swl %1, 2(%2)" : "=m"(p->tag) : "r"(link), "r"(p));
+        PSX_OT_SET_TAG(p, link);
         accentIndex = (unsigned)right >> 14;
         ((unsigned char *)p)[3] = packetWordCount;
     } while (0);
     accentIndex &= 7;
-    __asm__ ("swl %1, 2+%0" : "=o"(*(unsigned char (*)[3])ot) : "r"(shiftedPacketAddress));
+    PSX_OT_SET_TAG_O(ot, shiftedPacketAddress);
 
     if (accentIndex) {
         unsigned long accent;
@@ -326,10 +327,10 @@ void drawFontGlyph(void *font, int c, int x, int y)
         p->w = ((accent >> 16) & 31) << 1;
         p->h = (accent >> 21) & 63;
         do {
-            __asm__ ("lwl %0, 2(%1)" : "=r"(old) : "r"(mark_ot), "m"(*mark_ot));
+            PSX_OT_GET_TAG(old, mark_ot);
             ((unsigned char *)p)[3] = 5;
-            __asm__ ("swl %1, 2(%2)" : "=m"(p->tag) : "r"(old), "r"(p));
-            __asm__ ("swl %1, 2(%2)" : "=m"(*mark_ot) : "r"((unsigned long)p << 8), "r"(mark_ot));
+            PSX_OT_SET_TAG(p, old);
+            PSX_OT_SET_TAG(mark_ot, (unsigned long)p << 8);
         } while (0);
     }
     ++p;
@@ -417,11 +418,11 @@ unsigned long *allocGradientQuad(unsigned long *ot)
     unsigned long previousLink;
 
     /* 24-bit ordering-table link through unaligned lwl/swl */
-    __asm__ ("lwl %0, 2(%1)" : "=r"(previousLink) : "r"(ot), "m"(*ot));
+    PSX_OT_GET_TAG(previousLink, ot);
     packet = g_prim_buf_ptr;
     ((unsigned char *)packet)[3] = 8;
-    __asm__ ("swl %1, 2(%2)" : "=m"(*packet) : "r"(previousLink), "r"(packet));
-    __asm__ ("swl %1, 2(%2)" : "=m"(*ot) : "r"((unsigned long)packet << 8), "r"(ot));
+    PSX_OT_SET_TAG(packet, previousLink);
+    PSX_OT_SET_TAG(ot, (unsigned long)packet << 8);
     g_prim_buf_ptr = packet + 9;
     return packet + 1;
 }
@@ -431,11 +432,11 @@ void *gpu_alloc_flat_triangle(void *ot, long color)
     unsigned long *packet;
     unsigned long previousLink;
 
-    __asm__ ("lwl %0, 2(%1)" : "=r"(previousLink) : "r"(ot), "m"(*(unsigned long *)ot));
+    PSX_OT_GET_TAG(previousLink, ot);
     packet = g_prim_buf_ptr;
     ((unsigned char *)packet)[3] = 4;
-    __asm__ ("swl %1, 2(%2)" : "=m"(*packet) : "r"(previousLink), "r"(packet));
-    __asm__ ("swl %1, 2(%2)" : "=m"(*(unsigned long *)ot) : "r"((unsigned long)packet << 8), "r"(ot));
+    PSX_OT_SET_TAG(packet, previousLink);
+    PSX_OT_SET_TAG(ot, (unsigned long)packet << 8);
     packet[1] = color ^ 0x20000000;
     g_prim_buf_ptr = packet + 5;
     return packet + 1;
@@ -465,39 +466,39 @@ unsigned int loadGteModelMatrices(GteModelMatrices *matrices)
     unsigned int evenMatrixWord, oddMatrixWord;
     volatile GteModelMatrices *src = matrices;
 
-    __asm__ volatile ("ctc2 $0, $5");
-    __asm__ volatile ("ctc2 $0, $6");
-    __asm__ volatile ("ctc2 $0, $7");
+    GTE_ZERO_TRX();
+    GTE_ZERO_TRY();
+    GTE_ZERO_TRZ();
     evenMatrixWord = src->rotation11_12;
     oddMatrixWord = src->rotation13_21;
-    __asm__ volatile ("ctc2 %0, $0" : : "r"(evenMatrixWord));
+    GTE_SET_ROT_WORD(0, evenMatrixWord);
     evenMatrixWord = src->rotation22_23;
-    __asm__ volatile ("ctc2 %0, $1" : : "r"(oddMatrixWord));
+    GTE_SET_ROT_WORD(1, oddMatrixWord);
     oddMatrixWord = src->rotation31_32;
-    __asm__ volatile ("ctc2 %0, $2" : : "r"(evenMatrixWord));
+    GTE_SET_ROT_WORD(2, evenMatrixWord);
     evenMatrixWord = src->rotation33;
-    __asm__ volatile ("ctc2 %0, $3" : : "r"(oddMatrixWord));
-    __asm__ volatile ("ctc2 %0, $4" : : "r"(evenMatrixWord));
+    GTE_SET_ROT_WORD(3, oddMatrixWord);
+    GTE_SET_ROT_WORD(4, evenMatrixWord);
     evenMatrixWord = src->light11_12;
     oddMatrixWord = src->light13_21;
-    __asm__ volatile ("ctc2 %0, $8" : : "r"(evenMatrixWord));
+    GTE_SET_LIGHT_WORD(0, evenMatrixWord);
     evenMatrixWord = src->light22_23;
-    __asm__ volatile ("ctc2 %0, $9" : : "r"(oddMatrixWord));
+    GTE_SET_LIGHT_WORD(1, oddMatrixWord);
     oddMatrixWord = src->light31_32;
-    __asm__ volatile ("ctc2 %0, $10" : : "r"(evenMatrixWord));
+    GTE_SET_LIGHT_WORD(2, evenMatrixWord);
     evenMatrixWord = src->light33;
-    __asm__ volatile ("ctc2 %0, $11" : : "r"(oddMatrixWord));
-    __asm__ volatile ("ctc2 %0, $12" : : "r"(evenMatrixWord));
+    GTE_SET_LIGHT_WORD(3, oddMatrixWord);
+    GTE_SET_LIGHT_WORD(4, evenMatrixWord);
     evenMatrixWord = src->color11_12;
     oddMatrixWord = src->color13_21;
-    __asm__ volatile ("ctc2 %0, $16" : : "r"(evenMatrixWord));
+    GTE_SET_COLOR_WORD(0, evenMatrixWord);
     evenMatrixWord = src->color22_23;
-    __asm__ volatile ("ctc2 %0, $17" : : "r"(oddMatrixWord));
+    GTE_SET_COLOR_WORD(1, oddMatrixWord);
     oddMatrixWord = src->color31_32;
-    __asm__ volatile ("ctc2 %0, $18" : : "r"(evenMatrixWord));
+    GTE_SET_COLOR_WORD(2, evenMatrixWord);
     evenMatrixWord = src->color33;
-    __asm__ volatile ("ctc2 %0, $19" : : "r"(oddMatrixWord));
-    __asm__ volatile ("ctc2 %0, $20" : : "r"(evenMatrixWord));
+    GTE_SET_COLOR_WORD(3, oddMatrixWord);
+    GTE_SET_COLOR_WORD(4, evenMatrixWord);
     return evenMatrixWord;
 }
 
@@ -550,8 +551,8 @@ project:
         magnitude |= component;
         component = z;
         if (z < 0) component = 0U - z;
-        __asm__ volatile ("mtc2 %0, $30\n\tnop\n\tnop" : : "r"(magnitude | component));
-        __asm__ volatile ("mfc2 %0, $31" : "=r"(shift));
+        GTE_SET_LZCS_N2(magnitude | component);
+        GTE_GET_LZCR(shift);
         shift = bits - shift;
         shift -= 12;
         if (shift >= 0) {
@@ -567,10 +568,10 @@ project:
         p->pos.x = x;
         p->pos.y = y;
         p->pos.z = z;
-        __asm__ volatile ("lwc2 $0, 0(%0)\n\tlwc2 $1, 4(%0)\n\tnop\n\tc2 0x180001" : : "r"(p) : "memory");
-        __asm__ volatile ("cfc2 %0, $31" : "=r"(gteFlags));
-        __asm__ volatile ("mfc2 %0, $9\n\tmfc2 %1, $10\n\tmfc2 %2, $11" : "=r"(viewX), "=r"(viewY), "=r"(viewZ));
-        __asm__ volatile ("swc2 $14, 16(%0)" : : "r"(p) : "memory");
+        GTE_LOAD_V0_OFF_RTPS_N1(p, 0, 4);
+        GTE_GET_FLAG(gteFlags);
+        GTE_GET_IR123(viewX, viewY, viewZ);
+        GTE_STORE_SXY2_OFF(p, 16);
         view = &p->view;
         view->x = viewX;
         view->y = viewY;
@@ -596,14 +597,14 @@ planes:
     {
         if (i >= 2) goto clip;
 
-        __asm__ volatile ("lwc2 $0, 0(%0)\n\tlwc2 $1, 4(%0)\n\tnop\n\tc2 0x4a6012" : : "r"(&q->view) : "memory");
+        GTE_LOAD_V0_OFF_LLV0_N1(&q->view, 0, 4);
         viewZ = q->view.z;
         q->dist[0] = viewZ - ctx->field_0x62;
-        __asm__ volatile ("mfc2 %0, $9\n\tmfc2 %1, $10" : "=r"(viewX), "=r"(viewY));
-        __asm__ volatile ("c2 0x4c6012");
+        GTE_GET_IR12(viewX, viewY);
+        GTE_LCV0_B();
         q->dist[1] = viewX;
         q->dist[2] = viewY;
-        __asm__ volatile ("mfc2 %0, $9\n\tmfc2 %1, $10" : "=r"(viewX), "=r"(viewY));
+        GTE_GET_IR12(viewX, viewY);
         q->dist[3] = viewX;
         q->dist[4] = viewY;
     }
@@ -632,28 +633,28 @@ clip:
         }
         d = a->dist[i];
         t = d << 12;
-        __asm__ ("div $0, %1, %2\n\tmflo %0" : "=r"(t) : "0"(t), "r"(d - b->dist[i]) : "memory");
+        MIPS_DIV_INPLACE(t, d - b->dist[i]);
         x = a->pos.x - (((a->pos.x - b->pos.x) * t) >> 12);
         y = a->pos.y - (((a->pos.y - b->pos.y) * t) >> 12);
         z = a->pos.z - (((a->pos.z - b->pos.z) * t) >> 12);
         dst->pos.x = x;
         dst->pos.y = y;
         dst->pos.z = z;
-        __asm__ volatile ("lwc2 $0, 0(%0)\n\tlwc2 $1, 4(%0)\n\tnop\n\tc2 0x180001" : : "r"(dst) : "memory");
-        __asm__ volatile ("swc2 $14, 16(%0)" : : "r"(dst) : "memory");
-        __asm__ volatile ("mfc2 %0, $9\n\tmfc2 %1, $10\n\tmfc2 %2, $11" : "=r"(viewX), "=r"(viewY), "=r"(viewZ));
+        GTE_LOAD_V0_OFF_RTPS_N1(dst, 0, 4);
+        GTE_STORE_SXY2_OFF(dst, 16);
+        GTE_GET_IR123(viewX, viewY, viewZ);
 
         view = &dst->view;
         view->x = viewX;
         view->y = viewY;
         view->z = viewZ;
-        __asm__ volatile ("lwc2 $0, 8(%0)\n\tlwc2 $1, 12(%0)\n\tnop\n\tc2 0x4a6012" : : "r"(dst) : "memory");
+        GTE_LOAD_V0_OFF_LLV0_N1(dst, 8, 12);
         dst->dist[0] = viewZ - ctx->field_0x62;
-        __asm__ volatile ("mfc2 %0, $9\n\tmfc2 %1, $10" : "=r"(viewX), "=r"(viewY));
-        __asm__ volatile ("c2 0x4c6012");
+        GTE_GET_IR12(viewX, viewY);
+        GTE_LCV0_B();
         dst->dist[1] = viewX;
         dst->dist[2] = viewY;
-        __asm__ volatile ("mfc2 %0, $9\n\tmfc2 %1, $10" : "=r"(viewX), "=r"(viewY));
+        GTE_GET_IR12(viewX, viewY);
         dst->dist[3] = viewX;
         dst->dist[4] = viewY;
     }
@@ -675,19 +676,19 @@ void projectModelVertices(void *model, void *points, void *vertices, int count)
     unsigned int evenRotationWord, oddRotationWord;
     int x, y, z, appliedShift, requiredShift, flags;
 
-    __asm__ volatile ("ctc2 $0, $5");
-    __asm__ volatile ("ctc2 $0, $6");
-    __asm__ volatile ("ctc2 $0, $7");
+    GTE_ZERO_TRX();
+    GTE_ZERO_TRY();
+    GTE_ZERO_TRZ();
     evenRotationWord = src->rotation11_12;
     oddRotationWord = src->rotation13_21;
-    __asm__ volatile ("ctc2 %0, $0" : : "r"(evenRotationWord));
+    GTE_SET_ROT_WORD(0, evenRotationWord);
     evenRotationWord = src->rotation22_23;
-    __asm__ volatile ("ctc2 %0, $1" : : "r"(oddRotationWord));
+    GTE_SET_ROT_WORD(1, oddRotationWord);
     oddRotationWord = src->rotation31_32;
-    __asm__ volatile ("ctc2 %0, $2" : : "r"(evenRotationWord));
+    GTE_SET_ROT_WORD(2, evenRotationWord);
     evenRotationWord = src->rotation33;
-    __asm__ volatile ("ctc2 %0, $3" : : "r"(oddRotationWord));
-    __asm__ volatile ("ctc2 %0, $4" : : "r"(evenRotationWord));
+    GTE_SET_ROT_WORD(3, oddRotationWord);
+    GTE_SET_ROT_WORD(4, evenRotationWord);
 
     for (;;) {
         if (!count)
@@ -707,9 +708,9 @@ void projectModelVertices(void *model, void *points, void *vertices, int count)
             magnitudeMask |= componentMagnitude;
             componentMagnitude = z;
             if (z < 0) componentMagnitude = -z;
-            __asm__ volatile ("mtc2 %0, $30" : : "r"(magnitudeMask | componentMagnitude));
+            GTE_SET_LZCS(magnitudeMask | componentMagnitude);
         }
-        __asm__ volatile ("nop\n\tnop\n\tmfc2 %0, $31" : "=r"(requiredShift));
+        GTE_GET_LZCR_N2(requiredShift);
         requiredShift = 31 - requiredShift;
         requiredShift -= 12;
         appliedShift = 0;
@@ -719,11 +720,11 @@ void projectModelVertices(void *model, void *points, void *vertices, int count)
             y >>= appliedShift;
             z >>= appliedShift;
         }
-        __asm__ volatile (".set noreorder\n\tmtc2 %0, $0\n\tmtc2 %1, $1\n\tnop\n\t.set reorder" : : "r"((x & 65535) | (y << 16)), "r"(z));
-        __asm__ volatile ("c2 0x180001");
-        __asm__ volatile ("swc2 $14, %0" : "=m"(out->xy));
-        __asm__ volatile ("mfc2 %0, $11" : "=r"(z));
-        __asm__ volatile ("cfc2 %0, $31" : "=r"(flags));
+        GTE_SET_V0_N1_NR((x & 65535) | (y << 16), z);
+        GTE_RTPS_B();
+        GTE_STORE_SXY2(out->xy);
+        GTE_GET_IR3(z);
+        GTE_GET_FLAG(flags);
         out->depth = (z << appliedShift) >> 13;
         out->flags = flags >> 31;
         count--;
@@ -738,11 +739,11 @@ unsigned long *gpu_alloc_six_word_packet(unsigned long *ot)
     unsigned long previousLink;
 
     /* 24-bit ordering-table link through unaligned lwl/swl */
-    __asm__ ("lwl %0, 2(%1)" : "=r"(previousLink) : "r"(ot), "m"(*ot));
+    PSX_OT_GET_TAG(previousLink, ot);
     packet = g_prim_buf_ptr;
     ((unsigned char *)packet)[3] = 6;
-    __asm__ ("swl %1, 2(%2)" : "=m"(*packet) : "r"(previousLink), "r"(packet));
-    __asm__ ("swl %1, 2(%2)" : "=m"(*ot) : "r"((unsigned long)packet << 8), "r"(ot));
+    PSX_OT_SET_TAG(packet, previousLink);
+    PSX_OT_SET_TAG(ot, (unsigned long)packet << 8);
     g_prim_buf_ptr = packet + 7;
     return packet + 1;
 }
@@ -752,11 +753,11 @@ void *gpu_alloc_flat_polyline5(void *ot, unsigned int color)
     unsigned long *p;
     unsigned long previousLink;
 
-    __asm__ volatile ("lwl %0, 2(%1)" : "=r"(previousLink) : "r"(ot), "m"(*(unsigned long *)ot));
+    PSX_OT_GET_TAG_V(previousLink, ot);
     p = g_prim_buf_ptr;
     ((unsigned char *)p)[3] = 7;
-    __asm__ volatile ("swl %1, 2(%2)" : "=m"(*p) : "r"(previousLink), "r"(p));
-    __asm__ volatile ("swl %1, 2(%2)" : "=m"(*(unsigned long *)ot) : "r"((unsigned long)p << 8), "r"(ot));
+    PSX_OT_SET_TAG_V(p, previousLink);
+    PSX_OT_SET_TAG_V(ot, (unsigned long)p << 8);
     p[1] = color ^ 0x48000000;
     p[7] = 0x50005000;
     g_prim_buf_ptr = p + 8;
@@ -800,11 +801,11 @@ unsigned long *allocSpritePrim(unsigned long *ot, unsigned long color)
 {
     unsigned long link;
     unsigned long *packet;
-    __asm__("lwl %0,2(%1)" : "=r"(link) : "r"(ot), "m"(*ot));
+    PSX_OT_GET_TAG(link, ot);
     packet = g_prim_buf_ptr;
     ((unsigned char *)packet)[3] = 9;
-    __asm__("swl %1,2(%2)" : "=m"(*packet) : "r"(link), "r"(packet));
-    __asm__("swl %1,2(%2)" : "=m"(*ot) : "r"((unsigned long)packet << 8), "r"(ot));
+    PSX_OT_SET_TAG(packet, link);
+    PSX_OT_SET_TAG(ot, (unsigned long)packet << 8);
     packet[1] = color ^ 0x2c000000;
     g_prim_buf_ptr = packet + 10;
     return packet + 1;

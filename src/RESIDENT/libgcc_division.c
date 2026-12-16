@@ -1,3 +1,5 @@
+#include "psx_hw.h"
+
 void (*g_runtime_ctor_list[2])(void);
 
 typedef unsigned int DivWord;
@@ -100,7 +102,7 @@ static __inline__ DivDouble div_magnitude(DivDouble numerator, DivDouble denomin
                 n0 <<= shift;
                 udiv_qrnnd(q0, n1, n2, n1, d1);
                 /* Form both product words for the quotient correction. */
-                __asm__("multu %2,%3" : "=h"(m1), "=l"(m0) : "d"(q0), "d"(d0));
+                MIPS_MULTU_HILO(m1, m0, q0, d0);
                 if (m1 > n1 || (m1 == n1 && m0 > n0)) {
                     DivWord borrow_lo = m0 - d0;
                     --q0;

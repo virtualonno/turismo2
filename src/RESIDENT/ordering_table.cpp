@@ -1,4 +1,5 @@
 #include "psx_view_loop.h"
+#include "psx_hw.h"
 extern "C" unsigned long *g_prim_buf_ptr;
 extern "C" void ot_layer_set_clip(ViewOtLayer *, ViewRect *);
 void ot_pool_begin(ViewOtPool *pool, ViewRect *rect)
@@ -11,9 +12,9 @@ void ot_pool_begin(ViewOtPool *pool, ViewRect *rect)
     p[1] = 0;
     unsigned int *slot = pool->ot_buf;
     unsigned int link;
-    __asm__ ("lwl %0, 2+%1" : "=r"(link) : "o"(*slot));
-    __asm__ ("swl %1, 2+%0" : "=o"(*(unsigned char (*)[3])slot) : "r"(tag));
-    __asm__ ("swl %1, 2+%0" : "=o"(*(unsigned char (*)[3])p) : "r"(link));
+    PSX_OT_GET_TAG_O(link, slot);
+    PSX_OT_SET_TAG_O(slot, tag);
+    PSX_OT_SET_TAG_O(p, link);
     unsigned int *cursor = p + 2;
     unsigned int *ot = pool->ot_head;
     ViewOtLayer *next = (ViewOtLayer *)pool->reserved0;
@@ -43,10 +44,10 @@ extern "C" void ot_pool_finalize(ViewOtPool *pool)
         unsigned int *slot = ot + (unsigned short)cur->max_ot - 1;
         unsigned int *p = cur->clip_packet;
         unsigned int link;
-        __asm__ ("lwl %0, 2+%1" : "=r"(link) : "o"(*slot));
+        PSX_OT_GET_TAG_O(link, slot);
         ((unsigned char *)p)[3] = 3;
-        __asm__ ("swl %1, 2+%0" : "=o"(*(unsigned char (*)[3])p) : "r"(link));
-        __asm__ ("swl %1, 2+%0" : "=o"(*(unsigned char (*)[3])slot) : "r"((unsigned long)p << 8));
+        PSX_OT_SET_TAG_O(p, link);
+        PSX_OT_SET_TAG_O(slot, (unsigned long)p << 8);
     }
     ot = pool->ot_tail;
     mode = pool->extra[0];
@@ -54,19 +55,19 @@ extern "C" void ot_pool_finalize(ViewOtPool *pool)
     p[1] = 0x01000000;
     {
         unsigned int link;
-        __asm__ volatile ("lwl %0, 2+%1" : "=r"(link) : "o"(*ot));
+        PSX_OT_GET_TAG_OV(link, ot);
         ((unsigned char *)p)[3] = 1;
-        __asm__ volatile ("swl %1, 2+%0" : "=o"(*(unsigned char (*)[3])p) : "r"(link));
-        __asm__ volatile ("swl %1, 2+%0" : "=o"(*(unsigned char (*)[3])ot) : "r"((unsigned long)p << 8));
+        PSX_OT_SET_TAG_OV(p, link);
+        PSX_OT_SET_TAG_OV(ot, (unsigned long)p << 8);
     }
 
     p[3] = mode ^ 0xe1000200;
     {
         unsigned int link;
-        __asm__ volatile ("lwl %0, 2+%1" : "=r"(link) : "o"(*ot));
+        PSX_OT_GET_TAG_OV(link, ot);
         ((unsigned char *)p)[11] = 1;
-        __asm__ volatile ("swl %1, 2+%0" : "=o"(*(unsigned char (*)[3])(p + 2)) : "r"(link));
-        __asm__ volatile ("swl %1, 2+%0" : "=o"(*(unsigned char (*)[3])ot) : "r"((unsigned long)(p + 2) << 8));
+        PSX_OT_SET_TAG_OV(p + 2, link);
+        PSX_OT_SET_TAG_OV(ot, (unsigned long)(p + 2) << 8);
     }
 }
 

@@ -21,6 +21,8 @@
 #include "race_late_hooks.h"
 #include "input_stream.h"
 #include "rect.h"
+#include "gte_inline.h"
+#include "psx_hw.h"
 
 extern unsigned char g_split_recording_disabled;
 extern unsigned char g_race_block_base;
@@ -2273,10 +2275,10 @@ void race_draw_projected_sprites(struct SpriteList *list, const struct SpriteVie
     scratch->view = input->view;
     matrix_set_translation_xyz(scratch, 0, 0, 0);
     /* Project sprite centers with zero GTE translation and z-cue offset. */
-    __asm__ volatile("ctc2 $0, $5");
-    __asm__ volatile("ctc2 $0, $6");
-    __asm__ volatile("ctc2 $0, $7");
-    __asm__ volatile("ctc2 %0, $28" ::"r"(zero));
+    GTE_ZERO_TRX();
+    GTE_ZERO_TRY();
+    GTE_ZERO_TRZ();
+    GTE_SET_DQB(zero);
     dx = scratch->view.x;
     dy = scratch->view.y;
     dz = scratch->view.z;
@@ -2305,13 +2307,9 @@ void race_draw_projected_sprites(struct SpriteList *list, const struct SpriteVie
             if ((ax | ay | az) <= 32767) {
                 scratch->screen.xy[0] = x;
                 scratch->screen.xy[1] = y;
-                __asm__ volatile (".set noreorder\n\t"
-                                  "lwc2 $0, %0\n\t"
-                                  "mtc2 %1, $1\n\t"
-                                  ".set reorder"
-                                  : : "m"(scratch->screen.word), "r"(z));
-                __asm__ volatile("ctc2 %0, $27" ::"r"(size));
-                __asm__ volatile("cop2 0x180001");
+                GTE_LOAD_VXY0_SET_VZ0_NR(scratch->screen.word, z);
+                GTE_SET_DQA(size);
+                GTE_RTPS_B();
                 angle = sprite_entry->angle;
                 angle &= 4095;
                 scaled_sine = gt_sin_tbl[angle];
@@ -2320,11 +2318,11 @@ void race_draw_projected_sprites(struct SpriteList *list, const struct SpriteVie
                 brightness_shift = kind ? 3 : 5;
                 shade = sprite_entry->brightness >> brightness_shift;
                 ordering_table_slot = scratch->view.ot;
-                __asm__ volatile("cfc2 %0, $31" : "=r"(gte_flags));
-                __asm__ volatile("swc2 $14, %0" : "=m"(scratch->screen.word));
+                GTE_GET_FLAG(gte_flags);
+                GTE_STORE_SXY2(scratch->screen.word);
                 if (gte_flags >= 0) {
-                    __asm__ volatile("mfc2 %0, $24" : "=r"(scale));
-                    __asm__ volatile("mfc2 %0, $19" : "=r"(z));
+                    GTE_GET_MAC0(scale);
+                    GTE_GET_SZ3(z);
                     scale >>= 16;
                     if (scale < 256) {
                         scaled_sine = (scale * scaled_sine) >> 12;
@@ -2365,11 +2363,9 @@ void race_draw_projected_sprites(struct SpriteList *list, const struct SpriteVie
                         packet->x3 = x + scaled_cosine - scaled_sine;
                         packet->y3 = y + scaled_sine + scaled_cosine;
                         /* Splice the packet into the low 24 bits of the ordering-table tag. */
-                        __asm__("lwl %0, 2+%1" : "=r"(link) : "o"(*ordering_table_slot));
-                        __asm__("swl %1, 2+%0"
-                                : "=o"(*(unsigned char (*)[3])ordering_table_slot)
-                                : "r"(tag));
-                        __asm__("swl %1, 2+%0" : "=o"(*(unsigned char (*)[3])packet) : "r"(link));
+                        PSX_OT_GET_TAG_O(link, ordering_table_slot);
+                        PSX_OT_SET_TAG_O(ordering_table_slot, tag);
+                        PSX_OT_SET_TAG_O(packet, link);
                         if (++packet >= packet_end)
                             break;
                     }
