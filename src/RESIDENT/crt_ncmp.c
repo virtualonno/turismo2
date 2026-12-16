@@ -1,3 +1,4 @@
+#include "crt_ncmp.h"
 int crt_strncasecmp(const signed char *lhs, const signed char *rhs, unsigned int count)
 {
     if (count != 0) {

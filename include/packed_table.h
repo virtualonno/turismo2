@@ -1,5 +1,6 @@
 #ifndef PACKED_TABLE_H
 #define PACKED_TABLE_H
+#include "table_mapping.h"
 
 signed char *skip_packed_entries(signed char *p, int count);
 
@@ -27,5 +28,9 @@ typedef struct PackedTableFileSet { unsigned short field[4]; } PackedTableFileSe
 typedef struct PackedDirectoryLayout { unsigned int header[2]; struct PackedDirectoryRecord record[1]; } PackedDirectoryLayout;
 
 typedef struct PackedFileIndexRow { unsigned short field[4]; } PackedFileIndexRow;
+
+struct TableDirectory;
+extern struct TableMapping car_settings_filter_mappings[25];
+extern struct TableDirectory *g_car_data_table_directory;
 
 #endif

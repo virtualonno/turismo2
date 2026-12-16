@@ -19,7 +19,11 @@
 #include <libgpu.h>
 #include <memory.h>
 #include "packed_table_directory.h"
-#include "psx_hw.h"
+#include "psx_intrinsics.h"
+#include "gtmenu_garage_parts_and_shop.h"
+#include "packed_table.h"
+#include "stride_table.h"
+#include "volume_directory.h"
 
 static short g_gtmenu_item_panel_list_state[26] = {
     1, 20, 9, 0, 416, 22, 2, 2568, 120, 120,
@@ -211,7 +215,6 @@ void GTMenuDrawEntryPanel(short *state, unsigned long *ot)
 }
 
 extern unsigned int menu_interpolate_color(const unsigned char *start, const unsigned char *end, int step, int total);
-extern int GTMenu_GetSecondaryCarText(int);
 extern unsigned long *gpu_alloc_draw_mode(unsigned long *ot, int mode);
 extern unsigned int get_car_variant_value_by_code(unsigned int car_code, unsigned int variant_code);
 extern unsigned char g_gtmenu_item_row_background_color[4];
@@ -538,7 +541,6 @@ static unsigned int gtmenu_read_or_seek_panel_event(unsigned int index, void *de
 
 extern unsigned short g_archive_file_offset_indices[];
 extern struct { unsigned int header[4]; unsigned int offsets[1]; } g_volume_directory;
-int volume_read_at_offset_alt(unsigned char *dest, int offset, unsigned int size);
 static int gtmenu_read_panel_resource_entry(int file, int index, unsigned int *table, void *dest)
 {
     unsigned int start, size;
@@ -840,13 +842,10 @@ static int gtmenu_stream_panel_texture_data(unsigned char *dest, unsigned int po
     return byte_count;
 }
 
-extern struct TableDirectory *g_car_data_table_directory;
 int table_directory_find_index_by_key(unsigned int, unsigned int, unsigned int);
 
 extern struct TableDirectory *override_table_directory;
-signed char *call_skip_packed_entries(struct TableDirectory *group, int table, int row);
 unsigned int crt_strcmp(const char *, const char *);
-void *table_directory_get_entry(struct TableDirectory *group, int table, int index);
 
 static void *gtmenu_get_event_table_entry(int index)
 {

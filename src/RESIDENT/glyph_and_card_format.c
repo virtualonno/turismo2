@@ -5,7 +5,8 @@
 #include "card_sector_info.h"
 #include "font_glyph.h"
 #include "runtime_hooks.h"
-#include "psx_hw.h"
+#include "psx_intrinsics.h"
+#include "glyph_and_card_format.h"
 
 unsigned char *texture_pixel_address_4bpp(struct TextureState *state, int x, int y)
 {

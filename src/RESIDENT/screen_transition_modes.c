@@ -8,6 +8,7 @@
 #include "menu_handlers.h"
 #include "transition_texture.h"
 #include "race_block_base.h"
+#include "screen_transition_modes.h"
 
 extern char g_single_car_replay_loaded __attribute__((section(".bss")));
 

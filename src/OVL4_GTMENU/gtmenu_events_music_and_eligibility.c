@@ -3,6 +3,9 @@
  * checks, Event Synthesizer course selection, and menu BGM control.
  */
 #include "gtmenu_hooks_internal.h"
+#include "gtmenu_item_list.h"
+#include "save_records_and_garage.h"
+#include "stride_table.h"
 
 
 #if GT2_LOCALE_WEST
@@ -274,7 +277,6 @@ static int GTMenuParseEventCountSuffix(char *name)
     return value;
 }
 
-extern unsigned int clear_adjusted_values_record(unsigned int record_addr);
 extern int disp_wait_vsync(int);
 struct CarSpec *packed_directory_find_row_by_name(void *directory, const char *name);
 signed char *packed_directory_get_name_entry(void *directory, int row);
@@ -437,7 +439,6 @@ void GTMenuLoadEventPrizes(struct GTMenuEventBattleWorkView *list, char *name)
 extern int g_gtmenu_requested_music_id;
 extern short g_gtmenu_music_start_countdown;
 extern short g_gtmenu_music_active;
-unsigned int gtmenu_init_music(void);
 
 unsigned int GTMenuInitMusicPlayback(void)
 {
@@ -942,7 +943,6 @@ int GTMenuGetHighestCompletedLicenseGroup(void)
     return 6;
 }
 
-extern void *table_directory_get_entry(struct TableDirectory *, int, int);
 
 static unsigned int GTMenuGetEventAllowedCarList(int arg1)
 {

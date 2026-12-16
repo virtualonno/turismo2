@@ -13,6 +13,7 @@
 #include "title_card_prompts.h"
 #include "title_texture.h"
 #include "title_page_data.h"
+#include "resident_hooks.h"
 
 extern unsigned char *g_title_load_state_ptr;
 
@@ -197,35 +198,30 @@ unsigned char *title_load_get_saved_car_list(void)
     return card_get_saved_best_records(block, block);
 }
 
-extern unsigned int card_get_saved_records(unsigned int unused, unsigned int base);
 unsigned int title_load_get_saved_records(void)
 {
     void *block = *(void **)(0x418 + g_title_load_state_ptr);
     return card_get_saved_records(block, block);
 }
 
-extern unsigned int card_get_saved_record_table(unsigned int unused, unsigned int base);
 unsigned int title_load_get_saved_record_table(void)
 {
     void *block = *(void **)(0x418 + g_title_load_state_ptr);
     return card_get_saved_record_table(block, block);
 }
 
-extern unsigned int card_get_saved_record_list_a(unsigned int unused, unsigned int save_base);
 void *title_load_get_saved_record_list_a(void)
 {
     void *block = *(void **)(0x418 + g_title_load_state_ptr);
     return card_get_saved_record_list_a(block, block);
 }
 
-extern unsigned int card_get_saved_record_list_b(unsigned int unused, unsigned int save_base);
 void *title_load_get_saved_record_list_b(void)
 {
     void *block = *(void **)(0x418 + g_title_load_state_ptr);
     return card_get_saved_record_list_b(block, block);
 }
 
-extern unsigned int card_get_saved_record_list_c(unsigned int unused, unsigned int save_base);
 void *title_load_get_saved_record_list_c(void)
 {
     void *block = *(void **)(0x418 + g_title_load_state_ptr);

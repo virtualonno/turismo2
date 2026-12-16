@@ -5,6 +5,8 @@
 #include "game_state.h"
 #include "gtmenu_actions.h"
 #include "cursor_image.h"
+#include "gtmenu_garage_parts_and_shop.h"
+#include "gtmenu_panel_renderer_and_anim.h"
 
 struct GtMenuPanel {
     signed char active;
@@ -70,7 +72,6 @@ static short g_gtmenu_cursor_direction_vectors[10][2] = {
     { 0, 0 }, { 0, 0 }, { 0, -4096 }, { 0, 4096 }, { -4096, 0 }, { 4096, 0 },
     { 2896, -2896 }, { -2896, -2896 }, { 2896, 2896 }, { -2896, 2896 },
 };
-extern unsigned int GTMenuCheckPanelCursorEligibility(void *arg1);
 extern int ComputeSquareRoot(unsigned x, int fraction);
 
 static void *gtmenu_find_directional_cursor_target(unsigned char *list, int x, int y, int dir, void *exclude, int unused)
@@ -173,7 +174,6 @@ void gtmenu_clear_record_type(GtMenuRecord *rec)
     rec->type = 0;
 }
 
-unsigned int GTMenu_GetCarSalePrice(int car_id);
 
 extern unsigned char g_race_block_base;
 void gtmenu_set_garage_car_record(GtMenuRecord *rec, int index)
@@ -313,7 +313,6 @@ void gtmenu_reset_transaction_stage(GtMenuRecord *rec)
     }
 }
 
-extern int GTMenu_PurchaseGarageCarSetup(int, unsigned int, int, int);
 
 int gtmenu_execute_transaction_stage(GtMenuRecord *rec)
 {

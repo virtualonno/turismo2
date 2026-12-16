@@ -2,7 +2,7 @@
 #include <libcd.h>
 
 #include "cd_position.h"
-#include "psx_hw.h"
+#include "psx_intrinsics.h"
 
 extern unsigned char cd_bcd_to_binary_table[];
 

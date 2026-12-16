@@ -1,7 +1,7 @@
 #ifndef RACE_PRIM_H
 #define RACE_PRIM_H
 
-#include "psx_hw.h"
+#include "psx_intrinsics.h"
 
 #define ADD_PRIM24(ot_p, pr) PSX_OT_LINK(ot_p, pr)
 

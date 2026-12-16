@@ -189,7 +189,6 @@ struct CarStreamState {
     unsigned char flag;
 };
 extern unsigned char g_race_best_lap_updated;
-extern unsigned char g_arcade_tt_choice_4_enabled;
 
 /* Returns the race configuration embedded in the game state. */
 static __inline__ struct RaceSessionConfig *game_session_config(struct RaceGameState *state)

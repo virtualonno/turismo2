@@ -1,6 +1,7 @@
 #include "psx_scratchpad.h"
 #include "car_wheel_update.h"
 #include "race_car_simulation.h"
+#include "engine_curve.h"
 
 extern int fixed_mul_q12_trunc(int a, int b);
 
@@ -120,7 +121,6 @@ struct EngineCar {
     unsigned char pitch;
     unsigned char flags;
 };
-extern int fixed_mul_q16_trunc(int a, int b);
 
 /* Regulates throttle against a speed-dependent target, advances engine state and returns drive torque after rotational losses. */
 static int race_compute_speed_regulated_drive_torque(struct EngineCar *car)

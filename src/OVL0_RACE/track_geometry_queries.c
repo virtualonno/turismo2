@@ -5,6 +5,7 @@
 #include "race_track_nodes.h"
 #include "sound_driver.h"
 #include "gte_inline.h"
+#include "track_geometry_queries.h"
 
 struct Vec3 { long x, y, z; };
 struct Plane { char pad[24]; struct Vec3 origin; SVECTOR normal; };

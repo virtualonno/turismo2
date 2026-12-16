@@ -1065,7 +1065,7 @@ static void race_ai_update_launch_controls(struct RaceLaunchCarState *state, int
     ((struct RaceLaunchCarState *)state)->steering_angle = 0;
 }
 
-/* Apply the Q12 gain to speed error limited to ±11380 and clamp the resulting throttle to 0 through 4096. */
+/* Apply the Q12 gain to speed error limited to +/-11380 and clamp the resulting throttle to 0 through 4096. */
 static unsigned int race_ai_compute_speed_error_throttle(unsigned int speed, int target_speed, int base_throttle, unsigned int gain)
 {
     int diff;

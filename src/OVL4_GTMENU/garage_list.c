@@ -7,6 +7,7 @@
 #include "gt2_units.h"
 #include "gtmenu_hooks.h"
 #include "gtmenu_lookup.h"
+#include "gtmenu_garage_parts_and_shop.h"
 
 typedef struct { short x,y,w,h; } RowRect;
 typedef struct { RowRect rect; int color, color2; } RowBox;
@@ -18,7 +19,6 @@ extern RowGarage g_gtmenu_garage;
 extern short gtmenu_garage_highlight_timer;
 static unsigned char garage_row_fade_base_color[], garage_row_text_color[], garage_row_rect_color[], garage_current_car_icon_color[];
 extern unsigned int menu_interpolate_color(unsigned char *, unsigned char *, int, int);
-extern int GTMenu_GetSecondaryCarText(int);
 extern void drawAnimatedKeyBoxHighlight(void *, RowBox *, int);
 extern unsigned long *gpu_alloc_draw_mode(unsigned long *ot, int mode);
 extern int get_car_variant_value_by_code(int,int);

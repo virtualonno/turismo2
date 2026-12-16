@@ -19,4 +19,8 @@ extern unsigned int gTableRow14BlockCopyMap[12];
 extern unsigned int gTableType11AddMap[2];
 extern unsigned int gTableType14ScaleMap[2];
 extern unsigned int gTableType16ScaleMap[3];
+
+struct TableRecord;
+extern void copyTableValuesToRecord(struct TableRecord *record, const struct TableInput *in);
+
 #endif

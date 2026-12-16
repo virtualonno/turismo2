@@ -1,3 +1,4 @@
+#include "license_formats.h"
 static const char s_license_format_string[] = "LIS%02d";
 static const char s_license_lia_format[] = "LIA%02d";
 static const char s_license_lib_format[] = "LIB%02d";

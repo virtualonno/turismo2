@@ -4,7 +4,7 @@
 #include "boot_iso_path.h"
 #include "boot_iso_current_directory.h"
 #include "boot_disc_index.h"
-#include "psx_hw.h"
+#include "psx_intrinsics.h"
 
 static struct IsoReader iso_reader;
 

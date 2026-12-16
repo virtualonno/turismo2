@@ -4,6 +4,7 @@
 #include "boot_volume_key.h"
 #include "cd_stream.h"
 #include "rect.h"
+#include "inflate_resume.h"
 
 struct ArcadeEntryView {
     char pad0[4];
@@ -83,7 +84,6 @@ void arcade_init_menu_loader(ArcadeMenuLoaderState *arg1)
     arg1->pending = 0;
 }
 
-extern void cd_stream_prepare_buffer_read(int file, int sector, int size, int flags);
 struct ArcadeBufferReadState {
     char active;
     char pending;
@@ -195,7 +195,6 @@ unsigned int arcade_car_model_inflate_chunk_size = 0x17d0;
 unsigned int arcade_car_texture_inflate_chunk_size = 0x27d0;
 extern short race_wheel_offsets_by_car_flags[];
 extern void inflate_stream_start(void *, void *, unsigned int, void *);
-extern int inflate_stream_step(void);
 extern void relocate_car_model_and_set_texture_page(void *, int);
 extern void get_default_wheel_geometry_params(void *, void *, void *);
 extern void build_front_and_rear_wheel_geometry(void *, void *, void *);
@@ -378,7 +377,7 @@ struct ArcadeCarView {
 extern int encode_five_character_code(const char *);
 static void arcade_prepare_car_load_by_id(struct ArcadeCarView *, struct ArcadeCallback *, int);
 extern unsigned int get_car_variant_values_and_codes(int, unsigned short **, unsigned char **);
-extern void initialize_car_record_from_id(int, void *);
+extern unsigned int initialize_car_record_from_id(unsigned int key, unsigned int dest);
 extern void buildCarSettingsFromRecord(void *, void *);
 extern void matrix_set_identity(void *);
 extern void matrix_rotate_local_y(void *, int);

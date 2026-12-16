@@ -13,7 +13,6 @@ extern char g_race_result_menu_item_offsets[], g_race_retry_menu_item_offsets[];
 extern unsigned int g_race_result_menu_layout[], g_race_retry_menu_layout[];
 extern void showTextSlotImmediately(void *);
 extern void drawTextSlot(void *, void *, int, int, void *);
-extern void menu_draw_transition_gauge(void *, void *, int, int);
 
 /* Manage the text and transition gauge for one result or retry row. The result query returns the selected entry's signed result byte. */
 static int race_result_menu_item_callback(int action, void *arg, int index)
@@ -161,8 +160,7 @@ void race_draw_result_menu_dispatch(void)
 {
 }
 
-extern struct RaceNotice g_race_result_slot_notice[];
-extern char g_race_result_settings_visited;
+extern struct RaceNotice g_race_result_slot_notice[1];
 extern void *g_race_preview_icon_data;
 extern void startTextSlotReveal(void *, int);
 
@@ -924,8 +922,6 @@ void race_draw_prize_entry_page(void)
 {
 }
 
-int disp_wait_vsync(int count);
-unsigned next_seeded_random(unsigned *state);
 
 extern void initMenuDialog(void *out, void *in);
 extern int g_race_prize_tally_total;
@@ -933,8 +929,8 @@ extern RacePageLabel g_race_prize_auxiliary_label, g_race_prize_heading_label, g
 extern RaceTextBox g_race_prize_text_box;
 extern struct RaceNotice g_race_prize_notice;
 extern struct RacePrompt g_race_prize_prompt;
-extern char *g_race_results_rank_labels[];
-extern int g_race_results_rank_colors[];
+extern char * g_race_results_rank_labels[10];
+extern int g_race_results_rank_colors[10];
 
 /* Prepare the starting balance and pending prize tally, reset the reveal sequence and initialize the rank label and confirmation controls. */
 void race_init_prize_result_state(int index, int id, int prize)
@@ -1140,7 +1136,6 @@ typedef struct {
     char pad_4e[2];
 } RacePrizeValueRow;
 
-extern RacePage g_race_champion_next_page[];
 extern void startTextSlotFadeOut(void *arg);
 extern void updateTextSlotTimer(void *);
 extern void race_animate_rotating_view_intro(void *, int);

@@ -14,7 +14,8 @@
 #include <libgte.h>
 #include <libgpu.h>
 #include "gte_inline.h"
-#include "psx_hw.h"
+#include "psx_intrinsics.h"
+#include "font_and_prim_render.h"
 extern unsigned long *g_prim_buf_ptr;
 
 unsigned long *gpu_alloc_draw_mode(unsigned long *ot, int mode)

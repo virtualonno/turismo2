@@ -1,6 +1,6 @@
 #include "runtime_hooks.h"
 #include "texture_state.h"
-#include "psx_hw.h"
+#include "psx_intrinsics.h"
 
 struct SpriteTile {
     unsigned char pad0[15];

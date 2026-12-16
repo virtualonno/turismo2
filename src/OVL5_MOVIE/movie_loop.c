@@ -1,7 +1,6 @@
 #include "movie_loop.h"
 #include "gte_inline.h"
 
-void *memset(void *dest, int value, unsigned int size);
 
 void mdec_slice_init(MdecSlice *slice, int is24)
 {
@@ -30,10 +29,6 @@ void mdec_slice_set_size(MdecSlice *m, int width, int height)
     m->slice_words = stride;
 }
 
-void DecDCTReset(int mode);
-void gpu_dma_sync(void);
-void DecDCTin(unsigned long *buf, int mode);
-void DecDCTout(unsigned long *buf, int size);
 
 void movie_decode_start(MdecSlice *slice, int x, int y, unsigned long *bs)
 {

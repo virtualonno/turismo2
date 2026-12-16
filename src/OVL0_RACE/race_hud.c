@@ -22,7 +22,7 @@
 #include "input_stream.h"
 #include "rect.h"
 #include "gte_inline.h"
-#include "psx_hw.h"
+#include "psx_intrinsics.h"
 
 extern unsigned char g_split_recording_disabled;
 extern unsigned char g_race_block_base;

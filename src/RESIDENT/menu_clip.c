@@ -1,7 +1,7 @@
 #include "menu_draw.h"
 #include "key_rect.h"
 #include "cd_stream_state.h"
-#include "psx_hw.h"
+#include "psx_intrinsics.h"
 
 struct StreamDriver;
 extern struct StreamDriver g_cd_stream_state;

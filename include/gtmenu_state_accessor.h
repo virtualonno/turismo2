@@ -34,4 +34,7 @@ extern int g_gtmenu_panel_index_table;
 extern unsigned char g_gtmenu_item_row_fade_base_color[4];
 extern unsigned char g_gtmenu_car_row_name_color[4];
 extern unsigned char g_gtmenu_car_row_price_color[4];
+
+extern unsigned int GTMenuLoadPanelResourceTables(unsigned int buffer, unsigned int capacity);
+
 #endif

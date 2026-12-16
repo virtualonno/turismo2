@@ -8,6 +8,7 @@
 #include "vector_copy.h"
 #include "gte_inline.h"
 #include "psx_hw.h"
+#include "psx_intrinsics.h"
 
 struct DebugTextContext {
     unsigned char pad0[10];

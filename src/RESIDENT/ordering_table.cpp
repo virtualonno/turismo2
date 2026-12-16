@@ -1,5 +1,5 @@
 #include "psx_view_loop.h"
-#include "psx_hw.h"
+#include "psx_intrinsics.h"
 extern "C" unsigned long *g_prim_buf_ptr;
 extern "C" void ot_layer_set_clip(ViewOtLayer *, ViewRect *);
 void ot_pool_begin(ViewOtPool *pool, ViewRect *rect)

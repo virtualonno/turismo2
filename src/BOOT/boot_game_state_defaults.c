@@ -4,15 +4,13 @@
 #include "gt2_boot_config.h"
 #include "game_state.h"
 #include "gt2_volume_ids.h"
+#include "save_records_and_garage.h"
 
 /* Keep the indexed byte offset together before adding the state base. */
 #define SAVE_OFFSET(member) ((int)&((SaveData *)0)->member)
 
 extern GameState g_game_state;
 extern struct { char pad[6]; unsigned short count; } g_course_table;
-extern void reset_slot_set(struct SlotSet *set);
-extern void reset_rank_table(char *table);
-extern void reset_name_slots(struct NameSlots *table);
 
 static inline int is_player_slot(int index)
 {

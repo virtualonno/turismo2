@@ -1,4 +1,5 @@
 #include "texture_state.h"
+#include "texture_loader.h"
 
 struct TextureState;
 

@@ -3,6 +3,8 @@
  * wheel shop exclusion list, and car wash/sell/trade handlers.
  */
 #include "gtmenu_hooks_internal.h"
+#include "gtmenu_garage_parts_and_shop.h"
+#include "save_records_and_garage.h"
 
 static void GTMenuResetCarWork(void *dst)
 {
@@ -415,7 +417,6 @@ int GTMenu_GetCarPurchasePrice(unsigned int arg1, unsigned int arg2, unsigned in
 }
 
 static int s_gtmenu_car_lookup_ids[4] = { 2621479, 2752553, 2883627, -65491 };
-unsigned int set_bitmap_bit_and_get_byte(int index, unsigned int bitmap);
 
 unsigned int GTMenu_BuildInitialCarPartFlags(unsigned int arg1, void *arg2, unsigned int arg3, unsigned int arg4)
 {
@@ -562,7 +563,6 @@ int GTMenu_CheckPartPurchase(int index, int part, int player)
     return 1;
 }
 
-extern unsigned int set_record_bit_and_add_to_total(unsigned int, int, unsigned int);
 
 int GTMenu_PurchaseCarPart(int index, int part, int player)
 {

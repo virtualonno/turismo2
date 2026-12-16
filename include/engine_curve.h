@@ -51,4 +51,10 @@ int fixed_div_shift(int a, int b, int shift);
 
 
 unsigned int calculateGearRatioBounds(int count, unsigned int valuesAddress, unsigned int lowerAddress, unsigned int upperAddress);
+
+extern unsigned int calculateGearRatios(void *data, unsigned int target_speed, unsigned int gear_ratios_address);
+extern short calculate_tire_dimensions_q12(unsigned char *spec, int rear, short *radius, short *width, short *sidewall);
+extern int fixed_mul_q16_trunc(int a, int b);
+extern int resolve_drivetrain_settings(unsigned char *spec, unsigned char *mode, unsigned char *use_rear_tire, short *amount, short *limit);
+
 #endif

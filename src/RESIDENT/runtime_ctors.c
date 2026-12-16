@@ -1,4 +1,5 @@
 #include "runtime_ctors.h"
+#include "libgcc_division.h"
 
 typedef void (*RuntimeLifecycleCallback)(void);
 extern void (*g_runtime_dtor_list[2])(void);
@@ -12,7 +13,6 @@ void runGlobalDestructors(void)
     }
 }
 
-extern void (*g_runtime_ctor_list[2])(void);
 static int initialized __attribute__((section(".sbss")));
 
 static void runGlobalConstructors(void)

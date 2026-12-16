@@ -4,11 +4,13 @@
 #include "race_menu_text.h"
 #include "race_late_hooks.h"
 #include "race_tail_menu.h"
+#include "race_page_text.h"
+#include "race_settings.h"
+#include "race_settings_and_setup_menus.h"
 
 struct RaceLateHookContext;
 
 extern int g_race_font_small;
-extern const char g_race_setup_unitless_text[];
 const char g_race_page_empty_text[] = "";
 const char g_race_gt_prize_key[] = "gtprz";
 extern int g_race_font_medium;
@@ -621,12 +623,6 @@ extern char g_titleSaveSelectionStatusLabels[];
 #define PRIZE_TEXT (g_titleSaveSelectionStatusLabels + GT2_PRIZE_TEXT_OFFSET)
 
 extern void call_late_menu(void);
-extern void race_init_settings_menu_page(void);
-extern int race_update_settings_menu_page(int active);
-extern void race_draw_settings_menu_page(struct RaceLateHookContext *arg1, unsigned int arg2, unsigned int arg3, unsigned int arg4);
-extern void race_init_setup_menu_page(void);
-extern int race_update_setup_menu_page(int active);
-extern void race_draw_setup_menu_page(struct RaceLateHookContext *arg1, unsigned int arg2, unsigned int arg3);
 extern void race_init_result_menu_dispatch(int mode);
 extern int race_update_result_menu_dispatch(void);
 extern void race_draw_result_menu_dispatch(void);
@@ -647,7 +643,6 @@ extern void gt_init_result_prize_page(void);
 extern void gt_init_post_race_prize_page(void);
 extern void gt_init_alternate_result_prize_page(void);
 extern int race_update_prize_results_page(int active);
-extern int race_draw_prize_results_page(TailPage *page);
 
 RacePage g_race_settings_menu_page = {
     race_init_settings_menu_page, race_update_settings_menu_page, race_draw_settings_menu_page, 0, RACE_TEXT(0x502, 0x50b, 0x4ec)

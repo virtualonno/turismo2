@@ -2,11 +2,11 @@
  * Race modal message dialogs, confirmation prompts, and save-flow handoff pages.
  */
 #include "race_late_internal.h"
+#include "race_session.h"
+#include "screen_transition_modes.h"
 
 int g_race_record_next_page RACE_BSS = 0;
 
-extern unsigned char g_arcade_tt_choice_4_enabled;
-extern int isScreenTransitionMode3FlagSet(void);
 
 static unsigned int race_message_page_a_init(void)
 {

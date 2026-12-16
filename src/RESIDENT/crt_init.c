@@ -1,9 +1,9 @@
 #include "crt_heap_init.h"
-#include "psx_hw.h"
+#include "psx_intrinsics.h"
+#include "boot_hardware.h"
 
 unsigned int g_crt_initial_sp = 0;
 
-extern void boot_init_hardware(void);
 
 void crt_init_heap_and_hardware(void)
 {

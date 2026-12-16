@@ -335,4 +335,8 @@ void voice_start(int idx, struct VoiceDesc *param);
 
 
 void call_voice_stop_all(void);
+
+extern int set_sound_buffer_state(int value);
+extern void spu_wait_for_voice_silence(void);
+
 #endif

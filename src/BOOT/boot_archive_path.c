@@ -1,10 +1,11 @@
 #include "boot_entry.h"
 #include "boot_course_resources.h"
+#include "boot_archive_path.h"
+#include "crt_ncpy.h"
 
 /* Reused as the 768 KiB logo primitive buffer before the directory is loaded. */
 struct BootEntry g_boot_volume_work_entries[0xc0000 / sizeof(struct BootEntry)];
 
-char *crt_strncpy_no_pad(char *dst, const char *src, int limit);
 unsigned int crt_strcmp(const char *a, const char *b);
 
 /* Resolve absolute paths from the archive root and relative paths from the supplied entry list. Each intermediate entry's index selects the next list. Flag 0x80 marks its last entry. */

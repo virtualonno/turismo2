@@ -19,6 +19,7 @@
 #include "clip_point.h"
 #include "clip_buffer.h"
 #include "psx_hw.h"
+#include "psx_intrinsics.h"
 
 void gpu_dma_sync(void);
 

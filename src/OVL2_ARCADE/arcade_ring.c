@@ -1,6 +1,7 @@
 #include "arcade_ring.h"
 #include "psx_scratchpad.h"
 #include "sound_driver.h"
+#include "font_and_prim_render.h"
 
 typedef struct {
     int x, y, z;
@@ -29,8 +30,6 @@ void initArcadeRingGeometry(ArcadeRing *ring)
 struct ProjectedPoint { short x, y, z, pad; };
 struct RingPacket { unsigned long color; short x0, y0; unsigned long color1; short x1, y1; unsigned long color2; short x2, y2; };
 struct RingModel { int header[2]; ArcadeRing ring; };
-extern void projectModelVertices(void *model, void *points, void *vertices, int count);
-extern unsigned long *gpu_alloc_six_word_packet(unsigned long *ot);
 extern unsigned long *gpu_alloc_draw_mode(unsigned long *ot, int mode);
 void drawArcadeRing(void *view, unsigned long *ot, struct RingModel *model, int blend, unsigned long color)
 {

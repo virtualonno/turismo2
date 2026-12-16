@@ -4,6 +4,10 @@
  */
 #include "race_block.h"
 #include "race_late_internal.h"
+#include "menu_arrows_and_transitions.h"
+#include "race_settings.h"
+#include "race_settings_and_setup_menus.h"
+#include "table_hook.h"
 
 short g_race_settings_category_index RACE_BSS = 0;
 short g_race_settings_row_index RACE_BSS = 0;
@@ -26,17 +30,7 @@ extern char g_race_setup_gear_slider_left_label[], g_race_setup_slider_endpoint_
 int menu_get_gauge_transition_level(void *);
 void draw_ui_list(void *, unsigned long *);
 void menu_draw_fading_horizontal_arrow(void *, void *, int, int, int, int, int);
-void menu_draw_fading_vertical_arrow(void *, void *, int, int, int, int, int);
 
-extern SettingsPage *g_race_all_settings_pages[];
-extern SettingsPage *g_race_settings_pages_without_na_tuning[];
-extern SettingsPage *g_race_settings_pages_without_turbo[];
-extern unsigned int g_race_settings_menu_layout[];
-extern struct RaceWidget g_race_settings_text_widget;
-extern struct RaceResultsPanel g_race_settings_panel;
-extern int g_race_setup_color_gray_80;
-extern int g_race_setup_color_charcoal;
-extern int g_race_setup_color_blue;
 static int race_settings_choice_list_callback(int command, int context, int index);
 static void race_init_settings_preview_loader(unsigned int, unsigned int);
 
@@ -1537,19 +1531,6 @@ static void race_setup_draw_category_items(void *menu, void *draw, int selected,
     }
 }
 
-extern SetupLabel g_setup_lsd_initial_torque_label;
-extern SetupLabel g_setup_lsd_acceleration_label;
-extern SetupLabel g_setup_lsd_deceleration_label;
-extern SetupLabel g_setup_ayc_label;
-extern SetupLabel g_setup_asc_label;
-extern SetupLabel g_setup_tcs_label;
-extern SetupPage g_race_suspension_setup_split_dampers;
-extern SetupPage g_race_suspension_setup_single_damper;
-extern SetupPage g_race_brake_setup_page;
-extern SetupPage g_race_downforce_setup_page;
-extern SetupPage g_race_misc_setup_page;
-extern SetupPage *g_race_gear_setup_by_count[];
-extern SetupPage *g_race_auto_gear_setup_by_count[];
 unsigned int has_fully_adjustable_suspension(unsigned int parts);
 unsigned int has_brake_balance_controller(unsigned int parts);
 unsigned int has_fully_adjustable_transmission(unsigned int parts);
@@ -1671,8 +1652,6 @@ static int race_handle_setup_slider_event(int event, RaceSetupSliderEventContext
     return result;
 }
 
-extern unsigned int g_race_setup_menu_layout[];
-extern struct RaceResultsPanel g_race_setup_panel;
 static void race_select_setup_category(char *state, int index);
 
 /* Build the car's available setup pages, select the first category and initialize the slider list with every slider disabled. */
@@ -1794,7 +1773,6 @@ static void race_select_setup_item(RaceSetupItemSelectionState *menu, unsigned i
     race_setup_set_item_description(slot);
 }
 
-extern char *g_race_gear_names[];
 extern char g_race_final_drive_label[], g_race_setup_front_label[];
 
 /* Handles slider adjustments, category tabs, default resets, and live writeback
@@ -2245,7 +2223,6 @@ unsigned int race_bind_settings_menu_workspace(unsigned int workspace)
 void build_selected_car_part_refs(void *, void *);
 int buildCarSettingsTable(void *, void *);
 extern void compute_car_performance_summary(void *settings, unsigned char *summary);
-extern void copyTableValuesToRecord(struct TableRecord *record, const struct TableInput *in);
 
 /* Rebuild the selected parts and settings record, then update the current race entry and the applicable car list's performance summary. */
 static void race_commit_car_settings(void)
@@ -2306,7 +2283,6 @@ done:
     }
 }
 
-extern RacePage g_race_setup_menu_page;
 extern void replace_page__9QuickMenuP12BaseMenuPage(struct TailMenu *, struct BaseMenuPage *);
 void race_init_settings_menu_page(void)
 {

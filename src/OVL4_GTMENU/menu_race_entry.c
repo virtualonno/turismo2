@@ -3,8 +3,8 @@
 #include "gtmenu_license_car_table.h"
 #include "car_prep_entry.h"
 #include "engine_curve.h"
+#include "license_formats.h"
 
-extern const char *g_gtmenu_license_format_table[6];
 extern struct TableDirectory * override_table_directory;
 extern int table_directory_mode;
 extern struct PackedTableDirectory *g_license_test_table_directory;

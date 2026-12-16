@@ -1,4 +1,5 @@
 #include <memory.h>
+#include "overlay_bss_clear.h"
 
 int g_movie_base_lba;
 unsigned char g_overlay_transition_state[32];

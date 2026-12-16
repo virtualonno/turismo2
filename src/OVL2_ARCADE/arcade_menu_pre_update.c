@@ -1,5 +1,6 @@
 #include "arcade_entry.h"
 #include "arcade_pair_state.h"
+#include "texture_loader.h"
 
 typedef struct ArcadeSlot {
     char pad[0x70];
@@ -10,7 +11,6 @@ typedef struct ArcadeSlot {
 
 extern void on_pre_update__11psxViewLoop(void *);
 extern int g_arcade_title_ctx_ptr __attribute__((section(".bss")));
-extern void texture_loader_upload_glyph_atlas(struct TextureState *state);
 
 struct ArcadePreItem {
     char pad_00[33];

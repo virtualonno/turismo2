@@ -1,6 +1,7 @@
 #include "gt2_config.h"
 #include "gt2_timing.h"
 #include "key_box.h"
+#include "menu_arrows_and_transitions.h"
 
 struct UiList {
     short count;
@@ -40,7 +41,6 @@ struct UiListEvent {
 #define LIST_STEPS GT2_REPLAY_TIMER_TICKS
 #define LIST_BLINK GT2_REFRESH_HZ
 
-void menu_draw_fading_vertical_arrow(void *unused, void *ot, int x, int y, int w, int h, int t);
 unsigned long *gpu_alloc_draw_mode(unsigned long *ot, int mode);
 
 /* Renders a visible window of vertically scrolling UI rows with interpolated

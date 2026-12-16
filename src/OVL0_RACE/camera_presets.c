@@ -1,4 +1,5 @@
 #include "camera_path.h"
+#include "camera_presets.h"
 
 
 int g_camera_chase_y_offsets[2] = { 117964, 117964 };

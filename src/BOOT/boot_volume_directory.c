@@ -3,10 +3,10 @@
 #include "gt2_config.h"
 #include "gt2_volume_ids.h"
 #include <memory.h>
+#include "boot_archive_path.h"
 
 extern char *g_archive_paths[];
 extern unsigned short g_archive_file_offset_indices[];
-extern struct BootEntry g_boot_volume_work_entries[0xc0000 / sizeof(struct BootEntry)];
 
 /* Cache the configured archive path indices. Missing paths retain 0xffff; a directory match selects the record immediately after its indexed start. */
 void boot_build_archive_path_indices(void)

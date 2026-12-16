@@ -6,6 +6,7 @@
 #include "timed_state.h"
 #include "key_box.h"
 #include "resident_hooks.h"
+#include "menu_arrows_and_transitions.h"
 
 struct GlobalText g_global_text_table;
 
@@ -406,7 +407,6 @@ int handleMenuChoiceListInput(KeyEntry *entry, unsigned int *input)
 extern void draw_ui_list(struct UiList *list, unsigned long *ot);
 extern void menu_draw_transition_gauge(void *arg, unsigned long *draw, int x, int top);
 
-extern void menu_draw_fading_vertical_arrow(void *unused, void *ot, int x, int y, int w, int h, int t);
 
 void drawTransitionScreenDetail(void *detail, unsigned long *draw)
 {

@@ -1,4 +1,4 @@
-#include "psx_hw.h"
+#include "psx_intrinsics.h"
 
 void *lzss_decompress(void *dest, const unsigned char *src, int remaining)
 {

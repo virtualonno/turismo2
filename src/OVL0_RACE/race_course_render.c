@@ -4,6 +4,9 @@
 #include "race_state_hooks.h"
 #include "offsets.h"
 #include "gte_inline.h"
+#include "psx_intrinsics.h"
+#include "matrix.h"
+#include "race_course_render.h"
 
 void matrix_set_translation_xyz(void *, int, int, int);
 
@@ -14,10 +17,7 @@ extern short gt_sin_tbl[];
 extern unsigned long *g_prim_buf_ptr;
 extern unsigned int *g_prim_buf_end;
 extern short *BuildRotationMatrixXYZ(short *m, int y, int x, int z);
-extern void matrix_scale_local_axes(void *, int, int, int);
 extern void matrix_postmultiply_transform(void *, void *);
-extern int model_lod_compute_scaled_distance_squared(void *, void *, int);
-extern int model_lod_find_threshold_index(void *, int);
 extern int SetupModelClipParameters(void *, int, int, int);
 extern unsigned int TestModelBoundsClip(void *, void *, void *);
 

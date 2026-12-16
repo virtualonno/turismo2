@@ -7,4 +7,7 @@ void gtmenu_format_hundredths_wide(short *out, int value);
 
 
 extern short gtmenu_garage_list_config[26];
+
+extern void gtmenu_format_signed_decimal_wide(short *out, int value);
+
 #endif

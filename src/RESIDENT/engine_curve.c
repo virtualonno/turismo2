@@ -1,8 +1,6 @@
 #include "engine_curve.h"
-#include "psx_hw.h"
+#include "psx_intrinsics.h"
 
-extern int resolve_drivetrain_settings(unsigned char *, unsigned char *, unsigned char *, short *, short *);
-extern short calculate_tire_dimensions_q12(unsigned char *, int, short *, short *, short *);
 extern int fixed_mul_q12_trunc(int, int);
 static unsigned char gear_step_table[3][6] = {
     { 0x9b, 0xa5, 0xbc, 0xbe, 0xbe, 0xc8 },

@@ -3,10 +3,10 @@
  * and grid/rolling-start placement along the resolved centerline.
  */
 #include "ovl0_sim_internal.h"
+#include "track_geometry_queries.h"
 
 unsigned char race_course_line_setup_order[8] = { 6, 0, 1, 2, 5, 3, 4, 0 };
 
-extern int race_resolve_track_sector(RaceState *race, int index, struct Vec3 *pos);
 
 /* Convert planar course-line coordinates to track coordinates and resolve the sector from the supplied starting index. */
 static int race_resolve_course_line_point_sector(int x, int z, int index)

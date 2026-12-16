@@ -181,7 +181,6 @@ void init_sequence_buffer(SequenceBufferEntry *entry, unsigned int arg2, unsigne
     entry->saved_sound_buffer_state = saved_state;
 }
 
-int set_sound_buffer_state(int value);
 
 /* Restore the descriptor's saved sound-buffer state and return the previous state. */
 unsigned int restore_sequence_buffer_state(unsigned int entry_addr)

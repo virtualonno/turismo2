@@ -453,7 +453,6 @@ int find_car_part_row_by_kind(int kind, int name, unsigned int *out)
 }
 
 static unsigned int find_first_car_table_row_by_key(unsigned int table, unsigned int key);
-extern void *table_directory_get_entry(struct TableDirectory *group, int table, int index);
 
 static unsigned int find_car_table_row_by_key_and_index(table, index, offset, key)
 unsigned int table;
@@ -762,7 +761,6 @@ void *get_combined_table_directory(void)
     return g_combined_table_directory;
 }
 
-void *table_directory_get_entry(struct TableDirectory *group, int table, int index);
 
 /* Resolve a table and row index through the currently active directory. */
 void *table_lookup_row(int table, int row)

@@ -7,8 +7,6 @@ void movie_ring_init(MovieRing *ring)
     memset(ring, 0, sizeof(*ring));
 }
 
-int irq_critical_lock(int state);
-int cd_stream_cmd(int cmd);
 
 int movie_ring_start(MovieRing *ring)
 {
@@ -34,7 +32,6 @@ int movie_ring_start(MovieRing *ring)
     return ret;
 }
 
-void cd_stream_stop(void);
 
 void movie_ring_stop(MovieRing *ring)
 {
@@ -46,7 +43,6 @@ void movie_ring_stop(MovieRing *ring)
     irq_critical_lock(saved);
 }
 
-int cd_get_sector(void *dst, int size);
 
 int movie_ring_read_sector(MovieRing *s)
 {

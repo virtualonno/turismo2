@@ -4,7 +4,8 @@ Across all 16,913 routines in Gran Turismo 2, zero `register` variable pins rema
 compiled-unit COP2/GTE (`mfc2`/`mtc2`/`ctc2`/`cfc2`/`lwc2`/`swc2`/`c2`) operations live in
 `include/gte_inline.h`, and all 24-bit GPU ordering-table tag splices (`lwl`/`swl`),
 unaligned 32-bit loads/stores, asynchronous `HI`/`LO` multiply/divide ops, and `$sp` capture
-live in `include/psx_hw.h`. Outside the 18 standalone `.s` units and those two headers,
+live in `include/psx_intrinsics.h` (`include/psx_hw.h` holds pure MMIO register definitions with
+zero inline assembly). Outside the 18 standalone `.s` units and those two inline-assembly headers,
 `src/**/*.c{,pp}` retains 99 `__asm__` constructs: 47 file-scope singleton entry thunks, 45
 symbol-alias declarations, 4 Scratchpad (`0x1f800000`) `"memory"` barriers, 2 `.globl`
 aliases, and 1 alternate-stack `jal` in `src/RESIDENT/inflate_stream.c` ([assembly.md](assembly.md)).
@@ -12,7 +13,7 @@ A small set of routines (36 routines, 57 audited constructs below) retains expli
 `do { ... } while (0);` scheduling/allocation boundaries, `volatile` loads, `goto` layouts, or
 duplicated/dead branches where every tested plainer form compiles to different bytes under GCC
 2.8.1 (a negative result about what was tried, not a proof that no plainer C exists). Hardware
-COP2/GTE macros (`include/gte_inline.h`), MIPS R3000A primitives (`include/psx_hw.h`), and GNU
+COP2/GTE macros (`include/gte_inline.h`), MIPS R3000A primitives (`include/psx_intrinsics.h`), and GNU
 C++ 2.8.1 computed-`goto` tables have real machine semantics and are not compiler workarounds.
 
 57 constructs in 36 routines: 57 whose cause is established and 0 whose cause is not.

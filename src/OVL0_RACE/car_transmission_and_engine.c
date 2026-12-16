@@ -49,7 +49,6 @@ void race_encode_differential_type_codes(unsigned char *data)
     }
 }
 
-extern unsigned int calculateGearRatios(void *data, unsigned int target_speed, unsigned int gear_ratios_address);
 
 static int race_try_recalculate_gear_ratios(void *setup)
 {
@@ -76,8 +75,6 @@ static int race_try_recalculate_gear_ratios(void *setup)
     return 1;
 }
 
-extern int resolve_drivetrain_settings(unsigned char *, unsigned char *, unsigned char *, short *, short *);
-extern short calculate_tire_dimensions_q12(unsigned char *, int, short *, short *, short *);
 
 struct DriveSpec {
     char pad[24];

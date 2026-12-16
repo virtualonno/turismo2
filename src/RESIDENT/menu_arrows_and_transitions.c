@@ -5,6 +5,7 @@
 #include "fade_tri.h"
 #include "menu_dialog_state.h"
 #include "menu_slider_reset_state.h"
+#include "menu_arrows_and_transitions.h"
 
 
 

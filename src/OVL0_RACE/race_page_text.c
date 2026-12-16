@@ -3,8 +3,9 @@
 #include "race_mid_hooks.h"
 #include "race_prize_state.h"
 #include "race_tail_menu.h"
+#include "race_page_text.h"
+#include "resident_hooks.h"
 
-extern void formatUnsignedNumber(char *dst, unsigned int val);
 extern void drawTextWithFixedWidthDigitsRightAligned(void *font, char *s, int x, int y, int spacing, int digitXOffset, int mode);
 
 static void race_draw_faded_result_number(void *draw, int x, int y, unsigned int number, int fade, unsigned int targetColor)

@@ -68,7 +68,6 @@ extern unsigned char g_arcade_bgm_sequence[0x2bc];
 extern int sound_buffer_state;
 extern char g_arcade_bgm_sequence_buffer[];
 
-int set_sound_buffer_state(int value);
 
 void arcade_load_sequence_assets(void)
 {

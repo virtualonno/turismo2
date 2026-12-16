@@ -3,6 +3,7 @@
 #include "gt2_config.h"
 #include "gt2_volume_ids.h"
 #include "boot_entry.h"
+#include "boot_archive_path.h"
 
 char *boot_find_char_before_nul(char *s, int c)
 {
@@ -13,11 +14,9 @@ char *boot_find_char_before_nul(char *s, int c)
     return s;
 }
 
-extern struct BootEntry g_boot_volume_work_entries[0xc0000 / sizeof(struct BootEntry)];
 extern unsigned short g_course_map_base_file_index;
 extern unsigned short g_course_map_entry_count;
 extern unsigned int g_asset_file_codes[];
-extern struct BootEntry *boot_resolve_archive_path(char *path, struct BootEntry *dir);
 extern unsigned int compute_name_key(const unsigned char *s);
 
 void boot_build_course_map_index(void)

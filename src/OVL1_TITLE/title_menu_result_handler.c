@@ -1,8 +1,8 @@
 #include "title_context.h"
 #include "title_entry.h"
 #include "title_setup.h"
+#include "screen_transition_modes.h"
 extern void *card_menu_bind_transition_state(struct TitleSetup *);
-extern void startScreenTransitionMode5WithBuffer(void* buffer);
 
 void title_start_card_menu_transition(void)
 {

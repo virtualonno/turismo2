@@ -13,6 +13,7 @@
 #include "race_hooks.h"
 #include "race_input_control.h"
 #include "gte_inline.h"
+#include "camera_presets.h"
 
 static int g_camera_event_frac_q12;
 
@@ -201,7 +202,6 @@ static void camera_prepare_car_pose(struct CameraView *view)
     matrix_to_rot(view->rot, &view->matrix);
 }
 
-extern unsigned short g_camera_projection_distances[4];
 extern unsigned char g_camera_projection_distance_index;
 static void camera_set_default_projection(struct CameraView *view)
 {
@@ -236,10 +236,6 @@ static void camera_apply_driving_view_at_distance(struct CameraView *view, int p
     camera_apply_driving_view_mode(view, view->option);
 }
 
-extern int g_camera_chase_y_offsets[2];
-extern int g_camera_chase_z_offsets[2];
-extern int g_camera_half_height_chase_y_offsets[2];
-extern int g_camera_half_height_chase_z_offsets[2];
 void matrix_rotate_local_euler(void *, int, int, int);
 
 /* Mode zero follows the car transform directly; modes one and two use chase offsets chosen for the viewport height. */
@@ -825,7 +821,6 @@ static unsigned int camera_apply_preset_event(unsigned int view_ptr, struct Inpu
     camera_apply_car_preset(view, ev[8]);
 }
 
-extern struct CameraPreset g_camera_car_presets[13];
 
 /* Apply preset rotations and translation around the selected car, adjusting lateral presets for the car model. */
 static void camera_apply_car_preset(struct CameraView *view, int mode)

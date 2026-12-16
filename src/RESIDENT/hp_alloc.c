@@ -1,5 +1,6 @@
 #include "heap_split_block.h"
 #include "heap_block.h"
+#include "hp_alloc.h"
 
 typedef HeapBlock Block;
 extern Block *heapFirstBlock;

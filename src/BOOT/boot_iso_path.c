@@ -3,8 +3,9 @@
 #include "boot_course_resources.h"
 #include <memory.h>
 #include "boot_iso_reader.h"
+#include "crt_ncmp.h"
+#include "crt_ncpy.h"
 
-extern char *crt_strncpy_no_pad(char *dst, const char *src, int limit);
 
 /* Resolve components from the current ISO directory. A path consisting only of a slash returns the saved root record. Intermediate components must have directory flag 0x02. */
 unsigned char *boot_resolve_iso_path(unsigned char *ctx, char *path)
@@ -44,7 +45,6 @@ unsigned char *boot_resolve_iso_path(unsigned char *ctx, char *path)
 
 struct IsoReader;
 extern char *crt_strcat(char *dest, const char *src);
-extern int crt_strncasecmp(const signed char *lhs, const signed char *rhs, unsigned int count);
 
 /* Append the ISO version suffix ;1 and compare using each record's identifier length. Return a pointer into the sector buffer or the split-record scratch area at offset 69. A zero record length sets status 3 and ends the search. */
 unsigned char *boot_find_iso_directory_record(unsigned char *ctx, unsigned int sector, char *name)

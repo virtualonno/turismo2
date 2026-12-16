@@ -84,7 +84,6 @@ static void addScalarToPackedTableArray(int width, int count, const char *src, c
 static void scalePackedTableElements(int, int, int, const char *, char *);
 
 
-extern struct TableMapping car_settings_filter_mappings[25];
 struct GroupedSettingsInput;
 struct GroupedSettingsOutput;
 struct PairedSettingsInput;

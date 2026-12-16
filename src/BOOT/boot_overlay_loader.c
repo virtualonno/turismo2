@@ -1,9 +1,9 @@
 #include "boot_disc_index.h"
 #include "boot_overlay_loader.h"
-#include "psx_hw.h"
+#include "psx_intrinsics.h"
+#include "hp_alloc.h"
 
 extern unsigned g_volume_base_lba, g_overlay_archive_sector, g_overlay_archive_size;
-extern void *heap_alloc_best_fit(unsigned int size);
 extern void cd_stream_seek_sector(char *, unsigned, unsigned);
 extern unsigned int crt_memcpy(void *dst, const void *src, unsigned int size);
 

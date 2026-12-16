@@ -16,6 +16,7 @@
 #include "title_entries.h"
 #include "title_us_arcade_variant.h"
 #include "vector_copy.h"
+#include "title_selection.h"
 extern struct TitleSelectEntry g_title_select_list_b_entry_0, g_title_select_list_b_entry_1;
 char g_title_slot_cursor_state[8] TITLE_BSS;
 char g_title_choice_menu_p1[128] TITLE_BSS;
@@ -23,7 +24,6 @@ char g_title_choice_menu_p2[128] TITLE_BSS;
 extern unsigned int g_title_menu_fade_base_color, g_title_choice_menu_text_color;
 extern Vec3 g_title_font_0, g_title_font_1;
 extern char g_title_select_list_a_labels[], g_title_select_list_b_labels[];
-extern char *g_title_choice_headings[5];
 extern void initKeyText(void *, int);
 extern void applyFontStyle(void *, void *);
 extern void play_menu_sfx(int index);

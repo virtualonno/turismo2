@@ -16,6 +16,9 @@
 #include <memory.h>
 #include "movie_loop.h"
 #include "race_game_state.h"
+#include "race_late_internal.h"
+#include "matrix.h"
+#include "race_course_render.h"
 
 struct RaceViewSources {
     char pad[156];
@@ -30,7 +33,6 @@ struct RaceRecord {
     unsigned char data[GT2_RACE_TEXT_RECORD_BYTES];
 };
 struct RaceRecord g_selected_race_text_record;
-extern unsigned char g_race_block_base;
 extern void volume_read_file(int, void *);
 /* Read the race text records from the volume and retain the record selected by the race block. */
 void race_load_selected_record(void)
@@ -133,9 +135,6 @@ void race_prepare_car_render_resources(char *race)
 
 struct MapPoint {
     int x, y;
-};
-struct MapRect {
-    short x, y, w, h;
 };
 struct MapSprite {
     unsigned short tpage;
@@ -334,7 +333,6 @@ typedef struct {
 static void race_view_render_scene_pass(RaceScenePassSources *, void *, unsigned int);
 extern void matrix_translate_local(void *, void *);
 extern void matrix_rotate_local_euler(void *, int, int, int);
-extern void matrix_scale_local_axes(void *, int, int, int);
 extern void projection_set_bounds(void *, int, int, int, int, int, int);
 extern void DrawColoredBox(void *ot, int color, void *rect);
 static void race_view_setup_camera_pass(struct RaceViewSources *, char *, int);
@@ -412,7 +410,6 @@ static void race_view_render_single_screen(void *view)
     race_view_render_camera_and_mirror(view, 0);
 }
 
-void gpu_dma_sync(void);
 
 #define HALF_HEIGHT GT2_SCREEN_HALF_HEIGHT
 
@@ -484,7 +481,6 @@ struct RaceStreamView {
     unsigned char mode;
 };
 
-extern unsigned int race_render_course_sectors(unsigned int, unsigned int, unsigned int);
 
 static void race_view_render_scene_pass(RaceScenePassSources *view, void *camera, unsigned int mirror_pass)
 {

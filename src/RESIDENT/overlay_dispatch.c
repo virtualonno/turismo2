@@ -8,6 +8,8 @@
 #include "sound_driver.h"
 #include <setjmp.h>
 #include <libapi.h>
+#include "overlay_bss_clear.h"
+#include "resident_hooks.h"
 
 /* Default overlay entry addresses indexed by overlay id 0..5. */
 static unsigned int s_overlay_default_entries[6] = {
@@ -40,11 +42,8 @@ struct OverlayArchive { int header[2]; char *base; struct OverlayRecord entries[
 struct OverlayArchive g_overlay_archive_table;
 extern char boot_load_gt2_overlay[], _edata[];
 unsigned g_overlay_archive_sector;
-extern unsigned g_overlay_archive_size;
-void spu_wait_for_voice_silence(void);
 void cd_stream_seek_sector(char *, unsigned, unsigned);
 void load_overlay_with_callback(const char *src, char *dest);
-void overlay_clear_edata_to_fbss(void);
 void overlay_switch_to_entry(int mode, int entry, ...)
 {
     extern void overlay_load_by_index(int);

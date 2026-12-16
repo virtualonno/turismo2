@@ -5,6 +5,7 @@
 #include "gtmenu_state_accessor.h"
 #include "gtmenu_storage.h"
 #include "sound_driver.h"
+#include "gtmenu_item_list.h"
 
 struct MenuSequence {
     char *buffer;
@@ -130,8 +131,6 @@ struct MenuSequence g_gtmenu_music_sequence GTMENU_BSS;
 char g_gtmenu_music_sequence_buffer[30720] GTMENU_BSS8;
 extern int sound_buffer_state;
 
-void spu_wait_for_voice_silence(void);
-int set_sound_buffer_state(int value);
 
 unsigned int gtmenu_init_music(void)
 {

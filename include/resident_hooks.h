@@ -25,4 +25,14 @@ unsigned int pack_race_replay(unsigned int dst);
 unsigned int pack_single_car_replay(unsigned int dst);
 int card_start_game_save_creation(const unsigned char *save_header, int port);
 unsigned int card_start_block_write(unsigned char *unused, int port, unsigned char *buffer);
+
+extern unsigned int card_get_saved_record_list_a(unsigned int unused, unsigned int save_base);
+extern unsigned int card_get_saved_record_list_b(unsigned int unused, unsigned int save_base);
+extern unsigned int card_get_saved_record_list_c(unsigned int unused, unsigned int save_base);
+extern unsigned int card_get_saved_record_table(unsigned int unused, unsigned int base);
+extern unsigned int card_get_saved_records(unsigned int unused, unsigned int base);
+extern void formatUnsignedNumber(char *dst, unsigned int val);
+extern unsigned g_overlay_archive_size;
+extern void render_transformed_vehicle_model(unsigned char *view, unsigned char *vehicle, void **vehicle_model_data);
+
 #endif

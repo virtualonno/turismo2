@@ -26,4 +26,6 @@ void matrix_translate_local(void *m, void *local_translation);
 void matrix_rotate_local_y(void *m, int angle);
 long *matrix_set_identity(long *m);
 
+extern unsigned char g_arcade_tt_choice_4_enabled;
+
 #endif

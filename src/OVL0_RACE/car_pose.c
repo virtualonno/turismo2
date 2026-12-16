@@ -5,6 +5,7 @@
 #include "car_pose.h"
 #include "race_entries.h"
 #include "race_fade_pool.h"
+#include "matrix.h"
 
 struct CarPose {
     long position[3];
@@ -65,7 +66,6 @@ struct LightSlot {
 extern unsigned char g_race_block_base;
 extern VECTOR *matrix_rotate_svector_to_vector(VECTOR *, MATRIX *, SVECTOR *);
 extern RaceFadeEntry *race_fade_pool_alloc_entry(struct RaceFadePool *, int);
-extern MATRIX *matrix_copy(MATRIX *dst, const MATRIX *src);
 extern long *matrix_set_identity(long *m);
 extern void matrix_postmultiply_transform(MATRIX *, MATRIX *);
 

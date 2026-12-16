@@ -546,7 +546,6 @@ static int race_evaluate_lateral_force_curve(void *curve, int angle)
     return sign * (short)race_interpolate_curve(curve, folded);
 }
 
-extern int fixed_mul_q16_trunc(int, int);
 
 struct DriveWheel {
     char reserved_before_load[8];
@@ -1531,7 +1530,6 @@ static void race_initialize_simulation_parameters(int unused)
     }
 }
 
-extern void race_set_scale_percent(int);
 
 unsigned int race_initialize_simulation_session(void)
 {

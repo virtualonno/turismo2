@@ -52,9 +52,9 @@ extern void overlay_switch_to_entry(int, ...);
 extern void ovl1_title_entry(void);
 extern void movie_entry_ending(int);
 extern void race_session_overlay_entry(int);
-extern int g_arcade_entry_mode_stack_entry[];
+extern int g_arcade_entry_mode_stack_entry[21];
 extern signed char g_arcade_menu_exit_action;
-extern unsigned char g_overlay_transition_state[];
+extern unsigned char g_overlay_transition_state[32];
 extern unsigned char g_race_block_base;
 typedef struct {
     int seed1, seed2;
@@ -428,7 +428,6 @@ void arcade_draw_band(void *orderingTable, void *bandRect)
     quad->y2 = quad->y3 = rect->y + rect->h;
 }
 
-extern unsigned long *allocGradientQuad(unsigned long *ot);
 void arcade_draw_gradient(unsigned long *orderingTable, void *gradientRect)
 {
     struct GradientRect *rect = gradientRect;

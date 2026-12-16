@@ -3,4 +3,6 @@
 
 void __main(void);
 
+extern void runGlobalDestructors(void);
+
 #endif

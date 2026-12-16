@@ -13,6 +13,7 @@
 #include "clip_buffer.h"
 #include "gte_inline.h"
 #include "psx_hw.h"
+#include "psx_intrinsics.h"
 
 struct TimBlock {
     int size;
@@ -405,7 +406,7 @@ int processTextureRect(RECT *rect, u_short *data, int read)
     gpu_dma_sync();
     flags[1] = busy;
     {
-        struct DmaChReg *dma = PSX_DMA_CHANNELS;
+        volatile struct DmaChReg *dma = PSX_DMA_CHANNELS;
         struct GpuPorts *gpu = PSX_GPU_PORTS;
         int x, y, w, h, pixels, rem;
         u_long cmd = 0xa0000000;

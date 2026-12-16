@@ -3,6 +3,7 @@
  * eligibility tinting, and menu transition animations.
  */
 #include "gtmenu_hooks_internal.h"
+#include "gtmenu_panel_renderer_and_anim.h"
 
 unsigned int GTMenuCheckPanelCursorEligibility(void *arg1)
 {
@@ -183,7 +184,6 @@ static void GTMenuDrawAlignedCarName(void *draw, int index, int x, int y, int st
     }
 }
 
-extern void gtmenu_format_signed_decimal_wide(short *, int);
 extern int format_lap_record_time(char *out, unsigned int time);
 int ot_layer_set_clip(void *layer, void *rect);
 extern unsigned g_gtmenu_icons_24x24[][3], g_gtmenu_icons_40x26[][3], g_gtmenu_icon_16x20[];
@@ -1015,7 +1015,6 @@ void GTMenuStartFastPanelAnimation(GTMenuActionByteShortView *arg1)
 
 extern unsigned char g_overlay_transition_state[32];
 extern int g_gtmenu_active_panel_ptr;
-extern unsigned int GTMenuLoadPanelResourceTables(unsigned int, unsigned int);
 void GTMenuInitEventPanelState(unsigned char *menu, int *init, const GTMenuCarPreviewConfig *config)
 {
     struct Buffers { int a, b, c; };

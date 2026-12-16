@@ -1,4 +1,5 @@
-#include "psx_hw.h"
+#include "psx_intrinsics.h"
+#include "libgcc_division.h"
 
 void (*g_runtime_ctor_list[2])(void);
 

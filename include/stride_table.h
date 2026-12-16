@@ -18,4 +18,8 @@ char *stride_table_get_entry(struct StrideTable *table, int index);
 unsigned int * stride_table_find_entry_by_key(struct StrideTable *table, unsigned int key);
 void table_entry_to_paint(int arg1, unsigned int arg2);
 
+struct TableDirectory;
+extern signed char *call_skip_packed_entries(struct TableDirectory *group, int table, int row);
+extern void *table_directory_get_entry(struct TableDirectory *group, int table, int index);
+
 #endif

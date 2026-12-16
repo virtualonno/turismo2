@@ -1,4 +1,4 @@
-extern void runGlobalDestructors(void);
+#include "runtime_ctors.h"
 void _exit(int status) __attribute__((noreturn));
 
 void crt_exit(int status)

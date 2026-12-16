@@ -2,6 +2,7 @@
 #include "gt2_config.h"
 #include "gt2_text_layout.h"
 #include "title_bar_style.h"
+#include "menu_arrows_and_transitions.h"
 
 typedef struct { long vx, vy, vz; } Vec3;
 typedef struct {
@@ -82,7 +83,6 @@ static void title_draw_pair_value_rows(int *values, void *draw, int x, int y, in
 typedef struct { short x, y, w, h; } TitleRect;
 extern unsigned long *gpu_alloc_draw_mode(unsigned long *ot, int mode);
 extern void DrawColoredBox(void *, int, TitleRect *);
-extern void menu_draw_fading_vertical_arrow(void *unused, void *ot, int x, int y, int w, int h, int t);
 void title_draw_pair_bar(int *values, void *draw, char *label, int x, int y, int alpha, int cursor, int selection)
 {
     TitleRect frame, *rect = &frame;

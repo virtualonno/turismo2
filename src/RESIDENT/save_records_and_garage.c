@@ -10,6 +10,7 @@
 #include "engine_curve.h"
 #include "packed_table.h"
 #include "race_block.h"
+#include "save_records_and_garage.h"
 
 int g_race_tick_offset;
 
@@ -670,7 +671,6 @@ void build_selected_car_part_refs(PartData *parts, PartRefs *refs);
 struct TableInput;
 struct TableOutput;
 extern int buildCarSettingsTable(struct TableInput *in, struct TableOutput *out);
-extern unsigned int calculateGearRatios(void *data, unsigned int target, unsigned int output);
 
 void calculate_selected_car_gear_ratios(void *state, unsigned short *ratios)
 {

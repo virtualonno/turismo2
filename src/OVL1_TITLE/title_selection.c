@@ -10,6 +10,8 @@
 
 #include "gt2_timing.h"
 #include "title_page_data.h"
+#include "title_key_helpers.h"
+#include "title_selection.h"
 struct TitleSelectOption {
     short id, value, count, x, y, reserved;
     char *label;
@@ -223,7 +225,6 @@ char *g_title_choice_headings[5] = {
 };
 static short s_title_choice_menu_record[14] = { 176, 130, 200, 32, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
 
-extern void title_selection_sound_transition_draw(void);
 struct TitlePageData g_title_selection_transition_pages[2] = {
     { title_selection_transition_init, title_selection_transition_update, title_selection_transition_noop },
     { title_selection_sound_transition_init, title_selection_sound_transition_update, title_selection_sound_transition_draw }

@@ -19,7 +19,6 @@ struct RaceStripFadeTimer {
     short frames;
 };
 
-void cd_stream_prepare_buffer_read(int file, int sector, int size, int flags);
 
 struct RaceRequest {
     unsigned char state;

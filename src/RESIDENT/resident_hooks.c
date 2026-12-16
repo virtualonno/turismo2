@@ -25,6 +25,7 @@
 #include "resident_hooks.h"
 #include "psx_scratchpad.h"
 #include "gt2_volume_ids.h"
+#include "crt_ncpy.h"
 
 extern MATRIX *matrix_postmultiply_transform(MATRIX *m, MATRIX *rhs);
 extern void SetupModelClipParameters(unsigned int context, unsigned int scale, unsigned int precision, unsigned int shift);
@@ -658,7 +659,6 @@ unsigned int CopyCardEntryName(char *dst, const char *src)
     return (unsigned int)strcpy(dst, src);
 }
 
-extern char *crt_strncpy_no_pad(char *, const char *, int);
 
 void FormatReplayEntryDisplayText(void *entry_info, char *display_text)
 {

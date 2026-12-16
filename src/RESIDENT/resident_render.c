@@ -22,7 +22,8 @@
 #include "resident_hooks.h"
 #include "psx_scratchpad.h"
 #include "gte_inline.h"
-#include "psx_hw.h"
+#include "psx_intrinsics.h"
+#include "resident_render.h"
 
 
 extern void render_packed_model_gte(void *model, void *matrix);
@@ -37,21 +38,6 @@ extern void SetupModelClipParameters(unsigned int context, unsigned int scale, u
  * geometry stream, and emits GTE-projected textured quad strips for tire and rim. */
 static void render_vehicle_wheel(unsigned char *view, MATRIX *transform, short *pose, unsigned char *model, int wheel_lod, int wheel_index)
 {
-    struct quad {
-        unsigned int tag, color, xy0;
-        unsigned short uv0, clut;
-        unsigned int xy1;
-        unsigned short uv1, tpage;
-        unsigned int xy2;
-        unsigned short uv2, pad2;
-        unsigned int xy3;
-        unsigned short uv3, pad3;
-    };
-    struct draw_state {
-        MATRIX transform;
-        unsigned char pad[68];
-        unsigned int *ot;
-    };
     struct scratch {
         struct draw_state state;
         struct quad *next, *limit;
@@ -64,11 +50,6 @@ static void render_vehicle_wheel(unsigned char *view, MATRIX *transform, short *
     } *sp = PSX_SCRATCH(struct scratch);
     int axle_index, mirror_wheel, wheel_angle, mode;
     const unsigned int *wheel_geometry_stream;
-    struct model_header {
-        unsigned char pad[64];
-        unsigned int texture;
-        unsigned short z[2];
-    };
     unsigned int *face_vertices_xy;
     unsigned int face_plane_z, vertex_xy0, vertex_xy1, vertex_xy2, vertex_xy3;
     unsigned int packed_texture_info, previous_packet_link, first_quad_link, second_quad_link;
@@ -180,20 +161,12 @@ static void render_vehicle_wheel(unsigned char *view, MATRIX *transform, short *
 unsigned short g_course_map_base_file_index;
 extern unsigned long *g_prim_buf_ptr;
 extern unsigned int *g_prim_buf_end;
-extern unsigned long model_lod_compute_scaled_distance_squared(void *, long *, long);
-extern int model_lod_find_threshold_index(void *, unsigned long);
 extern void *MultiplyRotationMatrices3x3(void *, void *, void *);
 extern unsigned int TestModelBoundsClip(void *, SVECTOR *, SVECTOR *);
-extern void render_transformed_vehicle_model(unsigned char *, unsigned char *, void **);
 
 /* Selects the vehicle body LOD, clips its bounds, and renders visible geometry and eligible wheels. Returns the selected LOD or -1 if no distance threshold matches. */
 int render_vehicle_model_lod(unsigned char *view, unsigned char *vehicle, int flag)
 {
-    struct draw_state {
-        MATRIX transform;
-        unsigned char pad[68];
-        unsigned int *ot;
-    };
     struct scratch {
         struct draw_state state;
         unsigned long *next;
@@ -205,9 +178,7 @@ int render_vehicle_model_lod(unsigned char *view, unsigned char *vehicle, int fl
         unsigned short clut, page;
         unsigned int material;
     } *sp = PSX_SCRATCH(struct scratch);
-    struct level_entry { int threshold; unsigned char *model; };
     struct levels { int count; struct level_entry entries[1]; };
-    struct materials { int pad[2]; unsigned int values[4]; };
     struct level_entry *lod_entry;
     struct { short m[3][3]; unsigned char pad[6]; unsigned char *model; } rotation;
     unsigned char *model, *vehicle_model_data, *table;

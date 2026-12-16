@@ -7,6 +7,8 @@
 #include <libgte.h>
 #include <libpad.h>
 #include <libpress.h>
+#include "glyph_and_card_format.h"
+#include "overlay_bss_clear.h"
 
 extern int g_race_tick_offset;
 
@@ -26,7 +28,6 @@ void boot_init_tick_counter(void)
                  (tickCounterRegs->count << 8) ^ (shift12CountSource->count << 12);
 }
 
-extern void gpu_set_display_disable(unsigned enable);
 static volatile int s_boot_vsync_count = 0;
 
 void boot_vsync_callback(void)
@@ -43,7 +44,6 @@ void boot_wait_for_vsync_count_four(void)
         ;
     VSyncCallback(0);
 }
-extern void overlay_clear_edata_to_fbss(void);
 extern void spu_init_hardware(void);
 extern void gpu_reset(void);
 struct PadPorts;

@@ -15,7 +15,7 @@
 #include "race_entries.h"
 #include "race_timing.h"
 #include "race_view_setup.h"
-#include "psx_hw.h"
+#include "psx_intrinsics.h"
 
 struct RaceOtLayer {
     unsigned short id;

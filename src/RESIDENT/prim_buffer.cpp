@@ -1,7 +1,7 @@
 #include "psx_view_loop.h"
 #include <sys/types.h>
 #include <libapi.h>
-#include "psx_hw.h"
+#include "psx_intrinsics.h"
 
 extern "C" unsigned long *g_prim_buf_ptr;
 extern "C" ViewRect g_draw_bounds;
