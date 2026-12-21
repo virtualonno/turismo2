@@ -2,6 +2,8 @@
 
 A matching decompilation of **Gran Turismo 2** (*グランツーリスモ2*, Polyphony Digital / Sony Computer Entertainment, 1999, PlayStation / PS1) in C, C++, and MIPS assembly. One shared source tree builds all six retail discs (Japan, North America, and Europe, Arcade Mode and Gran Turismo / Simulation Mode), covering all 47 distinct PlayStation executables (`BOOT`, `RESIDENT`, and the six `GT2.OVL` overlays `OVL0_RACE` through `OVL5_MOVIE`), with every linked Sony PsyQ 4.6 and 4.7 Runtime Library module decompiled in `src/lib/`.
 
+The full documentation is published as a static reference at [virtualonno.github.io/turismo2](https://virtualonno.github.io/turismo2/).
+
 ![Matching progress](https://github.com/virtualonno/turismo2/blob/pages/assets/progress.png?raw=true)
 
 ![Naming progress](https://github.com/virtualonno/turismo2/blob/pages/assets/naming.png?raw=true)
@@ -92,6 +94,7 @@ Where the six retail builds differ, `include/gt2_config.h` translates the build-
 
 ## Documents
 
+- [Online documentation](https://virtualonno.github.io/turismo2/): all reference chapters, subsystem guides, and progress figures rendered as a static document.
 - [docs/building.md](docs/building.md): toolchain, GCC 2.8.1 vs. 2.95.2 recipes, Sony PsyQ 4.6/4.7 library mix, non-source inputs, and verification.
 - [docs/build-identities.md](docs/build-identities.md): complete SHA-256 registry for all six retail discs, all 47 executables and overlays, and SDK library baselines.
 - [docs/program-map.md](docs/program-map.md): `RESIDENT` + `GT2.OVL` memory map, C++ class hierarchy, source tree accounting, and subsystem index.
