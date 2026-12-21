@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gran Turismo 2</title>
+<meta name="description" content="A matching decompilation of Gran Turismo 2 (グランツーリスモ2, Polyphony Digital / Sony Computer Entertainment, 1999, PlayStation / PS1) in C, C++, and MIPS assembly. One shared source tree builds all six...">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Gran Turismo 2">
+<meta property="og:description" content="A matching decompilation of Gran Turismo 2 (グランツーリスモ2, Polyphony Digital / Sony Computer Entertainment, 1999, PlayStation / PS1) in C, C++, and MIPS assembly. One shared source tree builds all six...">
+<meta property="og:image" content="assets/social-preview.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Gran Turismo 2">
+<meta name="twitter:description" content="A matching decompilation of Gran Turismo 2 (グランツーリスモ2, Polyphony Digital / Sony Computer Entertainment, 1999, PlayStation / PS1) in C, C++, and MIPS assembly. One shared source tree builds all six...">
+<meta name="twitter:image" content="assets/social-preview.png">
+<link rel="stylesheet" href="book/style.css">
+</head>
+<body>
+<div class="shell">
+<aside class="sidebar" aria-label="Table of contents">
+<div class="sidebar-head">
+<a class="brand" href="index.html">Gran Turismo 2</a>
+</div>
+<details class="nav-drawer" open>
+<summary class="nav-toggle">Contents</summary>
+<nav class="nav-list">
+<ul class="toc-front">
+<li><a href="index.html" class="active" aria-current="page"><span class="toc-num" aria-hidden="true">&mdash;</span><span class="toc-title">Overview</span></a></li>
+</ul>
+<p class="toc-group-label">Reference</p>
+<ol class="toc-group">
+<li><a href="book/program-map.html"><span class="toc-num">1</span><span class="toc-title">Program map and architecture</span></a></li>
+<li><a href="book/formats.html"><span class="toc-num">2</span><span class="toc-title">Binary formats and disc containers</span></a></li>
+<li><a href="book/findings.html"><span class="toc-num">3</span><span class="toc-title">What the program holds that play does not reach</span></a></li>
+<li><a href="book/history.html"><span class="toc-num">4</span><span class="toc-title">Build history and regional differences</span></a></li>
+</ol>
+<p class="toc-group-label">Systems</p>
+<ol class="toc-group">
+<li><a href="book/systems--sound-and-sequencer.html"><span class="toc-num">5</span><span class="toc-title">24-voice SPU sound engine and SEQG sequencer</span></a></li>
+<li><a href="book/systems--arcade-and-carprep.html"><span class="toc-num">6</span><span class="toc-title">Arcade Mode and car preparation bridge (OVL2_ARCADE and OVL3_CARPREP)</span></a></li>
+<li><a href="book/systems--boot-and-overlays.html"><span class="toc-num">7</span><span class="toc-title">Boot sequence, resident kernel, and overlay switching</span></a></li>
+<li><a href="book/systems--view-loops-and-rendering.html"><span class="toc-num">8</span><span class="toc-title">C++ view loops, double buffering, and COP2/GTE renderers</span></a></li>
+<li><a href="book/systems--movie-playback.html"><span class="toc-num">9</span><span class="toc-title">Full-motion movie playback (OVL5_MOVIE)</span></a></li>
+<li><a href="book/systems--saves-and-memory-card.html"><span class="toc-num">10</span><span class="toc-title">Saves, Memory Card driver, and regional formats (RESIDENT and OVL1_TITLE)</span></a></li>
+<li><a href="book/systems--streaming-and-compression.html"><span class="toc-num">11</span><span class="toc-title">Streaming, compression, and asynchronous CD I/O</span></a></li>
+<li><a href="book/systems--career-and-menus.html"><span class="toc-num">12</span><span class="toc-title">Title shell and Gran Turismo Career Mode (OVL1_TITLE and OVL4_GTMENU)</span></a></li>
+<li><a href="book/systems--track-collision-and-ai.html"><span class="toc-num">13</span><span class="toc-title">Track surface, collision, replays, and AI (OVL0_RACE)</span></a></li>
+<li><a href="book/systems--vehicle-dynamics.html"><span class="toc-num">14</span><span class="toc-title">Vehicle dynamics (OVL0_RACE and RESIDENT)</span></a></li>
+</ol>
+<p class="toc-group-label">Appendices</p>
+<ol class="toc-group">
+<li><a href="book/building.html"><span class="toc-num">A</span><span class="toc-title">Building and toolchain</span></a></li>
+<li><a href="book/build-identities.html"><span class="toc-num">B</span><span class="toc-title">Build identities</span></a></li>
+<li><a href="book/names.html"><span class="toc-num">C</span><span class="toc-title">Naming conventions and provenance</span></a></li>
+<li><a href="book/assembly.html"><span class="toc-num">D</span><span class="toc-title">Assembly units and hardware-operation headers</span></a></li>
+<li><a href="book/kept-constructs.html"><span class="toc-num">E</span><span class="toc-title">Constructs the original&#39;s bytes need</span></a></li>
+</ol>
+<div class="nav-assets">
+<p class="toc-group-label">Plates</p>
+<ul class="toc-plates">
+<li><a href="assets/progress.png">progress.png</a></li>
+<li><a href="assets/naming.png">naming.png</a></li>
+<li><a href="assets/social-preview.png">social-preview.png</a></li>
+<li><a href="assets/builds/usa-sim/progress.png">usa-sim · progress</a></li>
+<li><a href="assets/builds/usa-arcade/progress.png">usa-arcade · progress</a></li>
+<li><a href="assets/builds/japan-sim/progress.png">japan-sim · progress</a></li>
+<li><a href="assets/builds/japan-arcade/progress.png">japan-arcade · progress</a></li>
+<li><a href="assets/builds/europe-sim/progress.png">europe-sim · progress</a></li>
+<li><a href="assets/builds/europe-arcade/progress.png">europe-arcade · progress</a></li>
+<li><a href="assets/builds/usa-sim/naming.png">usa-sim · naming</a></li>
+<li><a href="assets/builds/usa-arcade/naming.png">usa-arcade · naming</a></li>
+<li><a href="assets/builds/japan-sim/naming.png">japan-sim · naming</a></li>
+<li><a href="assets/builds/japan-arcade/naming.png">japan-arcade · naming</a></li>
+<li><a href="assets/builds/europe-sim/naming.png">europe-sim · naming</a></li>
+<li><a href="assets/builds/europe-arcade/naming.png">europe-arcade · naming</a></li>
+</ul>
+</div>
+</nav>
+</details>
+</aside>
+<main class="main">
+<div class="container">
+<header class="maketitle">
+<p class="monograph-kicker">Technical Monograph</p>
+<h1>Gran Turismo 2</h1>
+<p class="monograph-meta">4 Reference Chapters · 10 Systems · 5 Appendices</p>
+</header>
+<section class="showcase" aria-label="Progress and naming plates">
+<figure class="plate">
+<a class="plate-frame" href="assets/progress.png"><img src="assets/progress.png" alt="Matching progress treemap" loading="eager"></a>
+<figcaption class="plate-caption"><span class="figure-label">Figure 1.</span> Matching progress &mdash; <a class="plate-raw" href="assets/progress.png">[raw image]</a></figcaption>
+</figure>
+<figure class="plate">
+<a class="plate-frame" href="assets/naming.png"><img src="assets/naming.png" alt="Symbol naming treemap" loading="lazy"></a>
+<figcaption class="plate-caption"><span class="figure-label">Figure 2.</span> Symbol naming &mdash; <a class="plate-raw" href="assets/naming.png">[raw image]</a></figcaption>
+</figure>
+<div class="plate-index">
+<span class="plate-index-label">Additional plates</span>
+<span class="plate-index-links"><a class="plate-index-link" href="assets/social-preview.png">assets/social-preview.png</a> <span class="plate-sep" aria-hidden="true">&middot;</span> <a class="plate-index-link" href="assets/builds/usa-sim/progress.png">usa-sim · progress</a> <span class="plate-sep" aria-hidden="true">&middot;</span> <a class="plate-index-link" href="assets/builds/usa-arcade/progress.png">usa-arcade · progress</a> <span class="plate-sep" aria-hidden="true">&middot;</span> <a class="plate-index-link" href="assets/builds/japan-sim/progress.png">japan-sim · progress</a> <span class="plate-sep" aria-hidden="true">&middot;</span> <a class="plate-index-link" href="assets/builds/japan-arcade/progress.png">japan-arcade · progress</a> <span class="plate-sep" aria-hidden="true">&middot;</span> <a class="plate-index-link" href="assets/builds/europe-sim/progress.png">europe-sim · progress</a> <span class="plate-sep" aria-hidden="true">&middot;</span> <a class="plate-index-link" href="assets/builds/europe-arcade/progress.png">europe-arcade · progress</a> <span class="plate-sep" aria-hidden="true">&middot;</span> <a class="plate-index-link" href="assets/builds/usa-sim/naming.png">usa-sim · naming</a> <span class="plate-sep" aria-hidden="true">&middot;</span> <a class="plate-index-link" href="assets/builds/usa-arcade/naming.png">usa-arcade · naming</a> <span class="plate-sep" aria-hidden="true">&middot;</span> <a class="plate-index-link" href="assets/builds/japan-sim/naming.png">japan-sim · naming</a> <span class="plate-sep" aria-hidden="true">&middot;</span> <a class="plate-index-link" href="assets/builds/japan-arcade/naming.png">japan-arcade · naming</a> <span class="plate-sep" aria-hidden="true">&middot;</span> <a class="plate-index-link" href="assets/builds/europe-sim/naming.png">europe-sim · naming</a> <span class="plate-sep" aria-hidden="true">&middot;</span> <a class="plate-index-link" href="assets/builds/europe-arcade/naming.png">europe-arcade · naming</a></span>
+</div>
+</section>
+<article class="prose">
+<h1 id="turismo-2">Turismo 2</h1>
+<p>A matching decompilation of <strong>Gran Turismo 2</strong> (<em>グランツーリスモ2</em>, Polyphony Digital / Sony Computer Entertainment, 1999, PlayStation / PS1) in C, C++, and MIPS assembly. One shared source tree builds all six retail discs (Japan, North America, and Europe, Arcade Mode and Gran Turismo / Simulation Mode), covering all 47 distinct PlayStation executables (<code>BOOT</code>, <code>RESIDENT</code>, and the six <code>GT2.OVL</code> overlays <code>OVL0_RACE</code> through <code>OVL5_MOVIE</code>), with every linked Sony PsyQ 4.6 and 4.7 Runtime Library module decompiled in <code>src/lib/</code>.</p>
+<h2 id="builds">Builds</h2>
+<p>The six retail discs targeted here are the latest bugfixed retail pressing for each disc and region:</p>
+<div class="table-wrap">
+<table>
+<thead>
+<tr><th>Build</th><th>Retail release (Redump title)</th><th>Serial</th><th>Pressing / revision</th><th><code>GT2.OVL</code> build (UTC)</th></tr>
+</thead>
+<tbody>
+<tr><td><code>japan/arcade</code></td><td>Gran Turismo 2 (Japan, Asia) (Disc 1) (Arcade)</td><td><code>SCPS-10116</code></td><td>Initial (only) pressing</td><td><code>1999-11-28</code></td></tr>
+<tr><td><code>usa/arcade</code></td><td>Gran Turismo 2 (USA) (Arcade Mode) (Rev 1)</td><td><code>SCUS-94455</code></td><td>Rev 1 (v1.1; latest US Arcade)</td><td><code>1999-12-11</code></td></tr>
+<tr><td><code>japan/sim</code></td><td>Gran Turismo 2 (Japan) (Disc 2) (Gran Turismo) (Rev 1)</td><td><code>SCPS-10117</code></td><td>Rev 1 (v1.1; latest JP GT)</td><td><code>1999-12-22</code></td></tr>
+<tr><td><code>europe/arcade</code></td><td>Gran Turismo 2 (Europe) (En,Fr,De,Es,It) (Disc 1) (Arcade Mode)</td><td><code>SCES-02380</code></td><td>Single 5-language PAL pressing</td><td><code>1999-12-28</code></td></tr>
+<tr><td><code>europe/sim</code></td><td>Gran Turismo 2 (Europe) (En,Fr,De,Es,It) (Disc 2) (Gran Turismo Mode)</td><td><code>SCES-12380</code></td><td>Single 5-language PAL pressing</td><td><code>1999-12-28</code></td></tr>
+<tr><td><code>usa/sim</code></td><td>Gran Turismo 2 (USA) (Simulation Mode) (Rev 2)</td><td><code>SCUS-94488</code></td><td>Rev 2 (v1.2; latest US Sim)</td><td><code>1999-12-29</code></td></tr>
+</tbody>
+</table>
+</div>
+<p>Each MODE2/2352 disc (<code>GRANTURISMO2</code>) carries one main PS-X executable (<code>BOOT</code> at <code>0x80010000..pc0</code> plus permanent <code>RESIDENT</code> at <code>pc0..end</code>) and one <code>GT2.OVL</code> archive packing all six runtime overlays (<code>OVL0_RACE</code> through <code>OVL5_MOVIE</code>) as <code>gzip -9</code> streams. Across six discs that gives 48 logical programs and 47 distinct binaries, because Europe&#39;s Arcade and Gran Turismo discs share a byte-identical <code>OVL3_CARPREP.bin</code>. For a quick disc-identity check, North America&#39;s Simulation Mode Rev 2 main executable <code>SCUS_944.88</code> is 628,736 bytes with SHA-256 <code>4dd40d01a3e83967e2d4301106890eb314d72027802bee077bbbc246f152e331</code>, and its <code>GT2.OVL</code> is 289,752 bytes with SHA-256 <code>f8c6b8d94b5a5744e97b626cef1db247d49a1fc195a7615031f8468b6a86b074</code>.</p>
+<div class="table-wrap">
+<table>
+<thead>
+<tr><th>Program</th><th>Role</th><th>Routines (US Sim / US Arc / JP Sim / JP Arc / EU Sim / EU Arc)</th><th class="align-right">Own code size</th></tr>
+</thead>
+<tbody>
+<tr><td><code>BOOT</code></td><td>Hardware init, splashes, <code>GT2.VOL</code>/<code>GT2.OVL</code> indexing, initial state</td><td>47 / 47 / 47 / 47 / 47 / 47</td><td class="align-right">7.3 KiB</td></tr>
+<tr><td><code>RESIDENT</code></td><td>Permanent kernel, overlay switcher, gzip/CD streaming, GTE car renderers, SPU engine, memory cards, <code>CRUNTIME.LIB</code>, PsyQ 4.6/4.7</td><td>843 / 842 / 843 / 842 / 843 / 843 (+ 173 lib)</td><td class="align-right">168.3–168.6 KiB</td></tr>
+<tr><td><code>OVL0_RACE</code></td><td>30/25 Hz vehicle physics, track collision, AI, HUD, replays, track GTE renderers</td><td>728 / 728 / 728 / 727 / 728 / 728</td><td class="align-right">293.1–294.3 KiB</td></tr>
+<tr><td><code>OVL1_TITLE</code></td><td>Title screen, attract mode, options, EU 5-language picker, autoload, GT1 import</td><td>301 / 300 / 301 / 296 / 301 / 301</td><td class="align-right">66.8–67.9 KiB</td></tr>
+<tr><td><code>OVL2_ARCADE</code></td><td>Arcade 1P/2P/Time Trial menus, preview movies, records, Class S/Rally unlocks</td><td>347 / 347 / 347 / 347 / 347 / 347</td><td class="align-right">89.2–89.9 KiB</td></tr>
+<tr><td><code>OVL3_CARPREP</code></td><td>Arcade-to-race car hydration, HSV opponent colors, grid builder (5 distinct binaries)</td><td>16 / 16 / 16 / 16 / 16</td><td class="align-right">11.2 KiB</td></tr>
+<tr><td><code>OVL4_GTMENU</code></td><td>GT Mode map, dealerships, 100-car garage, 600-day used cars, tuning, 248 events, licenses</td><td>314 / 314 / 311 / 311 / 314 / 314</td><td class="align-right">73.4–74.4 KiB</td></tr>
+<tr><td><code>OVL5_MOVIE</code></td><td><code>&quot;IS&quot;</code>-framed 16/24-bit MDEC opening and ending movie streaming player</td><td>55 / 55 / 55 / 55 / 55 / 55</td><td class="align-right">5.3–5.4 KiB</td></tr>
+</tbody>
+</table>
+</div>
+<p>Complete SHA-256 digests for all six retail discs, all 47 executables and overlays, and linked Runtime Library baseline archives are recorded in <a href="book/build-identities.html">docs/build-identities.md</a> and <a href="config/gt2/builds.tsv">config/gt2/builds.tsv</a>; pinned kit header hashes are recorded in <a href="config/gt2/headers.sha256">config/gt2/headers.sha256</a>.</p>
+<h2 id="state">State</h2>
+<ul>
+<li><strong>Reproduction.</strong> All 47 distinct executables (48 logical programs across 6 discs, 16,913 routines total) link byte for byte from source with no prebuilt game or library objects.</li>
+<li><strong>Source composition.</strong> Game logic, the 18-class view-loop hierarchy, and Polyphony&#39;s <code>CRUNTIME.LIB</code> are decompiled to period GNU C/C++ 2.8.1 (with <code>-frtti -fno-exceptions</code> for C++ units, plus PsyQ 4.6 GCC 2.95.2 for <code>CRUNTIME.LIB</code>; full unit accounting in <a href="book/program-map.html#source-tree-overview">docs/program-map.md</a>). Eighteen hand-written MIPS assembly units (eight COP2/GTE Scratchpad renderers, three SPU lock-byte voice-driver units, and seven startup, ABI, and hardware primitive units, plus the 0-byte <code>overlay_exports.s</code> linker bridge) remain in assembly (<a href="book/assembly.html">docs/assembly.md</a>). Compiler-required C constructs and remaining hardware barriers are cataloged in <a href="book/kept-constructs.html">docs/kept-constructs.md</a> and <a href="book/assembly.html">docs/assembly.md</a>.</li>
+<li><strong>Vendor / runtime libraries.</strong> Every linked Sony PsyQ 4.6 and 4.7 Runtime Library module (<code>LIBAPI</code>, <code>LIBC</code>/<code>LIBC2</code>, <code>LIBCARD</code>, <code>LIBCD</code>, <code>LIBETC</code>, <code>LIBGTE</code>, <code>LIBPAD</code>, and <code>LIBPRESS</code>) is decompiled in <code>src/lib/</code> and linked from source (<a href="book/building.html#sony-runtime-library-mix">docs/building.md</a>).</li>
+<li><strong>Non-source inputs.</strong> Twelve embedded binary assets declared in <a href="config/gt2/assets.tsv">config/gt2/assets.tsv</a> (six compressed <code>OVL1_TITLE</code> <code>.txd.gz</code> text tables and six compressed <code>BOOT</code> <code>.tim.gz</code> splash textures) are extracted from the reader&#39;s own retail executables; none are committed (<a href="book/building.html#extracted-binary-content">docs/building.md</a>).</li>
+<li><strong>What matching means here.</strong> A routine or executable matches when the pinned period tools turn this source into the retail bytes. That is a claim about output bytes, not original source text: where the compiler does not uniquely decide a construct, the source is a reconstruction, and descriptive names are chosen here (<a href="book/names.html">docs/names.md</a>, <a href="book/kept-constructs.html">docs/kept-constructs.md</a>).</li>
+<li><strong>Scope.</strong> Only the 47 executables (6 main PS-X EXEs and 41 distinct <code>GT2.OVL</code> overlay binaries) are rebuilt; external disc assets inside <code>GT2.VOL</code> and FMV tracks remain on the retail media and are documented in <a href="book/formats.html">docs/formats.md</a>.</li>
+</ul>
+<h2 id="architecture">Architecture</h2>
+<p>Gran Turismo 2 fits a multi-mode racing simulator, an 18-class C++ UI framework, over 600 cars, and a 30/25 Hz fixed-point physics engine into 2 MiB of PlayStation RAM by pairing a permanent <code>RESIDENT</code> kernel with six <code>gzip -9</code> overlays inflated on demand:</p>
+<ul>
+<li>Replacing Gran Turismo 1&#39;s BIOS <code>Exec</code> chain-loading, <code>RESIDENT</code> stays fixed at <code>pc0..end</code> while <code>overlay_switch_to_entry()</code> inflates any of the six <code>GT2.OVL</code> streams into <code>0x80010000</code>, flushes the instruction cache, clears overlay BSS, and <code>longjmp</code>s back to the root dispatcher (<code>src/RESIDENT/overlay_dispatch.c</code>, <a href="book/systems--boot-and-overlays.html">docs/systems/boot-and-overlays.md</a>).</li>
+<li><code>inflate_stream_step()</code> runs DEFLATE incrementally on a private 4,016-byte stack (<code>unsigned int stack[1004]</code> in <code>src/RESIDENT/inflate_stream.c</code>) so spinning 3D car previews stream without dropping frames, while <code>OVL5_MOVIE</code> pipelines <code>&quot;IS&quot;</code>-framed MDEC decoding across double- or triple-buffered VRAM strips (<a href="book/systems--streaming-and-compression.html">docs/systems/streaming-and-compression.md</a>, <a href="book/systems--movie-playback.html">docs/systems/movie-playback.md</a>).</li>
+<li><code>psxViewLoopDoubleBuffer</code> anchors 18 GNU C++ 2.8.1 UI classes, <code>RaceMenuLoop</code> drives the race-to-replay lifecycle through GNU C&#39;s computed-<code>goto</code> (<code>&amp;&amp;label</code> / <code>goto *ptr</code>) extension, and eight hand-written MIPS/COP2 assembly renderers execute 6-level affine subdivision and Sutherland-Hodgman clipping directly out of 1 KiB Scratchpad RAM (<a href="book/systems--view-loops-and-rendering.html">docs/systems/view-loops-and-rendering.md</a>).</li>
+<li><code>RESIDENT</code> drives PlayStation SPU DMA4 directly without <code>LIBSPU</code> voice calls, pairing three assembly voice-driver units with a 16-track <code>SEQG</code> sequencer and dual-voice <code>ENGN</code> RPM/load engine synthesizer (<a href="book/systems--sound-and-sequencer.html">docs/systems/sound-and-sequencer.md</a>).</li>
+<li><code>OVL0_RACE</code> uses GTE <code>NCLIP</code> and <code>MVMVA</code> for road-surface and swept-wall collision and simulates twin-stage turbo lag, Prius hybrid power-split, CVT, AYC, and <code>dt</code> rubber-banding (<a href="book/systems--vehicle-dynamics.html">docs/systems/vehicle-dynamics.md</a>, <a href="book/systems--track-collision-and-ai.html">docs/systems/track-collision-and-ai.md</a>). Unreached code, the four unlinked manufacturer cups behind the 98.20% completion cap, and hidden mechanics such as the fourth <code>&quot;GET KIDS PRIZE!&quot;</code> license tier are documented in <a href="book/findings.html">docs/findings.md</a>.</li>
+</ul>
+<h2 id="the-build">The build</h2>
+<p>No original program files, vendor SDK archives, or third-party compilers are in this repository. The build combines GNU C / C++ 2.8.1 (<code>cc1psx</code> / <code>cc1plus</code> with <code>-frtti -fno-exceptions</code>) for game C/C++ units, PsyQ 4.6 GCC 2.95.2 (<code>CC1PSX.EXE 2.95.2 19991024</code>) for <code>RESIDENT/CRUNTIME.LIB</code> (<code>src/RESIDENT/CRUNTIME.LST</code>), GNU <code>as</code> 2.9.1 for MIPS assembly, PsyQ 4.6 and 4.7 SDK toolchains for <code>src/lib/</code>, and MIPS ECOFF GNU <code>ld</code> 2.9.1. Build inputs, per-unit compiler recipes, link command files, and expected digests live under <code>config/gt2/</code> and are explained in <a href="book/building.html">docs/building.md</a> and <a href="book/build-identities.html">docs/build-identities.md</a>.</p>
+<h3 id="verifying-with-buildsh">Verifying with <code>build.sh</code></h3>
+<p>With the pinned period tools, optional <code>WIN32_RUNNER</code> on non-Windows hosts, and your own retail executables and <code>GT2.OVL</code> containers:</p>
+<pre><code class="language-sh">sh build.sh --help
+</code></pre>
+<p><code>sh build.sh --help</code> lists every kit variable, runner, and program selector (<code>[PROGRAM...]</code>). A complete run ends with <code>Verified 47 executable(s) cleanly.</code> (or <code>Verified &lt;N&gt; executable(s) cleanly.</code> when verifying a subset); any input or output whose SHA-256 differs stops the script with an error.</p>
+<p><code>.github/workflows/verify.yml</code> runs on pushes to <code>main</code>/<code>master</code> and manual dispatch (skipping on forks) to stage and upload the committed <code>objdiff</code> match reports under <code>config/gt2/reports/</code> exported from verified local builds; it does not compile or relink in CI. The kits and retail executables are not in this repository; a fork without them builds nothing.</p>
+<h2 id="layout">Layout</h2>
+<div class="table-wrap">
+<table>
+<thead>
+<tr><th>Path</th><th>Holds</th></tr>
+</thead>
+<tbody>
+<tr><td><code>src/BOOT/</code></td><td>Bootloader, ISO-9660 reader, splash logo sequence, initial state defaults (20 <code>.c</code>, 2 <code>.cpp</code>).</td></tr>
+<tr><td><code>src/RESIDENT/</code></td><td>Permanent kernel, <code>CRUNTIME.LIB</code> (17 <code>.c</code> + <code>CRUNTIME.LST</code>), GTE car renderers, 24-voice SPU engine, view loops, memory card driver (104 <code>.c</code>, 10 <code>.cpp</code>, 15 <code>.s</code>).</td></tr>
+<tr><td><code>src/OVL0_RACE/</code></td><td>Race loops, vehicle physics, track geometry, AI, HUD, replays, track/object GTE renderers (47 <code>.c</code>, 10 <code>.cpp</code>, 3 <code>.h</code>, 4 <code>.s</code>).</td></tr>
+<tr><td><code>src/OVL1_TITLE/</code></td><td>Title screen, attract mode, options, EU language selector, memory card autoload, race setup builders (38 <code>.c</code>, 13 <code>.cpp</code>, 2 <code>.h</code>).</td></tr>
+<tr><td><code>src/OVL2_ARCADE/</code></td><td>Arcade Mode menus, 1P/2P dispatch, preview movies, records, Goodies (30 <code>.c</code>, 2 <code>.cpp</code>, 1 <code>.h</code>).</td></tr>
+<tr><td><code>src/OVL3_CARPREP/</code></td><td>Arcade-to-race car hydration and HSV opponent grid builder (2 <code>.c</code>).</td></tr>
+<tr><td><code>src/OVL4_GTMENU/</code></td><td>GT Mode map, dealerships, 100-car garage, tuning, licenses, Event Synthesizer (21 <code>.c</code>, 2 <code>.cpp</code>, 3 <code>.h</code>).</td></tr>
+<tr><td><code>src/OVL5_MOVIE/</code></td><td><code>&quot;IS&quot;</code>-framed MDEC opening and ending movie player (3 <code>.c</code>, 1 <code>.cpp</code>).</td></tr>
+<tr><td><code>src/lib/</code></td><td>Decompiled Sony PsyQ 4.6 and 4.7 Runtime Library modules (23 <code>.c</code>, 40 <code>.s</code>, 8 <code>.lst</code>, 2 <code>.h</code>).</td></tr>
+<tr><td><code>include/</code></td><td>Shared program headers, build-feature headers (<code>gt2_config.h</code>, <code>gt2_units.h</code>, <code>gt2_timing.h</code>), and hardware headers.</td></tr>
+<tr><td><code>config/gt2/</code></td><td>Linker command files (<code>*.LNK</code>), build/tool/library/asset tables, header hashes, and committed match reports under <code>reports/</code>.</td></tr>
+<tr><td><code>build.sh</code></td><td>Standalone POSIX verification driver generated from <code>config/gt2/</code> tables.</td></tr>
+<tr><td><code>docs/</code></td><td>The reader documents and ten subsystem guides indexed below.</td></tr>
+<tr><td><code>assets/</code></td><td>Redrawn PC-98 style pixel-art regional covers; live progress and naming images live on the <code>pages</code> branch.</td></tr>
+</tbody>
+</table>
+</div>
+<p>Where the six retail builds differ, <code>include/gt2_config.h</code> translates the build-line region, video, and disc defines into feature macros for locale (<code>GT2_LOCALE_JP</code>, <code>GT2_LOCALE_US</code>, <code>GT2_LOCALE_EU</code>, <code>GT2_LOCALE_WEST</code>), video standard (<code>GT2_VIDEO_NTSC</code>, <code>GT2_VIDEO_PAL</code>), disc role (<code>GT2_DISC_ARCADE</code>, <code>GT2_DISC_GT_MODE</code>), and per-revision fixes (such as <code>GT2_PAD_TRACKS_CONNECTION</code>, <code>GT2_SPU_DMA_FLUSH_BLOCK</code>, <code>GT2_BOUNDED_RANKING_SLOTS</code>, <code>GT2_MUTE_GHOST_CAR</code>, and <code>GT2_HAS_RACE_TIME_SCALE</code>), alongside unit, timing, and layout headers (<code>include/gt2_units.h</code>, <code>include/gt2_timing.h</code>, <code>include/gt2_volume_ids.h</code>, <code>include/gt2_hud_layout.h</code>, <code>include/gt2_race_config.h</code>; <a href="book/history.html">docs/history.md</a>).</p>
+<h2 id="documents">Documents</h2>
+<ul>
+<li><a href="book/building.html">docs/building.md</a>: toolchain, GCC 2.8.1 vs. 2.95.2 recipes, Sony PsyQ 4.6/4.7 library mix, non-source inputs, and verification.</li>
+<li><a href="book/build-identities.html">docs/build-identities.md</a>: complete SHA-256 registry for all six retail discs, all 47 executables and overlays, and SDK library baselines.</li>
+<li><a href="book/program-map.html">docs/program-map.md</a>: <code>RESIDENT</code> + <code>GT2.OVL</code> memory map, C++ class hierarchy, source tree accounting, and subsystem index.</li>
+<li><a href="book/formats.html">docs/formats.md</a>: <code>GT2.VOL</code>, <code>GT2.OVL</code>, <code>gtzip</code>, <code>GT2F</code> fonts, <code>CDO</code>/<code>CAR</code>/<code>CRS</code>, <code>SEQG</code>/<code>ENGN</code>, <code>&quot;IS&quot;</code> movies, and <code>*GAME</code>/<code>*REPLAY</code> containers.</li>
+<li><a href="book/names.html">docs/names.md</a>: proven original names (C++ RTTI, debug strings, SDK symbols, GT1 carryover) and descriptive naming conventions.</li>
+<li><a href="book/history.html">docs/history.md</a>: chronological build history and verified gameplay, timing, economy, and bugfix differences across all six discs.</li>
+<li><a href="book/kept-constructs.html">docs/kept-constructs.md</a>: C/C++ constructs retained because the period compilers&#39; bytes require them.</li>
+<li><a href="book/assembly.html">docs/assembly.md</a>: complete inventory and provenance of every assembly unit and hardware-operation header.</li>
+<li><a href="book/findings.html">docs/findings.md</a>: measured binary, toolchain, rendering, audio, physics, career, and hidden-feature findings.</li>
+<li><a href="docs/systems/">docs/systems/</a>: ten subsystem guides covering every major engine and game system, indexed in <a href="book/program-map.html#subsystem-guides-docssystems">docs/program-map.md</a>.</li>
+</ul>
+<h2 id="licence">Licence</h2>
+<p>Original software: <strong>Gran Turismo 2</strong> © 1999 Sony Computer Entertainment, developed by Polyphony Digital. No retail disc images, executables, overlays, Sony SDK archives, or compiler binaries are in this repository; the cover images in <code>assets/</code> are redrawn PC-98 style pixel art, not scans or downsampled photographs of retail box art.</p>
+<p>The material authored here (reconstructed source text, names, comments, documentation, and build configuration) is licensed under both the Viral Public License (<a href="LICENSE-VPL">LICENSE-VPL</a>) and the Source Seppuku License (<a href="LICENSE-SSL">LICENSE-SSL</a>). That grant covers only what is authored here; the original software and Sony&#39;s PlayStation SDK remain their respective owners&#39;.</p>
+</article>
+<section class="chapter-index" aria-label="Table of contents">
+<h2>Contents</h2>
+<h3 class="chapter-group-label">Reference</h3>
+<ol class="chapter-list">
+<li><a href="book/program-map.html"><span class="chapter-num">1</span><span class="chapter-name">Program map and architecture</span></a></li>
+<li><a href="book/formats.html"><span class="chapter-num">2</span><span class="chapter-name">Binary formats and disc containers</span></a></li>
+<li><a href="book/findings.html"><span class="chapter-num">3</span><span class="chapter-name">What the program holds that play does not reach</span></a></li>
+<li><a href="book/history.html"><span class="chapter-num">4</span><span class="chapter-name">Build history and regional differences</span></a></li>
+</ol>
+<h3 class="chapter-group-label">Systems</h3>
+<ol class="chapter-list">
+<li><a href="book/systems--sound-and-sequencer.html"><span class="chapter-num">5</span><span class="chapter-name">24-voice SPU sound engine and SEQG sequencer</span></a></li>
+<li><a href="book/systems--arcade-and-carprep.html"><span class="chapter-num">6</span><span class="chapter-name">Arcade Mode and car preparation bridge (OVL2_ARCADE and OVL3_CARPREP)</span></a></li>
+<li><a href="book/systems--boot-and-overlays.html"><span class="chapter-num">7</span><span class="chapter-name">Boot sequence, resident kernel, and overlay switching</span></a></li>
+<li><a href="book/systems--view-loops-and-rendering.html"><span class="chapter-num">8</span><span class="chapter-name">C++ view loops, double buffering, and COP2/GTE renderers</span></a></li>
+<li><a href="book/systems--movie-playback.html"><span class="chapter-num">9</span><span class="chapter-name">Full-motion movie playback (OVL5_MOVIE)</span></a></li>
+<li><a href="book/systems--saves-and-memory-card.html"><span class="chapter-num">10</span><span class="chapter-name">Saves, Memory Card driver, and regional formats (RESIDENT and OVL1_TITLE)</span></a></li>
+<li><a href="book/systems--streaming-and-compression.html"><span class="chapter-num">11</span><span class="chapter-name">Streaming, compression, and asynchronous CD I/O</span></a></li>
+<li><a href="book/systems--career-and-menus.html"><span class="chapter-num">12</span><span class="chapter-name">Title shell and Gran Turismo Career Mode (OVL1_TITLE and OVL4_GTMENU)</span></a></li>
+<li><a href="book/systems--track-collision-and-ai.html"><span class="chapter-num">13</span><span class="chapter-name">Track surface, collision, replays, and AI (OVL0_RACE)</span></a></li>
+<li><a href="book/systems--vehicle-dynamics.html"><span class="chapter-num">14</span><span class="chapter-name">Vehicle dynamics (OVL0_RACE and RESIDENT)</span></a></li>
+</ol>
+<h3 class="chapter-group-label">Appendices</h3>
+<ol class="chapter-list">
+<li><a href="book/building.html"><span class="chapter-num">A</span><span class="chapter-name">Building and toolchain</span></a></li>
+<li><a href="book/build-identities.html"><span class="chapter-num">B</span><span class="chapter-name">Build identities</span></a></li>
+<li><a href="book/names.html"><span class="chapter-num">C</span><span class="chapter-name">Naming conventions and provenance</span></a></li>
+<li><a href="book/assembly.html"><span class="chapter-num">D</span><span class="chapter-name">Assembly units and hardware-operation headers</span></a></li>
+<li><a href="book/kept-constructs.html"><span class="chapter-num">E</span><span class="chapter-name">Constructs the original&#39;s bytes need</span></a></li>
+</ol>
+</section>
+<nav class="pager" aria-label="Chapter navigation">
+<span class="pager-spacer"></span>
+<a class="pager-link pager-next" href="book/program-map.html"><span class="pager-label">Start Reading</span><span class="pager-title"><span class="pager-sec">&sect;1</span> Program map and architecture &rarr;</span></a>
+</nav>
+</div>
+</main>
+</div>
+</body>
+</html>

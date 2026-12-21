@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Build history and regional differences — Gran Turismo 2</title>
+<meta name="description" content="Build history and regional differences — Gran Turismo 2">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Build history and regional differences — Gran Turismo 2">
+<meta property="og:description" content="Build history and regional differences — Gran Turismo 2">
+<meta property="og:image" content="../assets/social-preview.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Build history and regional differences — Gran Turismo 2">
+<meta name="twitter:description" content="Build history and regional differences — Gran Turismo 2">
+<meta name="twitter:image" content="../assets/social-preview.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="shell">
+<aside class="sidebar" aria-label="Table of contents">
+<div class="sidebar-head">
+<a class="brand" href="../index.html">Gran Turismo 2</a>
+</div>
+<details class="nav-drawer" open>
+<summary class="nav-toggle">Contents</summary>
+<nav class="nav-list">
+<ul class="toc-front">
+<li><a href="../index.html"><span class="toc-num" aria-hidden="true">&mdash;</span><span class="toc-title">Overview</span></a></li>
+</ul>
+<p class="toc-group-label">Reference</p>
+<ol class="toc-group">
+<li><a href="program-map.html"><span class="toc-num">1</span><span class="toc-title">Program map and architecture</span></a></li>
+<li><a href="formats.html"><span class="toc-num">2</span><span class="toc-title">Binary formats and disc containers</span></a></li>
+<li><a href="findings.html"><span class="toc-num">3</span><span class="toc-title">What the program holds that play does not reach</span></a></li>
+<li><a href="history.html" class="active" aria-current="page"><span class="toc-num">4</span><span class="toc-title">Build history and regional differences</span></a></li>
+</ol>
+<p class="toc-group-label">Systems</p>
+<ol class="toc-group">
+<li><a href="systems--sound-and-sequencer.html"><span class="toc-num">5</span><span class="toc-title">24-voice SPU sound engine and SEQG sequencer</span></a></li>
+<li><a href="systems--arcade-and-carprep.html"><span class="toc-num">6</span><span class="toc-title">Arcade Mode and car preparation bridge (OVL2_ARCADE and OVL3_CARPREP)</span></a></li>
+<li><a href="systems--boot-and-overlays.html"><span class="toc-num">7</span><span class="toc-title">Boot sequence, resident kernel, and overlay switching</span></a></li>
+<li><a href="systems--view-loops-and-rendering.html"><span class="toc-num">8</span><span class="toc-title">C++ view loops, double buffering, and COP2/GTE renderers</span></a></li>
+<li><a href="systems--movie-playback.html"><span class="toc-num">9</span><span class="toc-title">Full-motion movie playback (OVL5_MOVIE)</span></a></li>
+<li><a href="systems--saves-and-memory-card.html"><span class="toc-num">10</span><span class="toc-title">Saves, Memory Card driver, and regional formats (RESIDENT and OVL1_TITLE)</span></a></li>
+<li><a href="systems--streaming-and-compression.html"><span class="toc-num">11</span><span class="toc-title">Streaming, compression, and asynchronous CD I/O</span></a></li>
+<li><a href="systems--career-and-menus.html"><span class="toc-num">12</span><span class="toc-title">Title shell and Gran Turismo Career Mode (OVL1_TITLE and OVL4_GTMENU)</span></a></li>
+<li><a href="systems--track-collision-and-ai.html"><span class="toc-num">13</span><span class="toc-title">Track surface, collision, replays, and AI (OVL0_RACE)</span></a></li>
+<li><a href="systems--vehicle-dynamics.html"><span class="toc-num">14</span><span class="toc-title">Vehicle dynamics (OVL0_RACE and RESIDENT)</span></a></li>
+</ol>
+<p class="toc-group-label">Appendices</p>
+<ol class="toc-group">
+<li><a href="building.html"><span class="toc-num">A</span><span class="toc-title">Building and toolchain</span></a></li>
+<li><a href="build-identities.html"><span class="toc-num">B</span><span class="toc-title">Build identities</span></a></li>
+<li><a href="names.html"><span class="toc-num">C</span><span class="toc-title">Naming conventions and provenance</span></a></li>
+<li><a href="assembly.html"><span class="toc-num">D</span><span class="toc-title">Assembly units and hardware-operation headers</span></a></li>
+<li><a href="kept-constructs.html"><span class="toc-num">E</span><span class="toc-title">Constructs the original&#39;s bytes need</span></a></li>
+</ol>
+<div class="nav-assets">
+<p class="toc-group-label">Plates</p>
+<ul class="toc-plates">
+<li><a href="../assets/progress.png">progress.png</a></li>
+<li><a href="../assets/naming.png">naming.png</a></li>
+<li><a href="../assets/social-preview.png">social-preview.png</a></li>
+<li><a href="../assets/builds/usa-sim/progress.png">usa-sim · progress</a></li>
+<li><a href="../assets/builds/usa-arcade/progress.png">usa-arcade · progress</a></li>
+<li><a href="../assets/builds/japan-sim/progress.png">japan-sim · progress</a></li>
+<li><a href="../assets/builds/japan-arcade/progress.png">japan-arcade · progress</a></li>
+<li><a href="../assets/builds/europe-sim/progress.png">europe-sim · progress</a></li>
+<li><a href="../assets/builds/europe-arcade/progress.png">europe-arcade · progress</a></li>
+<li><a href="../assets/builds/usa-sim/naming.png">usa-sim · naming</a></li>
+<li><a href="../assets/builds/usa-arcade/naming.png">usa-arcade · naming</a></li>
+<li><a href="../assets/builds/japan-sim/naming.png">japan-sim · naming</a></li>
+<li><a href="../assets/builds/japan-arcade/naming.png">japan-arcade · naming</a></li>
+<li><a href="../assets/builds/europe-sim/naming.png">europe-sim · naming</a></li>
+<li><a href="../assets/builds/europe-arcade/naming.png">europe-arcade · naming</a></li>
+</ul>
+</div>
+</nav>
+</details>
+</aside>
+<main class="main">
+<div class="container">
+<nav class="breadcrumb" aria-label="Breadcrumb"><a href="../index.html">Overview</a><span aria-hidden="true">/</span><span>Reference</span><span aria-hidden="true">/</span><span>&sect;4 Build history and regional differences</span></nav>
+<article class="prose">
+<h1 id="build-history-and-regional-differences">Build history and regional differences</h1>
+<p>Gran Turismo 2&#39;s six retail discs span one month of mastering and bugfixing between November 28 and December 29, 1999, recorded in the Unix timestamps inside each disc&#39;s <code>GT2.OVL</code> gzip headers. Every targeted disc is the latest bugfixed retail pressing for its disc and region.</p>
+<h2 id="chronological-build-lineage">Chronological build lineage</h2>
+<div class="table-wrap">
+<table>
+<thead>
+<tr><th class="align-right">Order</th><th>Build</th><th>Retail release and revision</th><th>Serial</th><th><code>GT2.OVL</code> build (UTC)</th><th class="align-center"><code>GT2_SPU_DMA_FLUSH_BLOCK</code></th><th class="align-center"><code>GT2_BOUNDED_RANKING_SLOTS</code></th><th class="align-center"><code>GT2_EVENT_COUNT_EXCLUSIONS</code></th><th class="align-center"><code>GT2_VIDEO_PAL</code></th></tr>
+</thead>
+<tbody>
+<tr><td class="align-right">1</td><td><code>japan/arcade</code></td><td>Japan, Asia Disc 1 Arcade (initial pressing)</td><td><code>SCPS-10116</code></td><td><code>1999-11-28 18:59:29Z</code></td><td class="align-center">0</td><td class="align-center">0</td><td class="align-center">25</td><td class="align-center">0</td></tr>
+<tr><td class="align-right">2</td><td><code>usa/arcade</code></td><td>USA Arcade Mode (Rev 1 / v1.1)</td><td><code>SCUS-94455</code></td><td><code>1999-12-11 15:20:44Z</code></td><td class="align-center">1</td><td class="align-center">0</td><td class="align-center">25</td><td class="align-center">0</td></tr>
+<tr><td class="align-right">3</td><td><code>japan/sim</code></td><td>Japan Disc 2 Gran Turismo (Rev 1 / v1.1)</td><td><code>SCPS-10117</code></td><td><code>1999-12-22 09:33:51Z</code></td><td class="align-center">1</td><td class="align-center">1</td><td class="align-center">29</td><td class="align-center">0</td></tr>
+<tr><td class="align-right">4</td><td><code>europe/arcade</code></td><td>Europe Disc 1 Arcade Mode (single PAL pressing)</td><td><code>SCES-02380</code></td><td><code>1999-12-28 08:26:34Z</code></td><td class="align-center">1</td><td class="align-center">1</td><td class="align-center">29</td><td class="align-center">1</td></tr>
+<tr><td class="align-right">5</td><td><code>europe/sim</code></td><td>Europe Disc 2 Gran Turismo Mode (single PAL pressing)</td><td><code>SCES-12380</code></td><td><code>1999-12-28 08:26:47Z</code></td><td class="align-center">1</td><td class="align-center">1</td><td class="align-center">29</td><td class="align-center">1</td></tr>
+<tr><td class="align-right">6</td><td><code>usa/sim</code></td><td>USA Simulation Mode (Rev 2 / v1.2)</td><td><code>SCUS-94488</code></td><td><code>1999-12-29 06:32:30Z</code></td><td class="align-center">1</td><td class="align-center">1</td><td class="align-center">29</td><td class="align-center">0</td></tr>
+</tbody>
+</table>
+</div>
+<p>Because every Arcade disc still ships <code>OVL4_GTMENU</code> inside <code>GT2.OVL</code> and every Simulation / GT Mode disc still ships <code>OVL2_ARCADE</code>, the six discs record every patch Polyphony Digital applied across December 1999.</p>
+<h2 id="build-feature-macros-includegt2_configh">Build-feature macros (<code>include/gt2_config.h</code>)</h2>
+<p><code>include/gt2_config.h</code> derives feature macros from two build axes (<code>GT2_LOCALE_*</code> and <code>GT2_DISC_*</code>) rather than scattering raw disc-ID checks through game code:</p>
+<ul>
+<li>Locale: <code>GT2_LOCALE_US</code>, <code>GT2_LOCALE_JP</code>, <code>GT2_LOCALE_EU</code>, and <code>GT2_LOCALE_WEST</code> (<code>US || EU</code>).</li>
+<li>Disc role: <code>GT2_DISC_ARCADE</code> vs <code>GT2_DISC_GT_MODE</code>.</li>
+<li>Video and timing: <code>GT2_VIDEO_PAL</code> (50 Hz vertical refresh, 25 Hz physics tick, 256p/512i display geometry; <code>include/gt2_timing.h</code>) vs NTSC (60 Hz, 30 Hz, 240p/480i).</li>
+<li>Per-revision flags (<code>include/gt2_config.h</code>, <code>include/gt2_race_config.h</code>):
+<ul>
+<li>Initial <code>SCPS-10116</code> (<code>1999-11-28</code>) vs the five later discs: <code>GT2_HAS_RACE_TIME_SCALE</code>, <code>GT2_HAS_LANGUAGE_SPRITES</code>, <code>GT2_PAD_TRACKS_CONNECTION</code>, <code>GT2_SPU_DMA_FLUSH_BLOCK</code>, <code>GT2_RECORD_BEFORE_START_RESET</code>, <code>GT2_ABORT_SCAN_ON_CARD_SWAP</code>, and the manifest constants <code>GT2_BOOST_TORQUE_FACTOR</code> (2352 vs 7133) and <code>GT2_BOOST_GAIN_BIAS</code> (4096 vs 3072).</li>
+<li>Early NTSC Arcade (<code>SCPS-10116</code>, <code>SCUS-94455</code>) vs the four late-December pressings (<code>japan/sim</code> Rev 1, <code>europe/arcade</code>, <code>europe/sim</code>, <code>usa/sim</code> Rev 2): <code>GT2_BOUNDED_RANKING_SLOTS</code> (Garage corruption fix and save-repair guard), <code>GT2_MUTE_GHOST_CAR</code>, <code>GT2_CLAMP_LOGO_HEIGHT</code>, <code>GT2_HAS_EU_ARCADE_ASSETS</code>, and <code>GT2_EVENT_COUNT_EXCLUSIONS</code> (25 for 98.20% vs 29 for 100.00%).</li>
+</ul>
+</li>
+</ul>
+<h2 id="verified-revision-fixes-across-the-six-discs">Verified revision fixes across the six discs</h2>
+<h3 id="between-japanarcade-1999-11-28-and-usaarcade-rev-1-1999-12-11">Between <code>japan/arcade</code> (<code>1999-11-28</code>) and <code>usa/arcade</code> Rev 1 (<code>1999-12-11</code>)</h3>
+<ul>
+<li>Turbo boost scaling (<code>src/OVL0_RACE/car_transmission_and_engine.c</code>): <code>SCPS-10116</code> normalized boost torque below 2352 by <code>(torque * 2352) &gt;&gt; 12</code> instead of the Q12 reciprocal <code>(torque * 7133) &gt;&gt; 12</code> (<code>4096^2 / 2352</code>), producing a 3.03× discontinuity at <code>torque == 2352</code>. All five later discs replace 2352 with 7133, lower boost onset from 4096 to 3072, and shift right by 17 instead of 16.</li>
+<li>Point-to-point finish-time overwrite (<code>src/OVL0_RACE/race_clock_and_sector_timing.c</code>): on point-to-point courses (<code>flags &amp; 0x20</code>), <code>SCPS-10116</code> overwrote <code>car-&gt;start = time</code> before calling <code>race_process_car_finish_time()</code>, zeroing the recorded time; all later discs swap the order.</li>
+<li>Controller disconnect auto-pause and 2P <code>START</code> pause (<code>src/RESIDENT/pad_port.c</code>, <code>src/OVL0_RACE/race_menu_loop.cpp</code>): added under <code>GT2_PAD_TRACKS_CONNECTION</code> across all five later discs.</li>
+<li>Out-of-bounds dirt-tire write (<code>src/OVL1_TITLE/menu_car_parts.cpp</code>): moved <code>GTMenu_UpdatePart45Installation</code> inside <code>if (!mode)</code> so non-garage entries with index <code>-1</code> cannot write out of bounds.</li>
+<li>Memory card mid-scan swap guard (<code>src/RESIDENT/card_vsync.c</code>): aborts header/directory scan states 3..5 cleanly on <code>EvSpNEW</code> instead of retrying <code>_card_clear</code> on a swapped card.</li>
+<li>SPU DMA 64-byte flush block (<code>src/RESIDENT/spu_dma_transfer.c</code>): increments DMA block count by <code>GT2_SPU_DMA_FLUSH_BLOCK</code> (<code>+ 1</code>: <code>(size + 1) &lt;&lt; 16 | 16</code>) across all five later discs.</li>
+<li>Kids Prize string migration (<code>src/OVL0_RACE/race_hud.c</code>, <code>src/OVL0_RACE/race_pause_menu.c</code>): moved <code>&quot;GET KIDS PRIZE!&quot;</code> out of <code>OVL0_RACE</code> <code>.data</code> into the localized <code>data-race.txd</code> archive.</li>
+<li>Language selector replacement (<code>src/OVL1_TITLE/title_menu_controller.c</code>): replaced <code>SCPS-10116</code>&#39;s <code>&quot;TEST LANGUAGE SEL&quot;</code> debug menu (which listed <code>&quot;ITALIC&quot;</code>) with the localized menu resources.</li>
+<li>Gear-ratio slider widening (<code>src/RESIDENT/resident_car_settings.c</code>): keeps auto-setup gear ratios inside manual slider limits.</li>
+<li>Removal of <code>g_race_scale_q12</code>: present only on <code>SCPS-10116</code>.</li>
+</ul>
+<h3 id="between-usaarcade-rev-1-1999-12-11-and-late-december-gt--pal-builds-1999-12-2229">Between <code>usa/arcade</code> Rev 1 (<code>1999-12-11</code>) and late-December GT / PAL builds (<code>1999-12-22..29</code>)</h3>
+<ul>
+<li>98.20% to 100.00% completion denominator (<code>src/OVL4_GTMENU/gtmenu_stats_and_battle_loader.c</code>): changed <code>GTMenuGetCompletionPercentHundredths()</code> from <code>count * 10000 / (248 - 25)</code> (223) to <code>count * 10000 / (248 - 29)</code> (219); see <a href="findings.html">findings.md</a> for the full accounting of all 248 event entries.</li>
+<li>Garage corruption fix and save-repair guard (<code>src/RESIDENT/save_records_and_garage.c</code>, <code>src/OVL0_RACE/race_results_pages.c</code>): capped Machine Test ranking <code>list-&gt;count</code> at 8 (preventing overflow into Player 1&#39;s Garage at <code>+15476</code>), routed name writes through bounds-checked <code>set_name_slot_text()</code>, and added <code>if ((unsigned char)list-&gt;count &gt; 8) list-&gt;count = 0;</code> to repair saves already corrupted by NTSC Arcade discs.</li>
+<li>Boot logo VRAM row-511 clamp (<code>src/BOOT/boot_logo_sequence.cpp</code>): clamped lower-half upload height from <code>256 - shift</code> to <code>255</code> so boot logos never overwrite row 511 CLUTs.</li>
+<li>Ghost-car audio muting (<code>src/OVL0_RACE/race_progress.c</code>): silences ghost engine/tire audio feedback under <code>GT2_MUTE_GHOST_CAR</code>.</li>
+<li>Spanish Kids Prize encoding fix: removed the stray <code>\xa3</code> byte before <code>HA GANADO EL PREMIO INFANTIL!</code> in <code>data-race.txd</code>.</li>
+</ul>
+<h2 id="regional-differences-japan-vs-north-america-vs-europe">Regional differences (Japan vs North America vs Europe)</h2>
+<div class="table-wrap">
+<table>
+<thead>
+<tr><th>Subsystem</th><th>Japan (<code>SCPS-10116</code> / <code>10117</code>)</th><th>North America (<code>SCUS-94455</code> / <code>94488</code>)</th><th>Europe (<code>SCES-02380</code> / <code>12380</code>)</th></tr>
+</thead>
+<tbody>
+<tr><td>Video and physics rate</td><td>NTSC 60 Hz (30 Hz physics, 240p/480i)</td><td>NTSC 60 Hz (30 Hz physics, 240p/480i)</td><td>PAL 50 Hz (25 Hz physics, 256p/512i, aspect frustum 121 vs 132)</td></tr>
+<tr><td>Units (<code>include/gt2_units.h</code>)</td><td>PS, kg, kgf·m, km/h, Yen (100× display <code>&quot;00&quot;</code> suffix)</td><td>HP (<code>ps*1000/1014</code>), lbs, lb-ft, mph, Credits</td><td>HP (<code>ps*1000/1014</code>), kg, kgf·m, km/h, Credits</td></tr>
+<tr><td>Languages</td><td>Japanese (locale 0)</td><td>US English (locale 1)</td><td>5-language boot picker (UK En, Fr, De, It, Es: locales 2..6); UK En swaps Vauxhall for Continental Opel via car exclusion mask bit 3 vs bit 2</td></tr>
+<tr><td>GT League progression</td><td>Unlocks <code>PFL</code>/<code>EPL</code>/<code>GTW</code> directly via licenses</td><td>Locks <code>PFL</code>/<code>EPL</code> behind all 16 National wins and <code>GTW</code> behind all 6 <code>PFL</code>/<code>EPL</code> wins</td><td>Same 16-National / 6-Pacific gate as US</td></tr>
+<tr><td>Tire longitudinal slip deadzone</td><td>568 Q12 m/s (~0.50 km/h)</td><td>70 Q12 m/s (~0.06 km/h, 8.1× tighter)</td><td>70 Q12 m/s (~0.06 km/h)</td></tr>
+<tr><td>AI wall recovery</td><td>40 m reverse lookahead, static ~60° threshold</td><td>10 m lookahead, dynamic speed-interpolated threshold</td><td>Same as US plus <code>car-&gt;state == 4</code> anti-oscillation guard</td></tr>
+<tr><td>License stop-zone tolerance</td><td>&lt; 1.0 km/h (<code>1138</code>)</td><td>&lt; 1.0 km/h (<code>1138</code>)</td><td>&lt; 1.5 km/h (<code>1707</code>, 50% wider)</td></tr>
+<tr><td>Wheel road-height filter</td><td>2-sample average</td><td>2-sample average</td><td>Exponential IIR filter <code>((h &gt;&gt; 4) + w-&gt;height) &gt;&gt; 1</code></td></tr>
+<tr><td>CD-XA BGM stream speed</td><td>2× speed (<code>mode = 192</code>), default vol 192</td><td>1× speed (<code>mode = 64</code>), default vol 240</td><td>1× speed (<code>mode = 64</code>), default vol 240</td></tr>
+<tr><td>Ending movies in Arcade Goodies</td><td>2 endings (Track 25 Arcade clear + Track 26 GT World)</td><td>2 endings (Track 25 + Track 26)</td><td>1 ending only (Track 25, unlocked by GT World; Track 26 omitted)</td></tr>
+<tr><td>MDEC ring buffer (<code>OVL5_MOVIE</code>)</td><td>32 × 18,144 B (580,608 B)</td><td>32 × 18,144 B (580,608 B)</td><td>26 × 22,176 B (576,576 B) on <code>europe/arcade</code>; 32 × 18,144 B on <code>europe/sim</code></td></tr>
+<tr><td>Trackside billboard blacklist</td><td>Texture IDs 0, 30, 33, 76</td><td>Texture ID 19</td><td>Texture ID 20</td></tr>
+<tr><td>Memory card save prefix</td><td><code>BISCPS-10116GAME</code> / <code>REPLAY</code></td><td><code>BASCUS-94455GAME</code> / <code>REPLAY</code></td><td><code>BESCES-02380GAME</code> / <code>REPLAY</code></td></tr>
+</tbody>
+</table>
+</div>
+<h2 id="europe-disc-1-vs-disc-2-built-13-seconds-apart">Europe Disc 1 vs Disc 2: built 13 seconds apart</h2>
+<p>Europe&#39;s <code>SCES_023.80</code> (<code>1999-12-28 08:26:34Z</code>) and <code>SCES_123.80</code> (<code>08:26:47Z</code>) were built 13 seconds apart from the same tree: <code>OVL3_CARPREP.bin</code> is byte-identical across both discs, <code>OVL0_RACE</code>, <code>OVL2_ARCADE</code>, and <code>OVL4_GTMENU</code> have identical byte sizes and differ only in disc-role constants and address bindings, and <code>OVL5_MOVIE</code> differs only in the <code>GT2_MOVIE_RING_SLOTS</code> and <code>GT2_MOVIE_RING_FRAME_BYTES</code> MDEC ring buffer configuration (<code>GT2_LOCALE_EU &amp;&amp; GT2_DISC_ARCADE</code>).</p>
+</article>
+<nav class="pager" aria-label="Chapter navigation">
+<a class="pager-link pager-prev" href="findings.html"><span class="pager-label">Previous</span><span class="pager-title">&larr; <span class="pager-sec">&sect;3</span> What the program holds that play does not reach</span></a>
+<a class="pager-link pager-next" href="systems--sound-and-sequencer.html"><span class="pager-label">Next</span><span class="pager-title"><span class="pager-sec">&sect;5</span> 24-voice SPU sound engine and SEQG sequencer &rarr;</span></a>
+</nav>
+</div>
+</main>
+</div>
+</body>
+</html>

@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Program map and architecture — Gran Turismo 2</title>
+<meta name="description" content="Program map and architecture — Gran Turismo 2">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Program map and architecture — Gran Turismo 2">
+<meta property="og:description" content="Program map and architecture — Gran Turismo 2">
+<meta property="og:image" content="../assets/social-preview.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Program map and architecture — Gran Turismo 2">
+<meta name="twitter:description" content="Program map and architecture — Gran Turismo 2">
+<meta name="twitter:image" content="../assets/social-preview.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="shell">
+<aside class="sidebar" aria-label="Table of contents">
+<div class="sidebar-head">
+<a class="brand" href="../index.html">Gran Turismo 2</a>
+</div>
+<details class="nav-drawer" open>
+<summary class="nav-toggle">Contents</summary>
+<nav class="nav-list">
+<ul class="toc-front">
+<li><a href="../index.html"><span class="toc-num" aria-hidden="true">&mdash;</span><span class="toc-title">Overview</span></a></li>
+</ul>
+<p class="toc-group-label">Reference</p>
+<ol class="toc-group">
+<li><a href="program-map.html" class="active" aria-current="page"><span class="toc-num">1</span><span class="toc-title">Program map and architecture</span></a></li>
+<li><a href="formats.html"><span class="toc-num">2</span><span class="toc-title">Binary formats and disc containers</span></a></li>
+<li><a href="findings.html"><span class="toc-num">3</span><span class="toc-title">What the program holds that play does not reach</span></a></li>
+<li><a href="history.html"><span class="toc-num">4</span><span class="toc-title">Build history and regional differences</span></a></li>
+</ol>
+<p class="toc-group-label">Systems</p>
+<ol class="toc-group">
+<li><a href="systems--sound-and-sequencer.html"><span class="toc-num">5</span><span class="toc-title">24-voice SPU sound engine and SEQG sequencer</span></a></li>
+<li><a href="systems--arcade-and-carprep.html"><span class="toc-num">6</span><span class="toc-title">Arcade Mode and car preparation bridge (OVL2_ARCADE and OVL3_CARPREP)</span></a></li>
+<li><a href="systems--boot-and-overlays.html"><span class="toc-num">7</span><span class="toc-title">Boot sequence, resident kernel, and overlay switching</span></a></li>
+<li><a href="systems--view-loops-and-rendering.html"><span class="toc-num">8</span><span class="toc-title">C++ view loops, double buffering, and COP2/GTE renderers</span></a></li>
+<li><a href="systems--movie-playback.html"><span class="toc-num">9</span><span class="toc-title">Full-motion movie playback (OVL5_MOVIE)</span></a></li>
+<li><a href="systems--saves-and-memory-card.html"><span class="toc-num">10</span><span class="toc-title">Saves, Memory Card driver, and regional formats (RESIDENT and OVL1_TITLE)</span></a></li>
+<li><a href="systems--streaming-and-compression.html"><span class="toc-num">11</span><span class="toc-title">Streaming, compression, and asynchronous CD I/O</span></a></li>
+<li><a href="systems--career-and-menus.html"><span class="toc-num">12</span><span class="toc-title">Title shell and Gran Turismo Career Mode (OVL1_TITLE and OVL4_GTMENU)</span></a></li>
+<li><a href="systems--track-collision-and-ai.html"><span class="toc-num">13</span><span class="toc-title">Track surface, collision, replays, and AI (OVL0_RACE)</span></a></li>
+<li><a href="systems--vehicle-dynamics.html"><span class="toc-num">14</span><span class="toc-title">Vehicle dynamics (OVL0_RACE and RESIDENT)</span></a></li>
+</ol>
+<p class="toc-group-label">Appendices</p>
+<ol class="toc-group">
+<li><a href="building.html"><span class="toc-num">A</span><span class="toc-title">Building and toolchain</span></a></li>
+<li><a href="build-identities.html"><span class="toc-num">B</span><span class="toc-title">Build identities</span></a></li>
+<li><a href="names.html"><span class="toc-num">C</span><span class="toc-title">Naming conventions and provenance</span></a></li>
+<li><a href="assembly.html"><span class="toc-num">D</span><span class="toc-title">Assembly units and hardware-operation headers</span></a></li>
+<li><a href="kept-constructs.html"><span class="toc-num">E</span><span class="toc-title">Constructs the original&#39;s bytes need</span></a></li>
+</ol>
+<div class="nav-assets">
+<p class="toc-group-label">Plates</p>
+<ul class="toc-plates">
+<li><a href="../assets/progress.png">progress.png</a></li>
+<li><a href="../assets/naming.png">naming.png</a></li>
+<li><a href="../assets/social-preview.png">social-preview.png</a></li>
+<li><a href="../assets/builds/usa-sim/progress.png">usa-sim · progress</a></li>
+<li><a href="../assets/builds/usa-arcade/progress.png">usa-arcade · progress</a></li>
+<li><a href="../assets/builds/japan-sim/progress.png">japan-sim · progress</a></li>
+<li><a href="../assets/builds/japan-arcade/progress.png">japan-arcade · progress</a></li>
+<li><a href="../assets/builds/europe-sim/progress.png">europe-sim · progress</a></li>
+<li><a href="../assets/builds/europe-arcade/progress.png">europe-arcade · progress</a></li>
+<li><a href="../assets/builds/usa-sim/naming.png">usa-sim · naming</a></li>
+<li><a href="../assets/builds/usa-arcade/naming.png">usa-arcade · naming</a></li>
+<li><a href="../assets/builds/japan-sim/naming.png">japan-sim · naming</a></li>
+<li><a href="../assets/builds/japan-arcade/naming.png">japan-arcade · naming</a></li>
+<li><a href="../assets/builds/europe-sim/naming.png">europe-sim · naming</a></li>
+<li><a href="../assets/builds/europe-arcade/naming.png">europe-arcade · naming</a></li>
+</ul>
+</div>
+</nav>
+</details>
+</aside>
+<main class="main">
+<div class="container">
+<nav class="breadcrumb" aria-label="Breadcrumb"><a href="../index.html">Overview</a><span aria-hidden="true">/</span><span>Reference</span><span aria-hidden="true">/</span><span>&sect;1 Program map and architecture</span></nav>
+<article class="prose">
+<h1 id="program-map-and-architecture">Program map and architecture</h1>
+<p>Gran Turismo 2 replaces Gran Turismo 1&#39;s five self-replacing BIOS <code>Exec</code> executables with a single permanent <code>RESIDENT</code> kernel (<code>pc0.._edata</code>, zero-padded on disc to the 2 KiB sector-aligned PS-X EXE envelope) anchored above a shared <code>0x80010000</code> overlay slot. At boot, the main PS-X executable loads <code>BOOT</code> into <code>0x80010000..pc0</code> and <code>RESIDENT</code> at <code>pc0.._edata</code>; once <code>BOOT</code> indexes <code>GT2.VOL</code> and <code>GT2.OVL</code>, <code>RESIDENT</code> stays loaded for the lifetime of the process while <code>overlay_load_by_index()</code> inflates whichever of the six <code>GT2.OVL</code> overlays (<code>OVL0_RACE</code> through <code>OVL5_MOVIE</code>) the active game mode requires into <code>0x80010000</code>.</p>
+<h2 id="memory-map-0x800100000x801fff00">Memory map (<code>0x80010000..0x801FFF00</code>)</h2>
+<div class="table-wrap">
+<table>
+<thead>
+<tr><th>Address range (<code>usa/sim</code> <code>SCUS_944.88</code>)</th><th class="align-right">Size</th><th>Owner</th><th>Role</th></tr>
+</thead>
+<tbody>
+<tr><td><code>0x80000000..0x8000FFFF</code></td><td class="align-right">64 KiB</td><td>PlayStation BIOS</td><td>Kernel vectors, IRQ dispatch, memory card &amp; CD-ROM BIOS state.</td></tr>
+<tr><td><code>0x80010000..0x8005D5FF</code></td><td class="align-right">309.5 KiB</td><td>Active overlay (<code>BOOT</code> or <code>OVL0</code>–<code>OVL5</code>)</td><td>Overlaid code, <code>.rdata</code>, and <code>.data</code>. Size is <code>align16(sizeof(OVL0_RACE))</code> (<code>0x4D600</code> B on <code>usa/sim</code>).</td></tr>
+<tr><td><code>0x8005D600..0x800A8D5B</code></td><td class="align-right">301.8 KiB (<code>0x4B75C</code> B)</td><td><code>RESIDENT</code> (live image to <code>_edata</code>)</td><td>Permanent kernel: <code>crt0</code>, overlay loader, gzip/LZSS, CD streaming, GTE car renderers, 24-voice SPU engine, view loops, memory card manager, <code>CRUNTIME.LIB</code>, and Sony PsyQ 4.6/4.7 libraries. On disc, <code>SCUS_944.88</code> appends 676 zero bytes (<code>0x800A8D5C..0x800A8FFF</code>) to pad the PS-X EXE body to a 2 KiB sector boundary (<code>0x800A9000</code>, <code>628,736</code> B file including the <code>0x800</code> B header).</td></tr>
+<tr><td><code>0x800A8D5C..0x801C93AF</code></td><td class="align-right">1,153.6 KiB (1,181,268 B)</td><td>Active overlay <code>.bss</code> / <code>COMMON</code> + game state</td><td>Starts at linker symbol <code>_edata</code> (<code>0x800A8D5C</code>) and spans to <code>_fbss</code> (<code>0x801C93B0</code>); cleared on every overlay switch by <code>overlay_clear_edata_to_fbss()</code> (<code>src/RESIDENT/overlay_bss_clear.c</code>) and temporarily holds the ~290 KiB <code>GT2.OVL</code> CD staging buffer on retail 2 MiB consoles. Holds overlay-scoped working buffers, race context (<code>g_race_context</code>), menu arenas, and <code>g_race_block_base</code>.</td></tr>
+<tr><td><code>0x801C93B0..0x801F0D5F</code></td><td class="align-right">158.4 KiB (162,224 B)</td><td><code>RESIDENT</code> <code>.sbss</code> / <code>.bss</code> / <code>COMMON</code></td><td>Permanent kernel state zeroed once in <code>crt0</code> (<code>g_display_vsync_state</code>, <code>g_card_manager_state</code>, <code>g_pad_ports_state</code>, <code>g_overlay_archive_table</code>, <code>g_global_text_table</code>, <code>g_cd_stream_state</code>, <code>g_sound_voice_state</code>).</td></tr>
+<tr><td><code>0x801F0D60..0x801FFF00</code></td><td class="align-right">~60.7 KiB</td><td>CRT block heap &amp; stack (grows down from <code>0x801FFF00</code>)</td><td>0 B heap on 5 of 6 retail 2 MiB discs (3,680 B on <code>japan/arcade</code>), reserving 64 KiB of stack headroom guarded by <code>check_stack_heap_gap()</code> (<code>src/RESIDENT/runtime_hooks.c</code>); expands to ~6 MiB on 8 MiB devkits.</td></tr>
+<tr><td><code>0x1F800000..0x1F8003FF</code></td><td class="align-right">1 KiB</td><td>Scratchpad RAM (D-cache)</td><td>Shared working RAM for the 8 GTE renderers, 6-level affine subdivision stack, Sutherland-Hodgman clipper, and per-tick physics state.</td></tr>
+</tbody>
+</table>
+</div>
+<h3 id="resident--gt2ovl-dynamic-inflation-and-longjmp-root-dispatch"><code>RESIDENT</code> + <code>GT2.OVL</code> dynamic inflation and <code>longjmp</code> root dispatch</h3>
+<div class="mermaid">flowchart TD
+    CRT0[&quot;crt0_resident_entry (src/RESIDENT/crt0.s at pc0 = 0x8005D600): zero RESIDENT BSS (_fbss.._end: 0x801C93B0..0x801F0D5F)&quot;]
+    BOOT[&quot;resident_main → boot_initialize_game (BOOT at 0x80010000..0x8005D5FF): ISO-9660 scan, GT2.VOL index, GT2.OVL table → g_overlay_archive_table&quot;]
+    ROOT[&quot;overlay_dispatch_entry (src/RESIDENT/overlay_dispatch.c): capture root setjmp(s_overlay_dispatch_context)&quot;]
+    SWITCH[&quot;overlay_switch_to_entry(mode, entry, args[0..3]): stash s_overlay_entry_args[4] → overlay_load_by_index&quot;]
+    SILENCE[&quot;spu_wait_for_voice_silence + call_voice_stop_all (keep SPU reverb, sys.ins, VSync, PAD, CARD, CD live)&quot;]
+    DEVKIT{&quot;8 MiB devkit cache (g_overlay_archive_table.base != 0)?&quot;}
+    STAGE[&quot;Retail 2 MiB: cd_stream_seek_sector reads ~290 KiB GT2.OVL into _edata (0x800A8D5C)&quot;]
+    CACHED[&quot;Devkit 8 MiB: read GT2.OVL directly from upper RAM (0x80200000+)&quot;]
+    INFLATE[&quot;load_overlay_with_callback: inflate gzip -9 OVL0_RACE..OVL5_MOVIE into 0x80010000..pc0&quot;]
+    FLUSH[&quot;FlushCache (invalidate 4 KiB I-cache) → overlay_clear_edata_to_fbss: memset(_edata, 0, _fbss - _edata) = 1,181,268 B (erases staged GT2.OVL)&quot;]
+    LJMP[&quot;longjmp(s_overlay_dispatch_context, entry) → unwind stack to overlay_dispatch_entry → invoke new overlay entry(args[0..3])&quot;]
+
+    CRT0 --&gt; BOOT --&gt; ROOT --&gt; SWITCH --&gt; SILENCE --&gt; DEVKIT
+    DEVKIT --&gt;|&quot;No&quot;| STAGE --&gt; INFLATE
+    DEVKIT --&gt;|&quot;Yes&quot;| CACHED --&gt; INFLATE
+    INFLATE --&gt; FLUSH --&gt; LJMP
+    LJMP -.-&gt;|&quot;next mode switch&quot;| SWITCH</div>
+<h2 id="the-eight-logical-programs-47-distinct-executables">The eight logical programs (47 distinct executables)</h2>
+<p>Each of the six discs carries 8 logical programs (<code>BOOT</code>, <code>RESIDENT</code>, and <code>OVL0_RACE</code>..<code>OVL5_MOVIE</code>), totaling 48 logical programs and 47 distinct binaries because Europe&#39;s Disc 1 and Disc 2 ship an identical <code>OVL3_CARPREP.bin</code>:</p>
+<div class="table-wrap">
+<table>
+<thead>
+<tr><th>Program</th><th>Directory</th><th>Role</th><th>Routines (US Sim / US Arc / JP Sim / JP Arc / EU Sim / EU Arc)</th><th class="align-right">Own code size</th></tr>
+</thead>
+<tbody>
+<tr><td><code>BOOT</code></td><td><code>src/BOOT/</code></td><td>Hardware init, splash logos, ISO-9660 &amp; <code>GT2.VOL</code>/<code>GT2.OVL</code> indexing, initial state defaults</td><td>47 / 47 / 47 / 47 / 47 / 47</td><td class="align-right">7.3 KiB</td></tr>
+<tr><td><code>RESIDENT</code></td><td><code>src/RESIDENT/</code> + <code>src/lib/</code></td><td>Permanent kernel, overlay switcher, streaming/inflate, GTE car renderers, 24-voice SPU engine, memory cards, <code>CRUNTIME.LIB</code>, PsyQ 4.6/4.7</td><td>843 / 842 / 843 / 842 / 843 / 843 (+ 173 lib)</td><td class="align-right">168.3–168.6 KiB</td></tr>
+<tr><td><code>OVL0_RACE</code></td><td><code>src/OVL0_RACE/</code></td><td>30/25 Hz vehicle physics, track collision, AI, HUD, replays, post-race results, track GTE renderers</td><td>728 / 728 / 728 / 727 / 728 / 728</td><td class="align-right">293.1–294.3 KiB</td></tr>
+<tr><td><code>OVL1_TITLE</code></td><td><code>src/OVL1_TITLE/</code></td><td>Title screen, 15 s attract demos, key config, options, EU 5-language picker, autoload &amp; GT1 import</td><td>301 / 300 / 301 / 296 / 301 / 301</td><td class="align-right">66.8–67.9 KiB</td></tr>
+<tr><td><code>OVL2_ARCADE</code></td><td><code>src/OVL2_ARCADE/</code></td><td>Arcade 1P/2P/Time Trial menus, preview movies, records, unlockable Class S/Rally cars &amp; Goodies</td><td>347 / 347 / 347 / 347 / 347 / 347</td><td class="align-right">89.2–89.9 KiB</td></tr>
+<tr><td><code>OVL3_CARPREP</code></td><td><code>src/OVL3_CARPREP/</code></td><td>Arcade-to-race car/HSV color selection and opponent grid preparation (identical on EU Disc 1 &amp; 2)</td><td>16 / 16 / 16 / 16 / 16 (5 distinct binaries)</td><td class="align-right">11.2 KiB</td></tr>
+<tr><td><code>OVL4_GTMENU</code></td><td><code>src/OVL4_GTMENU/</code></td><td>Gran Turismo Mode map, dealerships, 100-car garage, 600-day used cars, tuning, 248 events, licenses</td><td>314 / 314 / 311 / 311 / 314 / 314</td><td class="align-right">73.4–74.4 KiB</td></tr>
+<tr><td><code>OVL5_MOVIE</code></td><td><code>src/OVL5_MOVIE/</code></td><td><code>&quot;IS&quot;</code>-framed 16/24-bit MDEC opening and ending movie streaming player</td><td>55 / 55 / 55 / 55 / 55 / 55</td><td class="align-right">5.3–5.4 KiB</td></tr>
+</tbody>
+</table>
+</div>
+<h2 id="source-tree-overview">Source tree overview</h2>
+<div class="table-wrap">
+<table>
+<thead>
+<tr><th>Directory</th><th class="align-right"><code>.c</code></th><th class="align-right"><code>.cpp</code></th><th class="align-right"><code>.s</code></th><th>Other</th><th>Contents</th></tr>
+</thead>
+<tbody>
+<tr><td><code>src/BOOT/</code></td><td class="align-right">20</td><td class="align-right">2</td><td class="align-right">0</td><td>-</td><td>Bootloader, ISO-9660 reader, splash logo sequence, state defaults</td></tr>
+<tr><td><code>src/RESIDENT/</code></td><td class="align-right">104</td><td class="align-right">10</td><td class="align-right">15</td><td><code>CRUNTIME.LST</code></td><td>Resident kernel, <code>CRUNTIME.LIB</code> (17 C units), GTE car renderers, 24-voice SPU engine, view loops</td></tr>
+<tr><td><code>src/OVL0_RACE/</code></td><td class="align-right">47</td><td class="align-right">10</td><td class="align-right">4</td><td>3 <code>.h</code></td><td>Race loops, vehicle physics, track geometry, AI, HUD, track/object GTE renderers</td></tr>
+<tr><td><code>src/OVL1_TITLE/</code></td><td class="align-right">38</td><td class="align-right">13</td><td class="align-right">0</td><td>2 <code>.h</code></td><td>Title screen, attract mode, options, memory card autoload, race setup builders</td></tr>
+<tr><td><code>src/OVL2_ARCADE/</code></td><td class="align-right">30</td><td class="align-right">2</td><td class="align-right">0</td><td>1 <code>.h</code></td><td>Arcade Mode menus, 1P/2P dispatch, records, Goodies</td></tr>
+<tr><td><code>src/OVL3_CARPREP/</code></td><td class="align-right">2</td><td class="align-right">0</td><td class="align-right">0</td><td>-</td><td>Arcade car/opponent selection bridge</td></tr>
+<tr><td><code>src/OVL4_GTMENU/</code></td><td class="align-right">21</td><td class="align-right">2</td><td class="align-right">0</td><td>3 <code>.h</code></td><td>GT Mode map, dealerships, garage, tuning, license center, event synthesizer</td></tr>
+<tr><td><code>src/OVL5_MOVIE/</code></td><td class="align-right">3</td><td class="align-right">1</td><td class="align-right">0</td><td>-</td><td>MDEC FMV playback loop and ring buffer</td></tr>
+<tr><td><code>src/lib/</code></td><td class="align-right">23</td><td class="align-right">0</td><td class="align-right">40</td><td>8 <code>.lst</code>, 2 <code>.h</code></td><td>Decompiled Sony PsyQ 4.6 and 4.7 Runtime Library modules (63 code units)</td></tr>
+<tr><td><code>include/</code></td><td class="align-right">-</td><td class="align-right">-</td><td class="align-right">-</td><td><code>.h</code>, <code>.inc</code></td><td>Shared structs, build-feature headers (<code>gt2_config.h</code>, <code>gt2_units.h</code>, <code>gt2_timing.h</code>), hardware headers</td></tr>
+</tbody>
+</table>
+</div>
+<h2 id="native-gnu-c-281-polymorphic-hierarchy-18-game-classes">Native GNU C++ 2.8.1 polymorphic hierarchy (18 game classes)</h2>
+<p>Gran Turismo 2 compiles 40 C++ translation units with <code>-frtti -fno-exceptions</code>, organizing its 18 polymorphic game classes into two inheritance trees (alongside the 4 <code>libgcc2</code> RTTI runtime classes in <code>src/RESIDENT/rtti_cast.cpp</code>: <code>type_info</code>, <code>__user_type_info</code>, <code>__si_type_info</code>, <code>__class_type_info</code>):</p>
+<ul>
+<li><code>ScreenViewLoop</code> (<code>src/RESIDENT/screen_view_loop.cpp</code>): abstract base screen loop (<code>_vptr</code> at <code>+0x00</code>)
+<ul>
+<li><code>psxViewLoop</code> (<code>src/RESIDENT/psx_view_loop.cpp</code>): VSync hook registration, controller polling, display mode setup
+<ul>
+<li><code>psxMovieLoop</code> (<code>src/OVL5_MOVIE/psx_movie_loop.cpp</code>): MDEC video streaming view loop (inherits directly from <code>psxViewLoop</code> for custom 24-bit VRAM paging)</li>
+<li><code>psxViewLoopDoubleBuffer</code> (<code>src/RESIDENT/psx_view_loop_double_buffer.cpp</code>): double-buffered <code>ViewOtPool</code> &amp; <code>ViewPrimBuf</code> frame loop
+<ul>
+<li><code>VendorBootLogo</code> (<code>src/BOOT/boot_logo_sequence.cpp</code>): regional boot splash logo sequence</li>
+<li><code>RaceViewLoop</code> (<code>src/OVL0_RACE/race_menu_loop.cpp</code>): 3D race/replay simulation &amp; draw loop
+<ul>
+<li><code>RaceDevelopment</code> (<code>src/OVL0_RACE/race_development.cpp</code>): bare-metal developer race harness (unreachable in retail)</li>
+</ul>
+</li>
+<li><code>QuickMenu</code> (<code>src/OVL0_RACE/quick_menu.cpp</code>, <code>quick_menu_stack.cpp</code>): pre-race, pause, and post-race menu overlay</li>
+<li><code>PreQuickMenuIO</code> (<code>src/OVL0_RACE/quick_menu.cpp</code>): pre-race I/O and transition view loop</li>
+<li><code>BaseMenu</code> (<code>src/OVL1_TITLE/base_menu.cpp</code>): stacked page-controller menu engine for title screen, options, language select, and autoload</li>
+<li><code>ArcadeMenu</code> (<code>src/OVL2_ARCADE/arcade_menu.cpp</code>): Arcade Mode car/course/class UI and 3D spinning car preview</li>
+<li><code>ArcadeRacingMenu</code> (<code>src/OVL2_ARCADE/arcade_racing_menu.cpp</code>): Arcade Mode pre-race grid and course splash</li>
+<li><code>GTMenu</code> (<code>src/OVL4_GTMENU/gt_menu.cpp</code>): GT Mode world map, garage, dealerships, and tuning UI</li>
+<li><code>GTLoadingMenu</code> (<code>src/OVL4_GTMENU/gt_menu.cpp</code>): 13-frame GT Mode transition wipe</li>
+<li><code>GTBattleMenu</code> (<code>src/OVL4_GTMENU/gt_battle_menu.cpp</code>): Event Synthesizer opponent builder</li>
+</ul>
+</li>
+</ul>
+</li>
+</ul>
+</li>
+<li><code>RaceMenuLoop</code> (<code>src/OVL0_RACE/race_menu_loop.cpp</code>): GNU computed-<code>goto</code> (<code>&amp;&amp;label</code> / <code>goto *ptr</code>) state machine driving pre-race -&gt; race -&gt; replay -&gt; results -&gt; retry (composing <code>RaceViewLoop</code>, <code>PreQuickMenuIO</code>, and <code>QuickMenu</code> as value members)
+<ul>
+<li><code>ArcadeRaceLoop</code> (<code>src/OVL0_RACE/arcade_race_loop.cpp</code>)</li>
+<li><code>GranTurismoRaceLoop</code> (<code>src/OVL0_RACE/gran_turismo_race_loop.cpp</code>)</li>
+</ul>
+</li>
+</ul>
+<div class="mermaid">flowchart TD
+    subgraph TREE1[&quot;ScreenViewLoop hierarchy (15 classes, _vptr at +0x00)&quot;]
+        SVL[&quot;ScreenViewLoop (RESIDENT)&quot;]
+        PVL[&quot;psxViewLoop (RESIDENT): VSync, PAD, display&quot;]
+        PMV[&quot;psxMovieLoop (OVL5_MOVIE): 24-bit MDEC paging&quot;]
+        PDB[&quot;psxViewLoopDoubleBuffer (RESIDENT): ViewOtPool + ViewPrimBuf&quot;]
+        VBL[&quot;VendorBootLogo (BOOT)&quot;]
+        RVL[&quot;RaceViewLoop (OVL0_RACE)&quot;]
+        RDEV[&quot;RaceDevelopment (OVL0_RACE, unreachable)&quot;]
+        QM[&quot;QuickMenu (OVL0_RACE)&quot;]
+        PQM[&quot;PreQuickMenuIO (OVL0_RACE)&quot;]
+        BM[&quot;BaseMenu (OVL1_TITLE)&quot;]
+        AM[&quot;ArcadeMenu (OVL2_ARCADE)&quot;]
+        ARM[&quot;ArcadeRacingMenu (OVL2_ARCADE)&quot;]
+        GTM[&quot;GTMenu (OVL4_GTMENU)&quot;]
+        GTL[&quot;GTLoadingMenu (OVL4_GTMENU)&quot;]
+        GTB[&quot;GTBattleMenu (OVL4_GTMENU)&quot;]
+        SVL --&gt; PVL
+        PVL --&gt; PMV
+        PVL --&gt; PDB
+        PDB --&gt; VBL
+        PDB --&gt; RVL --&gt; RDEV
+        PDB --&gt; QM
+        PDB --&gt; PQM
+        PDB --&gt; BM
+        PDB --&gt; AM
+        PDB --&gt; ARM
+        PDB --&gt; GTM
+        PDB --&gt; GTL
+        PDB --&gt; GTB
+    end
+
+    subgraph TREE2[&quot;RaceMenuLoop hierarchy (3 classes, _vptr at +0x0C, computed-goto FSM)&quot;]
+        RML[&quot;RaceMenuLoop (OVL0_RACE)&quot;]
+        ARL[&quot;ArcadeRaceLoop (OVL0_RACE)&quot;]
+        GTRL[&quot;GranTurismoRaceLoop (OVL0_RACE)&quot;]
+        RML --&gt; ARL
+        RML --&gt; GTRL
+    end
+
+    RML -.-&gt;|&quot;value members&quot;| RVL
+    RML -.-&gt;|&quot;value members&quot;| PQM
+    RML -.-&gt;|&quot;value members&quot;| QM</div>
+<h2 id="subsystem-guides-docssystems">Subsystem guides (<code>docs/systems/</code>)</h2>
+<div class="table-wrap">
+<table>
+<thead>
+<tr><th>Guide</th><th>Covers</th></tr>
+</thead>
+<tbody>
+<tr><td><a href="systems--boot-and-overlays.html">systems/boot-and-overlays.md</a></td><td><code>crt0</code> -&gt; <code>BOOT</code> -&gt; <code>RESIDENT</code> handoff, ISO-9660/<code>GT2.VOL</code> indexing, <code>setjmp</code>/<code>longjmp</code> overlay switching, 8 MiB devkit cache</td></tr>
+<tr><td><a href="systems--streaming-and-compression.html">systems/streaming-and-compression.md</a></td><td>Three-mode <code>inflateGzipStream</code>, stackful <code>$sp</code>-pivot coroutine decompression, <code>gtzip</code> LZSS, and asynchronous CD sector ring streaming</td></tr>
+<tr><td><a href="systems--movie-playback.html">systems/movie-playback.md</a></td><td><code>OVL5_MOVIE</code> <code>&quot;IS&quot;</code>-framed MDEC decoder, DMA pipelining, 2/3-buffer VRAM layout, and PAL Arcade ring buffer split</td></tr>
+<tr><td><a href="systems--view-loops-and-rendering.html">systems/view-loops-and-rendering.md</a></td><td>18-class C++ 2.8.1 hierarchy, <code>ViewOtPool</code>/<code>ViewPrimBuf</code> double buffering, <code>RaceMenuLoop</code> computed-<code>goto</code>, and the 8 COP2/GTE Scratchpad renderers</td></tr>
+<tr><td><a href="systems--sound-and-sequencer.html">systems/sound-and-sequencer.md</a></td><td>Direct SPU DMA4 engine, lock-byte 24-voice assembly pool, <code>SEQG</code> 16-track sequencer, reverb presets, and dual-voice <code>ENGN</code> synth</td></tr>
+<tr><td><a href="systems--vehicle-dynamics.html">systems/vehicle-dynamics.md</a></td><td>30/25 Hz fixed-point physics pipeline, 15-step pedals, assists, turbo/Prius/CVT/AYC drivetrains, tire wear, combined slip, and suspension</td></tr>
+<tr><td><a href="systems--track-collision-and-ai.html">systems/track-collision-and-ai.md</a></td><td>GTE <code>NCLIP</code>/<code>MVMVA</code> road and swept-wall collision, massless time-scale car impacts, replays/ghosts, 7-line AI driver, and <code>dt</code> rubber-banding</td></tr>
+<tr><td><a href="systems--career-and-menus.html">systems/career-and-menus.md</a></td><td><code>OVL1_TITLE</code>, <code>OVL4_GTMENU</code> world map, 100-car garage, 600-day used cars, tuning/Car Wash, 248 events, Event Synthesizer, and 6×10 licenses</td></tr>
+<tr><td><a href="systems--arcade-and-carprep.html">systems/arcade-and-carprep.md</a></td><td><code>OVL2_ARCADE</code> 1P/2P/Time Trial flow, Class S &amp; Rally unlocks, preview streaming, Goodies, and <code>OVL3_CARPREP</code> HSV color/grid builder</td></tr>
+<tr><td><a href="systems--saves-and-memory-card.html">systems/saves-and-memory-card.md</a></td><td>Memory card driver, verify-after-write bad-sector remapping, unified 32,416-byte <code>*GAME</code> saves, <code>*REPLAY</code> mini-FAT container, CRC-32, and GT1 import</td></tr>
+</tbody>
+</table>
+</div>
+</article>
+<nav class="pager" aria-label="Chapter navigation">
+<a class="pager-link pager-prev" href="../index.html"><span class="pager-label">Previous</span><span class="pager-title">&larr; Overview</span></a>
+<a class="pager-link pager-next" href="formats.html"><span class="pager-label">Next</span><span class="pager-title"><span class="pager-sec">&sect;2</span> Binary formats and disc containers &rarr;</span></a>
+</nav>
+</div>
+</main>
+</div>
+<script type="module">
+import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
+mermaid.initialize({ startOnLoad: true, theme: window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'neutral' });
+</script>
+</body>
+</html>

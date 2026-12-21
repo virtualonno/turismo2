@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Binary formats and disc containers — Gran Turismo 2</title>
+<meta name="description" content="Binary formats and disc containers — Gran Turismo 2">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Binary formats and disc containers — Gran Turismo 2">
+<meta property="og:description" content="Binary formats and disc containers — Gran Turismo 2">
+<meta property="og:image" content="../assets/social-preview.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Binary formats and disc containers — Gran Turismo 2">
+<meta name="twitter:description" content="Binary formats and disc containers — Gran Turismo 2">
+<meta name="twitter:image" content="../assets/social-preview.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="shell">
+<aside class="sidebar" aria-label="Table of contents">
+<div class="sidebar-head">
+<a class="brand" href="../index.html">Gran Turismo 2</a>
+</div>
+<details class="nav-drawer" open>
+<summary class="nav-toggle">Contents</summary>
+<nav class="nav-list">
+<ul class="toc-front">
+<li><a href="../index.html"><span class="toc-num" aria-hidden="true">&mdash;</span><span class="toc-title">Overview</span></a></li>
+</ul>
+<p class="toc-group-label">Reference</p>
+<ol class="toc-group">
+<li><a href="program-map.html"><span class="toc-num">1</span><span class="toc-title">Program map and architecture</span></a></li>
+<li><a href="formats.html" class="active" aria-current="page"><span class="toc-num">2</span><span class="toc-title">Binary formats and disc containers</span></a></li>
+<li><a href="findings.html"><span class="toc-num">3</span><span class="toc-title">What the program holds that play does not reach</span></a></li>
+<li><a href="history.html"><span class="toc-num">4</span><span class="toc-title">Build history and regional differences</span></a></li>
+</ol>
+<p class="toc-group-label">Systems</p>
+<ol class="toc-group">
+<li><a href="systems--sound-and-sequencer.html"><span class="toc-num">5</span><span class="toc-title">24-voice SPU sound engine and SEQG sequencer</span></a></li>
+<li><a href="systems--arcade-and-carprep.html"><span class="toc-num">6</span><span class="toc-title">Arcade Mode and car preparation bridge (OVL2_ARCADE and OVL3_CARPREP)</span></a></li>
+<li><a href="systems--boot-and-overlays.html"><span class="toc-num">7</span><span class="toc-title">Boot sequence, resident kernel, and overlay switching</span></a></li>
+<li><a href="systems--view-loops-and-rendering.html"><span class="toc-num">8</span><span class="toc-title">C++ view loops, double buffering, and COP2/GTE renderers</span></a></li>
+<li><a href="systems--movie-playback.html"><span class="toc-num">9</span><span class="toc-title">Full-motion movie playback (OVL5_MOVIE)</span></a></li>
+<li><a href="systems--saves-and-memory-card.html"><span class="toc-num">10</span><span class="toc-title">Saves, Memory Card driver, and regional formats (RESIDENT and OVL1_TITLE)</span></a></li>
+<li><a href="systems--streaming-and-compression.html"><span class="toc-num">11</span><span class="toc-title">Streaming, compression, and asynchronous CD I/O</span></a></li>
+<li><a href="systems--career-and-menus.html"><span class="toc-num">12</span><span class="toc-title">Title shell and Gran Turismo Career Mode (OVL1_TITLE and OVL4_GTMENU)</span></a></li>
+<li><a href="systems--track-collision-and-ai.html"><span class="toc-num">13</span><span class="toc-title">Track surface, collision, replays, and AI (OVL0_RACE)</span></a></li>
+<li><a href="systems--vehicle-dynamics.html"><span class="toc-num">14</span><span class="toc-title">Vehicle dynamics (OVL0_RACE and RESIDENT)</span></a></li>
+</ol>
+<p class="toc-group-label">Appendices</p>
+<ol class="toc-group">
+<li><a href="building.html"><span class="toc-num">A</span><span class="toc-title">Building and toolchain</span></a></li>
+<li><a href="build-identities.html"><span class="toc-num">B</span><span class="toc-title">Build identities</span></a></li>
+<li><a href="names.html"><span class="toc-num">C</span><span class="toc-title">Naming conventions and provenance</span></a></li>
+<li><a href="assembly.html"><span class="toc-num">D</span><span class="toc-title">Assembly units and hardware-operation headers</span></a></li>
+<li><a href="kept-constructs.html"><span class="toc-num">E</span><span class="toc-title">Constructs the original&#39;s bytes need</span></a></li>
+</ol>
+<div class="nav-assets">
+<p class="toc-group-label">Plates</p>
+<ul class="toc-plates">
+<li><a href="../assets/progress.png">progress.png</a></li>
+<li><a href="../assets/naming.png">naming.png</a></li>
+<li><a href="../assets/social-preview.png">social-preview.png</a></li>
+<li><a href="../assets/builds/usa-sim/progress.png">usa-sim · progress</a></li>
+<li><a href="../assets/builds/usa-arcade/progress.png">usa-arcade · progress</a></li>
+<li><a href="../assets/builds/japan-sim/progress.png">japan-sim · progress</a></li>
+<li><a href="../assets/builds/japan-arcade/progress.png">japan-arcade · progress</a></li>
+<li><a href="../assets/builds/europe-sim/progress.png">europe-sim · progress</a></li>
+<li><a href="../assets/builds/europe-arcade/progress.png">europe-arcade · progress</a></li>
+<li><a href="../assets/builds/usa-sim/naming.png">usa-sim · naming</a></li>
+<li><a href="../assets/builds/usa-arcade/naming.png">usa-arcade · naming</a></li>
+<li><a href="../assets/builds/japan-sim/naming.png">japan-sim · naming</a></li>
+<li><a href="../assets/builds/japan-arcade/naming.png">japan-arcade · naming</a></li>
+<li><a href="../assets/builds/europe-sim/naming.png">europe-sim · naming</a></li>
+<li><a href="../assets/builds/europe-arcade/naming.png">europe-arcade · naming</a></li>
+</ul>
+</div>
+</nav>
+</details>
+</aside>
+<main class="main">
+<div class="container">
+<nav class="breadcrumb" aria-label="Breadcrumb"><a href="../index.html">Overview</a><span aria-hidden="true">/</span><span>Reference</span><span aria-hidden="true">/</span><span>&sect;2 Binary formats and disc containers</span></nav>
+<article class="prose">
+<h1 id="binary-formats-and-disc-containers">Binary formats and disc containers</h1>
+<p>Gran Turismo 2&#39;s six retail discs store executable overlays, game assets, streaming video, audio banks, and memory-card saves in custom compact containers read directly by the resident kernel and overlays. Only the 47 executables are rebuilt here; external disc archives remain on the reader&#39;s retail media.</p>
+<h2 id="disc-layout-granturismo2">Disc layout (<code>GRANTURISMO2</code>)</h2>
+<p>Each MODE2/2352 retail disc carries:</p>
+<ul>
+<li><code>SYSTEM.CNF</code> (<code>BOOT = cdrom:\SC*_*;1</code>, <code>TCB = 4</code>, <code>EVENT = 10</code>, <code>STACK = 801FFF00</code>).</li>
+<li>The main PS-X executable (<code>SCUS_944.55</code>, <code>SCUS_944.88</code>, <code>SCPS_101.16</code>, <code>SCPS_101.17</code>, <code>SCES_023.80</code>, or <code>SCES_123.80</code>), packing <code>BOOT</code> (<code>0x80010000..pc0</code>) followed by <code>RESIDENT</code> (<code>pc0..end</code>).</li>
+<li><code>GT2.OVL</code>: compressed archive of the six runtime overlays (<code>OVL0_RACE</code>..<code>OVL5_MOVIE</code>).</li>
+<li><code>GT2.VOL</code>: hierarchical virtual filesystem holding car models, textures, tracks, localized text tables, replays, menus, and sound banks (<code>g_volume_base_lba</code>).</li>
+<li><code>STREAM.DAT</code> and movie streams: interleaved CD-XA audio and custom <code>&quot;IS&quot;</code> MDEC video tracks (<code>g_movie_base_lba</code>, indexed by <code>g_movie_sector_offsets</code>).</li>
+</ul>
+<h2 id="gt2ovl-overlay-container"><code>GT2.OVL</code> overlay container</h2>
+<p><code>GT2.OVL</code> starts with a 48-byte (<code>0x30</code>-byte) little-endian directory (<code>g_overlay_archive_table</code> in <code>src/RESIDENT/overlay_dispatch.c</code>) of six <code>(uint32_t offset, uint32_t compressed_size)</code> pairs:</p>
+<div class="table-wrap">
+<table>
+<thead>
+<tr><th class="align-right">Slot</th><th>Overlay</th><th>Role</th></tr>
+</thead>
+<tbody>
+<tr><td class="align-right">0</td><td><code>OVL0_RACE</code></td><td>3D race engine, physics, AI, HUD, replays, post-race menus</td></tr>
+<tr><td class="align-right">1</td><td><code>OVL1_TITLE</code></td><td>Title screen, attract mode, options, language select, save load</td></tr>
+<tr><td class="align-right">2</td><td><code>OVL2_ARCADE</code></td><td>Arcade Mode 1P/2P/Time Trial menus, records, Goodies</td></tr>
+<tr><td class="align-right">3</td><td><code>OVL3_CARPREP</code></td><td>Arcade-to-race car/color/opponent preparation bridge</td></tr>
+<tr><td class="align-right">4</td><td><code>OVL4_GTMENU</code></td><td>Gran Turismo Mode map, dealerships, garage, tuning, events, licenses</td></tr>
+<tr><td class="align-right">5</td><td><code>OVL5_MOVIE</code></td><td>Full-motion MDEC movie player</td></tr>
+</tbody>
+</table>
+</div>
+<p>Immediately following the 48-byte header at offset <code>0x30</code> sit six standard RFC 1952 <code>gzip -9</code> streams (<code>FLG = 0x00</code>, <code>XFL = 2</code>, <code>OS = 3</code> Unix), each zero-padded to a 4-byte boundary. On retail 2 MiB consoles, <code>overlay_load_by_index()</code> streams the selected slot directly from CD-ROM through <code>InflateCdStream()</code> into <code>0x80010000</code>; on 8 MiB development units (<code>0x80200000+</code>), <code>BOOT</code> caches the entire <code>GT2.OVL</code> in extended RAM for memory-to-memory inflation.</p>
+<h2 id="gt2vol-virtual-filesystem"><code>GT2.VOL</code> virtual filesystem</h2>
+<p>During startup, <code>BOOT</code> (<code>src/BOOT/boot_volume_directory.c</code>, <code>src/BOOT/boot_archive_path.c</code>) indexes <code>GT2.VOL</code> into the temporary 768 KiB work buffer <code>g_boot_volume_work_entries</code> and builds the resident offset table <code>g_volume_directory</code>. Directory entries (<code>struct BootEntry</code>, 32 bytes: <code>uint32_t offset</code>, <code>uint16_t index</code>, <code>uint8_t flags</code>, <code>char name[25]</code>) support hierarchical path lookup (<code>boot_resolve_archive_path</code>, for example <code>&quot;/crsmap&quot;</code>, <code>&quot;/.text/data-race.txd&quot;</code>, <code>&quot;/carparam/gtmode_race.dat.gz&quot;</code>). At runtime, each file&#39;s sector offset is packed in <code>g_volume_directory.offsets[index]</code>, giving sector <code>g_volume_base_lba + (offset &gt;&gt; 11)</code> and byte size <code>(offsets[index + 1] &amp; ~2047U) - offset</code>.</p>
+<p>Car codes (<code>src/RESIDENT/resident_car_settings.c</code>) pack 5 characters from the 37-character alphabet <code>&quot;-0123456789abcdefghijklmnopqrstuvwxyz&quot;</code> at 6 bits per character into a 30-bit integer via <code>g_car_code_ascii_lookup</code> (<code>encode_five_character_code</code>).</p>
+<h2 id="compression-formats-gzip-rfc-19511952-and-gtzip-lzss">Compression formats: <code>gzip</code> (RFC 1951/1952) and <code>gtzip</code> LZSS</h2>
+<ul>
+<li>RFC 1952 <code>gzip</code> (<code>src/RESIDENT/inflate_tables.c</code>, <code>src/RESIDENT/inflate_stream.c</code>): <code>inflateGzipStream()</code> implements an RFC 1951/1952 inflate engine supporting memory-to-memory inflation, CD streaming (<code>InflateCdStream</code>), and incremental stackful-coroutine decompression (<code>inflate_stream_start</code> / <code>inflate_stream_step</code>). Used for <code>GT2.OVL</code>, <code>.txd.gz</code>, <code>.tim.gz</code>, <code>.gmr.gz</code>, and <code>/carparam/*.dat.gz</code>.</li>
+<li><code>gtzip</code> LZSS (<code>src/RESIDENT/lzss_decompress.c</code>, <code>src/RESIDENT/load_gtzip_tim.c</code>): ring-buffered LZSS stream used for texture and TIM asset unpacking (<code>gtzip_decompress</code>).</li>
+</ul>
+<h2 id="custom-is-mdec-video-streams-ovl5_movie">Custom <code>&quot;IS&quot;</code> MDEC video streams (<code>OVL5_MOVIE</code>)</h2>
+<p><code>OVL5_MOVIE</code> (<code>src/OVL5_MOVIE/psx_movie_loop.cpp</code>) streams interleaved video and audio tracks from <code>STREAM.DAT</code> (track 24 is the 24-bit MDEC opening movie, track 25 is the 16-bit MDEC Ending Movie 1, and track 26 is Ending Movie 0 on NTSC). Sector chunks carry an <code>&quot;IS&quot;</code> header framing video packets and XA audio sectors. Video packets feed a GTE-assisted bitstream unpacker into the PlayStation&#39;s MDEC hardware (<code>DecDCTin</code> / <code>DecDCTout</code>), double- or triple-buffered in VRAM depending on resolution and PAL/NTSC cadence.</p>
+<h2 id="audio-banks-and-sequences-inst-seqg-engn">Audio banks and sequences (<code>INST</code>, <code>SEQG</code>, <code>ENGN</code>)</h2>
+<p>The resident 24-voice SPU engine (<code>src/RESIDENT/sound_driver.c</code>, <code>src/RESIDENT/seq_control.c</code>, <code>src/RESIDENT/seq_fade.c</code>, <code>src/RESIDENT/sound_tables.c</code>) consumes three bank formats:</p>
+<ul>
+<li><code>INST</code>: ADPCM sample wavebank and instrument descriptor table uploaded to SPU RAM via DMA channel 4 (<code>spu_dma_transfer.c</code>).</li>
+<li><code>SEQG</code>: multi-track music and UI sound-effect sequence container with per-channel priority, pan, pitch, and volume fade envelopes.</li>
+<li><code>ENGN</code>: dual-channel (on-throttle and off-throttle) pitched engine loop tables keyed by car engine ID, blended continuously with RPM, load, turbo whine, and transmission gear whine during races.</li>
+</ul>
+<h2 id="memory-card-save-formats-game-and-replay">Memory card save formats (<code>*GAME</code> and <code>*REPLAY</code>)</h2>
+<p>Implemented in <code>src/RESIDENT/resident_hooks.c</code>, <code>src/RESIDENT/save_records_and_garage.c</code>, <code>src/RESIDENT/checksum.c</code>, and <code>src/RESIDENT/card_sector_transfer.c</code>:</p>
+<ul>
+<li>Unified Career and Arcade save (<code>BASCUS-94455GAME</code> / <code>BISCPS-10116GAME</code> / <code>BESCES-02380GAME</code>): identical 32,416-byte layout (<code>0x7EA0</code> bytes, 4 memory-card blocks, returned by <code>GetGameSaveByteSize()</code>) across all six discs. Holds locale ID (<code>+0</code>), credits (1-credit / 100-Yen units, capped at 99,999,999), day counter, the 248-entry packed 4-bit event completion nibble array (<code>+184</code>), Arcade course progress and Normal-win counter flags, 6 × 10 license test records of 164 bytes each (<code>+5144</code>, including hidden Kids Prize rank 1 and attempt counter at <code>entry[2]</code>), three 164-byte Machine Test ranking tables (<code>+14984</code>, <code>+15148</code>, <code>+15312</code>), the 100-car Garage (<code>+15476</code>), and a trailing CRC-32 (<code>compute_data_checksum</code>) at byte offset 32,412. Both Arcade and Simulation/GT Mode discs read and write the same <code>*GAME</code> filename anchored to the region&#39;s Arcade serial.</li>
+<li>Replay archive (<code>BASCUS-94455REPLAY</code> / <code>BISCPS-10116REPLAY</code> / <code>BESCES-02380REPLAY</code>): uses a 128-byte mini-FAT header holding multiple variable-length compressed ghost/replay slots inside one multi-block PlayStation memory-card file, titled in full-width EUC-JP <code>&quot;ＧＴ２　Ｒｅｐｌａｙ　Ｆｉｌｅ&quot;</code> (<code>g_replay_card_title_eucjp</code>).</li>
+<li>Gran Turismo 1 license import: <code>title_menu_data.c</code> reads GT1 saves (<code>BASCUS-94194GT</code>, <code>BISCPS-10045GT</code>, <code>BESCES-00984GT</code>) and promotes GT1&#39;s 8-test B and A licenses to passing all 10 tests of GT2&#39;s B and A licenses.</li>
+</ul>
+</article>
+<nav class="pager" aria-label="Chapter navigation">
+<a class="pager-link pager-prev" href="program-map.html"><span class="pager-label">Previous</span><span class="pager-title">&larr; <span class="pager-sec">&sect;1</span> Program map and architecture</span></a>
+<a class="pager-link pager-next" href="findings.html"><span class="pager-label">Next</span><span class="pager-title"><span class="pager-sec">&sect;3</span> What the program holds that play does not reach &rarr;</span></a>
+</nav>
+</div>
+</main>
+</div>
+</body>
+</html>

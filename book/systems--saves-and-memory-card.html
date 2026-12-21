@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Saves, Memory Card driver, and regional formats (RESIDENT and OVL1_TITLE) — Gran Turismo 2</title>
+<meta name="description" content="Saves, Memory Card driver, and regional formats (RESIDENT and OVL1_TITLE) — Gran Turismo 2">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Saves, Memory Card driver, and regional formats (RESIDENT and OVL1_TITLE) — Gran Turismo 2">
+<meta property="og:description" content="Saves, Memory Card driver, and regional formats (RESIDENT and OVL1_TITLE) — Gran Turismo 2">
+<meta property="og:image" content="../assets/social-preview.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Saves, Memory Card driver, and regional formats (RESIDENT and OVL1_TITLE) — Gran Turismo 2">
+<meta name="twitter:description" content="Saves, Memory Card driver, and regional formats (RESIDENT and OVL1_TITLE) — Gran Turismo 2">
+<meta name="twitter:image" content="../assets/social-preview.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="shell">
+<aside class="sidebar" aria-label="Table of contents">
+<div class="sidebar-head">
+<a class="brand" href="../index.html">Gran Turismo 2</a>
+</div>
+<details class="nav-drawer" open>
+<summary class="nav-toggle">Contents</summary>
+<nav class="nav-list">
+<ul class="toc-front">
+<li><a href="../index.html"><span class="toc-num" aria-hidden="true">&mdash;</span><span class="toc-title">Overview</span></a></li>
+</ul>
+<p class="toc-group-label">Reference</p>
+<ol class="toc-group">
+<li><a href="program-map.html"><span class="toc-num">1</span><span class="toc-title">Program map and architecture</span></a></li>
+<li><a href="formats.html"><span class="toc-num">2</span><span class="toc-title">Binary formats and disc containers</span></a></li>
+<li><a href="findings.html"><span class="toc-num">3</span><span class="toc-title">What the program holds that play does not reach</span></a></li>
+<li><a href="history.html"><span class="toc-num">4</span><span class="toc-title">Build history and regional differences</span></a></li>
+</ol>
+<p class="toc-group-label">Systems</p>
+<ol class="toc-group">
+<li><a href="systems--sound-and-sequencer.html"><span class="toc-num">5</span><span class="toc-title">24-voice SPU sound engine and SEQG sequencer</span></a></li>
+<li><a href="systems--arcade-and-carprep.html"><span class="toc-num">6</span><span class="toc-title">Arcade Mode and car preparation bridge (OVL2_ARCADE and OVL3_CARPREP)</span></a></li>
+<li><a href="systems--boot-and-overlays.html"><span class="toc-num">7</span><span class="toc-title">Boot sequence, resident kernel, and overlay switching</span></a></li>
+<li><a href="systems--view-loops-and-rendering.html"><span class="toc-num">8</span><span class="toc-title">C++ view loops, double buffering, and COP2/GTE renderers</span></a></li>
+<li><a href="systems--movie-playback.html"><span class="toc-num">9</span><span class="toc-title">Full-motion movie playback (OVL5_MOVIE)</span></a></li>
+<li><a href="systems--saves-and-memory-card.html" class="active" aria-current="page"><span class="toc-num">10</span><span class="toc-title">Saves, Memory Card driver, and regional formats (RESIDENT and OVL1_TITLE)</span></a></li>
+<li><a href="systems--streaming-and-compression.html"><span class="toc-num">11</span><span class="toc-title">Streaming, compression, and asynchronous CD I/O</span></a></li>
+<li><a href="systems--career-and-menus.html"><span class="toc-num">12</span><span class="toc-title">Title shell and Gran Turismo Career Mode (OVL1_TITLE and OVL4_GTMENU)</span></a></li>
+<li><a href="systems--track-collision-and-ai.html"><span class="toc-num">13</span><span class="toc-title">Track surface, collision, replays, and AI (OVL0_RACE)</span></a></li>
+<li><a href="systems--vehicle-dynamics.html"><span class="toc-num">14</span><span class="toc-title">Vehicle dynamics (OVL0_RACE and RESIDENT)</span></a></li>
+</ol>
+<p class="toc-group-label">Appendices</p>
+<ol class="toc-group">
+<li><a href="building.html"><span class="toc-num">A</span><span class="toc-title">Building and toolchain</span></a></li>
+<li><a href="build-identities.html"><span class="toc-num">B</span><span class="toc-title">Build identities</span></a></li>
+<li><a href="names.html"><span class="toc-num">C</span><span class="toc-title">Naming conventions and provenance</span></a></li>
+<li><a href="assembly.html"><span class="toc-num">D</span><span class="toc-title">Assembly units and hardware-operation headers</span></a></li>
+<li><a href="kept-constructs.html"><span class="toc-num">E</span><span class="toc-title">Constructs the original&#39;s bytes need</span></a></li>
+</ol>
+<div class="nav-assets">
+<p class="toc-group-label">Plates</p>
+<ul class="toc-plates">
+<li><a href="../assets/progress.png">progress.png</a></li>
+<li><a href="../assets/naming.png">naming.png</a></li>
+<li><a href="../assets/social-preview.png">social-preview.png</a></li>
+<li><a href="../assets/builds/usa-sim/progress.png">usa-sim · progress</a></li>
+<li><a href="../assets/builds/usa-arcade/progress.png">usa-arcade · progress</a></li>
+<li><a href="../assets/builds/japan-sim/progress.png">japan-sim · progress</a></li>
+<li><a href="../assets/builds/japan-arcade/progress.png">japan-arcade · progress</a></li>
+<li><a href="../assets/builds/europe-sim/progress.png">europe-sim · progress</a></li>
+<li><a href="../assets/builds/europe-arcade/progress.png">europe-arcade · progress</a></li>
+<li><a href="../assets/builds/usa-sim/naming.png">usa-sim · naming</a></li>
+<li><a href="../assets/builds/usa-arcade/naming.png">usa-arcade · naming</a></li>
+<li><a href="../assets/builds/japan-sim/naming.png">japan-sim · naming</a></li>
+<li><a href="../assets/builds/japan-arcade/naming.png">japan-arcade · naming</a></li>
+<li><a href="../assets/builds/europe-sim/naming.png">europe-sim · naming</a></li>
+<li><a href="../assets/builds/europe-arcade/naming.png">europe-arcade · naming</a></li>
+</ul>
+</div>
+</nav>
+</details>
+</aside>
+<main class="main">
+<div class="container">
+<nav class="breadcrumb" aria-label="Breadcrumb"><a href="../index.html">Overview</a><span aria-hidden="true">/</span><span>Systems</span><span aria-hidden="true">/</span><span>&sect;10 Saves, Memory Card driver, and regional formats (RESIDENT and OVL1_TITLE)</span></nav>
+<article class="prose">
+<h1 id="saves-memory-card-driver-and-regional-formats-resident-and-ovl1_title">Saves, Memory Card driver, and regional formats (<code>RESIDENT</code> and <code>OVL1_TITLE</code>)</h1>
+<p>Gran Turismo 2 uses a single cross-disc save and replay architecture within each region, backed by an interrupt-driven resident Memory Card driver with mandatory read-back verification and bad-sector remapping.</p>
+<h2 id="resident-memory-card-driver-srcresident">Resident Memory Card driver (<code>src/RESIDENT/</code>)</h2>
+<p><code>card_manager_init()</code> (<code>src/RESIDENT/draw_entry.c</code>) opens nine <code>EvMdINTR</code> PsyQ events (<code>HwCARD</code>/<code>SwCARD</code>, assembly stubs in <code>src/RESIDENT/card_events.s</code>) into <code>g_card_manager_state</code> and registers <code>card_manager_vsync_update()</code> (<code>src/RESIDENT/card_vsync.c</code>) at priority <code>0xFFFE0000</code>, alternating polls between Port 1 (<code>chan = 0</code>) and Port 2 (<code>chan = 16</code>). Active asynchronous transfers are tracked in <code>g_card_op_state</code> (<code>src/RESIDENT/card_op_busy.c</code>).</p>
+<p>Every 128-byte sector write in <code>cardHandleSectorTransferResult()</code> (<code>src/RESIDENT/card_sector_transfer.c</code>) retries up to 10 times and executes a mandatory read-back <code>crt_memcmp(..., 128)</code>. On mismatch or write failure, <code>card_register_bad_sector()</code> (<code>src/RESIDENT/runtime_hooks_tail.c</code>) records the failing sector in PlayStation bad-sector directory slots 16..35 and remaps it to replacement sectors 36+. For unformatted cards, <code>card_begin_format()</code> installs <code>card_format_slot_step</code> (<code>card_format_step()</code> in <code>src/RESIDENT/glyph_and_card_format.c</code>), formatting sectors incrementally inside the resident VSync state machine.</p>
+<h2 id="regional-filenames-and-unified-cross-disc-sharing">Regional filenames and unified cross-disc sharing</h2>
+<p>Both discs in each region share identical save and replay filenames, keyed to the Arcade disc&#39;s product serial (<code>src/RESIDENT/resident_hooks.c</code>, <code>src/OVL1_TITLE/title_menu_data.c</code>):</p>
+<div class="table-wrap">
+<table>
+<thead>
+<tr><th>Region (<code>#if</code>)</th><th>Game save (4 blocks)</th><th>Replay container (2..15 blocks)</th><th>GT1 license import (5 blocks)</th></tr>
+</thead>
+<tbody>
+<tr><td>Japan (<code>GT2_LOCALE_JP</code>)</td><td><code>BISCPS-10116GAME</code></td><td><code>BISCPS-10116REPLAY</code></td><td><code>BISCPS-10045GT</code></td></tr>
+<tr><td>North America (<code>GT2_LOCALE_US</code>)</td><td><code>BASCUS-94455GAME</code></td><td><code>BASCUS-94455REPLAY</code></td><td><code>BASCUS-94194GT</code></td></tr>
+<tr><td>Europe (<code>GT2_LOCALE_EU</code>)</td><td><code>BESCES-02380GAME</code></td><td><code>BESCES-02380REPLAY</code></td><td><code>BESCES-00984GT</code></td></tr>
+</tbody>
+</table>
+</div>
+<h2 id="game-save-format-game-4-blocks--32416-bytes">Game save format (<code>*GAME</code>, 4 blocks / 32,416 bytes)</h2>
+<p>Serialized by <code>card_pack_game_save()</code> and verified by <code>card_validate_read_block()</code> (<code>src/RESIDENT/resident_hooks.c</code>; transferred as <code>0x7F00</code> B, or 254 sectors):</p>
+<div class="table-wrap">
+<table>
+<thead>
+<tr><th>File offset</th><th class="align-right">Size</th><th>Contents</th></tr>
+</thead>
+<tbody>
+<tr><td><code>0x0000..0x01FF</code></td><td class="align-right">512 B</td><td>PS1 <code>&quot;SC&quot;</code> header, 3-frame animated 16×16 4bpp icon (<code>flag = 0x13</code>), Shift-JIS title (<code>ＧＴ２　Ｇａｍｅ　Ｆｉｌｅ</code>, converted at runtime via <code>jis_to_shift_jis()</code>)</td></tr>
+<tr><td><code>0x0200..0x7E9B</code></td><td class="align-right">31,900 B</td><td>Uncompressed raw copy of <code>g_race_block_base</code> (<code>0x7C9C</code> B): options, Game Day, 248 event nibbles (<code>+0x0318</code>), 128 course best times (<code>+0x0418</code>), 6×10×164 B license tables (<code>+0x1618</code>), 3 Machine Test lists (<code>+0x3C88/+0x3D2C/+0x3DD0</code>), and the 16,424-byte Home Garage (<code>slots[0]</code> at <code>+0x3E74</code>)</td></tr>
+<tr><td><code>0x7E9C..0x7E9F</code></td><td class="align-right">4 B</td><td>IEEE 802.3 reflected CRC-32 (<code>compute_data_checksum()</code>) over bytes <code>0x0000..0x7E9B</code></td></tr>
+</tbody>
+</table>
+</div>
+<h2 id="replay-and-ghost-container-replay-215-blocks">Replay and ghost container (<code>*REPLAY</code>, 2..15 blocks)</h2>
+<p>Implemented in <code>src/RESIDENT/resident_hooks.c</code> (<code>ValidateReplayDirectory</code>, <code>ReadReplayDirectoryEntryData</code>, <code>UpdateReplayDirectoryChecksum</code>, <code>WriteReplayDirectoryEntry</code>) as a 128-byte-sector mini-FAT filesystem storing up to 32 entries (up to 917 data sectors at 15 blocks):</p>
+<div class="table-wrap">
+<table>
+<thead>
+<tr><th>File offset</th><th class="align-right">Size</th><th>Contents</th></tr>
+</thead>
+<tbody>
+<tr><td><code>0x0000..0x01FF</code></td><td class="align-right">512 B</td><td>PS1 <code>&quot;SC&quot;</code> header, animated icon, Shift-JIS title converted from <code>g_replay_card_title_eucjp</code> (<code>ＧＴ２　Ｒｅｐｌａｙ　Ｆｉｌｅ</code>)</td></tr>
+<tr><td><code>0x0200..0x0987</code></td><td class="align-right">1,928 B</td><td>Entry count, <code>max_blocks = (blocks &lt;&lt; 6) - 43</code>, and <code>short table[961]</code> FAT chain (960 free, <code>-1</code> EOF)</td></tr>
+<tr><td><code>0x0988..0x1507</code></td><td class="align-right">2,944 B</td><td><code>entries[32]</code> (92 B each: 32 B user title defaulting to <code>&quot;No Name&quot;</code>, 32 B display text, mode, entry type 0 full replay or 1 single-car ghost/best-lap, course hash, start sector, sector count, exact byte size, and per-entry payload CRC-32)</td></tr>
+<tr><td><code>0x1508..0x150B</code></td><td class="align-right">4 B</td><td>Directory CRC-32 over bytes <code>0x0000..0x1507</code> (5,384 B)</td></tr>
+<tr><td><code>0x1580..end</code></td><td class="align-right">Variable</td><td>Chained 128-byte data sectors storing 4-byte-aligned raw copies of <code>RaceSetup</code>, car settings, lap logs, and delta-RLE <code>InputStream</code> payloads (<code>pack_race_replay()</code> for type 0, <code>pack_single_car_replay()</code> for type 1)</td></tr>
+</tbody>
+</table>
+</div>
+<p>Neither <code>*GAME</code> nor <code>*REPLAY</code> files apply gzip or LZSS compression; replay compaction comes solely from <code>InputStream</code> delta-RLE encoding. While <code>ValidateReplayDirectory()</code> accepts 2..15 blocks, both creation UIs (<code>menu_handlers.c</code>, <code>title_state.c</code>) enforce a minimum of 3 blocks.</p>
+<h2 id="checksum-algorithms-and-gt1-license-import">Checksum algorithms and GT1 license import</h2>
+<ul>
+<li>IEEE 802.3 CRC-32 (<code>compute_data_checksum()</code> in <code>src/RESIDENT/checksum.c</code>): reflected polynomial <code>0xEDB88320</code> (init <code>~0U</code>, final <code>~crc</code>), called from all seven save and replay paths in <code>src/RESIDENT/resident_hooks.c</code>.</li>
+<li>GT1 save checksum (<code>title_save_compute_checksum()</code> in <code>src/RESIDENT/title_load_card_states.c</code>): validates 27,556-byte Gran Turismo 1 saves (<code>*GT</code>) using GT1&#39;s hybrid checksum (upper 16 bits rolling sum initialized to <code>0xAAAA</code>; lower 16 bits MSB-first CRC-16-CCITT polynomial <code>0x11021</code> initialized to <code>0x3770</code>). On success, <code>OVL1_TITLE</code> inspects GT1 license tables (<code>state[11100..11107]</code> for B, <code>state[11108..11115]</code> for A) and grants matching GT2 B and A licenses.</li>
+<li>Sector XOR checksum (<code>card_sector_checksum()</code> in <code>src/RESIDENT/debug_text_and_gpu_utils.c</code>): computes the 128-byte PlayStation Memory Card hardware sector parity byte.</li>
+</ul>
+<h2 id="regional-display-units-and-currency-includegt2_unitsh">Regional display units and currency (<code>include/gt2_units.h</code>)</h2>
+<p>Internal simulation and save values use metric SI units (PS, kg, kgf·m, km/h, raw Cr). Display formatting is selected by build-feature macros in <code>include/gt2_config.h</code>, <code>include/gt2_units.h</code>, and <code>include/gt2_timing.h</code>:</p>
+<div class="table-wrap">
+<table>
+<thead>
+<tr><th>Build family</th><th>Power</th><th>Weight</th><th>Torque</th><th>Credits</th><th>Video / timing</th></tr>
+</thead>
+<tbody>
+<tr><td>Japan (<code>GT2_LOCALE_JP</code>)</td><td><code>ps</code> (PS)</td><td><code>kg</code></td><td><code>kgfm</code> (kgm)</td><td>Appends <code>&quot;00&quot;</code> (100 Yen scale)</td><td>60 Hz NTSC</td></tr>
+<tr><td>North America (<code>GT2_LOCALE_US</code>)</td><td><code>ps * 1000 / 1014</code> (HP)</td><td><code>kg * 22046 / 10000</code> (lbs)</td><td><code>kgfm * 72329 / 10000</code> (lb-ft)</td><td>1:1 (Cr)</td><td>60 Hz NTSC</td></tr>
+<tr><td>Europe (<code>GT2_LOCALE_EU</code>)</td><td><code>ps * 1000 / 1014</code> (HP)</td><td><code>kg</code></td><td><code>kgfm</code> (kgm)</td><td>1:1 (Cr)</td><td>50 Hz PAL (504/480 interlaced heights, 5-language picker)</td></tr>
+</tbody>
+</table>
+</div>
+</article>
+<nav class="pager" aria-label="Chapter navigation">
+<a class="pager-link pager-prev" href="systems--movie-playback.html"><span class="pager-label">Previous</span><span class="pager-title">&larr; <span class="pager-sec">&sect;9</span> Full-motion movie playback (OVL5_MOVIE)</span></a>
+<a class="pager-link pager-next" href="systems--streaming-and-compression.html"><span class="pager-label">Next</span><span class="pager-title"><span class="pager-sec">&sect;11</span> Streaming, compression, and asynchronous CD I/O &rarr;</span></a>
+</nav>
+</div>
+</main>
+</div>
+</body>
+</html>

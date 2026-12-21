@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>What the program holds that play does not reach — Gran Turismo 2</title>
+<meta name="description" content="What the program holds that play does not reach — Gran Turismo 2">
+<meta property="og:type" content="article">
+<meta property="og:title" content="What the program holds that play does not reach — Gran Turismo 2">
+<meta property="og:description" content="What the program holds that play does not reach — Gran Turismo 2">
+<meta property="og:image" content="../assets/social-preview.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="What the program holds that play does not reach — Gran Turismo 2">
+<meta name="twitter:description" content="What the program holds that play does not reach — Gran Turismo 2">
+<meta name="twitter:image" content="../assets/social-preview.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="shell">
+<aside class="sidebar" aria-label="Table of contents">
+<div class="sidebar-head">
+<a class="brand" href="../index.html">Gran Turismo 2</a>
+</div>
+<details class="nav-drawer" open>
+<summary class="nav-toggle">Contents</summary>
+<nav class="nav-list">
+<ul class="toc-front">
+<li><a href="../index.html"><span class="toc-num" aria-hidden="true">&mdash;</span><span class="toc-title">Overview</span></a></li>
+</ul>
+<p class="toc-group-label">Reference</p>
+<ol class="toc-group">
+<li><a href="program-map.html"><span class="toc-num">1</span><span class="toc-title">Program map and architecture</span></a></li>
+<li><a href="formats.html"><span class="toc-num">2</span><span class="toc-title">Binary formats and disc containers</span></a></li>
+<li><a href="findings.html" class="active" aria-current="page"><span class="toc-num">3</span><span class="toc-title">What the program holds that play does not reach</span></a></li>
+<li><a href="history.html"><span class="toc-num">4</span><span class="toc-title">Build history and regional differences</span></a></li>
+</ol>
+<p class="toc-group-label">Systems</p>
+<ol class="toc-group">
+<li><a href="systems--sound-and-sequencer.html"><span class="toc-num">5</span><span class="toc-title">24-voice SPU sound engine and SEQG sequencer</span></a></li>
+<li><a href="systems--arcade-and-carprep.html"><span class="toc-num">6</span><span class="toc-title">Arcade Mode and car preparation bridge (OVL2_ARCADE and OVL3_CARPREP)</span></a></li>
+<li><a href="systems--boot-and-overlays.html"><span class="toc-num">7</span><span class="toc-title">Boot sequence, resident kernel, and overlay switching</span></a></li>
+<li><a href="systems--view-loops-and-rendering.html"><span class="toc-num">8</span><span class="toc-title">C++ view loops, double buffering, and COP2/GTE renderers</span></a></li>
+<li><a href="systems--movie-playback.html"><span class="toc-num">9</span><span class="toc-title">Full-motion movie playback (OVL5_MOVIE)</span></a></li>
+<li><a href="systems--saves-and-memory-card.html"><span class="toc-num">10</span><span class="toc-title">Saves, Memory Card driver, and regional formats (RESIDENT and OVL1_TITLE)</span></a></li>
+<li><a href="systems--streaming-and-compression.html"><span class="toc-num">11</span><span class="toc-title">Streaming, compression, and asynchronous CD I/O</span></a></li>
+<li><a href="systems--career-and-menus.html"><span class="toc-num">12</span><span class="toc-title">Title shell and Gran Turismo Career Mode (OVL1_TITLE and OVL4_GTMENU)</span></a></li>
+<li><a href="systems--track-collision-and-ai.html"><span class="toc-num">13</span><span class="toc-title">Track surface, collision, replays, and AI (OVL0_RACE)</span></a></li>
+<li><a href="systems--vehicle-dynamics.html"><span class="toc-num">14</span><span class="toc-title">Vehicle dynamics (OVL0_RACE and RESIDENT)</span></a></li>
+</ol>
+<p class="toc-group-label">Appendices</p>
+<ol class="toc-group">
+<li><a href="building.html"><span class="toc-num">A</span><span class="toc-title">Building and toolchain</span></a></li>
+<li><a href="build-identities.html"><span class="toc-num">B</span><span class="toc-title">Build identities</span></a></li>
+<li><a href="names.html"><span class="toc-num">C</span><span class="toc-title">Naming conventions and provenance</span></a></li>
+<li><a href="assembly.html"><span class="toc-num">D</span><span class="toc-title">Assembly units and hardware-operation headers</span></a></li>
+<li><a href="kept-constructs.html"><span class="toc-num">E</span><span class="toc-title">Constructs the original&#39;s bytes need</span></a></li>
+</ol>
+<div class="nav-assets">
+<p class="toc-group-label">Plates</p>
+<ul class="toc-plates">
+<li><a href="../assets/progress.png">progress.png</a></li>
+<li><a href="../assets/naming.png">naming.png</a></li>
+<li><a href="../assets/social-preview.png">social-preview.png</a></li>
+<li><a href="../assets/builds/usa-sim/progress.png">usa-sim · progress</a></li>
+<li><a href="../assets/builds/usa-arcade/progress.png">usa-arcade · progress</a></li>
+<li><a href="../assets/builds/japan-sim/progress.png">japan-sim · progress</a></li>
+<li><a href="../assets/builds/japan-arcade/progress.png">japan-arcade · progress</a></li>
+<li><a href="../assets/builds/europe-sim/progress.png">europe-sim · progress</a></li>
+<li><a href="../assets/builds/europe-arcade/progress.png">europe-arcade · progress</a></li>
+<li><a href="../assets/builds/usa-sim/naming.png">usa-sim · naming</a></li>
+<li><a href="../assets/builds/usa-arcade/naming.png">usa-arcade · naming</a></li>
+<li><a href="../assets/builds/japan-sim/naming.png">japan-sim · naming</a></li>
+<li><a href="../assets/builds/japan-arcade/naming.png">japan-arcade · naming</a></li>
+<li><a href="../assets/builds/europe-sim/naming.png">europe-sim · naming</a></li>
+<li><a href="../assets/builds/europe-arcade/naming.png">europe-arcade · naming</a></li>
+</ul>
+</div>
+</nav>
+</details>
+</aside>
+<main class="main">
+<div class="container">
+<nav class="breadcrumb" aria-label="Breadcrumb"><a href="../index.html">Overview</a><span aria-hidden="true">/</span><span>Reference</span><span aria-hidden="true">/</span><span>&sect;3 What the program holds that play does not reach</span></nav>
+<article class="prose">
+<h1 id="what-the-program-holds-that-play-does-not-reach">What the program holds that play does not reach</h1>
+<p>Every finding below is a measured fact about Gran Turismo 2&#39;s six retail discs (<code>SCPS-10116</code>, <code>SCUS-94455</code> Rev 1, <code>SCPS-10117</code> Rev 1, <code>SCES-02380</code>, <code>SCES-12380</code>, and <code>SCUS-94488</code> Rev 2, covering 47 distinct executables), anchored directly to the matched source, binary bytes, and retail archives.</p>
+<h2 id="hidden-mechanics-and-secret-triggers">Hidden mechanics and secret triggers</h2>
+<h3 id="get-kids-prize-is-a-live-fourth-license-test-passing-grade-rank--1"><code>&quot;GET KIDS PRIZE!&quot;</code> is a live fourth license-test passing grade (<code>rank == 1</code>)</h3>
+<p><code>&quot;GET KIDS PRIZE!&quot;</code> is a live fourth passing grade (<code>rank == 1</code>) sitting beneath Bronze (<code>rank == 2</code>), Silver (<code>rank == 3</code>), and Gold (<code>rank == 4</code>). Every license test stores four packed target times (<code>race_decode_record_time_ms</code> in <code>src/OVL0_RACE/car_update_time_step.c</code>), though the pre-test briefing (<code>race_load_license_test_info</code>) and in-race HUD (<code>src/OVL0_RACE/race_hud.c</code>) only display thresholds 1 (Gold), 2 (Silver), and 3 (Bronze).</p>
+<ul>
+<li>Trigger condition: each of the 60 license test records (6 × 10 × 164 bytes starting at <code>g_race_block_base + 5144</code>) stores <code>entry[1]</code> (<code>rank</code>) and <code>entry[2]</code> (<code>attempts</code>, saturating at 255 and saved to the memory card). If a player with <code>rank == 0</code> completes a test cleanly (no disqualification) slower than Bronze yet faster than the hidden fourth time threshold, <code>race_update_license_test_rank()</code> increments <code>entry[2]</code> silently while the HUD still displays <code>FAILED</code>. On the clean attempt where <code>entry[2] + 1 == testSetup[48]</code>, <code>race_hud_draw_finish_results()</code> animates a dedicated 84×84 square badge (<code>g_race_finish_square_banner</code>, distinct from the 128×84 Gold/Silver/Bronze banners), prints the Kids Prize banner, and awards <code>rank = 1</code>.</li>
+<li>Progression credit and UI: <code>race_license_group_all_passed()</code>, <code>GTMenuIsLicenseGroupComplete()</code>, and <code>arcade_is_course_group_available()</code> all test <code>rank == 0</code>, so Kids Prize passes count toward full licenses, GT Mode event gates, and Arcade track unlocks (though <code>race_license_group_all_gold()</code> still requires <code>rank == 4</code> for prize cars). Both the race license strip (<code>g_license_rank_icons[0]</code>) and GT Mode License Center (<code>g_gtmenu_icons_24x24[0]</code>) render a dedicated Kids Prize icon, and the GT Mode Status Screen renders the player&#39;s Kids Prize count via widget 203 (<code>GTMenuCountLicenseTestsByGrade(1)</code>).</li>
+<li>Regional string migration and PAL threshold rebalance: on <code>japan/arcade</code> (<code>SCPS-10116</code>), <code>&quot;GET KIDS PRIZE!&quot;</code> is hardcoded in <code>OVL0_RACE</code> <code>.data</code> (<code>race_kids_prize_label</code>). Later discs move it into <code>/.text/data-race.txd</code> across all 7 languages (<code>&quot;GET KIDS PRIZE!&quot;</code>, <code>&quot;KIDS PRIZE ACQUIRED!&quot;</code>, <code>&quot;VOUS AVEZ GAGNE LE PRIX ENFANTS !&quot;</code>, <code>&quot;KINDERPREIS GEWONNEN!&quot;</code>, <code>&quot;PREMI VINTI DA BAMBINI!&quot;</code>, and Spanish, where <code>usa/arcade</code> shipped a stray <code>\xa3</code> byte before <code>HA GANADO EL PREMIO INFANTIL!</code>, fixed on later discs). In the retail license tables, Japan and North America require 10/20/30 attempts for B through IA and 5 attempts for all 10 Super License tests; Europe (PAL) lowers every 30-attempt test to 20 while raising all 10 Super License tests from 5 to 10.</li>
+</ul>
+<p>Proof: <code>src/OVL0_RACE/race_hud.c</code> (<code>race_hud_draw_finish_results</code>), <code>src/OVL0_RACE/race_license_ui_and_result_transition.c</code> (<code>race_update_license_test_rank</code>, <code>race_license_group_all_passed</code>, <code>g_race_finish_square_banner</code>), <code>src/OVL0_RACE/car_update_time_step.c</code> (<code>race_decode_record_time_ms</code>), <code>src/OVL0_RACE/race_pause_menu.c</code> (<code>race_kids_prize_label</code>), <code>src/OVL4_GTMENU/gtmenu_events_music_and_eligibility.c</code> (<code>GTMenuIsLicenseGroupComplete</code>), <code>src/OVL4_GTMENU/gtmenu_stats_and_battle_loader.c</code> (<code>GTMenuCountLicenseTestsByGrade</code>), <code>src/OVL4_GTMENU/gtmenu_panel_renderer_and_anim.c</code> (<code>GTMenuDrawDynamicPanelContent</code>), <code>src/OVL4_GTMENU/gt_menu.cpp</code> (<code>g_gtmenu_icons_24x24</code>).</p>
+<h3 id="five-normal-difficulty-wins-unlock-arcade-reverse-tracks">Five Normal-difficulty wins unlock Arcade Reverse tracks</h3>
+<p>Reverse road tracks in Arcade Mode require clearing a course on <code>Difficult</code> (progress bit 2) on top of its license requirement. However, <code>update_progress_flags_and_count()</code> (<code>src/RESIDENT/save_records_and_garage.c</code>) stores a 3-bit Normal-win counter inside bits 3..5 of each course&#39;s progress byte: every time the player wins a course on <code>Normal</code> (<code>mask == 2</code>) without yet holding bit 2, the counter increments; upon reaching 5, the function sets bit 2 (<code>*p |= 4</code>), awarding the Difficult trophy and unlocking the Reverse track without ever playing Difficult.</p>
+<p>Proof: <code>src/RESIDENT/save_records_and_garage.c</code> (<code>update_progress_flags_and_count</code>), <code>src/OVL0_RACE/race_results_pages.c</code>, <code>src/OVL2_ARCADE/arcade_entries_and_courses_us_arcade.c</code>.</p>
+<h3 id="undocumented-controller-shortcuts-and-absence-of-retail-cheat-codes">Undocumented controller shortcuts and absence of retail cheat codes</h3>
+<p>Full-tree inspection confirms that no secret cheat codes or multi-button unlock combinations exist in any of the six discs. The non-obvious controller shortcuts implemented in source are:</p>
+<ul>
+<li>In-race / replay: <code>SELECT</code> toggles the entire HUD (<code>src/OVL0_RACE/race_menu_loop.cpp</code>).</li>
+<li>Replay mode (<code>src/OVL0_RACE/camera_path.c</code>, <code>src/OVL0_RACE/race_hud.c</code>): <code>CROSS</code> cycles HUD modes 0 (minimal) -&gt; 1 (standard) -&gt; 2 (live throttle/brake pedal and steering telemetry); <code>SQUARE</code> cycles 9 cameras including <code>cam_mode == 3</code> (Preset 12, a world-axis-locked overhead top-down camera, <code>src/OVL0_RACE/camera_presets.c</code>); <code>L1</code>/<code>R1</code> in Time Trial replays skip backward/forward across up to 4 recorded laps (<code>src/OVL0_RACE/race_input_control.c</code>).</li>
+<li>GT Mode Garage (<code>src/OVL4_GTMENU/gtmenu_state_accessor.c</code>): pressing <code>START</code> promotes the highlighted car straight to slot 0.</li>
+<li>GT Mode map (<code>src/OVL4_GTMENU/gtmenu_panel_cursor.c</code>): <code>L1</code>/<code>L2</code>/<code>R1</code>/<code>R2</code> jump the map cursor diagonally (UL/DL/UR/DR).</li>
+<li>Car settings and post-race results (<code>src/OVL0_RACE/race_settings_and_setup_menus.c</code>, <code>src/OVL0_RACE/race_results_pages.c</code>, <code>src/OVL0_RACE/race_hud.c</code>): <code>L1</code>/<code>R1</code> + <code>LEFT</code>/<code>RIGHT</code> multiplies setting-slider steps by 10×; holding <code>CROSS</code> or <code>CIRCLE</code> accelerates credit roll-up by 10× and finish-banner animation by 3×.</li>
+<li>On-screen keyboard and key config (<code>src/RESIDENT/timed_state.c</code>, <code>src/OVL1_TITLE/title_control_bindings.c</code>): <code>START</code> jumps straight to OK; <code>L1</code>/<code>R1</code> shift the insertion cursor; holding <code>START</code> + <code>R1</code> in key configuration captures analog stick center and endpoints.</li>
+<li>Dead title-screen <code>START</code> flag (<code>src/OVL1_TITLE/title_menu_controller.c</code>): pressing <code>START</code> on the main title menu writes <code>g_overlay_transition_state[17] = 1</code>, a byte with zero readers anywhere in the codebase.</li>
+</ul>
+<p>Proof: <code>src/OVL0_RACE/race_menu_loop.cpp</code>, <code>src/OVL0_RACE/camera_path.c</code>, <code>src/OVL0_RACE/camera_presets.c</code>, <code>src/OVL4_GTMENU/gtmenu_state_accessor.c</code>, <code>src/OVL4_GTMENU/gtmenu_panel_cursor.c</code>, <code>src/OVL0_RACE/race_settings_and_setup_menus.c</code>, <code>src/OVL0_RACE/race_results_pages.c</code>, <code>src/RESIDENT/timed_state.c</code>, <code>src/OVL1_TITLE/title_menu_controller.c</code>.</p>
+<h2 id="cut-content-and-unused-modes">Cut content and unused modes</h2>
+<h3 id="four-unlinked-manufacturer-cups-and-the-9820-completion-cap">Four unlinked manufacturer cups and the 98.20% completion cap</h3>
+<p>Community lore often attributes the 98.20% completion cap in early NTSC releases to four cut drag-racing events left in the event table. Auditing all 248 entries of <code>g_gtmenu_sorted_event_names[248]</code> (<code>g_gtmenu_event_code_count = 248</code>, <code>src/OVL4_GTMENU/gtmenu_events_music_and_eligibility.c</code>) proves there are zero drag-racing codes in the table on any disc. Separating what the executable source proves from what per-disc menu archives govern makes the mechanism exact:</p>
+<p><strong>Proved directly by executable source (<code>OVL4_GTMENU</code>, <code>OVL0_RACE</code>, <code>OVL1_TITLE</code>):</strong></p>
+<ul>
+<li><strong>Unclamped completion arithmetic and per-build denominator (<code>include/gt2_race_config.h</code>, <code>src/OVL4_GTMENU/gtmenu_stats_and_battle_loader.c</code>):</strong> <code>GTMenuGetCompletionPercentHundredths()</code> counts every index <code>0..247</code> whose 4-bit completion nibble equals <code>1</code> and returns <code>count * 10000 / (g_gtmenu_event_code_count - GT2_EVENT_COUNT_EXCLUSIONS)</code> without clamping at <code>10000</code>. <code>GT2_EVENT_COUNT_EXCLUSIONS</code> is <code>25</code> under <code>GT2_DISC_ARCADE &amp;&amp; !GT2_VIDEO_PAL</code> (early NTSC Arcade builds <code>SCPS-10116</code> and <code>SCUS-94455</code>, denominator <code>248 - 25 = 223</code>) and <code>29</code> on the late-December NTSC Simulation and PAL builds (<code>SCPS-10117</code> Rev 1, <code>SCUS-94488</code> Rev 2, <code>SCES-02380</code>, <code>SCES-12380</code>, denominator <code>248 - 29 = 219</code>). For <code>count = 219</code>, the function produces <code>219 * 10000 / 223 = 9820</code> (98.20%) under <code>- 25</code> and <code>219 * 10000 / 219 = 10000</code> (100.00%) under <code>- 29</code>; for <code>count = 221</code> under <code>- 29</code>, it produces <code>221 * 10000 / 219 = 10091</code> (100.91%).</li>
+<li><strong>25 structural non-recording slots enforced in code:</strong>
+<ul>
+<li>16 championship sub-race codes (<code>FREECHAMP0502..0505</code>, <code>GT30502..0505</code>, <code>GT50502..0505</code>, <code>GTW0502..0505</code>): <code>GranTurismoRaceLoop::step_post_race()</code> writes only the single series-header completion nibble (<code>0501</code>) upon series completion.</li>
+<li>6 license group headers (<code>LIA00</code>, <code>LIB00</code>, <code>LIC00</code>, <code>LIS00</code>, <code>LJA00</code>, <code>LJB00</code>): <code>GTMenuBuildLicenseTestSessionConfig()</code> sets <code>field_57c = -1</code>.</li>
+<li>3 Machine Test entries (<code>G400</code>, <code>G1000</code>, <code>GMAX</code>): <code>GTMenuBuildGEventSessionConfig()</code> sets <code>field_57c = -1</code>.</li>
+</ul>
+</li>
+<li><strong>Presence of all four contested manufacturer codes in the 248-slot table:</strong> <code>g_gtmenu_sorted_event_names[248]</code> contains <code>FPM0001</code> and <code>FPS0001</code> (Peugeot 206) alongside both <code>BVN0001</code>/<code>BVR0001</code> (Vauxhall) and <code>GON0001</code>/<code>GOR0001</code> (Opel).</li>
+</ul>
+<p><strong>Established by per-disc menu and race archives inside <code>GT2.VOL</code> (not executable C source alone):</strong></p>
+<ul>
+<li><strong>Why single-language play tops out at <code>count = 219</code> (4 unreachable manufacturer events among the remaining 223 slots):</strong> in the retail disc archives (<code>gtmenudat.dat</code> and <code>gtmode_race.dat.gz</code>), <code>FPM0001</code> and <code>FPS0001</code> retain race definitions in <code>gtmode_race.dat.gz</code> yet are unlinked from <code>gtmenudat.dat</code> across regions, and any single regional or language dealership links only one of Vauxhall (<code>BVN0001</code>/<code>BVR0001</code>) or Opel (<code>GON0001</code>/<code>GOR0001</code>), leaving the other pair unreachable under that menu configuration (<code>223 - 4 = 219</code> reachable events, matching the <code>- 25</code> -&gt; <code>- 29</code> patch in <code>GT2_EVENT_COUNT_EXCLUSIONS</code>).</li>
+<li><strong>Why PAL reaches <code>count = 221</code> (<code>100.91%</code>):</strong> on <code>europe/sim</code> (<code>SCES-12380</code>), switching the same save between UK English (<code>gtmenudat.dat</code> links Vauxhall <code>BVN0001</code>/<code>BVR0001</code>) and French/German/Italian/Spanish (<code>gtmenudat.dat</code> links Opel <code>GON0001</code>/<code>GOR0001</code>) exposes both pairs, letting the player complete 221 nibbles (<code>221 * 10000 / 219 = 10091</code>).</li>
+</ul>
+<p>Proof: <code>include/gt2_race_config.h</code> (<code>GT2_EVENT_COUNT_EXCLUSIONS</code>), <code>src/OVL4_GTMENU/gtmenu_events_music_and_eligibility.c</code> (<code>g_gtmenu_sorted_event_names</code>, <code>g_gtmenu_event_code_count</code>), <code>src/OVL4_GTMENU/gtmenu_stats_and_battle_loader.c</code> (<code>GTMenuGetCompletionPercentHundredths</code>), <code>src/OVL0_RACE/gran_turismo_race_loop.cpp</code> (<code>step_post_race</code>), <code>src/OVL4_GTMENU/menu_name.c</code> (<code>GTMenuBuildLicenseTestSessionConfig</code>), <code>src/OVL1_TITLE/menu_car_parts.cpp</code> (<code>GTMenuBuildGEventSessionConfig</code>).</p>
+<h3 id="racedevelopment-and-the-unreachable-replay-cycler"><code>RaceDevelopment</code> and the unreachable replay cycler</h3>
+<p><code>RaceDevelopment</code> (<code>src/OVL0_RACE/race_development.cpp</code>) subclasses <code>RaceViewLoop</code> without overriding any virtual methods, providing a bare-metal race harness (<code>cfg-&gt;mode_dispatch == 2</code>) with no pre-race menu, quick menu, results screen, or retry loop. Both <code>GTMenuCreateRaceSetupFromEvent()</code> and the dead helper <code>carprep_prepare_race_setup()</code> initialize <code>setup-&gt;kind[1] = 2</code>, yet every live retail caller immediately overwrites it to 0 (Arcade) or 1 (GT Mode), making <code>case 2:</code> unreachable in retail play. Likewise, <code>title_load_next_car_and_switch_overlay()</code> (<code>src/OVL1_TITLE/title_race_setup_dispatch.cpp</code>), which cycles <code>/replay/scea.*</code> / <code>scee.*</code> / <code>scei.*</code> directly into <code>OVL0_RACE</code>, has no reachable caller.</p>
+<p>Proof: <code>include/race_development.h</code>, <code>src/OVL0_RACE/race_development.cpp</code>, <code>src/OVL1_TITLE/menu_race_selection.cpp</code>, <code>src/OVL3_CARPREP/carprep_setup.c</code>, <code>src/OVL1_TITLE/title_race_setup_dispatch.cpp</code>.</p>
+<h3 id="cut-fourth-arcade-difficulty-unused-elevation-display-and-dormant-60-fps-path">Cut fourth Arcade difficulty, unused elevation display, and dormant 60 fps path</h3>
+<ul>
+<li>Cut fourth Arcade difficulty (<code>A3S</code>–<code>A3C</code>): <code>arcade_is_fourth_level_available()</code> (<code>src/OVL2_ARCADE/arcade_record_and_text_menus.c</code>) unconditionally returns <code>0</code>, stranding a full 4-row difficulty layout in <code>arcade_init_level_menu()</code> (<code>src/OVL2_ARCADE/arcade_mode_and_class_menus.c</code>) and <code>&quot;A3S&quot;</code>/<code>&quot;A3A&quot;</code>/<code>&quot;A3B&quot;</code>/<code>&quot;A3C&quot;</code> race codes in <code>g_arcadeRaceCodeTable</code>.</li>
+<li>Unused course elevation field: every <code>course_specs</code> entry stores course elevation change (<code>fields[1]</code>) and <code>data-arcade.txd</code> defines <code>&quot;HEIGHT&quot;</code> / <code>&quot;ELEVATION&quot;</code>, yet <code>ArcadeRecordPair</code> skips it as <code>reserved</code>.</li>
+<li>Dormant 60 fps NTSC / 50 fps PAL physics mode: <code>race_set_rate(1)</code> (<code>src/OVL0_RACE/race_hooks.c</code>), <code>race_advance_elapsed_time()</code>, stop-zone timing (<code>car_check_test_failure_and_stop_zone()</code>), and a 60 fps particle-suppression hook (<code>if (interval &lt; 2) return 0;</code> in <code>race_fade_pool_alloc_entry()</code>, <code>src/OVL0_RACE/race_draw_timer.cpp</code>) remain wired from Gran Turismo 1&#39;s Hi-Fi mode, while every retail GT2 session builder hardcodes <code>frame_interval = 2</code> (30 Hz NTSC / 25 Hz PAL).</li>
+<li>Europe&#39;s stranded second ending (<code>src/OVL5_MOVIE/psx_movie_loop.cpp</code>, <code>src/OVL2_ARCADE/arcade_record_and_text_menus.c</code>): on PAL, <code>g_arcade_record_options_list</code> shrinks from 2 movies to 1 (GT World League unlock only), <code>movie_entry_ending()</code> unconditionally plays Track 25 (<code>play_ending_movie_1</code>), <code>play_ending_movie_0()</code> is linked as dead code, and <code>g_movie_sector_offsets[]</code> drops Track 26 (27 entries vs 28 on NTSC).</li>
+<li>Unreferenced resident debug text API and early JP language menu: <code>debugTextPrintfAt()</code>, <code>drawDebugKernedStringAt()</code>, and <code>g_debug_text_context</code> (<code>src/RESIDENT/debug_text_and_gpu_utils.c</code>, <code>src/RESIDENT/runtime_hooks_tail.c</code>) are linked with zero callers; <code>&quot;/carparam/gtmode_data_dev.dat.gz&quot;</code> remains in <code>g_archive_paths[]</code> (<code>src/RESIDENT/volume_paths.cpp</code>); and <code>japan/arcade</code> (<code>SCPS-10116</code>) retains a plain-text <code>&quot;TEST LANGUAGE SEL&quot;</code> prototype page listing <code>&quot;ITALIC&quot;</code> instead of <code>&quot;ITALIAN&quot;</code>.</li>
+</ul>
+<p>Proof: <code>src/OVL2_ARCADE/arcade_mode_and_class_menus.c</code>, <code>src/OVL2_ARCADE/arcade_record_and_text_menus.c</code>, <code>src/OVL2_ARCADE/arcade_dispatch.c</code>, <code>src/OVL2_ARCADE/arcade_record_view.c</code>, <code>src/OVL0_RACE/race_hooks.c</code>, <code>src/OVL0_RACE/race_draw_timer.cpp</code>, <code>src/OVL5_MOVIE/psx_movie_loop.cpp</code>, <code>src/RESIDENT/debug_text_and_gpu_utils.c</code>, <code>src/RESIDENT/volume_paths.cpp</code>, <code>src/OVL1_TITLE/title_menu_controller.c</code>.</p>
+<h3 id="test-track-strings-in-the-binaries-are-internal-codenames-for-shipped-courses"><code>&quot;test&quot;</code> track strings in the binaries are internal codenames for shipped courses</h3>
+<p>The <code>&quot;test&quot;</code> course strings found in the executables correspond directly to shipped retail tracks rather than unused debug tracks:</p>
+<div class="table-wrap">
+<table>
+<thead>
+<tr><th>Internal course string</th><th>Shipped retail course</th></tr>
+</thead>
+<tbody>
+<tr><td><code>&quot;testline&quot;</code> / <code>&quot;rev_testline&quot;</code> / <code>&quot;2p_testline&quot;</code></td><td>High Speed Ring</td></tr>
+<tr><td><code>&quot;test_in2&quot;</code> / <code>&quot;rev_test_in2&quot;</code> / <code>&quot;2p_test_in2&quot;</code></td><td>Deep Forest Raceway</td></tr>
+<tr><td><code>&quot;sprint2&quot;</code> / <code>&quot;rev_sprint2&quot;</code> / <code>&quot;2p_sprint2&quot;</code></td><td>Red Rock Valley Speedway</td></tr>
+<tr><td><code>&quot;Gtest&quot;</code> / <code>&quot;reverse&quot;</code></td><td>Grindelwald (2P) / Grindelwald Reverse (1P)</td></tr>
+<tr><td><code>&quot;tahiti_test7&quot;</code></td><td>Tahiti Maze</td></tr>
+<tr><td><code>&quot;no_name_dirt&quot;</code> / <code>&quot;nn_dirt_2&quot;</code> / <code>&quot;nn_dirt_3&quot;</code></td><td>Smokey Mountain North / South / Green Forest Roadway</td></tr>
+<tr><td><code>&quot;parma&quot;</code> / <code>&quot;new_parmaS&quot;</code> / <code>&quot;cart&quot;</code></td><td>Midfield Raceway / Apricot Hill / Motor Sports Land</td></tr>
+</tbody>
+</table>
+</div>
+<p>Proof: <code>src/OVL2_ARCADE/arcade_entries_and_courses_us_arcade.c</code>, <code>src/OVL4_GTMENU/gtmenu_events_music_and_eligibility.c</code>, <code>src/RESIDENT/volume_paths.cpp</code>.</p>
+<h2 id="verified-bugs-and-quirks-preserved-in-the-retail-code">Verified bugs and quirks preserved in the retail code</h2>
+<h3 id="the-garage-corruption-bug-and-its-save-repair-guard">The garage corruption bug and its save-repair guard</h3>
+<p>In <code>g_race_block_base</code>, the three 164-byte Machine Test ranking tables (<code>+14984</code> 0–400m, <code>+15148</code> 0–1000m, <code>+15312..15475</code> Max Speed) sit immediately before Player 1&#39;s Garage at <code>+15476</code> (<code>garage-&gt;count</code>). Early NTSC pressings (<code>!GT2_BOUNDED_RANKING_SLOTS</code>: <code>SCPS-10116</code> and <code>SCUS-94455</code>) contained two adjacent out-of-bounds bugs:</p>
+<ol>
+<li><code>insert_ranked_record_if_better()</code> (<code>src/RESIDENT/save_records_and_garage.c</code>) executed <code>list-&gt;count++</code> unconditionally when inserting into a full 8-entry table, causing subsequent scans to shift words out of <code>base + 15476</code> and stamp <code>-1</code> into the Garage header.</li>
+<li><code>race_results_name_entry_update()</code> (<code>src/OVL0_RACE/race_results_pages.c</code>) called <code>strcpy</code> without bounds-checking the slot index (<code>index == 8</code> lands directly at <code>base + 15484</code> inside Garage car 0).</li>
+</ol>
+<p>All four late-December builds (<code>GT2_BOUNDED_RANKING_SLOTS</code>) cap <code>list-&gt;count</code> at 8, route name entry through bounds-checked <code>set_name_slot_text()</code>, and add <code>if ((unsigned char)list-&gt;count &gt; 8) list-&gt;count = 0;</code> on entry to repair saves already corrupted by NTSC Arcade.</p>
+<p>Proof: <code>src/RESIDENT/save_records_and_garage.c</code> (<code>insert_ranked_record_if_better</code>, <code>set_name_slot_text</code>), <code>src/OVL0_RACE/race_results_pages.c</code> (<code>race_results_name_entry_update</code>), <code>src/BOOT/boot_game_state_defaults.c</code>.</p>
+<h3 id="rendering-audio-and-math-library-bugs">Rendering, audio, and math library bugs</h3>
+<ul>
+<li>Stray <code>jal gpu_dma_sync</code> inside two GTE GT4 renderers: both <code>src/RESIDENT/model_render_gte.s</code> (<code>render_packed_model_gte</code>) and <code>src/OVL0_RACE/race_render_unclipped_sector_part.s</code> (<code>race_render_unclipped_sector_part</code>) execute <code>jal gpu_dma_sync; nop</code> instead of <code>cfc2 $2, $31</code> inside a GT4 midpoint subdivision projection loop, an identical defect present across all six retail builds.</li>
+<li>Broken Bresenham volume fade (<code>src/RESIDENT/seq_fade.c</code>): <code>seq_fade_tick()</code> decrements <code>f-&gt;err -= f-&gt;err_dec</code> and then tests <code>if (f-&gt;err_dec &lt; 0)</code> instead of <code>if (f-&gt;err &lt; 0)</code>. Because <code>err_dec = diff % ticks &gt;= 0</code>, the fractional error correction branch never executes.</li>
+<li>In-place <code>TransposeMatrix3x3</code> silent no-op (<code>src/RESIDENT/matrix_gte.s</code>): <code>TransposeMatrix3x3(dst, src)</code> immediately branches to return on <code>beq $a1, $a0</code>, leaving the matrix untransposed if called in-place.</li>
+<li>Unbounded <code>arcade_record_*_get_signed_progress</code> wrap calculation (<code>src/OVL2_ARCADE/arcade_record_view.c</code>): both <code>arcade_record_pair_view_get_signed_progress()</code> and <code>arcade_lap_record_view_get_signed_progress()</code> compute a wrapped local <code>frame</code> (<code>if (frame &lt; 0) frame += ARCADE_VIEW_FRAMES;</code>) and then return <code>view-&gt;frame * 128 / ARCADE_VIEW_FRAMES</code> instead of <code>frame</code>, leaving a dead wrap branch in the retail binary.</li>
+</ul>
+<p>Proof: <code>src/RESIDENT/model_render_gte.s</code>, <code>src/OVL0_RACE/race_render_unclipped_sector_part.s</code>, <code>src/RESIDENT/seq_fade.c</code> (<code>seq_fade_tick</code>), <code>src/RESIDENT/matrix_gte.s</code> (<code>TransposeMatrix3x3</code>), <code>src/OVL2_ARCADE/arcade_record_view.c</code>.</p>
+<h3 id="physics-tire-and-ai-bugs">Physics, tire, and AI bugs</h3>
+<ul>
+<li>Asymmetric cornering drag from hardcoded Front-Left wheel (<code>src/OVL0_RACE/car_drivetrain_tires_and_sim_init.c</code>): in <code>race_update_drivetrains_and_tire_forces()</code>, the induced-drag loop across <code>j = 0..3</code> reads <code>car-&gt;wheels[0].lateral</code> (Front-Left) on every iteration instead of <code>car-&gt;wheels[j].lateral</code>. Because FL loads in right turns and unloads in left turns, cornering scrub drag is asymmetric between left and right corners, and symmetric rear toe (<code>-toe</code> RL, <code>+toe</code> RR) cancels to zero scrub drag.</li>
+<li><code>car-&gt;dt</code> instead of <code>inv_dt</code> on braking zero-crossing (<code>src/OVL0_RACE/car_drivetrain_tires_and_sim_init.c</code>): zeroing longitudinal velocity across zero multiplies <code>-car-&gt;speed</code> by Q16 <code>car-&gt;dt</code> (2184 at 30 Hz) through a Q12 multiply instead of <code>car-&gt;inverse_step</code> (122,880), applying <code>0.533 * (-speed)</code> (~56× too weak on NTSC, 37.5× on PAL) until the <code>&lt; 1 km/h</code> stop snap catches it.</li>
+<li>Surviving Gran Turismo 1 roll-damper bug (<code>src/OVL0_RACE/car_suspension_and_gears.c</code>): <code>update_car_suspensions()</code> computes roll spring torque with <code>roll_lever_inv_inertia_f/r</code>, but roll damper torque uses <code>pitch_lever_inv_inertia_f/r</code> (3–6× larger pitch inertia), cutting effective roll damping by 40–70% and bypassing <code>race_clamp_scaled_spec_f59</code>&#39;s 12,000 inertia floor.</li>
+<li>Unreachable wheelspin squeal and smoke branches (<code>src/OVL0_RACE/race_progress.c</code>): <code>race_update_car_feedback()</code> negates negative wheelspin slip into a positive integer (<code>slip = -slip &gt;&gt; 5</code>) before checking <code>if (slip &lt; -128)</code> and branching on sign. That turns the dedicated wheelspin audio/smoke <code>else</code> branches into dead code and routes wheelspin through the braking-lockup formula (with extreme wheelspin producing <code>slip == 128</code>, bypassing <code>slip == 127</code> saturation checks).</li>
+<li>Stale Scratchpad <code>dt</code> in chase-camera smoothing (<code>src/OVL0_RACE/car_update_time_step.c</code>): <code>race_update_car_motion_and_orientation()</code> writes each car&#39;s <code>step</code> into <code>0x1F800000</code> in Loop 1, leaving the last car&#39;s time-dilated <code>dt</code> in scratchpad for all cars&#39; visual/camera heading smoothing in Loop 2.</li>
+<li>AI out-of-bounds waypoint, uninitialized pit lookahead, and sector tie-break overwrite (<code>src/OVL0_RACE/car_course_line_pit_and_ai.c</code>, <code>src/OVL0_RACE/race_clock_and_sector_timing.c</code>): <code>race_update_ai_braking_and_throttle_scale()</code> indexes <code>entries[car-&gt;point_idx]</code> without clamping <code>point_idx == count</code>; <code>race_ai_compute_lookahead_vector()</code> ignores <code>0</code> returns from line interpolation; and same-frame sector crossing shifts <code>sector_crossing_times</code> without shifting <code>sector_crossing_car_indices</code>.</li>
+</ul>
+<p>Proof: <code>src/OVL0_RACE/car_drivetrain_tires_and_sim_init.c</code>, <code>src/OVL0_RACE/car_course_line_pit_and_ai.c</code>, <code>src/OVL0_RACE/race_clock_and_sector_timing.c</code>, <code>src/OVL0_RACE/car_suspension_and_gears.c</code>, <code>src/OVL0_RACE/race_progress.c</code>, <code>src/OVL0_RACE/car_update_time_step.c</code>.</p>
+<h3 id="menu-career-and-localization-bugs">Menu, career, and localization bugs</h3>
+<ul>
+<li>508 PS to 500 HP eligibility trap (<code>src/OVL4_GTMENU/gtmenu_events_music_and_eligibility.c</code>, <code>include/gt2_units.h</code>): <code>GTMenuCheckEventEntryEligibility()</code> enforces power caps in raw metric PS, while Western UI truncates both car power and event limit via <code>ps * 1000 / 1014</code>. Whenever <code>(p * 1000) % 1014 &lt; 14</code> (for example 507 and 508 PS, which both format as 500 HP), a 508 PS car displays 500 HP yet is rejected (<code>-7</code>) from a 507 PS (500 HP) cap event.</li>
+<li>Event Synthesizer <code>&quot;new_paramaS&quot;</code> typo (<code>src/OVL4_GTMENU/gtmenu_events_music_and_eligibility.c</code>): Entry 7 of the 39-track random course table misspells Apricot Hill (<code>&quot;new_parmaS&quot;</code>) as <code>&quot;new_paramaS&quot;</code>, causing <code>find_course_id_by_name_and_flags()</code> to miss and silently fall back to course index 0.</li>
+<li>Exactly 100,000,000 credits prints <code>&#39;:&#39;</code> (<code>src/RESIDENT/save_records_and_garage.c</code>, <code>src/OVL4_GTMENU/garage_list.c</code>): both <code>add_split_credits()</code> (<code>&lt; 0x5f5e101</code>) and <code>GTMenuSumGarageCarCredits()</code> (<code>&gt; 100000000</code>) carry only at 100,000,001; at 100,000,000 exactly, <code>low / 10000000 == 10</code> writes <code>&#39;0&#39; + 10 = &#39;:&#39;</code>.</li>
+<li>Ghost-load failure displays <code>&quot;Saving data failed&quot;</code> (<code>src/RESIDENT/menu_handlers.c</code>): <code>handle_single_car_replay_load()</code> returns state 15 (the save-retry prompt) on read failure instead of state 1 (generic error message), offering a Retry that jumps into writing.</li>
+<li>Pure-stock events still permit upgraded tires (<code>src/OVL4_GTMENU/gtmenu_garage_parts_and_shop.c</code>): <code>GTMenu_MeetsStockSettingsRequirement()</code> checks 20 tuning slots while skipping front and rear tires.</li>
+<li>Silent prize-car loss at 100 garage cars (<code>src/RESIDENT/save_records_and_garage.c</code>, <code>src/OVL0_RACE/race_license_ui_and_result_transition.c</code>): full garages silently discard awarded prize cars, and all-gold license awards still flip <code>previouslyAllGold = 1</code>, permanently forfeiting the car on that save.</li>
+<li>US Arcade <code>&quot;%dft&quot;</code> track-length bug (<code>src/OVL2_ARCADE/arcade_record_view.c</code>, <code>arcade_dispatch_text.c</code>): prints raw meter values using a <code>&quot;%dft&quot;</code> format string on <code>usa/arcade</code> (reverted to <code>&quot;%dm&quot;</code> on <code>usa/sim</code>).</li>
+<li>Title autoload dead Slot-2 check (<code>src/OVL1_TITLE/title_menu_controller.c</code>): when Slot 1 has no save, <code>title_save_load_tick()</code> increments <code>g_title_save_load_slot</code> to 1 and immediately exits through states <code>1 -&gt; 9 -&gt; 10</code> without reading Slot 2.</li>
+<li>Shipped typos in retail strings: <code>&quot;Alex Grifford - BIG DOG&quot;</code> and <code>&quot;Stereophonics - Bartender &amp; The Theif&quot;</code> (<code>src/RESIDENT/bgm_table.c</code>), <code>&quot;/.cclatain&quot;</code> (<code>src/RESIDENT/volume_paths.cpp</code>), <code>&quot;new_paramaS&quot;</code> (<code>src/OVL4_GTMENU/gtmenu_events_music_and_eligibility.c</code>), and <code>&quot;ITALIC&quot;</code> (<code>src/OVL1_TITLE/title_menu_controller.c</code>).</li>
+</ul>
+<p>Proof: <code>src/OVL4_GTMENU/gtmenu_events_music_and_eligibility.c</code>, <code>src/OVL4_GTMENU/gtmenu_garage_parts_and_shop.c</code>, <code>src/OVL4_GTMENU/garage_list.c</code>, <code>src/RESIDENT/save_records_and_garage.c</code>, <code>src/RESIDENT/menu_handlers.c</code>, <code>src/OVL2_ARCADE/arcade_record_view.c</code>, <code>src/OVL1_TITLE/title_menu_controller.c</code>, <code>src/RESIDENT/bgm_table.c</code>, <code>src/RESIDENT/volume_paths.cpp</code>.</p>
+<h2 id="simulation-and-gameplay-mechanics">Simulation and gameplay mechanics</h2>
+<h3 id="rubber-banding-scales-individual-cars-physics-time-steps-dt">Rubber-banding scales individual cars&#39; physics time-steps (<code>dt</code>)</h3>
+<p>Instead of inflating horsepower or grip, GT2&#39;s catch-up system scales each car&#39;s individual integration time-step <code>car-&gt;step</code> and <code>car-&gt;inverse_step</code> (<code>car_update_time_step()</code> in <code>src/OVL0_RACE/car_update_time_step.c</code>): leaders slow down by up to <code>409/4096</code> (~10% slow-motion) while trailers speed up by up to <code>409/4096</code> (~10% fast-forward; 2P battle accelerates the trailing human player by up to +15% or +20%). Setting <code>g_race_use_adjacent_rank_catchup</code> switches from player-relative scaling to an accordion rank-chain scaling each AI car against its neighbor in the standings.</p>
+<p>Proof: <code>src/OVL0_RACE/car_update_time_step.c</code> (<code>car_update_time_step</code>, <code>race_simulation_step</code>), <code>src/OVL0_RACE/car_drivetrain_tires_and_sim_init.c</code>.</p>
+<h3 id="810-kg-physics-weight-floor-and-massless-car-to-car-collisions">810 kg physics weight floor and massless car-to-car collisions</h3>
+<ul>
+<li>810 kg physics mass floor (<code>src/OVL0_RACE/race_car_performance.c</code>): <code>race_adjust_low_spec_f5a()</code> compresses cars under 900 kg via <code>600 + (value - 400) * 300 / 500</code>, and a late stability clamp <code>if (value &lt; 750) value = 750;</code> sits directly above <code>if (value &lt;= 400) return 600;</code>. That leaves <code>&lt;= 400</code> unreachable and floors every lightweight car at 810 kg in physics regardless of displayed garage weight.</li>
+<li>Massless car-to-car collisions (<code>src/OVL0_RACE/car_update_time_step.c</code>): <code>race_resolve_car_collision_impulses()</code> weights opposite velocity impulses solely by the two cars&#39; rubber-banding time scales (<code>car-&gt;scale</code>), ignoring vehicle mass so a kei car and a heavy coupe exchange equal momentum.</li>
+</ul>
+<p>Proof: <code>src/OVL0_RACE/race_car_performance.c</code> (<code>race_adjust_low_spec_f5a</code>), <code>src/OVL0_RACE/car_update_time_step.c</code> (<code>race_resolve_car_collision_impulses</code>).</p>
+<h3 id="slipstream-cuts-downforce-by-75-and-does-not-check-trailing-heading">Slipstream cuts downforce by 75% and does not check trailing heading</h3>
+<p><code>race_update_car_pair_proximity()</code> (<code>src/OVL0_RACE/car_proximity_and_wall_collision.c</code>) builds slipstream whenever a lead car exceeds 100 km/h (<code>113800</code>) within a 1.0-second wake (capped at 100 m by the outer proximity cull), without checking the trailing car&#39;s heading; a car facing backwards or spinning in the wake still builds draft, and multiple lead cars sum additively. At full slipstream, <code>car_update_aerodynamic_forces()</code> (<code>src/OVL0_RACE/car_update_time_step.c</code>) scales both drag and front/rear downforce down to 25% (<code>race_aero_force_base = 1024</code>), directly reducing cornering downforce in a draft.</p>
+<p>Proof: <code>src/OVL0_RACE/car_proximity_and_wall_collision.c</code> (<code>race_update_car_pair_proximity</code>), <code>src/OVL0_RACE/car_update_time_step.c</code> (<code>car_update_aerodynamic_forces</code>).</p>
+<h3 id="specialty-powertrains-asphalt-only-wear-dirt-5050-override-and-hardcoded-bmw-exclusions">Specialty powertrains, asphalt-only wear, dirt 50:50 override, and hardcoded BMW exclusions</h3>
+<ul>
+<li>Prius Hybrid, CVT, and Mitsubishi AYC models (<code>src/OVL0_RACE/car_wheel_update.c</code>): Prius Hybrid (<code>mode == 1</code>) cuts the gasoline engine below 3 km/h, idles at 1000 RPM from 3–10 km/h, ramps linearly to <code>settings-&gt;limit</code> up to 130 km/h, and outputs separate electric-whine and gas-engine audio channels. Mitsubishi AYC (<code>mode 6</code>/<code>7</code>) biases left/right axle target speeds by ±12.5% above 10 km/h while applying +7/16 to one wheel and -9/16 to the other, costing 2/16 (12.5%) net braking drag whenever engaged. Any 1-gear car skips top-speed simulation and receives a hardcoded 180 km/h (<code>0x32028</code>) governor.</li>
+<li>Cold tire warm-up and asphalt-only wear (<code>src/OVL0_RACE/car_drivetrain_tires_and_sim_init.c</code>): tires begin at negative <code>wear</code> (<code>race_initial_tire_condition</code>) with reduced grip and warm up to peak grip at <code>wear == 0</code>. <code>drive_update_wear()</code> skips every non-zero surface (<code>if (wheel-&gt;surface) continue;</code>), so kerbs, grass, and dirt cause zero tire wear.</li>
+<li>Dirt courses override 4WD differentials (<code>src/RESIDENT/engine_curve.c</code>): on dirt (<code>course_entry[4] &amp; 4</code>), <code>resolve_drivetrain_settings()</code> forces non-adjustable 4WD cars into a fixed 50:50 center split (<code>amount = 2048</code>), while AI steering lifts its peak-slip-angle clamp so rally opponents hold full drifts.</li>
+<li>15-step analog pedals (<code>src/OVL0_RACE/race_input_control.c</code>, <code>src/OVL0_RACE/car_control.c</code>): live analog throttle and brake quantize to 4-bit nibbles (15 non-zero levels) to match the replay stream, then apply a 12.5% minimum floor (<code>((v * 7) &gt;&gt; 3) + 512</code>).</li>
+<li>Per-wheel bent-suspension damage (<code>src/OVL0_RACE/car_update_time_step.c</code>, <code>src/OVL0_RACE/car_proximity_and_wall_collision.c</code>): heavy wall impacts twist the struck wheel by up to <code>255/4096</code> of a circle (~22.4 degrees) until pitted, while <code>car_get_mode_rule_class()</code> exempts all AI and autopilot cars.</li>
+<li>HSV paint re-roll (<code>src/OVL3_CARPREP/carprep_setup.c</code>): <code>carprep_pick_model_and_color()</code> converts RGB555 paint swatches to HSV and re-rolls up to twice whenever saturation <code>hsv[1] &lt;= 5</code> to avoid gray/white/black AI grids, while retaining a 3/32 (9.4%) chance of duplicate AI cars.</li>
+<li>Hardcoded 8-BMW exclusion list (<code>src/OVL4_GTMENU/gtmenu_garage_parts_and_shop.c</code>, <code>src/OVL4_GTMENU/gt_menu.cpp</code>): <code>GTMenu_IsCarOutsideExclusionList()</code> explicitly lists 8 BMW 5-character car codes (<code>&quot;gb0cn&quot;</code>, <code>&quot;gbc3n&quot;</code>, <code>&quot;gbc8n&quot;</code>, <code>&quot;gb28n&quot;</code>, <code>&quot;gb2cn&quot;</code>, <code>&quot;gb52n&quot;</code>, <code>&quot;gb74n&quot;</code>, <code>&quot;gb84n&quot;</code>), routing them to modal <code>0x8000001e</code>.</li>
+<li>Prize-car RNG (<code>src/OVL0_RACE/race_post_race_retry_and_prize_pages.c</code>, <code>src/RESIDENT/random.c</code>): event prize selection hashes the raw VSync frame count (<code>disp_wait_vsync(0)</code>) through one step of <code>n = *state * 17 + 17; n ^ ((n &lt;&lt; 16) | (n &gt;&gt; 16))</code> modulo candidate count.</li>
+</ul>
+<p>Proof: <code>src/OVL0_RACE/car_wheel_update.c</code>, <code>src/OVL0_RACE/car_drivetrain_tires_and_sim_init.c</code>, <code>src/OVL0_RACE/car_proximity_and_wall_collision.c</code>, <code>src/RESIDENT/engine_curve.c</code>, <code>src/OVL0_RACE/race_input_control.c</code>, <code>src/OVL0_RACE/car_control.c</code>, <code>src/OVL3_CARPREP/carprep_setup.c</code>, <code>src/OVL4_GTMENU/gtmenu_garage_parts_and_shop.c</code>, <code>src/OVL0_RACE/race_post_race_retry_and_prize_pages.c</code>, <code>src/RESIDENT/random.c</code>.</p>
+<h2 id="toolchain-hardware-and-binary-forensics">Toolchain, hardware, and binary forensics</h2>
+<h3 id="residentcruntimelib-was-compiled-with-gcc-2952"><code>RESIDENT/CRUNTIME.LIB</code> was compiled with GCC 2.95.2</h3>
+<p>While every game C and C++ unit compiles under PsyQ 4.4&#39;s GCC 2.8.1 (<code>Build 4.0.0009</code>), the 17 own-code C runtime and heap units in <code>src/RESIDENT/CRUNTIME.LST</code> (<code>crt_init.c</code>..<code>hp_merge.c</code>) were compiled with PsyQ 4.6&#39;s GCC 2.95.2 (<code>19991024 Build 4.0.0030</code>). In <code>crt_vsprintf</code> (<code>src/RESIDENT/crt_vspr.c</code>), the retail binary schedules <code>lw $ra, 20($sp)</code> ahead of <code>sb $zero, 0($s0)</code>, a memory-disambiguation reorder that GCC 2.8.1 cannot produce because <code>base_alias_check</code> (<code>alias.c</code>) was introduced in EGCS / GCC 2.95. Compiling all 17 units with PsyQ 4.6&#39;s <code>CC1PSX.EXE</code> reproduces every byte identically across all six discs.</p>
+<p>Proof: <code>src/RESIDENT/CRUNTIME.LST</code>, <code>src/RESIDENT/crt_vspr.c</code>, <code>src/RESIDENT/hp_merge.c</code>, and <a href="building.html">building.md</a>.</p>
+<h3 id="stackful-gzip-coroutines-gte-physics-queries-and-controller-hardware-paths">Stackful gzip coroutines, GTE physics queries, and controller hardware paths</h3>
+<ul>
+<li>Cooperative gzip coroutines via branch-delay-slot <code>$sp</code> pivot (<code>src/RESIDENT/inflate_stream.c</code>, <code>src/RESIDENT/inflate_resume.c</code>): <code>inflate_stream_start()</code> switches <code>$sp</code> to a private 1,004-word workspace stack inside the <code>jal</code> branch delay slot and yields via <code>setjmp</code>/<code>longjmp</code> (<code>g_inflate_worker_jmpbuf</code> / <code>g_inflate_caller_jmpbuf</code>), streaming decompression incrementally across frames without stalling VSync.</li>
+<li>GTE repurposed for physics and cameras (<code>src/OVL0_RACE/track_geometry_queries.c</code>, <code>src/OVL0_RACE/camera_path.c</code>): road surface detection runs 2D point-in-polygon via COP2 <code>NCLIP</code>; swept 4-corner wall collision packs segments into COP2 <code>MVMVA</code>; and camera vector normalization uses hardware <code>LZCS</code>/<code>LZCR</code> leading-zero counts.</li>
+<li>Namco JogCon force feedback and 1997 single-motor Dual Analog (<code>src/RESIDENT/pad_vibration.cpp</code>): <code>pad_update_directional_force()</code> encodes CW/CCW direction (<code>0x10</code>/<code>0x20</code>) + 4-bit torque (0..15) for the Namco JogCon wheel, while <code>pad_update_vibration_levels()</code> retains a <code>cnt == 1</code> branch for Sony&#39;s original 1997 single-motor Dual Analog controller.</li>
+<li>8 MiB devkit <code>GT2.OVL</code> RAM cache (<code>src/BOOT/boot_overlay_loader.c</code>): probing memory above 2 MiB allows 8 MiB PlayStation development units to preload the entire <code>GT2.OVL</code> into upper RAM (<code>0x80200000+</code>), bypassing CD seeks during overlay switches.</li>
+<li><code>GT2.OVL</code> <code>gzip -9</code> round-trip (35/36 exact): re-packing all 36 unpacked overlays with GNU <code>gzip -9 -n</code> reproduces 5 of 6 <code>GT2.OVL</code> containers (35 of 36 overlays) byte for byte; only <code>japan/arcade</code> <code>OVL0_RACE.bin</code> shows a 1-byte final deflate block difference between 1999 GNU <code>gzip 1.2.4</code> and modern GNU <code>gzip</code>.</li>
+</ul>
+<p>Proof: <code>src/RESIDENT/inflate_stream.c</code>, <code>src/RESIDENT/inflate_resume.c</code>, <code>src/OVL0_RACE/track_geometry_queries.c</code>, <code>src/OVL0_RACE/camera_path.c</code>, <code>src/RESIDENT/pad_vibration.cpp</code>, <code>src/BOOT/boot_overlay_loader.c</code>, and <a href="build-identities.html">build-identities.md</a>.</p>
+</article>
+<nav class="pager" aria-label="Chapter navigation">
+<a class="pager-link pager-prev" href="formats.html"><span class="pager-label">Previous</span><span class="pager-title">&larr; <span class="pager-sec">&sect;2</span> Binary formats and disc containers</span></a>
+<a class="pager-link pager-next" href="history.html"><span class="pager-label">Next</span><span class="pager-title"><span class="pager-sec">&sect;4</span> Build history and regional differences &rarr;</span></a>
+</nav>
+</div>
+</main>
+</div>
+</body>
+</html>
