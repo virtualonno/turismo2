@@ -212,28 +212,28 @@ static int g_keyboardListDefaults[13] = { 262157, 5, 65664, 168165377, 0, GT2_FA
 void initMenuChoiceList(void *keyboard, void *layoutConfig)
 {
     struct EntryLocal {
-        struct WordBlock5 init;
+        struct KeyboardLayoutWords init;
         short fields3, frame, extra;
         char row, column;
         short cursor, maxCharacters, width, field34;
         char *text;
         union {
-            struct WordBlock7 raw;
+            struct KeyboardGaugeWords raw;
             short s[14];
         } gauge;
-        struct WordBlock13 list;
+        struct KeyboardListWords list;
     } *entry = keyboard;
 
-    entry->init = *(struct WordBlock5 *)layoutConfig;
+    entry->init = *(struct KeyboardLayoutWords *)layoutConfig;
     entry->fields3 = -1;
     entry->column = 0;
     entry->row = 0;
     entry->cursor = 0;
     entry->extra = 0;
     entry->frame = 0;
-    entry->gauge.raw = *(struct WordBlock7 *)g_keyboardGaugeDefaults;
+    entry->gauge.raw = *(struct KeyboardGaugeWords *)g_keyboardGaugeDefaults;
     entry->gauge.s[12] = -1;
-    entry->list = *(struct WordBlock13 *)g_keyboardListDefaults;
+    entry->list = *(struct KeyboardListWords *)g_keyboardListDefaults;
     initMenuList(&entry->list, (int (*)(int, void *, int))drawKeyboardRow, (int)entry);
 }
 

@@ -1,9 +1,9 @@
 unsigned int CD_getsector(unsigned int addr, unsigned int size);
 
-unsigned int CdGetSector(void *arg1, unsigned int arg2)
+unsigned int CdGetSector(void *madr, unsigned int size)
 {
-    unsigned int var1;
+    unsigned int pending;
 
-    var1 = CD_getsector(arg1, arg2);
-    return var1 == 0;
+    pending = CD_getsector(madr, size);
+    return pending == 0;
 }

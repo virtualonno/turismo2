@@ -81,10 +81,10 @@ void menu_draw_gradient_box(unsigned long *ot, void *box, int level)
     if (g > 255) g = 255;
     if (b > 255) b = 255;
     v = (struct GradientQuad *)allocGradientQuad(ot);
-    v->color0 = gray | (gray << 8) | (gray << 16) | 0x38000000;
-    v->color1 = r | (g << 8) | (b << 16);
-    v->color2 = 0;
-    v->color3 = 0;
+    v->top_left_color = gray | (gray << 8) | (gray << 16) | 0x38000000;
+    v->top_right_color = r | (g << 8) | (b << 16);
+    v->bottom_left_color = 0;
+    v->bottom_right_color = 0;
     v->x0 = v->x2 = src->rect.x + 1;
     v->x1 = v->x3 = src->rect.x + src->rect.w - 1;
     v->y0 = v->y1 = src->rect.y + 1;
@@ -208,8 +208,8 @@ void menu_draw_transition_gauge(void *gaugeData, unsigned long *draw, int x, int
     left -= margin;
     right += margin;
     v = (struct GradientQuad *)allocGradientQuad(ot);
-    v->color0 = v->color2 = menu_interpolate_color((unsigned char *)&g->left, (unsigned char *)&transitionColor, remaining, duration) | 0x38000000;
-    v->color1 = v->color3 = menu_interpolate_color((unsigned char *)&g->right, (unsigned char *)&transitionColor, remaining, duration);
+    v->top_left_color = v->bottom_left_color = menu_interpolate_color((unsigned char *)&g->left, (unsigned char *)&transitionColor, remaining, duration) | 0x38000000;
+    v->top_right_color = v->bottom_right_color = menu_interpolate_color((unsigned char *)&g->right, (unsigned char *)&transitionColor, remaining, duration);
     v->x0 = v->x2 = left;
     v->x1 = v->x3 = right;
     v->y0 = v->y1 = y;

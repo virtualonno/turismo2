@@ -120,9 +120,9 @@ pick:
 unsigned short chosen = model;
     car_id = *(int *)stride_table_get_row(table, (model & 0xffff) - 1);
     if (color != 0) {
-        int tmp = g_five_character_decode_table[color];
-        id = tmp;
-        col = get_car_variant_value_by_code(car_id, tmp);
+        int color_code = g_five_character_decode_table[color];
+        id = color_code;
+        col = get_car_variant_value_by_code(car_id, color_code);
     } else {
         n = get_car_variant_values_and_codes(car_id, &colors, &ids);
         i = 0;

@@ -145,7 +145,7 @@ void gtmenu_render_car_preview(void *state, void *draw, void *camera)
     struct GTMenuPreviewDrawCtx *ctx = draw;
     struct GTMenuPreviewCameraView *view = camera;
     struct GTMenuPreviewMatrix transform;
-    struct GTMenuPreviewVec3 v;
+    struct GTMenuPreviewVector v;
     struct GTMenuPreviewModel model;
     int fade;
     int height;

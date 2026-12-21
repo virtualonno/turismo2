@@ -1,6 +1,13 @@
 	.text
 	.set	noreorder
 
+# setjmp(jmp_buf env)
+#   Snapshots callee-saved MIPS registers ($ra, $sp, $fp, $s0-$s7, $gp) into env
+#   and returns 0.
+#   In:        a0 = env, s0-s7, fp
+#   Out:       v0 = 0
+#   Clobbers:  none
+#   Preserves: s0-s7, gp, sp, fp, ra
 	.globl	setjmp
 	.ent	setjmp
 setjmp:
@@ -20,6 +27,12 @@ setjmp:
 	move	$2,$zero
 	.end	setjmp
 
+# longjmp(jmp_buf env, int val)
+#   Restores callee-saved MIPS registers from env and returns val to the saved
+#   setjmp call site.
+#   In:        a0 = env, a1 = return value
+#   Out:       v0 = val, s0-s7, fp
+#   Clobbers:  gp, sp, ra
 	.globl	longjmp
 	.ent	longjmp
 longjmp:

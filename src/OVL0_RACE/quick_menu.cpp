@@ -105,10 +105,10 @@ void QuickMenu::draw_page(BaseMenuPage *page, MenuOtLayer *layer, int alpha, int
         width = (alpha * 45) >> 7;
         quad = menu_alloc_grad_quad(ot);
         int rgb = scale | (gray << 8);
-        quad->col0 = quad->col1 = rgb | (blue << 16) | 0x3a000000;
+        quad->top_left_color = quad->top_right_color = rgb | (blue << 16) | 0x3a000000;
         quad->x1 = quad->x3 = 352;
         quad->y0 = quad->y1 = 45 - width;
-        quad->col2 = quad->col3 = 0;
+        quad->bottom_left_color = quad->bottom_right_color = 0;
         quad->x0 = quad->x2 = 0;
         quad->y2 = quad->y3 = width + 45;
         menu_add_tpage(ot, 544);

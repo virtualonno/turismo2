@@ -2,6 +2,7 @@
  * Arcade course selection page, reverse-track toggles, movie handoff timers,
  * and the 15-entry ArcadeMenu page descriptor table (.data order matches retail).
  */
+#include <string.h>
 #include "arcade_hooks_internal.h"
 
 static void arcade_schedule_record_menu_selection_action(short movie_command)
@@ -107,12 +108,12 @@ static void arcade_draw_course_selection_item(void *item_ptr, int selected)
         arcade_draw_list_image((void *)list, draw, x, y + 130, level);
 }
 
-static void arcade_show_course_record_views(unsigned int course_id, unsigned int record_data, unsigned int unused_a, unsigned int unused_b)
+static void arcade_show_course_record_views(unsigned int course_id, unsigned int record_data, unsigned int forwarded_first, unsigned int forwarded_second)
 {
     unsigned int course_idx;
     unsigned char *base;
 
-    course_idx = find_course_index(course_id, record_data, unused_a, unused_b);
+    course_idx = find_course_index(course_id, record_data, forwarded_first, forwarded_second);
     base = &g_race_block_base;
     arcade_lap_record_view_show(&g_arcade_course_lap_record_view, base + (course_idx * 36 + 536));
     arcade_record_pair_view_show(&g_arcade_course_record_pair_view, (void *)record_data);
@@ -354,14 +355,14 @@ static void arcade_record_menu_init_hook(void)
     arcade_record_menu_init();
 }
 
-static unsigned int arcade_record_menu_update_hook(unsigned int menu_addr, unsigned int active, unsigned int unused_a, unsigned int unused_b)
+static unsigned int arcade_record_menu_update_hook(unsigned int menu_addr, unsigned int active, unsigned int forwarded_first, unsigned int forwarded_second)
 {
     int ret = 0;
     unsigned int p = menu_addr + 420;
 
     if (active == 0)
         p = 0;
-    switch (((int (*)(unsigned int, unsigned int, unsigned int, unsigned int))arcade_record_menu_update)(p, active, unused_a, unused_b)) {
+    switch (((int (*)(unsigned int, unsigned int, unsigned int, unsigned int))arcade_record_menu_update)(p, active, forwarded_first, forwarded_second)) {
     case 0:
         break;
     case 3:

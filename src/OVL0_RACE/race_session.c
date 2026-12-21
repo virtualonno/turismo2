@@ -387,7 +387,7 @@ void race_init_session_car(struct RaceSimulationCarEntry *car, int index, unsign
     int sector = find_nearest_track_sector((struct TrackNodeList *)course->track_nodes, &course->grid_positions[0]);
     int handicap_cfg = cfg->seed.battle_handicap_start;
 #if GT2_LOCALE_WEST
-    int use_slot2 = 0;
+    int use_recorded_grid_slot = 0;
 #endif
     struct CameraMatrix *mat;
     unsigned char *entries;
@@ -414,10 +414,10 @@ void race_init_session_car(struct RaceSimulationCarEntry *car, int index, unsign
 #if GT2_LOCALE_WEST
     if (race_is_recorded_car_enabled()) {
         if ((get_course_entry(entries[23852])[4] & COURSE_FLAG_POINT_TO_POINT) == 0) {
-            use_slot2 = 1;
+            use_recorded_grid_slot = 1;
         }
     }
-    if (use_slot2) {
+    if (use_recorded_grid_slot) {
         grid_slot = 2;
     }
 #endif

@@ -1107,7 +1107,7 @@ int GTMenuCheckEventEntryEligibility(char *name, unsigned int *message)
     int passed;
 #endif
     int i, first, count;
-    struct GTMenuEventReqBits flags1, flags2, flags3, flags4, flags5;
+    struct GTMenuEventReqBits part_req, license_req, drive_req, turbo_req, tuning_req;
     const struct GTMenuEventReqBits *req;
 
     *message = 0x80000002;
@@ -1138,8 +1138,8 @@ int GTMenuCheckEventEntryEligibility(char *name, unsigned int *message)
     turbo = GTMenu_IsCurrentCarTurbo();
     special = GTMenu_MeetsStockSettingsRequirement();
     part = GetCarPartOwnershipStatus((unsigned int)car, 45);
-    flags1 = *(const struct GTMenuEventReqBits *)&entry->flags;
-    req = &flags1;
+    part_req = *(const struct GTMenuEventReqBits *)&entry->flags;
+    req = &part_req;
     switch (req->bits & 1) {
     case 1:
         if (part)
@@ -1147,8 +1147,8 @@ int GTMenuCheckEventEntryEligibility(char *name, unsigned int *message)
         *message = 0x80000025;
         return -2;
     }
-    flags2 = *(const struct GTMenuEventReqBits *)&entry->flags;
-    req = &flags2;
+    license_req = *(const struct GTMenuEventReqBits *)&entry->flags;
+    req = &license_req;
     switch ((req->bits & 0xe) >> 1) {
     case 0:
         break;
@@ -1190,8 +1190,8 @@ int GTMenuCheckEventEntryEligibility(char *name, unsigned int *message)
         break;
     }
     *message = 0x80000023;
-    flags3 = *(const struct GTMenuEventReqBits *)&entry->flags;
-    req = &flags3;
+    drive_req = *(const struct GTMenuEventReqBits *)&entry->flags;
+    req = &drive_req;
     switch ((req->bits & 0x70) >> 4) {
     case 0:
         break;
@@ -1216,8 +1216,8 @@ int GTMenuCheckEventEntryEligibility(char *name, unsigned int *message)
             return -4;
         break;
     }
-    flags4 = *(const struct GTMenuEventReqBits *)&entry->flags;
-    req = &flags4;
+    turbo_req = *(const struct GTMenuEventReqBits *)&entry->flags;
+    req = &turbo_req;
     switch ((req->bits & 0x180) >> 7) {
     case 0:
         break;
@@ -1233,8 +1233,8 @@ int GTMenuCheckEventEntryEligibility(char *name, unsigned int *message)
         break;
     }
     *message = 0x8000001e;
-    flags5 = *(const struct GTMenuEventReqBits *)&entry->flags;
-    req = &flags5;
+    tuning_req = *(const struct GTMenuEventReqBits *)&entry->flags;
+    req = &tuning_req;
     switch ((req->bits & 0x600) >> 9) {
     case 0:
         break;

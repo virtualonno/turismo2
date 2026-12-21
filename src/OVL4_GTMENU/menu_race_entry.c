@@ -7,7 +7,7 @@
 #include "packed_table.h"
 #include "stride_table.h"
 
-void gtmenu_build_license_car_table(void *arg0)
+void gtmenu_build_license_car_table(void *table_out)
 {
     struct Entry { char name[64]; unsigned short power, spec; };
     typedef struct Entry Row[10];
@@ -52,9 +52,9 @@ void gtmenu_build_license_car_table(void *arg0)
             compute_car_max_power(work, g_gtmenu_license_car_dyno_result);
             col = j * sizeof(struct Entry);
             n = base + col;
-            strcpy((char *)arg0 + base + col, get_car_variant_trailing_data(*(int *)car));
-            ((struct Entry *)((char *)arg0 + n))->spec = (unsigned char)work[138];
-            ((struct Entry *)((char *)arg0 + n))->power = g_gtmenu_license_car_dyno_result[0];
+            strcpy((char *)table_out + base + col, get_car_variant_trailing_data(*(int *)car));
+            ((struct Entry *)((char *)table_out + n))->spec = (unsigned char)work[138];
+            ((struct Entry *)((char *)table_out + n))->power = g_gtmenu_license_car_dyno_result[0];
         }
     }
 }

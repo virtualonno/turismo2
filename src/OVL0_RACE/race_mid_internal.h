@@ -335,22 +335,22 @@ struct RaceStripFadeTimer {
 };
 
 struct RaceTiledQuad {
-    unsigned int color0;
+    unsigned int top_left_color;
     short x0, y0;
     unsigned char u0, v0;
-    unsigned short attr0;
-    unsigned int color1;
+    unsigned short clut;
+    unsigned int top_right_color;
     short x1, y1;
     unsigned char u1, v1;
-    unsigned short attr1;
-    unsigned int color2;
+    unsigned short tpage;
+    unsigned int bottom_left_color;
     short x2, y2;
     unsigned char u2, v2;
-    unsigned short attr2;
-    unsigned int color3;
+    unsigned short bottom_left_pad;
+    unsigned int bottom_right_color;
     short x3, y3;
     unsigned char u3, v3;
-    unsigned short attr3;
+    unsigned short bottom_right_pad;
 };
 
 struct RaceValueTextSlot {

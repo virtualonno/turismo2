@@ -85,7 +85,7 @@ struct BattleResultList {
 };
 
 typedef struct { short x, y, w, h; } RowRect;
-typedef struct { RowRect rect; int color, color2; } RowBox;
+typedef struct { RowRect rect; int color, highlight_color; } RowBox;
 typedef struct { short fields[3], selected; } RowList;
 typedef struct { RowList *list; void *draw; int entry_state; short x, y, alpha; } RowContext;
 
@@ -132,7 +132,7 @@ struct GTMenuPolyLineBox {
     short x4, y4;
 };
 
-struct GTMenuPreviewVec3 {
+struct GTMenuPreviewVector {
     long x, y, z;
 };
 
@@ -169,7 +169,7 @@ struct GTMenuPreviewDrawCtx {
 struct GTMenuPreviewCameraView {
     short x, y, w, h;
     char work[148];
-    struct GTMenuPreviewVec3 position;
+    struct GTMenuPreviewVector position;
     short angle1, angle2;
     unsigned char _unk_0xac[16];
     short left, top, width, height;
@@ -575,6 +575,8 @@ void DrawColoredBox(void *, int, RowRect *);
 int ComputeSquareRoot(unsigned x, int fraction);
 struct PanelSprite *ot_alloc_sprite(void *, unsigned);
 void *resolve_packed_event_row(int model);
+void *table_lookup_row(int table, int row);
+unsigned int initialize_car_record_from_id(unsigned int id, void *record);
 void build_packed_car_record_with_overrides(void *source, int *dest);
 unsigned short compute_car_max_power(void *spec, unsigned short *dyno);
 void drawSemiTransparentGradientRect(unsigned int, void *);

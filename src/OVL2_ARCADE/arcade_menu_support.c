@@ -102,8 +102,8 @@ void arcade_draw_menu_page(const int ownerAddress, int pageAddress, int drawCont
         w = (titleAnimationProgress * 45) >> 7;
         ot_bg = ot + 24;
         quad = (struct GradientQuad *)allocGradientQuad((unsigned long *)ot_bg);
-        quad->color0 = quad->color1 = r | (g << 8) | (b << 16) | 0x3a000000;
-        quad->color2 = quad->color3 = 0;
+        quad->top_left_color = quad->top_right_color = r | (g << 8) | (b << 16) | 0x3a000000;
+        quad->bottom_left_color = quad->bottom_right_color = 0;
         quad->x0 = quad->x2 = 0;
         quad->x1 = quad->x3 = 352;
         quad->y0 = quad->y1 = 45 - w;

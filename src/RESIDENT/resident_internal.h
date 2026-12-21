@@ -13,15 +13,15 @@ struct TrackName {
     char *name;
 };
 
-struct WordBlock5 {
+struct KeyboardLayoutWords {
     int w[5];
 };
 
-struct WordBlock7 {
+struct KeyboardGaugeWords {
     int w[7];
 };
 
-struct WordBlock13 {
+struct KeyboardListWords {
     int w[13];
 };
 

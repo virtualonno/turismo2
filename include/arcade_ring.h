@@ -16,11 +16,11 @@ struct ProjectedPoint {
 };
 
 struct RingPacket {
-    unsigned long color;
+    unsigned long center_color;
     short x0, y0;
-    unsigned long color1;
+    unsigned long rim_start_color;
     short x1, y1;
-    unsigned long color2;
+    unsigned long rim_end_color;
     short x2, y2;
 };
 

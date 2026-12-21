@@ -248,7 +248,7 @@ void card_validate_directory_and_rebuild_free_list(void *slotData)
         unsigned char (*checkedEntry)[32] = slot->entries;
         unsigned char (*last)[32] = checkedEntry + 15;
         char *state = slot->blockState;
-        int unusedEntryType = 0xa0;
+        int freeSlotMarker = 0xa0;
     check:
         {
             int value = *state;
@@ -256,7 +256,7 @@ void card_validate_directory_and_rebuild_free_list(void *slotData)
             do {
                 type = (*checkedEntry)[6];
                 invalidState = -1;
-                if (!value && type != unusedEntryType) {
+                if (!value && type != freeSlotMarker) {
                     *state = invalidState;
                     card_clear_directory_entry(*checkedEntry);
                 }

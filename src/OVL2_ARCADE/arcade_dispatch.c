@@ -354,8 +354,8 @@ void arcade_draw_band(void *orderingTable, void *bandRect)
     struct GradientRect *rect = bandRect;
     unsigned long left = rect->left, right = rect->right;
     struct GradientQuad *quad = (struct GradientQuad *)allocGradientQuad((unsigned long *)orderingTable);
-    quad->color0 = quad->color2 = left | (left << 8) | (left << 16) | 0x3a000000;
-    quad->color1 = quad->color3 = right | (right << 8) | (right << 16);
+    quad->top_left_color = quad->bottom_left_color = left | (left << 8) | (left << 16) | 0x3a000000;
+    quad->top_right_color = quad->bottom_right_color = right | (right << 8) | (right << 16);
     quad->x0 = quad->x2 = rect->x;
     quad->x1 = quad->x3 = rect->x + rect->w;
     quad->y0 = quad->y1 = rect->y;
@@ -366,8 +366,8 @@ void arcade_draw_gradient(unsigned long *orderingTable, void *gradientRect)
 {
     struct GradientRect *rect = gradientRect;
     struct GradientQuad *quad = (struct GradientQuad *)allocGradientQuad((unsigned long *)orderingTable);
-    quad->color0 = quad->color2 = rect->left | 0x3a000000;
-    quad->color1 = quad->color3 = rect->right;
+    quad->top_left_color = quad->bottom_left_color = rect->left | 0x3a000000;
+    quad->top_right_color = quad->bottom_right_color = rect->right;
     quad->x0 = quad->x2 = rect->x;
     quad->x1 = quad->x3 = rect->x + rect->w;
     quad->y0 = quad->y1 = rect->y;
@@ -525,8 +525,8 @@ void arcade_draw_layer_element(void *fade, void *orderingTable, int x, int y)
     right += dw;
     code = ((struct ArcadeGradientFade *)fade)->from0[3];
     v = (struct GradientQuad *)allocGradientQuad((unsigned long *)orderingTable);
-    v->color0 = v->color2 = ((code | 0x38) << 24) | (r0 | (g0 << 8) | (b0 << 16));
-    v->color1 = v->color3 = r1 | (g1 << 8) | (b1 << 16);
+    v->top_left_color = v->bottom_left_color = ((code | 0x38) << 24) | (r0 | (g0 << 8) | (b0 << 16));
+    v->top_right_color = v->bottom_right_color = r1 | (g1 << 8) | (b1 << 16);
     v->x0 = v->x2 = left;
     v->x1 = v->x3 = right;
     v->y0 = v->y1 = y;

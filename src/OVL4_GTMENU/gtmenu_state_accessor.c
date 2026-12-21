@@ -209,7 +209,7 @@ static unsigned int gtmenu_item_row_callback(unsigned int event, struct InputStr
             box.rect.w = 416;
             box.rect.h = 24;
             box.color = 0x141414;
-            box.color2 = 0x505050;
+            box.highlight_color = 0x505050;
             drawAnimatedKeyBoxHighlight(draw, &box, *(short *)&g_gtmenu_item_highlight_frame * 128 / GT2_REFRESH_HZ);
             gpu_alloc_draw_mode(draw, 544);
         }

@@ -1,6 +1,6 @@
 # Turismo 2
 
-A matching decompilation of **Gran Turismo 2** (*グランツーリスモ2*, Polyphony Digital / Sony Computer Entertainment, 1999, PlayStation / PS1) in C, C++, and MIPS assembly. One shared source tree builds all six retail discs (Japan, North America, and Europe, Arcade Mode and Gran Turismo / Simulation Mode), covering all 47 distinct PlayStation executables (`BOOT`, `RESIDENT`, and the six `GT2.OVL` overlays `OVL0_RACE` through `OVL5_MOVIE`), with every linked Sony PsyQ 4.6 and 4.7 Runtime Library module decompiled in `src/lib/`.
+A matching decompilation and disassembly of **Gran Turismo 2** (*グランツーリスモ2*, Polyphony Digital / Sony Computer Entertainment, 1999, PlayStation / PS1) in C, C++, and MIPS assembly. One shared source tree builds all six retail discs (Japan, North America, and Europe, Arcade Mode and Gran Turismo / Simulation Mode), covering all 47 distinct PlayStation executables (`BOOT`, `RESIDENT`, and the six `GT2.OVL` overlays `OVL0_RACE` through `OVL5_MOVIE`), with every linked Sony PsyQ 4.6 and 4.7 Runtime Library module reconstructed in C and MIPS assembly in `src/lib/`.
 
 The full documentation is published as a static reference at [virtualonno.github.io/turismo2](https://virtualonno.github.io/turismo2/).
 

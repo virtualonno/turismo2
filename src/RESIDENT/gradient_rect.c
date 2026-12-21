@@ -21,8 +21,8 @@ void drawSemiTransparentGrayscaleGradientRect(unsigned long *ot, struct Gradient
 {
     unsigned long left = rect->left, right = rect->right;
     struct GradientQuad *quad = (struct GradientQuad *)allocGradientQuad(ot);
-    quad->color0 = quad->color2 = left | (left << 8) | (left << 16) | 0x3a000000;
-    quad->color1 = quad->color3 = right | (right << 8) | (right << 16);
+    quad->top_left_color = quad->bottom_left_color = left | (left << 8) | (left << 16) | 0x3a000000;
+    quad->top_right_color = quad->bottom_right_color = right | (right << 8) | (right << 16);
     quad->x0 = quad->x2 = rect->x;
     quad->x1 = quad->x3 = rect->x + rect->w;
     quad->y0 = quad->y1 = rect->y;
@@ -32,8 +32,8 @@ void drawSemiTransparentGrayscaleGradientRect(unsigned long *ot, struct Gradient
 void drawSemiTransparentGradientRect(unsigned long *ot, struct GradientRect *rect)
 {
     struct GradientQuad *quad = (struct GradientQuad *)allocGradientQuad(ot);
-    quad->color0 = quad->color2 = rect->left | 0x3a000000;
-    quad->color1 = quad->color3 = rect->right;
+    quad->top_left_color = quad->bottom_left_color = rect->left | 0x3a000000;
+    quad->top_right_color = quad->bottom_right_color = rect->right;
     quad->x0 = quad->x2 = rect->x;
     quad->x1 = quad->x3 = rect->x + rect->w;
     quad->y0 = quad->y1 = rect->y;
@@ -44,8 +44,8 @@ void drawOpaqueGradientRect(unsigned long *ot, struct GradientRect *rect)
 {
     struct GradientQuad *quad = (struct GradientQuad *)allocGradientQuad(ot);
 
-    quad->color0 = quad->color2 = rect->left | 0x38000000;
-    quad->color1 = quad->color3 = rect->right;
+    quad->top_left_color = quad->bottom_left_color = rect->left | 0x38000000;
+    quad->top_right_color = quad->bottom_right_color = rect->right;
     quad->x0 = quad->x2 = rect->x;
     quad->x1 = quad->x3 = rect->x + rect->w;
     quad->y0 = quad->y1 = rect->y;

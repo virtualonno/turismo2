@@ -3,6 +3,7 @@
  * eligibility tinting, and menu transition animations.
  */
 #include "gtmenu_hooks_internal.h"
+#include "gtmenu_garage_parts_and_shop.h"
 #include "gtmenu_panel_renderer_and_anim.h"
 
 unsigned int GTMenuCheckPanelCursorEligibility(void *item_ptr)

@@ -289,10 +289,8 @@ struct GtosSequencer {
     } while (0)
 
 extern int g_sound_initialized;
-extern int g_sound_tick_count;
 extern int g_seq_initialized;
 extern struct SpuVoiceState g_sound_voice_state;
-extern struct Voice g_sound_voices[24];
 extern struct GtosSequencer g_seq_state;
 extern const unsigned short voice_pitch_table[384];
 extern const unsigned short voice_pan_table[128];

@@ -15,6 +15,14 @@
 	.equ	DepthShift,0
 	.equ	Buckets,4096
 
+# render_shaded_quad_strip_gte(void *spad, const void *strip_stream)
+#   Transforms packed quad-strip vertex pairs via GTE RTPS/NCLIP and links
+#   Gouraud-shaded POLY_G4 primitives into the Scratchpad ordering table.
+#   In:        a0 = Scratchpad render context, a1 = quad-strip stream;
+#              COP2 RT/TR/OFX/OFY/H/DQA/DQB loaded by caller
+#   Out:       updates Scratchpad Out cursor and links POLY_G4 into OT
+#   Clobbers:  at, v0, v1, a0-a3, t0-t9; COP2 V0/IR/SXY/SZ/MAC/FLAG
+#   Preserves: s0-s7, gp, sp, fp, ra
 	.globl	render_shaded_quad_strip_gte
 	.ent	render_shaded_quad_strip_gte
 render_shaded_quad_strip_gte:

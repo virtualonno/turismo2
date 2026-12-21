@@ -207,7 +207,7 @@ void mdec_decode_bitstream(unsigned short *in_hdr, unsigned short *out)
     dst = out + 2;
 
     for (;;) {
-        int tmp;
+        int code;
         int n;
         int noBlocksLeft = -1;
         unsigned short endOfBlock = 0xfe00;
@@ -215,23 +215,23 @@ void mdec_decode_bitstream(unsigned short *in_hdr, unsigned short *out)
         if (--blocks == noBlocksLeft) {
             break;
         }
-        tmp = *dc_lo++;
-        tmp |= *dc_hi++ << 8;
-        *dst++ = tmp;
+        code = *dc_lo++;
+        code |= *dc_hi++ << 8;
+        *dst++ = code;
 
         for (;; MDEC_CONSUME(n)) {
             GTE_SET_LZCS(buf);
             if ((int)buf < 0) {
                 int v;
-                tmp = buf >> 29;
-                if (tmp < 6) {
+                code = buf >> 29;
+                if (code < 6) {
                     *dst++ = endOfBlock;
                     MDEC_CONSUME(2);
                     break;
                 }
                 n = 3;
                 v = 1023;
-                if (tmp == 6) {
+                if (code == 6) {
                     v = 1;
                 }
                 *dst++ = v;

@@ -71,7 +71,7 @@ static void title_transition_mode2_enter(void)
     startScreenTransitionMode2();
 }
 
-static unsigned int title_transition_mode2_update(unsigned int active, unsigned int unused_a, unsigned int unused_b, unsigned int unused_c)
+static unsigned int title_transition_mode2_update(unsigned int active, unsigned int forwarded_first, unsigned int forwarded_second, unsigned int forwarded_third)
 {
     unsigned int ret = 0;
     unsigned int inputAddress;
@@ -81,7 +81,7 @@ static unsigned int title_transition_mode2_update(unsigned int active, unsigned 
     if (active == 0) {
         inputAddress = 0;
     }
-    transitionResult = card_menu_update((void *)inputAddress, unused_a, unused_b, unused_c);
+    transitionResult = card_menu_update((void *)inputAddress, forwarded_first, forwarded_second, forwarded_third);
     switch (transitionResult) {
     case 0:
         break;

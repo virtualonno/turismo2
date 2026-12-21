@@ -25,4 +25,5 @@ void resetTextureGlyphCache(struct TextureState *state);
 
 void uploadTextureGlyphClut(struct TextureState *state);
 void uploadTextureGlyphAtlas(struct TextureState *state);
+void texture_loader_rasterize_glyph_codes(struct TextureState *state, const unsigned char *glyph_codes);
 #endif

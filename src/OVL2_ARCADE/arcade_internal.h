@@ -1028,6 +1028,7 @@ unsigned int volume_entry_size(int index);
 unsigned int compute_name_key(const unsigned char *s);
 unsigned int find_wheel_volume_file_index(unsigned int key);
 unsigned int initialize_car_record_from_id(unsigned int key, unsigned int dest);
+void build_packed_car_record(void *source, void *paint);
 void buildCarSettingsFromRecord(void *model, void *display);
 void on_pre_update__11psxViewLoop(void *loop);
 int __23psxViewLoopDoubleBuffer(void *menu);

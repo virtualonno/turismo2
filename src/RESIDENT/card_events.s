@@ -1,6 +1,13 @@
 	.text
 	.set	noreorder
 
+# card_event_flag_handlers
+#   Nine-entry memory-card BIOS event handler jump table ORing event bits
+#   0x001..0x100 into g_card_manager_state + 56 and returning 0.
+#   In:        none
+#   Out:       v0 = 0
+#   Clobbers:  a0, a1
+#   Preserves: s0-s7, gp, sp, fp, ra
 	.globl	card_event_flag_handlers
 	.ent	card_event_flag_handlers
 card_event_flag_handlers:

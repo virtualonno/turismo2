@@ -54,9 +54,9 @@ void title_set_range_center(int *values, int value)
 void title_set_range_limits(int *range, int high, int low)
 {
     if (high < low) {
-        int tmp = high;
+        int swapped = high;
         high = low;
-        low = tmp;
+        low = swapped;
     }
     range[3] = high;
     range[4] = low;

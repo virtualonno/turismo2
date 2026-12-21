@@ -85,7 +85,6 @@ extern void CD_initintr(void);
 extern int CD_init(void);
 extern int CD_datasync(int mode);
 extern int CD_getsector(void *madr, int size);
-extern int CD_getsector2(void *madr, int size);
 extern void CD_set_test_parmnum(int n);
 
 /* StMode: the stream's sector format, chosen by CdRead2 from CdlModeSize1 */
@@ -97,8 +96,6 @@ extern void CD_set_test_parmnum(int n);
 #define ST_TYPE_CHANNEL_MASK	0x1f
 
 extern u_long StMode;
-extern int init_ring_status(int start, u_long n);
-extern void data_ready_callback(void);
 
 #ifdef CD_STREAM_MODULE
 /* Each streaming module's object holds these four pointers in its own .data and these twenty

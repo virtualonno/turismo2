@@ -15,7 +15,7 @@ struct ViewPadPacket {
 
 struct ViewPadState {
     unsigned char reserved[74];
-    ViewPadPacket port0;
+    ViewPadPacket second_port;
 };
 
 unsigned char g_view_loop_last_buf = 0;
@@ -90,9 +90,9 @@ int psxViewLoop::should_continue()
 {
     int res = 0;
     ViewPadState *pad = (ViewPadState *)&g_pad_ports_state;
-    ViewPadPacket *pkt = &pad->port0;
+    ViewPadPacket *pkt = &pad->second_port;
 
-    if (pad->port0.status == 0) {
+    if (pad->second_port.status == 0) {
         res = (pkt->buttons() == 0xef79);
     }
     frame_timer_begin();

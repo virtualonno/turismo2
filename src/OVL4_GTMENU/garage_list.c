@@ -121,7 +121,7 @@ static int gtmenu_garage_row_callback(int event, RowContext *ctx, int index)
     case 4:
         if ((index == list->selected) & (gtmenu_garage_highlight_timer >= 0)) {
             box.rect.x=x; box.rect.y=y-14; box.rect.w=384; box.rect.h=20;
-            box.color=0x141414; box.color2=0x505050;
+            box.color=0x141414; box.highlight_color=0x505050;
             drawAnimatedKeyBoxHighlight(draw,&box,gtmenu_garage_highlight_timer*128/GT2_REFRESH_HZ);
             gpu_alloc_draw_mode(draw,544);
         }

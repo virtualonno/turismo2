@@ -16,7 +16,7 @@ void title_init_menu_buffer_handler(void)
     startScreenTransitionMode4WithBuffer(0);
 }
 
-unsigned int title_update_menu_buffer_handler(unsigned int active, unsigned int unused_a, unsigned int unused_b, unsigned int unused_c)
+unsigned int title_update_menu_buffer_handler(unsigned int active, unsigned int forwarded_first, unsigned int forwarded_second, unsigned int forwarded_third)
 {
     unsigned int ret = 0;
     unsigned int menu_buffer_addr;
@@ -26,7 +26,7 @@ unsigned int title_update_menu_buffer_handler(unsigned int active, unsigned int 
     if (active == 0) {
         menu_buffer_addr = 0;
     }
-    handler_result = card_menu_update((void *)menu_buffer_addr, unused_a, unused_b, unused_c);
+    handler_result = card_menu_update((void *)menu_buffer_addr, forwarded_first, forwarded_second, forwarded_third);
     switch (handler_result) {
     case 0:
         break;

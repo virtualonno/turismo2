@@ -64,8 +64,8 @@ void BaseMenu::draw_page(BaseMenuPage *page, MenuOtLayer *layer, int alpha)
         b = ((int)((col >> 16) & 0xff) * alpha) >> 7;
         width = (alpha * 48) >> 7;
         quad = menu_alloc_grad_quad(ot);
-        quad->col0 = quad->col1 = r | (gray << 8) | (b << 16) | 0x3a000000;
-        quad->col2 = quad->col3 = 0;
+        quad->top_left_color = quad->top_right_color = r | (gray << 8) | (b << 16) | 0x3a000000;
+        quad->bottom_left_color = quad->bottom_right_color = 0;
         quad->x0 = quad->x2 = 0;
         quad->x1 = quad->x3 = 352;
         quad->y0 = quad->y1 = 48 - width;

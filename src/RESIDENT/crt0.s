@@ -14,6 +14,11 @@
 
 	section	.text
 
+; crt0_resident_entry(int argc, char **argv)
+;   Saves BIOS registers, clears BSS, initializes heap/hardware, calls resident_main.
+;   In:        a0 = argc, a1 = argv, s0-s7, gp, sp, fp, ra
+;   Out:       v0 = exit code, s0-s7, fp
+;   Clobbers:  at, v1, a0-a3, t0-t9, gp, sp, ra, hi, lo
 crt0_resident_entry:
 	la	v0,g_crt_saved_regs
 	lw	v1,g_crt_initial_sp
@@ -28,22 +33,22 @@ crt0_resident_entry:
 	sw	s6,24(v0)
 	sw	s7,28(v0)
 	sw	gp,32(v0)
-	beq	v1,zero,.skip
+	beq	v1,zero,.sp_ready
 	sw	sp,36(v0)
 	addu	sp,v1,zero
-.skip:
+.sp_ready:
 	sw	fp,40(v0)
 	sw	ra,44(v0)
 	addiu	sp,sp,-24
 	la	v0,_end
 	la	v1,_fbss
-	beq	v0,v1,.loop_exit
+	beq	v0,v1,.clear_bss_done
 	sw	ra,16(sp)
-.loop:
+.clear_bss_loop:
 	addiu	v0,v0,-4
-	bne	v0,v1,.loop
+	bne	v0,v1,.clear_bss_loop
 	sw	zero,0(v0)
-.loop_exit:
+.clear_bss_done:
 	jal	crt_init_heap_and_hardware
 	nop
 	lui	v0,(g_crt_argc+$8000)>>16

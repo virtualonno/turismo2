@@ -407,8 +407,8 @@ void race_pad_update(char *pad)
     struct RacePadState *p = (struct RacePadState *)pad;
     unsigned char *table;
     unsigned char *map;
-    unsigned int in0, in1, in2, in3;
-    unsigned int out0, out1, out2, out3;
+    unsigned int in_held, in_pressed, in_released, in_repeat;
+    unsigned int out_held, out_pressed, out_released, out_repeat;
     int mode;
     int i, off;
     char *outp;
@@ -421,19 +421,19 @@ void race_pad_update(char *pad)
     table = p->table;
     mode = race_pad_layout(p->type);
     map = table + mode * 11;
-    out0 = 0;
-    out1 = 0;
-    out2 = 0;
-    out3 = 0;
+    out_held = 0;
+    out_pressed = 0;
+    out_released = 0;
+    out_repeat = 0;
     i = 0;
     one = 1;
     inp = (char *)p + 120;
     max = 127;
     outp = (char *)p + 156;
-    in0 = p->raw_btn[0];
-    in1 = p->raw_btn[1];
-    in2 = p->raw_btn[2];
-    in3 = p->raw_btn[3];
+    in_held = p->raw_btn[0];
+    in_pressed = p->raw_btn[1];
+    in_released = p->raw_btn[2];
+    in_repeat = p->raw_btn[3];
     off = 2;
     p->out_analog.mask = 0;
     for (; ; off += 2, i++) {
@@ -444,10 +444,10 @@ void race_pad_update(char *pad)
         if (code < 128) {
             unsigned int src = one << code;
             unsigned int dst = one << i;
-            if (in0 & src) out0 |= dst;
-            if (in1 & src) out1 |= dst;
-            if (in2 & src) out2 |= dst;
-            if (in3 & src) out3 |= dst;
+            if (in_held & src) out_held |= dst;
+            if (in_pressed & src) out_pressed |= dst;
+            if (in_released & src) out_released |= dst;
+            if (in_repeat & src) out_repeat |= dst;
         } else {
             int axis = code & 31;
             int val = ((unsigned short *)inp)[axis + 1];
@@ -469,10 +469,10 @@ void race_pad_update(char *pad)
             }
         }
     }
-    p->out_btn[0] = out0;
-    p->out_btn[1] = out1;
-    p->out_btn[2] = out2;
-    p->out_btn[3] = out3;
+    p->out_btn[0] = out_held;
+    p->out_btn[1] = out_pressed;
+    p->out_btn[2] = out_released;
+    p->out_btn[3] = out_repeat;
 }
 
 /* Clear the simulation state and retain the requested mode and current course record. */
@@ -564,11 +564,11 @@ void race_sim_start(struct RaceContextPayload *sim)
     sim->car_count = cfg->car_count;
     if (race_is_recorded_car_enabled()) {
         if (!g_race_context.entries[0].flag) {
-            struct RaceBlockCar *slot1 = &cfg->cars[1];
-            if (!slot1->active) {
+            struct RaceBlockCar *ghost_slot = &cfg->cars[1];
+            if (!ghost_slot->active) {
                 unsigned char *race;
                 int off, off1, off0;
-                *slot1 = cfg->cars[0];
+                *ghost_slot = cfg->cars[0];
                 race = &g_race_block_base;
                 off = 0xc0a8;
                 ((struct RaceBlockCar *)(race + off))->active = 0;

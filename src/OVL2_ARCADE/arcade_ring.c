@@ -33,14 +33,14 @@ void drawArcadeRing(void *view, unsigned long *ot, struct RingModel *model, int 
         if (depth < points->z) depth = points->z;
         if (depth < points[1].z) depth = points[1].z;
         p = (struct RingPacket *)gpu_alloc_six_word_packet(&ot[depth]);
-        p->color = ((unsigned long)code << 24) | color;
+        p->center_color = ((unsigned long)code << 24) | color;
         p->x0 = center->x;
         p->y0 = center->y;
-        p->color1 = 0;
+        p->rim_start_color = 0;
         p->x1 = points->x;
         p->y1 = points->y;
         points++;
-        p->color2 = 0;
+        p->rim_end_color = 0;
         p->x2 = points->x;
         p->y2 = points->y;
         gpu_alloc_draw_mode(&ot[depth], 512);

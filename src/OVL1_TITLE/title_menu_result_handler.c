@@ -14,7 +14,7 @@ void title_start_card_menu_transition(void)
     startScreenTransitionMode5WithBuffer(0);
 }
 
-unsigned int title_update_card_menu(unsigned int active, unsigned int unused_a, unsigned int unused_b, unsigned int unused_c)
+unsigned int title_update_card_menu(unsigned int active, unsigned int forwarded_first, unsigned int forwarded_second, unsigned int forwarded_third)
 {
     unsigned int ret = 0;
     unsigned int cardMenuDataAddress;
@@ -24,7 +24,7 @@ unsigned int title_update_card_menu(unsigned int active, unsigned int unused_a, 
     if (active == 0) {
         cardMenuDataAddress = 0;
     }
-    cardMenuResult = card_menu_update((void *)cardMenuDataAddress, unused_a, unused_b, unused_c);
+    cardMenuResult = card_menu_update((void *)cardMenuDataAddress, forwarded_first, forwarded_second, forwarded_third);
     switch (cardMenuResult) {
     case 0:
         break;

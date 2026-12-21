@@ -214,8 +214,8 @@ static void race_draw_tiled_strip(unsigned long *ot, int x, int y, int width, un
         if (right < 0)
             right = 0;
         p = (struct RaceTiledQuad *)ot_alloc_12word_packet(ot);
-        p->color0 = p->color2 = menu_interpolate_color((unsigned char *)&g_race_result_fade_base_color, (unsigned char *)&color, 192, 192) | 0x3e000000;
-        p->color1 = p->color3 = menu_interpolate_color((unsigned char *)&g_race_result_fade_base_color, (unsigned char *)&color, 192, 192);
+        p->top_left_color = p->bottom_left_color = menu_interpolate_color((unsigned char *)&g_race_result_fade_base_color, (unsigned char *)&color, 192, 192) | 0x3e000000;
+        p->top_right_color = p->bottom_right_color = menu_interpolate_color((unsigned char *)&g_race_result_fade_base_color, (unsigned char *)&color, 192, 192);
         p->x0 = p->x2 = x;
         p->x1 = p->x3 = x + 32;
         p->y0 = p->y1 = y;
@@ -224,8 +224,8 @@ static void race_draw_tiled_strip(unsigned long *ot, int x, int y, int width, un
         p->u1 = p->u3 = 160;
         p->v0 = p->v1 = 1;
         p->v2 = p->v3 = 33;
-        p->attr0 = 22;
-        p->attr1 = 5;
+        p->clut = 22;
+        p->tpage = 5;
         x += 32;
         width = remainingWidth;
     }

@@ -1,6 +1,8 @@
 #ifndef ARCADE_RECORD_VIEW_H
 #define ARCADE_RECORD_VIEW_H
 
+#include "race_key_text.h"
+
 typedef struct {
     signed char active;
     short frame;
@@ -16,9 +18,11 @@ extern unsigned char arcade_record_pair_value_color[4];
 void arcade_record_pair_view_reset(ArcadeRecordView *view);
 void arcade_record_pair_view_show(ArcadeRecordView *view, void *record);
 void arcade_record_pair_view_fade_out(ArcadeRecordView *view);
+void arcade_record_pair_view_draw(ArcadeRecordView *view, unsigned int *ot, KeyText *text, int x, int y, int spacing);
 void arcade_lap_record_view_reset(ArcadeRecordView *view);
 void arcade_lap_record_view_show(ArcadeRecordView *view, void *record);
 void arcade_lap_record_view_fade_out(ArcadeRecordView *view);
+void arcade_lap_record_view_draw(ArcadeRecordView *view, unsigned long *ot, KeyText *text, int x, int y);
 void arcade_record_pair_view_update(ArcadeRecordView *view);
 void arcade_lap_record_view_update(ArcadeRecordView *view);
 

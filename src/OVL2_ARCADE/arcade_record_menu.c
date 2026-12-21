@@ -15,27 +15,27 @@ static TitleMenuStyle g_record_style = {
     0x0010009c, GT2_GAUGE_FRAMES, 0, { 0x02783618, 0x02000000, 0x02dedede, 0x02000000 },
     0, 0
 };
-static unsigned int g_record_item0[] = {
+static unsigned int g_record_error_menu_cfg[] = {
     0x017c00b0, (unsigned int)g_arcade_record_item0_prompt, (unsigned int)g_arcade_record_shared_first_choice, (unsigned int)g_arcade_record_shared_second_choice,
     0x020000c0, 0x02c8c8c8, 0x020000c0, 0x02a08c78,
     0x0001000c, 16, (unsigned int)&g_record_second, 6
 };
-static unsigned int g_record_item1[] = {
+static unsigned int g_record_port_select_menu_cfg[] = {
     0x017c00b0, (unsigned int)g_arcade_record_item1_prompt, (unsigned int)g_arcade_record_item1_first_choice, (unsigned int)g_arcade_record_item1_second_choice,
     0x020c82aa, 0x02c8c8c8, 0x0280400c, 0x02a08c78,
     0x0001000c, 16, (unsigned int)&g_record_second, 6
 };
-static unsigned int g_record_item2[] = {
+static unsigned int g_record_unavailable_card_menu_cfg[] = {
     0x017c00b0, (unsigned int)g_arcade_record_item2_prompt, (unsigned int)g_arcade_record_shared_first_choice, (unsigned int)g_arcade_record_shared_second_choice,
     0x020c82aa, 0x02c8c8c8, 0x020c4080, 0x02a08c78,
     0x0001000c, 16, (unsigned int)&g_record_second, 6
 };
-static unsigned int g_record_item3[] = {
+static unsigned int g_record_load_result_menu_cfg[] = {
     0x017c00b0, (unsigned int)g_arcade_record_item3_prompt, (unsigned int)g_arcade_record_shared_first_choice, (unsigned int)g_arcade_record_shared_second_choice,
     0x020c82aa, 0x02c8c8c8, 0x0280400c, 0x02a08c78,
     0x0001000c, 16, (unsigned int)&g_record_second, 6
 };
-static unsigned int g_record_item4[] = {
+static unsigned int g_record_confirm_load_menu_cfg[] = {
     0x017c00b0, (unsigned int)g_arcade_record_item4_prompt, (unsigned int)g_race_result_slot_notice_first_choice, (unsigned int)g_race_result_slot_notice_second_choice,
     0x020c82aa, 0x02c8c8c8, 0x0280400c, 0x02a08c78,
     0x0001000c, 16, (unsigned int)&g_record_second, 6
@@ -74,14 +74,14 @@ static void record_menu_init_items(void)
     TitleMenuItem *initialActiveItem;
     view->style = g_record_style;
     view->style.index = -1;
-    slot_menu_init(&view->items[0].menu, g_record_item0, 0);
+    slot_menu_init(&view->items[0].menu, g_record_error_menu_cfg, 0);
     initialActiveItem = &view->items[1].menu;
-    slot_menu_init(initialActiveItem, g_record_item1, 0);
+    slot_menu_init(initialActiveItem, g_record_port_select_menu_cfg, 0);
     initialActiveItem->active = 1;
-    slot_menu_init(&view->items[2].menu, g_record_item2, 0);
-    slot_menu_init(&view->items[3].menu, g_record_item3, 0);
+    slot_menu_init(&view->items[2].menu, g_record_unavailable_card_menu_cfg, 0);
+    slot_menu_init(&view->items[3].menu, g_record_load_result_menu_cfg, 0);
     view->layout = g_record_layout;
-    slot_menu_init(&view->items[4].menu, g_record_item4, 0);
+    slot_menu_init(&view->items[4].menu, g_record_confirm_load_menu_cfg, 0);
     view->promptLine0 = g_arcadeRecordDefaultPromptText;
     view->promptLine1 = g_arcadeRecordDefaultPromptText;
     apply_paired_screen_transition();

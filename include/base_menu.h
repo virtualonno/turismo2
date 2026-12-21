@@ -51,16 +51,16 @@ struct TitleTextCtx {
 };
 
 struct MenuGradQuad {
-    unsigned int col0;
+    unsigned int top_left_color;
     short x0;
     short y0;
-    unsigned int col1;
+    unsigned int top_right_color;
     short x1;
     short y1;
-    unsigned int col2;
+    unsigned int bottom_left_color;
     short x2;
     short y2;
-    unsigned int col3;
+    unsigned int bottom_right_color;
     short x3;
     short y3;
 };

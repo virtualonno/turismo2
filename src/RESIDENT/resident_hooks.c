@@ -1145,18 +1145,18 @@ unsigned int unpack_single_car_replay(unsigned int read_cursor)
 /* Copy the saved replay header and complete replay slot into the second player position, setting the header slot byte to two. */
 void copy_replay_data_to_second_slot(unsigned char *replay_data)
 {
-    struct Copy208 {
+    struct ReplayHeaderCopy {
         unsigned int words[52];
     };
-    struct Copy17688 {
+    struct ReplaySlotCopy {
         unsigned char bytes[17688];
     };
     unsigned char *dst = get_race_block_base() + 0xc0a8;
 
-    *(struct Copy208 *)dst = *(struct Copy208 *)(replay_data + 92);
+    *(struct ReplayHeaderCopy *)dst = *(struct ReplayHeaderCopy *)(replay_data + 92);
     dst[142] = 2;
     replay_data += 1580;
-    *(struct Copy17688 *)(get_race_block_base() + 0x10ac0) = *(struct Copy17688 *)replay_data;
+    *(struct ReplaySlotCopy *)(get_race_block_base() + 0x10ac0) = *(struct ReplaySlotCopy *)replay_data;
 }
 
 static int g_license_class_volume_order[2] = { 33619971, 1284 };
@@ -1174,7 +1174,7 @@ unsigned int get_license_test_volume_index(unsigned int license_class, unsigned 
 /* Populate the first player record from the second replay slot and optionally mark the replay as copied. */
 void copy_second_replay_slot_to_first_player_record(void)
 {
-    struct Copy448 {
+    struct PlayerReplayRecordCopy {
         unsigned char bytes[448];
     };
     unsigned char *dst = get_race_block_base() + 0x14fda;
@@ -1183,7 +1183,7 @@ void copy_second_replay_slot_to_first_player_record(void)
     unsigned char *replay_header;
 #endif
 
-    *(struct Copy448 *)dst = *(struct Copy448 *)(second_replay_slot + 252);
+    *(struct PlayerReplayRecordCopy *)dst = *(struct PlayerReplayRecordCopy *)(second_replay_slot + 252);
 #if GT2_MARK_COPIED_REPLAY
     replay_header = get_race_block_base() + 0xbf7c;
     replay_header[9] = 1;

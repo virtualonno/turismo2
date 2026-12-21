@@ -166,14 +166,14 @@ unsigned int arcade_tt_update_name_entry(void)
 /* Render the name field on the page draw layer and return the detail renderer's result. */
 unsigned int arcade_tt_draw_name_entry(struct ArcadeTTDrawContext *drawContext, unsigned int unusedDrawParam, unsigned int detailDrawParam)
 {
-    unsigned int entry1;
+    unsigned int detailContextArg;
     unsigned int drawLayer;
     unsigned int nameFieldAddr;
     unsigned int drawResult;
 
     drawLayer = drawContext->draw;
     nameFieldAddr = (unsigned int)((struct ArcadeTimeTrialState *)g_race_result_state)->name_entry_work;
-    drawResult = drawTransitionScreenDetail(nameFieldAddr, drawLayer, detailDrawParam, entry1);
+    drawResult = drawTransitionScreenDetail(nameFieldAddr, drawLayer, detailDrawParam, detailContextArg);
     return drawResult;
 }
 
@@ -337,8 +337,8 @@ unsigned int arcade_tt_update_split_results(unsigned int flags)
     struct ArcadeTimeTrialState *p, *base;
     struct ArcadeTTResultsFooter *footer;
     RaceCenteredLabelPanel *header;
-    RaceTransitionGauge *gauge1, *gauge2;
-    RaceValuePanel *panel2, *panel3, *panel4, *panel5, *panel8, *panel10, *panel11, *panel12;
+    RaceTransitionGauge *playerGauge, *recordGauge;
+    RaceValuePanel *playerPanel, *recordPanel, *recordCarPanel, *recordNamePanel, *fadePlayerPanel, *fadeRecordPanel, *fadeRecordCarPanel, *fadeRecordNamePanel;
     int accept, cancel;
 
     if (page[10] > 0) {
@@ -352,22 +352,22 @@ unsigned int arcade_tt_update_split_results(unsigned int flags)
             base->record_gauge.frame = 0;
             break;
         case 12:
-            panel2 = &((struct ArcadeTimeTrialState *)g_race_result_state)->player_panel;
-            panel2->gauge.frame = 0;
-            startTextSlotReveal(panel2->label, -1);
-            panel2->frame = 0;
-            panel3 = &((struct ArcadeTimeTrialState *)g_race_result_state)->record_panel;
-            panel3->gauge.frame = 0;
-            startTextSlotReveal(panel3->label, -1);
-            panel3->frame = 0;
-            panel4 = &((struct ArcadeTimeTrialState *)g_race_result_state)->record_car_panel;
-            panel4->gauge.frame = 0;
-            startTextSlotReveal(panel4->label, -1);
-            panel4->frame = 0;
-            panel5 = &((struct ArcadeTimeTrialState *)g_race_result_state)->record_name_panel;
-            panel5->gauge.frame = 0;
-            startTextSlotReveal(panel5->label, -1);
-            panel5->frame = 0;
+            playerPanel = &((struct ArcadeTimeTrialState *)g_race_result_state)->player_panel;
+            playerPanel->gauge.frame = 0;
+            startTextSlotReveal(playerPanel->label, -1);
+            playerPanel->frame = 0;
+            recordPanel = &((struct ArcadeTimeTrialState *)g_race_result_state)->record_panel;
+            recordPanel->gauge.frame = 0;
+            startTextSlotReveal(recordPanel->label, -1);
+            recordPanel->frame = 0;
+            recordCarPanel = &((struct ArcadeTimeTrialState *)g_race_result_state)->record_car_panel;
+            recordCarPanel->gauge.frame = 0;
+            startTextSlotReveal(recordCarPanel->label, -1);
+            recordCarPanel->frame = 0;
+            recordNamePanel = &((struct ArcadeTimeTrialState *)g_race_result_state)->record_name_panel;
+            recordNamePanel->gauge.frame = 0;
+            startTextSlotReveal(recordNamePanel->label, -1);
+            recordNamePanel->frame = 0;
             ((struct ArcadeTimeTrialState *)g_race_result_state)->footer.index = 0;
             break;
         }
@@ -402,26 +402,26 @@ unsigned int arcade_tt_update_split_results(unsigned int flags)
             header->gauge.frame = ~header->gauge.duration;
             startTextSlotFadeOut(header->label);
             startMenuListClose(g_arcade_tt_split_list);
-            gauge1 = &((struct ArcadeTimeTrialState *)g_race_result_state)->player_gauge;
-            gauge1->frame = ~gauge1->duration;
-            panel8 = &((struct ArcadeTimeTrialState *)g_race_result_state)->player_panel;
-            panel8->gauge.frame = ~panel8->gauge.duration;
-            startTextSlotFadeOut(panel8->label);
-            panel8->frame = panel_offset;
-            gauge2 = &((struct ArcadeTimeTrialState *)g_race_result_state)->record_gauge;
-            gauge2->frame = ~gauge2->duration;
-            panel10 = &((struct ArcadeTimeTrialState *)g_race_result_state)->record_panel;
-            panel10->gauge.frame = ~panel10->gauge.duration;
-            startTextSlotFadeOut(panel10->label);
-            panel10->frame = panel_offset;
-            panel11 = &((struct ArcadeTimeTrialState *)g_race_result_state)->record_car_panel;
-            panel11->gauge.frame = ~panel11->gauge.duration;
-            startTextSlotFadeOut(panel11->label);
-            panel11->frame = panel_offset;
-            panel12 = &((struct ArcadeTimeTrialState *)g_race_result_state)->record_name_panel;
-            panel12->gauge.frame = ~panel12->gauge.duration;
-            startTextSlotFadeOut(panel12->label);
-            panel12->frame = panel_offset;
+            playerGauge = &((struct ArcadeTimeTrialState *)g_race_result_state)->player_gauge;
+            playerGauge->frame = ~playerGauge->duration;
+            fadePlayerPanel = &((struct ArcadeTimeTrialState *)g_race_result_state)->player_panel;
+            fadePlayerPanel->gauge.frame = ~fadePlayerPanel->gauge.duration;
+            startTextSlotFadeOut(fadePlayerPanel->label);
+            fadePlayerPanel->frame = panel_offset;
+            recordGauge = &((struct ArcadeTimeTrialState *)g_race_result_state)->record_gauge;
+            recordGauge->frame = ~recordGauge->duration;
+            fadeRecordPanel = &((struct ArcadeTimeTrialState *)g_race_result_state)->record_panel;
+            fadeRecordPanel->gauge.frame = ~fadeRecordPanel->gauge.duration;
+            startTextSlotFadeOut(fadeRecordPanel->label);
+            fadeRecordPanel->frame = panel_offset;
+            fadeRecordCarPanel = &((struct ArcadeTimeTrialState *)g_race_result_state)->record_car_panel;
+            fadeRecordCarPanel->gauge.frame = ~fadeRecordCarPanel->gauge.duration;
+            startTextSlotFadeOut(fadeRecordCarPanel->label);
+            fadeRecordCarPanel->frame = panel_offset;
+            fadeRecordNamePanel = &((struct ArcadeTimeTrialState *)g_race_result_state)->record_name_panel;
+            fadeRecordNamePanel->gauge.frame = ~fadeRecordNamePanel->gauge.duration;
+            startTextSlotFadeOut(fadeRecordNamePanel->label);
+            fadeRecordNamePanel->frame = panel_offset;
             footer = &((struct ArcadeTimeTrialState *)g_race_result_state)->footer;
             footer->index = ~footer->duration;
             if (((struct ArcadeTimeTrialState *)g_race_result_state)->show_results_mode) {

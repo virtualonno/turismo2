@@ -23,7 +23,7 @@ extern unsigned char g_gtmenu_ot_mem[];
 extern GTMenu *g_current_gt_menu;
 
 struct GTMenuTexHeader {
-    unsigned int word0;
+    unsigned int clut_header;
     unsigned short w;
     unsigned short h;
     unsigned short tpage;
@@ -41,7 +41,7 @@ struct GTMenuInitB {
     void *buf_c;
     void *work_b;
     void *buf_c_end;
-    short param_0;
+    short texture_page;
     short clut;
     short tpage;
 };
@@ -174,8 +174,8 @@ void GTMenu::on_start()
     init_a.buf_b = g_gtmenu_buf_4;
     init_b.buf_c = g_gtmenu_buf_1;
     init_b.buf_c_end = (char *)g_gtmenu_buf_1 + 24576;
-    init_b.param_0 = 8;
-    init_b.clut = g_gtmenu_tex_hdr.word0 >> 16;
+    init_b.texture_page = 8;
+    init_b.clut = g_gtmenu_tex_hdr.clut_header >> 16;
     init_b.tpage = g_gtmenu_tex_hdr.tpage;
     GTMenuInitEventPanelState(&m_scene, &init_a, &init_b);
     movie_pad_init(&m_pad[0], 0, g_title_pad_table);

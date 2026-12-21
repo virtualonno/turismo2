@@ -41,7 +41,7 @@ Replay cameras (`src/OVL0_RACE/camera_path.c`) match `(lap % mod, track_pos)` ag
 
 ## Seven-line AI driver and pit strategy
 
-Every course provides up to seven `CourseLine` arrays of 40-byte waypoints `(flags, x, y, height, sector, surfaces, distance, radius, pitch, bank, angle)` under `g_race_course_lines` (`src/OVL0_RACE/car_spec_and_init.c`, consumed in `car_course_line_pit_and_ai.c` and `course_line_surface_and_placement.c`):
+Every course provides up to seven `CourseLineSetupRecord` arrays of 40-byte waypoints (`CourseLineSetupPoint`: `flags`, `x`, `y`, `height`, `sector`, `surfaces`, `distance`, `radius`, `pitch`, `bank`, `angle`) under `g_race_course_lines` (`src/OVL0_RACE/car_spec_and_init.c`, consumed in `car_course_line_pit_and_ai.c` and `course_line_surface_and_placement.c`):
 
 - `lines[6]` (primary racing line) and `lines[0]` (alternate line).
 - `lines[1]` and `lines[2]` (right and left passing lines, whose meaning swaps inside regions marked by `lines[5]`).

@@ -265,14 +265,14 @@ extern "C" int abs(int);
 extern "C" void arcade_setup_car_preview_transform(void *view, ArcadeRacingMatrix *m, int car, int x, int y, int w, int h)
 {
     long offset[3];
-    int tmp;
+    int angle;
 
     matrix_set_identity(m);
     h = h * 110 / 100;
-    tmp = (x > 2048 ? 3072 : 1024) - x;
-    y = y * abs(tmp) / 1024;
-    tmp = x > 2048 ? (x - 2048) * 1748 / 2048 + 2198 : x * 1748 / 2048 + 150;
-    x = tmp;
+    angle = (x > 2048 ? 3072 : 1024) - x;
+    y = y * abs(angle) / 1024;
+    angle = x > 2048 ? (x - 2048) * 1748 / 2048 + 2198 : x * 1748 / 2048 + 150;
+    x = angle;
 
     switch (car) {
     case 0:
@@ -337,7 +337,7 @@ struct ArcadeRacingRect {
 struct ArcadeRacingBox {
     ViewRect rect;
     unsigned int color;
-    unsigned int color2;
+    unsigned int highlight_color;
 };
 
 struct ArcadeRacingMatrix {

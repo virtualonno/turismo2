@@ -5,6 +5,12 @@
 
 	section	.text
 
+; sound_voice_set_mute_flag(signed char *handle, unsigned int mute_flag)
+;   Updates a live voice slot's mute flag and marks the voice table dirty.
+;   In:        a0 = voice handle pointer, a1 = mute flag byte
+;   Out:       none
+;   Clobbers:  at, v0, v1, a3, t0, t1
+;   Preserves: s0-s7, gp, sp, fp, ra
 sound_voice_set_mute_flag:
 	lb	v0,0(a0)
 	lui	a3,(g_sound_voice_state+$8000)>>16
