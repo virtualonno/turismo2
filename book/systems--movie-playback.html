@@ -5,6 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Full-motion movie playback (OVL5_MOVIE) — Gran Turismo 2</title>
 <meta name="description" content="Full-motion movie playback (OVL5_MOVIE) — Gran Turismo 2">
+<link rel="canonical" href="https://virtualonno.github.io/turismo2/book/systems--movie-playback.html">
+<meta property="og:url" content="https://virtualonno.github.io/turismo2/book/systems--movie-playback.html">
 <meta property="og:type" content="article">
 <meta property="og:title" content="Full-motion movie playback (OVL5_MOVIE) — Gran Turismo 2">
 <meta property="og:description" content="Full-motion movie playback (OVL5_MOVIE) — Gran Turismo 2">
@@ -16,76 +18,19 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<div class="shell">
-<aside class="sidebar" aria-label="Table of contents">
-<div class="sidebar-head">
-<a class="brand" href="../index.html">Gran Turismo 2</a>
-</div>
-<details class="nav-drawer" open>
-<summary class="nav-toggle">Contents</summary>
-<nav class="nav-list">
-<ul class="toc-front">
-<li><a href="../index.html"><span class="toc-num" aria-hidden="true">&mdash;</span><span class="toc-title">Overview</span></a></li>
-</ul>
-<p class="toc-group-label">Reference</p>
-<ol class="toc-group">
-<li><a href="program-map.html"><span class="toc-num">1</span><span class="toc-title">Program map and architecture</span></a></li>
-<li><a href="formats.html"><span class="toc-num">2</span><span class="toc-title">Binary formats and disc containers</span></a></li>
-<li><a href="findings.html"><span class="toc-num">3</span><span class="toc-title">What the program holds that play does not reach</span></a></li>
-<li><a href="history.html"><span class="toc-num">4</span><span class="toc-title">Build history and regional differences</span></a></li>
-</ol>
-<p class="toc-group-label">Systems</p>
-<ol class="toc-group">
-<li><a href="systems--sound-and-sequencer.html"><span class="toc-num">5</span><span class="toc-title">24-voice SPU sound engine and SEQG sequencer</span></a></li>
-<li><a href="systems--arcade-and-carprep.html"><span class="toc-num">6</span><span class="toc-title">Arcade Mode and car preparation bridge (OVL2_ARCADE and OVL3_CARPREP)</span></a></li>
-<li><a href="systems--boot-and-overlays.html"><span class="toc-num">7</span><span class="toc-title">Boot sequence, resident kernel, and overlay switching</span></a></li>
-<li><a href="systems--view-loops-and-rendering.html"><span class="toc-num">8</span><span class="toc-title">C++ view loops, double buffering, and COP2/GTE renderers</span></a></li>
-<li><a href="systems--movie-playback.html" class="active" aria-current="page"><span class="toc-num">9</span><span class="toc-title">Full-motion movie playback (OVL5_MOVIE)</span></a></li>
-<li><a href="systems--saves-and-memory-card.html"><span class="toc-num">10</span><span class="toc-title">Saves, Memory Card driver, and regional formats (RESIDENT and OVL1_TITLE)</span></a></li>
-<li><a href="systems--streaming-and-compression.html"><span class="toc-num">11</span><span class="toc-title">Streaming, compression, and asynchronous CD I/O</span></a></li>
-<li><a href="systems--career-and-menus.html"><span class="toc-num">12</span><span class="toc-title">Title shell and Gran Turismo Career Mode (OVL1_TITLE and OVL4_GTMENU)</span></a></li>
-<li><a href="systems--track-collision-and-ai.html"><span class="toc-num">13</span><span class="toc-title">Track surface, collision, replays, and AI (OVL0_RACE)</span></a></li>
-<li><a href="systems--vehicle-dynamics.html"><span class="toc-num">14</span><span class="toc-title">Vehicle dynamics (OVL0_RACE and RESIDENT)</span></a></li>
-</ol>
-<p class="toc-group-label">Appendices</p>
-<ol class="toc-group">
-<li><a href="building.html"><span class="toc-num">A</span><span class="toc-title">Building and toolchain</span></a></li>
-<li><a href="build-identities.html"><span class="toc-num">B</span><span class="toc-title">Build identities</span></a></li>
-<li><a href="names.html"><span class="toc-num">C</span><span class="toc-title">Naming conventions and provenance</span></a></li>
-<li><a href="assembly.html"><span class="toc-num">D</span><span class="toc-title">Assembly units and hardware-operation headers</span></a></li>
-<li><a href="kept-constructs.html"><span class="toc-num">E</span><span class="toc-title">Constructs the original&#39;s bytes need</span></a></li>
-</ol>
-<div class="nav-assets">
-<p class="toc-group-label">Plates</p>
-<ul class="toc-plates">
-<li><a href="../assets/progress.png">progress.png</a></li>
-<li><a href="../assets/naming.png">naming.png</a></li>
-<li><a href="../assets/social-preview.png">social-preview.png</a></li>
-<li><a href="../assets/builds/usa-sim/progress.png">usa-sim · progress</a></li>
-<li><a href="../assets/builds/usa-arcade/progress.png">usa-arcade · progress</a></li>
-<li><a href="../assets/builds/japan-sim/progress.png">japan-sim · progress</a></li>
-<li><a href="../assets/builds/japan-arcade/progress.png">japan-arcade · progress</a></li>
-<li><a href="../assets/builds/europe-sim/progress.png">europe-sim · progress</a></li>
-<li><a href="../assets/builds/europe-arcade/progress.png">europe-arcade · progress</a></li>
-<li><a href="../assets/builds/usa-sim/naming.png">usa-sim · naming</a></li>
-<li><a href="../assets/builds/usa-arcade/naming.png">usa-arcade · naming</a></li>
-<li><a href="../assets/builds/japan-sim/naming.png">japan-sim · naming</a></li>
-<li><a href="../assets/builds/japan-arcade/naming.png">japan-arcade · naming</a></li>
-<li><a href="../assets/builds/europe-sim/naming.png">europe-sim · naming</a></li>
-<li><a href="../assets/builds/europe-arcade/naming.png">europe-arcade · naming</a></li>
-</ul>
-</div>
-</nav>
-</details>
-</aside>
-<main class="main">
-<div class="container">
-<nav class="breadcrumb" aria-label="Breadcrumb"><a href="../index.html">Overview</a><span aria-hidden="true">/</span><span>Systems</span><span aria-hidden="true">/</span><span>&sect;9 Full-motion movie playback (OVL5_MOVIE)</span></nav>
-<article class="prose">
-<h1 id="full-motion-movie-playback-ovl5_movie">Full-motion movie playback (<code>OVL5_MOVIE</code>)</h1>
-<p><code>OVL5_MOVIE</code> (<code>src/OVL5_MOVIE/psx_movie_loop.cpp</code>, <code>movie_loop.c</code>, <code>movie_player.c</code>, <code>movie_ring.c</code>) is a compact 8.4 KiB overlay that streams 24-bit MDEC full-motion video with hardware CD-XA ADPCM audio (<code>mode = 0xC0</code>, <code>file = 1</code>, <code>channel = 7</code>) from <code>stream.dat</code> (<code>g_movie_base_lba</code>, indexed by <code>g_movie_sector_offsets[]</code> in <code>src/RESIDENT/timed_state.c</code>).</p>
+<main class="page">
+<header class="running-head">
+<a href="../index.html">&larr; Contents</a>
+<span class="running-title">Chapter 9. Full-motion movie playback (OVL5_MOVIE)</span>
+</header>
+<header class="chapter-head">
+<p class="chapter-label">Chapter 9</p>
+<h1 id="full-motion-movie-playback-ovl5_movie">Full-motion movie playback (OVL5_MOVIE)</h1>
+</header>
+<article class="prose chapter-prose" style="--ch-prefix: &quot;9.&quot;;">
+<p><code>OVL5_MOVIE</code> (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL5_MOVIE/psx_movie_loop.cpp"><code>src/OVL5_MOVIE/psx_movie_loop.cpp</code></a>, <code>movie_loop.c</code>, <code>movie_player.c</code>, <code>movie_ring.c</code>) is a compact 8.4 KiB overlay that streams 24-bit MDEC full-motion video with hardware CD-XA ADPCM audio (<code>mode = 0xC0</code>, <code>file = 1</code>, <code>channel = 7</code>) from <code>stream.dat</code> (<code>g_movie_base_lba</code>, indexed by <code>g_movie_sector_offsets[]</code> in <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/timed_state.c"><code>src/RESIDENT/timed_state.c</code></a>).</p>
 <h2 id="ring-buffer-geometry-and-the-europe-arcade-split">Ring buffer geometry and the Europe Arcade split</h2>
-<p>Every custom FMV sector carries a 32-byte header (magic <code>0x0160</code>, custom type <code>&quot;IS&quot;</code> / <code>0x5349</code>) followed by 504 words (2,016 bytes) of compressed frame bitstream. To keep BSS usage near 564 KiB while giving Europe&#39;s 25 fps opening movie ~20% more per-frame bitrate headroom, <code>g_movie_ring_mem</code> (<code>src/OVL5_MOVIE/psx_movie_loop.cpp</code>, <code>include/gt2_race_config.h</code>) changes its slot split specifically on <code>europe/arcade</code> (<code>SCES-02380</code>):</p>
+<p>Every custom FMV sector carries a 32-byte header (magic <code>0x0160</code>, custom type <code>&quot;IS&quot;</code> / <code>0x5349</code>) followed by 504 words (2,016 bytes) of compressed frame bitstream. To keep BSS usage near 564 KiB while giving Europe&#39;s 25 fps opening movie ~20% more per-frame bitrate headroom, <code>g_movie_ring_mem</code> (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL5_MOVIE/psx_movie_loop.cpp"><code>src/OVL5_MOVIE/psx_movie_loop.cpp</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/include/gt2_race_config.h"><code>include/gt2_race_config.h</code></a>) changes its slot split specifically on <code>europe/arcade</code> (<code>SCES-02380</code>):</p>
 <div class="table-wrap">
 <table>
 <thead>
@@ -99,14 +44,14 @@
 </div>
 <p>Alongside the sector ring, <code>psx_movie_loop.cpp</code> statically allocates two 128 KiB ping-pong run-level (RL) MDEC input buffers (<code>g_movie_rl_buf0</code> and <code>g_movie_rl_buf1</code>) and a 24 KiB slice buffer split into two 12 KiB ping-pong MDECout vertical slice buffers (exact size for a 24-bit 16-pixel-wide × 256-line slice: <code>256 * 12 * 4 = 12,288</code> bytes).</p>
 <h2 id="custom-lzss-dc--gte-lzcr-bitstream-decoder">Custom LZSS DC + GTE <code>LZCR</code> bitstream decoder</h2>
-<p>Instead of calling Sony&#39;s <code>DecDCTvlc</code>, <code>mdec_decode_bitstream()</code> (<code>src/OVL5_MOVIE/movie_loop.c</code>) unpacks a custom two-stage frame stream:</p>
+<p>Instead of calling Sony&#39;s <code>DecDCTvlc</code>, <code>mdec_decode_bitstream()</code> (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL5_MOVIE/movie_loop.c"><code>src/OVL5_MOVIE/movie_loop.c</code></a>) unpacks a custom two-stage frame stream:</p>
 <ol>
 <li>Planar LZSS DC coefficients: reads the 10-byte frame header (<code>out_words/2</code>, MDEC header word, width, height, compressed DC byte count), decompresses split high/low DC planes onto the stack with <code>gtzip_decompress(__builtin_alloca(blocks * 2), ...)</code>, and interleaves <code>(*dc_hi++ &lt;&lt; 8) | *dc_lo++</code> across all 6 8×8 blocks per macroblock.</li>
 <li>GTE-accelerated AC VLC: shifts the 32-bit bitstream into COP2 <code>LZCS</code> (<code>mtc2 $reg, $30</code>). Leading <code>1</code> bits decode <code>10x</code> to EOB (<code>0xFE00</code>), <code>110</code> to <code>+1</code>, and <code>111</code> to <code>-1</code> inline; leading <code>0</code> runs read COP2 <code>LZCR</code> (<code>mfc2 $reg, $31</code>) to index <code>g_mdec_vlc_table[11][64]</code> (with <code>lz == 5</code> decoding a 6+16-bit raw escape) and pad the tail with <code>0xFE00</code>.</li>
 </ol>
 <h2 id="concurrent-dma-pipelining-and-bus-arbitration">Concurrent DMA pipelining and bus arbitration</h2>
 <p><code>movie_player_decode_then_vlc()</code> overlaps CPU work with MDEC DMA: it launches hardware <code>DecDCTin</code> and <code>DecDCTout</code> on the previously decoded RL buffer, immediately swaps <code>rl_buf[0]</code> and <code>rl_buf[1]</code>, and runs CPU VLC decoding for the next frame while MDEC (<code>DMA0</code>/<code>DMA1</code>) and VRAM uploads (<code>DMA2</code>) stream the current frame in vertical 16-pixel slices.</p>
-<p>Because <code>CdGetSector</code> stalls on CD DMA while MDECout and GPU <code>processTextureRect</code> contend for the bus (<code>src/OVL5_MOVIE/movie_player.c</code>), <code>movie_sector_cb</code> defers incoming sectors (<code>ring.flags |= 8</code>) whenever an MDEC slice is active (<code>slice.state == 0</code>); <code>movie_dct_out_cb</code> drains the deferred sector between consecutive 12 KiB slices. In <code>src/OVL5_MOVIE/movie_ring.c</code>, <code>movie_ring_dequeue()</code> advances the read index without freeing the slot, and <code>movie_ring_release()</code> decrements the occupied count only after CPU VLC finishes so CD reads cannot overwrite an active frame.</p>
+<p>Because <code>CdGetSector</code> stalls on CD DMA while MDECout and GPU <code>processTextureRect</code> contend for the bus (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL5_MOVIE/movie_player.c"><code>src/OVL5_MOVIE/movie_player.c</code></a>), <code>movie_sector_cb</code> defers incoming sectors (<code>ring.flags |= 8</code>) whenever an MDEC slice is active (<code>slice.state == 0</code>); <code>movie_dct_out_cb</code> drains the deferred sector between consecutive 12 KiB slices. In <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL5_MOVIE/movie_ring.c"><code>src/OVL5_MOVIE/movie_ring.c</code></a>, <code>movie_ring_dequeue()</code> advances the read index without freeing the slot, and <code>movie_ring_release()</code> decrements the occupied count only after CPU VLC finishes so CD reads cannot overwrite an active frame.</p>
 <h2 id="movie-tracks-vram-paging-and-pal-truncation">Movie tracks, VRAM paging, and PAL truncation</h2>
 <p><code>psxMovieLoop</code> inherits directly from <code>psxViewLoop</code> (the only view class that bypasses <code>psxViewLoopDoubleBuffer</code>) so it can drive custom 24-bit VRAM paging (<code>(x * 3) &gt;&gt; 1</code> halfword coordinates):</p>
 <div class="table-wrap">
@@ -123,12 +68,11 @@
 </div>
 <p>If playback stalls for <code>GT2_MOVIE_TIMEOUT_FRAMES</code> (900 NTSC / 750 PAL frames, or 15 seconds), <code>on_movie_error()</code> pauses the stream and issues CD command 6 (<code>filtered_read_s</code> resume) to re-seek and recover.</p>
 </article>
-<nav class="pager" aria-label="Chapter navigation">
-<a class="pager-link pager-prev" href="systems--view-loops-and-rendering.html"><span class="pager-label">Previous</span><span class="pager-title">&larr; <span class="pager-sec">&sect;8</span> C++ view loops, double buffering, and COP2/GTE renderers</span></a>
-<a class="pager-link pager-next" href="systems--saves-and-memory-card.html"><span class="pager-label">Next</span><span class="pager-title"><span class="pager-sec">&sect;10</span> Saves, Memory Card driver, and regional formats (RESIDENT and OVL1_TITLE) &rarr;</span></a>
-</nav>
-</div>
+<footer class="running-foot">
+<a class="foot-prev" href="systems--view-loops-and-rendering.html">&larr; 8. C++ view loops, double buffering, and COP2/GTE renderers</a>
+<a class="foot-center" href="../index.html">Contents</a>
+<a class="foot-next" href="systems--saves-and-memory-card.html">10. Saves, Memory Card driver, and regional formats (RESIDENT and OVL1_TITLE) &rarr;</a>
+</footer>
 </main>
-</div>
 </body>
 </html>

@@ -5,6 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>C++ view loops, double buffering, and COP2/GTE renderers — Gran Turismo 2</title>
 <meta name="description" content="C++ view loops, double buffering, and COP2/GTE renderers — Gran Turismo 2">
+<link rel="canonical" href="https://virtualonno.github.io/turismo2/book/systems--view-loops-and-rendering.html">
+<meta property="og:url" content="https://virtualonno.github.io/turismo2/book/systems--view-loops-and-rendering.html">
 <meta property="og:type" content="article">
 <meta property="og:title" content="C++ view loops, double buffering, and COP2/GTE renderers — Gran Turismo 2">
 <meta property="og:description" content="C++ view loops, double buffering, and COP2/GTE renderers — Gran Turismo 2">
@@ -16,83 +18,26 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<div class="shell">
-<aside class="sidebar" aria-label="Table of contents">
-<div class="sidebar-head">
-<a class="brand" href="../index.html">Gran Turismo 2</a>
-</div>
-<details class="nav-drawer" open>
-<summary class="nav-toggle">Contents</summary>
-<nav class="nav-list">
-<ul class="toc-front">
-<li><a href="../index.html"><span class="toc-num" aria-hidden="true">&mdash;</span><span class="toc-title">Overview</span></a></li>
-</ul>
-<p class="toc-group-label">Reference</p>
-<ol class="toc-group">
-<li><a href="program-map.html"><span class="toc-num">1</span><span class="toc-title">Program map and architecture</span></a></li>
-<li><a href="formats.html"><span class="toc-num">2</span><span class="toc-title">Binary formats and disc containers</span></a></li>
-<li><a href="findings.html"><span class="toc-num">3</span><span class="toc-title">What the program holds that play does not reach</span></a></li>
-<li><a href="history.html"><span class="toc-num">4</span><span class="toc-title">Build history and regional differences</span></a></li>
-</ol>
-<p class="toc-group-label">Systems</p>
-<ol class="toc-group">
-<li><a href="systems--sound-and-sequencer.html"><span class="toc-num">5</span><span class="toc-title">24-voice SPU sound engine and SEQG sequencer</span></a></li>
-<li><a href="systems--arcade-and-carprep.html"><span class="toc-num">6</span><span class="toc-title">Arcade Mode and car preparation bridge (OVL2_ARCADE and OVL3_CARPREP)</span></a></li>
-<li><a href="systems--boot-and-overlays.html"><span class="toc-num">7</span><span class="toc-title">Boot sequence, resident kernel, and overlay switching</span></a></li>
-<li><a href="systems--view-loops-and-rendering.html" class="active" aria-current="page"><span class="toc-num">8</span><span class="toc-title">C++ view loops, double buffering, and COP2/GTE renderers</span></a></li>
-<li><a href="systems--movie-playback.html"><span class="toc-num">9</span><span class="toc-title">Full-motion movie playback (OVL5_MOVIE)</span></a></li>
-<li><a href="systems--saves-and-memory-card.html"><span class="toc-num">10</span><span class="toc-title">Saves, Memory Card driver, and regional formats (RESIDENT and OVL1_TITLE)</span></a></li>
-<li><a href="systems--streaming-and-compression.html"><span class="toc-num">11</span><span class="toc-title">Streaming, compression, and asynchronous CD I/O</span></a></li>
-<li><a href="systems--career-and-menus.html"><span class="toc-num">12</span><span class="toc-title">Title shell and Gran Turismo Career Mode (OVL1_TITLE and OVL4_GTMENU)</span></a></li>
-<li><a href="systems--track-collision-and-ai.html"><span class="toc-num">13</span><span class="toc-title">Track surface, collision, replays, and AI (OVL0_RACE)</span></a></li>
-<li><a href="systems--vehicle-dynamics.html"><span class="toc-num">14</span><span class="toc-title">Vehicle dynamics (OVL0_RACE and RESIDENT)</span></a></li>
-</ol>
-<p class="toc-group-label">Appendices</p>
-<ol class="toc-group">
-<li><a href="building.html"><span class="toc-num">A</span><span class="toc-title">Building and toolchain</span></a></li>
-<li><a href="build-identities.html"><span class="toc-num">B</span><span class="toc-title">Build identities</span></a></li>
-<li><a href="names.html"><span class="toc-num">C</span><span class="toc-title">Naming conventions and provenance</span></a></li>
-<li><a href="assembly.html"><span class="toc-num">D</span><span class="toc-title">Assembly units and hardware-operation headers</span></a></li>
-<li><a href="kept-constructs.html"><span class="toc-num">E</span><span class="toc-title">Constructs the original&#39;s bytes need</span></a></li>
-</ol>
-<div class="nav-assets">
-<p class="toc-group-label">Plates</p>
-<ul class="toc-plates">
-<li><a href="../assets/progress.png">progress.png</a></li>
-<li><a href="../assets/naming.png">naming.png</a></li>
-<li><a href="../assets/social-preview.png">social-preview.png</a></li>
-<li><a href="../assets/builds/usa-sim/progress.png">usa-sim · progress</a></li>
-<li><a href="../assets/builds/usa-arcade/progress.png">usa-arcade · progress</a></li>
-<li><a href="../assets/builds/japan-sim/progress.png">japan-sim · progress</a></li>
-<li><a href="../assets/builds/japan-arcade/progress.png">japan-arcade · progress</a></li>
-<li><a href="../assets/builds/europe-sim/progress.png">europe-sim · progress</a></li>
-<li><a href="../assets/builds/europe-arcade/progress.png">europe-arcade · progress</a></li>
-<li><a href="../assets/builds/usa-sim/naming.png">usa-sim · naming</a></li>
-<li><a href="../assets/builds/usa-arcade/naming.png">usa-arcade · naming</a></li>
-<li><a href="../assets/builds/japan-sim/naming.png">japan-sim · naming</a></li>
-<li><a href="../assets/builds/japan-arcade/naming.png">japan-arcade · naming</a></li>
-<li><a href="../assets/builds/europe-sim/naming.png">europe-sim · naming</a></li>
-<li><a href="../assets/builds/europe-arcade/naming.png">europe-arcade · naming</a></li>
-</ul>
-</div>
-</nav>
-</details>
-</aside>
-<main class="main">
-<div class="container">
-<nav class="breadcrumb" aria-label="Breadcrumb"><a href="../index.html">Overview</a><span aria-hidden="true">/</span><span>Systems</span><span aria-hidden="true">/</span><span>&sect;8 C++ view loops, double buffering, and COP2/GTE renderers</span></nav>
-<article class="prose">
+<main class="page">
+<header class="running-head">
+<a href="../index.html">&larr; Contents</a>
+<span class="running-title">Chapter 8. C++ view loops, double buffering, and COP2/GTE renderers</span>
+</header>
+<header class="chapter-head">
+<p class="chapter-label">Chapter 8</p>
 <h1 id="c-view-loops-double-buffering-and-cop2gte-renderers">C++ view loops, double buffering, and COP2/GTE renderers</h1>
+</header>
+<article class="prose chapter-prose" style="--ch-prefix: &quot;8.&quot;;">
 <p>Gran Turismo 2 pairs a GNU C++ 2.8.1 screen-loop framework (18 polymorphic game classes compiled with <code>-frtti -fno-exceptions -fvtable-thunks</code>) with eight hand-written MIPS/COP2 assembly renderers (71,480 bytes) executing out of the PlayStation&#39;s 1 KiB Scratchpad RAM (<code>0x1F800000..0x1F8003FF</code>).</p>
 <h2 id="gnu-c-281-abi-and-the-18-class-view-hierarchy">GNU C++ 2.8.1 ABI and the 18-class view hierarchy</h2>
-<p>Game C++ units compile with <code>-fvtable-thunks</code> (4-byte vtable slots: offset-to-top, RTTI thunk <code>__tf*</code>, virtual pointers), whereas <code>src/RESIDENT/rtti_cast.cpp</code> (<code>libgcc2</code> RTTI runtime: <code>type_info</code>, <code>__user_type_info</code>, <code>__si_type_info</code>, <code>__class_type_info</code>) compiles without <code>-fvtable-thunks</code> (8-byte classic GCC vtable entries plus DWARF2 <code>.eh_frame</code>), and <code>src/RESIDENT/builtin_delete.c</code> routes <code>__builtin_delete</code> to <code>heap_free()</code>. Under GCC 2.8.1&#39;s pre-Itanium layout, <code>_vptr</code> sits after the data members of the base class that introduces virtuals (<code>+0x00</code> for <code>ScreenViewLoop</code> and all 14 descendants, <code>+0x04</code> for <code>type_info</code>, and <code>+0x0C</code> for <code>RaceMenuLoop</code>).</p>
+<p>Game C++ units compile with <code>-fvtable-thunks</code> (4-byte vtable slots: offset-to-top, RTTI thunk <code>__tf*</code>, virtual pointers), whereas <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/rtti_cast.cpp"><code>src/RESIDENT/rtti_cast.cpp</code></a> (<code>libgcc2</code> RTTI runtime: <code>type_info</code>, <code>__user_type_info</code>, <code>__si_type_info</code>, <code>__class_type_info</code>) compiles without <code>-fvtable-thunks</code> (8-byte classic GCC vtable entries plus DWARF2 <code>.eh_frame</code>), and <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/builtin_delete.c"><code>src/RESIDENT/builtin_delete.c</code></a> routes <code>__builtin_delete</code> to <code>heap_free()</code>. Under GCC 2.8.1&#39;s pre-Itanium layout, <code>_vptr</code> sits after the data members of the base class that introduces virtuals (<code>+0x00</code> for <code>ScreenViewLoop</code> and all 14 descendants, <code>+0x04</code> for <code>type_info</code>, and <code>+0x0C</code> for <code>RaceMenuLoop</code>).</p>
 <p>The 18 classes split into two inheritance trees:</p>
 <ol>
 <li><code>ScreenViewLoop</code> -&gt; <code>psxViewLoop</code> -&gt; <code>psxMovieLoop</code> (direct child) and <code>psxViewLoopDoubleBuffer</code> -&gt; <code>VendorBootLogo</code>, <code>RaceViewLoop</code> (-&gt; <code>RaceDevelopment</code>), <code>QuickMenu</code>, <code>PreQuickMenuIO</code>, <code>BaseMenu</code>, <code>ArcadeMenu</code>, <code>ArcadeRacingMenu</code>, <code>GTMenu</code>, <code>GTLoadingMenu</code>, and <code>GTBattleMenu</code>.</li>
 <li><code>RaceMenuLoop</code> -&gt; <code>ArcadeRaceLoop</code> and <code>GranTurismoRaceLoop</code> (each composing <code>RaceViewLoop</code>, <code>PreQuickMenuIO</code>, and <code>QuickMenu</code> as value members).</li>
 </ol>
 <h2 id="double-buffered-ordering-tables-primitive-pools-and-pal-overscan">Double-buffered ordering tables, primitive pools, and PAL overscan</h2>
-<p><code>psxViewLoop</code> (<code>src/RESIDENT/psx_view_loop.cpp</code>) embeds a 32-byte <code>ViewOtPool</code> (<code>src/RESIDENT/ordering_table.cpp</code>, <code>ot_pool.c</code>, <code>packet_pool.cpp</code>) and a 12-byte <code>ViewPrimBuf</code> (<code>src/RESIDENT/prim_buffer.cpp</code>). Every frame overlaps CPU preparation with GPU drawing:</p>
+<p><code>psxViewLoop</code> (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/psx_view_loop.cpp"><code>src/RESIDENT/psx_view_loop.cpp</code></a>) embeds a 32-byte <code>ViewOtPool</code> (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/ordering_table.cpp"><code>src/RESIDENT/ordering_table.cpp</code></a>, <code>ot_pool.c</code>, <code>packet_pool.cpp</code>) and a 12-byte <code>ViewPrimBuf</code> (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/prim_buffer.cpp"><code>src/RESIDENT/prim_buffer.cpp</code></a>). Every frame overlaps CPU preparation with GPU drawing:</p>
 <ol>
 <li><code>ot_pool_end()</code> launches GPU Linked-List DMA (<code>DMA2</code>, <code>gpu_start_linked_list_dma</code>) for frame <code>N - 1</code> while the CPU prepares frame <code>N</code>.</li>
 <li><code>ot_pool_swap()</code> and <code>ot_pool_clear_half()</code> toggle the OT half and fire DMA Channel 6 (OTC) reverse clear (<code>ot_clear_dma</code>).</li>
@@ -115,9 +60,9 @@
 </tbody>
 </table>
 </div>
-<p><code>src/RESIDENT/display_state.c</code> sets GP1 bit 3 (<code>mode |= 8</code>) under <code>GT2_VIDEO_PAL</code>, shifts vertical range by +21 scanlines (PAL base scanline 37 vs NTSC 16), and scales horizontal clocks by <code>{ 10, 8, 5, 4, 7 }</code> across widths <code>{ 256, 320, 512, 640, 352 }</code>.</p>
+<p><a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/display_state.c"><code>src/RESIDENT/display_state.c</code></a> sets GP1 bit 3 (<code>mode |= 8</code>) under <code>GT2_VIDEO_PAL</code>, shifts vertical range by +21 scanlines (PAL base scanline 37 vs NTSC 16), and scales horizontal clocks by <code>{ 10, 8, 5, 4, 7 }</code> across widths <code>{ 256, 320, 512, 640, 352 }</code>.</p>
 <h2 id="racemenuloop-gnu-computed-goto-state-machine"><code>RaceMenuLoop</code>: GNU computed-<code>goto</code> state machine</h2>
-<p><code>RaceMenuLoop::run()</code> (<code>src/OVL0_RACE/race_menu_loop.cpp</code>) sequences intro -&gt; pre-race -&gt; setup -&gt; race -&gt; replay -&gt; post-race -&gt; results using GNU C label pointers (<code>void *prev</code>, <code>void *next</code> held in <code>$s1</code>/<code>$s0</code>) and <code>goto *prev</code> / <code>goto *next</code> across 10 labeled states (<code>s_intro</code>, <code>s_pre_race</code>, <code>s_setup_normal</code>, <code>s_race_normal</code>, <code>s_finish_normal</code>, <code>s_setup_alt</code>, <code>s_race_alt</code>, <code>s_finish_alt</code>, <code>s_post_race</code>, <code>s_results</code>). Unoverridden virtual <code>step_*</code> hooks return <code>0</code>, which <code>resolve_state()</code> replaces with sticky <code>m_default_action</code> (3 forward / 2 backward), letting <code>ArcadeRaceLoop</code> and <code>GranTurismoRaceLoop</code> override only 5 of the 10 hooks.</p>
+<p><code>RaceMenuLoop::run()</code> (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/race_menu_loop.cpp"><code>src/OVL0_RACE/race_menu_loop.cpp</code></a>) sequences intro -&gt; pre-race -&gt; setup -&gt; race -&gt; replay -&gt; post-race -&gt; results using GNU C label pointers (<code>void *prev</code>, <code>void *next</code> held in <code>$s1</code>/<code>$s0</code>) and <code>goto *prev</code> / <code>goto *next</code> across 10 labeled states (<code>s_intro</code>, <code>s_pre_race</code>, <code>s_setup_normal</code>, <code>s_race_normal</code>, <code>s_finish_normal</code>, <code>s_setup_alt</code>, <code>s_race_alt</code>, <code>s_finish_alt</code>, <code>s_post_race</code>, <code>s_results</code>). Unoverridden virtual <code>step_*</code> hooks return <code>0</code>, which <code>resolve_state()</code> replaces with sticky <code>m_default_action</code> (3 forward / 2 backward), letting <code>ArcadeRaceLoop</code> and <code>GranTurismoRaceLoop</code> override only 5 of the 10 hooks.</p>
 <h2 id="the-eight-cop2gte-scratchpad-0x1f800000-renderers-71480-b">The eight COP2/GTE Scratchpad (<code>0x1F800000</code>) renderers (71,480 B)</h2>
 <p>Every 3D polygon is rendered by eight hand-written assembly routines (4 in <code>RESIDENT</code>, 4 in <code>OVL0_RACE</code>):</p>
 <ul>
@@ -126,15 +71,14 @@
 </ul>
 <h3 id="shared-scratchpad-arena-and-geometry-techniques">Shared Scratchpad arena and geometry techniques</h3>
 <p>The 1 KiB Scratchpad (<code>0x1F800000..0x1F8003FF</code>) holds the active 3×3+T matrix (<code>+0x000</code>), eye position (<code>+0x020</code>), horizontal/vertical frustum plane matrices loaded into GTE <code>LLM</code>/<code>LCM</code> (<code>+0x02C..+0x053</code>), projection center/focal/near-Z (<code>+0x054..+0x063</code>), OT and packet pointers (<code>+0x064..+0x077</code>), depth shifts (<code>+0x078..+0x09B</code>), and a 576-byte dual-use arena (<code>+0x0E8..+0x327</code>) shared between a 6-level recursive affine texture subdivision stack (6 × 96 B) and a 14-node circular doubly-linked 3D Sutherland-Hodgman <code>ClipBuffer</code> (<code>clip_and_emit_polygon</code>, <code>ClipAndSubmitGouraudPolygon</code>).</p>
-<p><code>TestModelBoundsClip</code> (<code>src/RESIDENT/camera_frustum_and_matrices.c</code>) pipelines <code>RTPS</code> + <code>MVMVA(LLM)</code> + <code>MVMVA(LCM)</code> across all 8 AABB corners. Entirely outside objects cull immediately; entirely inside objects take the fast unclipped <code>RTPT</code> path; straddling objects take the clipped path, pre-transforming vertices into 16-byte stack caches with 6-bit clip codes and 3D camera-space signed-volume culling (<code>(V1 × V2) · V0</code> via GTE <code>OP</code>).</p>
+<p><code>TestModelBoundsClip</code> (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/camera_frustum_and_matrices.c"><code>src/RESIDENT/camera_frustum_and_matrices.c</code></a>) pipelines <code>RTPS</code> + <code>MVMVA(LLM)</code> + <code>MVMVA(LCM)</code> across all 8 AABB corners. Entirely outside objects cull immediately; entirely inside objects take the fast unclipped <code>RTPT</code> path; straddling objects take the clipped path, pre-transforming vertices into 16-byte stack caches with 6-bit clip codes and 3D camera-space signed-volume culling (<code>(V1 × V2) · V0</code> via GTE <code>OP</code>).</p>
 <p>Every textured subdivision step (<code>|NCLIP| &gt; MaxArea</code> or projection overflow) tests each split edge with <code>NCLIP</code> and emits thin stitching triangles (<code>color - 0x08000000</code>) whenever integer rounding opens a T-junction gap. Track sectors encode 4 road-layer OT biases (+0/+16/+32/+48) and a 2-level screen-area mipmap table; car bodies run an extra additive environment-reflection pass using packed 10-bit vertex normals (<code>transform_packed_model_vectors_to_xy</code>). Single primitives splice into the OT via unaligned <code>lwl</code>/<code>swl</code> at byte <code>+2</code>, while subdivision chains pre-link consecutive packets in one instruction (<code>subu tag, next_pkt, 0x80000000 - (len &lt;&lt; 24)</code>) and roll back <code>g_prim_buf_ptr</code> on overflow. Both <code>model_render_gte.s</code> and <code>race_render_unclipped_sector_part.s</code> retain an identical <code>jal gpu_dma_sync; nop</code> instead of <code>cfc2 $2, $31</code> inside a GT4 midpoint subdivision loop (<a href="findings.html">findings.md</a>).</p>
 </article>
-<nav class="pager" aria-label="Chapter navigation">
-<a class="pager-link pager-prev" href="systems--boot-and-overlays.html"><span class="pager-label">Previous</span><span class="pager-title">&larr; <span class="pager-sec">&sect;7</span> Boot sequence, resident kernel, and overlay switching</span></a>
-<a class="pager-link pager-next" href="systems--movie-playback.html"><span class="pager-label">Next</span><span class="pager-title"><span class="pager-sec">&sect;9</span> Full-motion movie playback (OVL5_MOVIE) &rarr;</span></a>
-</nav>
-</div>
+<footer class="running-foot">
+<a class="foot-prev" href="systems--boot-and-overlays.html">&larr; 7. Boot sequence, resident kernel, and overlay switching</a>
+<a class="foot-center" href="../index.html">Contents</a>
+<a class="foot-next" href="systems--movie-playback.html">9. Full-motion movie playback (OVL5_MOVIE) &rarr;</a>
+</footer>
 </main>
-</div>
 </body>
 </html>

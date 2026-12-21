@@ -5,6 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Track surface, collision, replays, and AI (OVL0_RACE) — Gran Turismo 2</title>
 <meta name="description" content="Track surface, collision, replays, and AI (OVL0_RACE) — Gran Turismo 2">
+<link rel="canonical" href="https://virtualonno.github.io/turismo2/book/systems--track-collision-and-ai.html">
+<meta property="og:url" content="https://virtualonno.github.io/turismo2/book/systems--track-collision-and-ai.html">
 <meta property="og:type" content="article">
 <meta property="og:title" content="Track surface, collision, replays, and AI (OVL0_RACE) — Gran Turismo 2">
 <meta property="og:description" content="Track surface, collision, replays, and AI (OVL0_RACE) — Gran Turismo 2">
@@ -16,81 +18,24 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<div class="shell">
-<aside class="sidebar" aria-label="Table of contents">
-<div class="sidebar-head">
-<a class="brand" href="../index.html">Gran Turismo 2</a>
-</div>
-<details class="nav-drawer" open>
-<summary class="nav-toggle">Contents</summary>
-<nav class="nav-list">
-<ul class="toc-front">
-<li><a href="../index.html"><span class="toc-num" aria-hidden="true">&mdash;</span><span class="toc-title">Overview</span></a></li>
-</ul>
-<p class="toc-group-label">Reference</p>
-<ol class="toc-group">
-<li><a href="program-map.html"><span class="toc-num">1</span><span class="toc-title">Program map and architecture</span></a></li>
-<li><a href="formats.html"><span class="toc-num">2</span><span class="toc-title">Binary formats and disc containers</span></a></li>
-<li><a href="findings.html"><span class="toc-num">3</span><span class="toc-title">What the program holds that play does not reach</span></a></li>
-<li><a href="history.html"><span class="toc-num">4</span><span class="toc-title">Build history and regional differences</span></a></li>
-</ol>
-<p class="toc-group-label">Systems</p>
-<ol class="toc-group">
-<li><a href="systems--sound-and-sequencer.html"><span class="toc-num">5</span><span class="toc-title">24-voice SPU sound engine and SEQG sequencer</span></a></li>
-<li><a href="systems--arcade-and-carprep.html"><span class="toc-num">6</span><span class="toc-title">Arcade Mode and car preparation bridge (OVL2_ARCADE and OVL3_CARPREP)</span></a></li>
-<li><a href="systems--boot-and-overlays.html"><span class="toc-num">7</span><span class="toc-title">Boot sequence, resident kernel, and overlay switching</span></a></li>
-<li><a href="systems--view-loops-and-rendering.html"><span class="toc-num">8</span><span class="toc-title">C++ view loops, double buffering, and COP2/GTE renderers</span></a></li>
-<li><a href="systems--movie-playback.html"><span class="toc-num">9</span><span class="toc-title">Full-motion movie playback (OVL5_MOVIE)</span></a></li>
-<li><a href="systems--saves-and-memory-card.html"><span class="toc-num">10</span><span class="toc-title">Saves, Memory Card driver, and regional formats (RESIDENT and OVL1_TITLE)</span></a></li>
-<li><a href="systems--streaming-and-compression.html"><span class="toc-num">11</span><span class="toc-title">Streaming, compression, and asynchronous CD I/O</span></a></li>
-<li><a href="systems--career-and-menus.html"><span class="toc-num">12</span><span class="toc-title">Title shell and Gran Turismo Career Mode (OVL1_TITLE and OVL4_GTMENU)</span></a></li>
-<li><a href="systems--track-collision-and-ai.html" class="active" aria-current="page"><span class="toc-num">13</span><span class="toc-title">Track surface, collision, replays, and AI (OVL0_RACE)</span></a></li>
-<li><a href="systems--vehicle-dynamics.html"><span class="toc-num">14</span><span class="toc-title">Vehicle dynamics (OVL0_RACE and RESIDENT)</span></a></li>
-</ol>
-<p class="toc-group-label">Appendices</p>
-<ol class="toc-group">
-<li><a href="building.html"><span class="toc-num">A</span><span class="toc-title">Building and toolchain</span></a></li>
-<li><a href="build-identities.html"><span class="toc-num">B</span><span class="toc-title">Build identities</span></a></li>
-<li><a href="names.html"><span class="toc-num">C</span><span class="toc-title">Naming conventions and provenance</span></a></li>
-<li><a href="assembly.html"><span class="toc-num">D</span><span class="toc-title">Assembly units and hardware-operation headers</span></a></li>
-<li><a href="kept-constructs.html"><span class="toc-num">E</span><span class="toc-title">Constructs the original&#39;s bytes need</span></a></li>
-</ol>
-<div class="nav-assets">
-<p class="toc-group-label">Plates</p>
-<ul class="toc-plates">
-<li><a href="../assets/progress.png">progress.png</a></li>
-<li><a href="../assets/naming.png">naming.png</a></li>
-<li><a href="../assets/social-preview.png">social-preview.png</a></li>
-<li><a href="../assets/builds/usa-sim/progress.png">usa-sim · progress</a></li>
-<li><a href="../assets/builds/usa-arcade/progress.png">usa-arcade · progress</a></li>
-<li><a href="../assets/builds/japan-sim/progress.png">japan-sim · progress</a></li>
-<li><a href="../assets/builds/japan-arcade/progress.png">japan-arcade · progress</a></li>
-<li><a href="../assets/builds/europe-sim/progress.png">europe-sim · progress</a></li>
-<li><a href="../assets/builds/europe-arcade/progress.png">europe-arcade · progress</a></li>
-<li><a href="../assets/builds/usa-sim/naming.png">usa-sim · naming</a></li>
-<li><a href="../assets/builds/usa-arcade/naming.png">usa-arcade · naming</a></li>
-<li><a href="../assets/builds/japan-sim/naming.png">japan-sim · naming</a></li>
-<li><a href="../assets/builds/japan-arcade/naming.png">japan-arcade · naming</a></li>
-<li><a href="../assets/builds/europe-sim/naming.png">europe-sim · naming</a></li>
-<li><a href="../assets/builds/europe-arcade/naming.png">europe-arcade · naming</a></li>
-</ul>
-</div>
-</nav>
-</details>
-</aside>
-<main class="main">
-<div class="container">
-<nav class="breadcrumb" aria-label="Breadcrumb"><a href="../index.html">Overview</a><span aria-hidden="true">/</span><span>Systems</span><span aria-hidden="true">/</span><span>&sect;13 Track surface, collision, replays, and AI (OVL0_RACE)</span></nav>
-<article class="prose">
-<h1 id="track-surface-collision-replays-and-ai-ovl0_race">Track surface, collision, replays, and AI (<code>OVL0_RACE</code>)</h1>
+<main class="page">
+<header class="running-head">
+<a href="../index.html">&larr; Contents</a>
+<span class="running-title">Chapter 13. Track surface, collision, replays, and AI (OVL0_RACE)</span>
+</header>
+<header class="chapter-head">
+<p class="chapter-label">Chapter 13</p>
+<h1 id="track-surface-collision-replays-and-ai-ovl0_race">Track surface, collision, replays, and AI (OVL0_RACE)</h1>
+</header>
+<article class="prose chapter-prose" style="--ch-prefix: &quot;13.&quot;;">
 <p>Track queries, swept wall collisions, car-to-car contacts, deterministic replays, camera paths, the seven-line AI driver, and per-car time-dilation rubber-banding all execute inside <code>OVL0_RACE</code> alongside the vehicle dynamics loop.</p>
 <h2 id="track-geometry-and-gte-surface-queries">Track geometry and GTE surface queries</h2>
-<p>Courses are stored as a doubly linked ring of <code>TrackNode</code> sectors (<code>src/OVL0_RACE/track_geometry_queries.c</code>). Each node holds entry and exit boundary planes, cumulative lap distance, a <code>WallList</code>, a chunk-relative 16-bit <code>CourseVertex</code> buffer, and a 4×4 spatial hash (<code>FaceGrid</code>). Because physics world space and track geometry use opposite Z handedness, every public query entry point (<code>race_resolve_track_sector</code>, <code>race_query_track_surface</code>, <code>race_find_nearest_track_wall_hits</code>, <code>race_interpolate_distance_along_track</code>) negates <code>z</code> on entry and negates it back on exit.</p>
+<p>Courses are stored as a doubly linked ring of <code>TrackNode</code> sectors (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/track_geometry_queries.c"><code>src/OVL0_RACE/track_geometry_queries.c</code></a>). Each node holds entry and exit boundary planes, cumulative lap distance, a <code>WallList</code>, a chunk-relative 16-bit <code>CourseVertex</code> buffer, and a 4×4 spatial hash (<code>FaceGrid</code>). Because physics world space and track geometry use opposite Z handedness, every public query entry point (<code>race_resolve_track_sector</code>, <code>race_query_track_surface</code>, <code>race_find_nearest_track_wall_hits</code>, <code>race_interpolate_distance_along_track</code>) negates <code>z</code> on entry and negates it back on exit.</p>
 <p><code>resolve_track_sector()</code> walks backward along <code>node-&gt;prev</code> until on or ahead of the sector plane, then forward along <code>node-&gt;next</code> until behind the next plane; initial placement (<code>find_nearest_track_sector()</code>) uses the multiplierless sorted-component 3D norm approximation <code>dx + (dy &gt;&gt; 1) + (dz &gt;&gt; 2)</code>.</p>
 <p>To locate the road polygon under each wheel, <code>find_grid_face_at_xz()</code> indexes the node&#39;s 4×4 <code>FaceGrid</code> cell and uses the PlayStation GTE&#39;s 2D backface-culling instruction <code>NCLIP</code> (<code>c2 0x1400006</code>) to sign-test all four edges of candidate triangles and quads in hardware while overlapping vertex decoding with GTE latency. A sector miss searches alternating <code>prev</code>/<code>next</code> nodes up to 8 sectors away before returning void (<code>surface = 7</code>, <code>height = 0x7FFFFFFF</code>). <code>interpolate_track_face_height()</code> splits quads into four triangles around their centroid <code>(p0 + p1 + p2 + p3) &gt;&gt; 2</code> before 64-bit barycentric plane evaluation to avoid diagonal crease artifacts on banked turns.</p>
 <p>In <code>race_progress.c</code>, <code>race_apply_wheel_surface_results()</code> filters wheel contact height with a 2-tap FIR boxcar average <code>(h + w-&gt;last_height) &gt;&gt; 5</code> on NTSC, but switches to a first-order recursive IIR filter <code>((h &gt;&gt; 4) + w-&gt;height) &gt;&gt; 1</code> on PAL (<code>GT2_VIDEO_PAL</code>). Surface bitfields unpack material (0..7), detail (0..3), and pit-lane flags (bit 1, setting <code>car-&gt;flags |= 0x10</code>); surface 6 remaps to 5 while counting off-course wheels (<code>car-&gt;impact_state_latched = 2</code> disqualifies license tests). Non-zero entries in <code>race_surface_wave_amplitude[surface]</code> add a 2D sinusoidal height ripple <code>amp * speed_scale * (sin(freq * x) + cos(freq * z))</code> directly into suspension contact height, scaling linearly up to ~180 km/h.</p>
 <h2 id="wall-and-car-to-car-collisions">Wall and car-to-car collisions</h2>
-<p><code>race_update_car_collisions()</code> (<code>src/OVL0_RACE/car_proximity_and_wall_collision.c</code>) runs a nine-phase pipeline every tick after the pre-race countdown.</p>
+<p><code>race_update_car_collisions()</code> (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/car_proximity_and_wall_collision.c"><code>src/OVL0_RACE/car_proximity_and_wall_collision.c</code></a>) runs a nine-phase pipeline every tick after the pre-race countdown.</p>
 <h3 id="swept-four-corner-wall-probes-car_update_time_stepc-track_geometry_queriesc">Swept four-corner wall probes (<code>car_update_time_step.c</code>, <code>track_geometry_queries.c</code>)</h3>
 <ol>
 <li><code>car_probe_corner_wall_hits()</code> stages all four corner trajectories <code>(prev -&gt; cur)</code> in Scratchpad (<code>0x1F800004</code>) and searches up to 8 sectors forward and backward (capped at 16 m cumulative span).</li>
@@ -108,10 +53,10 @@
 </ol>
 <h2 id="standings-deterministic-replays-ghosts-and-cameras">Standings, deterministic replays, ghosts, and cameras</h2>
 <p><code>interpolate_track_distance()</code> (<code>race_progress.c</code>, <code>car_spec_and_init.c</code>) projects each car onto Q16 lap distance, and <code>race_update_car_positions()</code> insertion-sorts <code>g_race_car_rank_order[6]</code> by <code>(adjusted_lap, distance)</code>, subtracting 1 while the reverse-crossing flag (<code>car-&gt;flags &amp; 2</code>) is active so backing across start/finish never grants a phantom lap.</p>
-<p>Replays (<code>src/OVL0_RACE/input_stream.c</code>, <code>src/OVL0_RACE/race_input_control.c</code>) store controller inputs rather than positions. <code>input_stream_record()</code> packs <code>{pad_flags, buttons, steer, throttle | (brake &lt;&lt; 4)}</code> using a 1-byte header (<code>repeat &amp; 7</code>, four dirty field bits <code>0x08..0x40</code>, and <code>0x80</code> introducing a 1–4 byte prefix varint for <code>repeat &gt;&gt; 3</code>). Recording continues 5 s after finish (1 s in license tests). Slot-1 ghosts execute full vehicle physics from their recorded <code>InputStream</code>, and <code>race_interpolate_recorded_car_pose()</code> (<code>car_update_time_step.c</code>) blends consecutive motion snapshots (wrapping yaw and lap distance across start/finish) by the start-crossing phase fraction to avoid flying-lap jitter.</p>
-<p>Replay cameras (<code>src/OVL0_RACE/camera_path.c</code>) match <code>(lap % mod, track_pos)</code> against <code>CameraEventList</code> across four camera modes: tracking path with FOV lerp, fixed world camera, car-mounted presets 0..12, and auto-zoom tracking path computing projection distance from <code>camera_distance * 13824 / denom</code>. Paths evaluate piecewise-linear segments or Q24 cubic splines, while <code>camera_set_rotation_from_direction()</code> uses the GTE leading-zero counter (<code>LZCS</code>/<code>LZCR</code>) to normalize 32-bit direction vectors to 15-bit precision before <code>fixed_sqrt</code>.</p>
+<p>Replays (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/input_stream.c"><code>src/OVL0_RACE/input_stream.c</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/race_input_control.c"><code>src/OVL0_RACE/race_input_control.c</code></a>) store controller inputs rather than positions. <code>input_stream_record()</code> packs <code>{pad_flags, buttons, steer, throttle | (brake &lt;&lt; 4)}</code> using a 1-byte header (<code>repeat &amp; 7</code>, four dirty field bits <code>0x08..0x40</code>, and <code>0x80</code> introducing a 1–4 byte prefix varint for <code>repeat &gt;&gt; 3</code>). Recording continues 5 s after finish (1 s in license tests). Slot-1 ghosts execute full vehicle physics from their recorded <code>InputStream</code>, and <code>race_interpolate_recorded_car_pose()</code> (<code>car_update_time_step.c</code>) blends consecutive motion snapshots (wrapping yaw and lap distance across start/finish) by the start-crossing phase fraction to avoid flying-lap jitter.</p>
+<p>Replay cameras (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/camera_path.c"><code>src/OVL0_RACE/camera_path.c</code></a>) match <code>(lap % mod, track_pos)</code> against <code>CameraEventList</code> across four camera modes: tracking path with FOV lerp, fixed world camera, car-mounted presets 0..12, and auto-zoom tracking path computing projection distance from <code>camera_distance * 13824 / denom</code>. Paths evaluate piecewise-linear segments or Q24 cubic splines, while <code>camera_set_rotation_from_direction()</code> uses the GTE leading-zero counter (<code>LZCS</code>/<code>LZCR</code>) to normalize 32-bit direction vectors to 15-bit precision before <code>fixed_sqrt</code>.</p>
 <h2 id="seven-line-ai-driver-and-pit-strategy">Seven-line AI driver and pit strategy</h2>
-<p>Every course provides up to seven <code>CourseLine</code> arrays of 40-byte waypoints <code>(flags, x, y, height, sector, surfaces, distance, radius, pitch, bank, angle)</code> under <code>g_race_course_lines</code> (<code>src/OVL0_RACE/car_spec_and_init.c</code>, consumed in <code>car_course_line_pit_and_ai.c</code> and <code>course_line_surface_and_placement.c</code>):</p>
+<p>Every course provides up to seven <code>CourseLine</code> arrays of 40-byte waypoints <code>(flags, x, y, height, sector, surfaces, distance, radius, pitch, bank, angle)</code> under <code>g_race_course_lines</code> (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/car_spec_and_init.c"><code>src/OVL0_RACE/car_spec_and_init.c</code></a>, consumed in <code>car_course_line_pit_and_ai.c</code> and <code>course_line_surface_and_placement.c</code>):</p>
 <ul>
 <li><code>lines[6]</code> (primary racing line) and <code>lines[0]</code> (alternate line).</li>
 <li><code>lines[1]</code> and <code>lines[2]</code> (right and left passing lines, whose meaning swaps inside regions marked by <code>lines[5]</code>).</li>
@@ -122,20 +67,19 @@
 <p>Steering uses pure-pursuit lookahead (10..48 m scaling with speed) feeding a yaw-rate controller plus front slip-angle feedforward countersteer <code>(slip_FL + slip_FR) / 2</code>. Tarmac clamps desired slip to <code>±data-&gt;limit</code>; rally courses (<code>course_entry[4] &amp; 4</code>) lift that clamp so AI cars hold full rally drift angles. <code>race_update_car_pair_proximity()</code> builds an 8-zone proximity map within 20 m and closing danger (4096 if closing <code>&gt; 36 km/h</code>, 2048 if TTC <code>&lt; 3.0 s</code>, 1024 if gap <code>&lt; 2.0 m</code>). Boxed-in AI scales throttle by <code>(4096 - danger) / 4096</code> or switches to an open passing line, preferring the inside of the upcoming turn.</p>
 <p>Regional builds differ in spin and pit recovery: Western builds shorten spin-recovery lookahead (10 m vs 40 m in Japan), tighten exit alignment (<code>&lt; 10°</code> vs <code>&lt; 40°</code>), and add wall-stuck triggers and pit-wall rescue; PAL adds a <code>car-&gt;state == 4</code> forward-recovery guard so PAL AI does not reverse mid-recovery. Pit stops (<code>race_update_pit_stop_state()</code>) trigger on tire wear or wheel damage and enforce 102 km/h approach, 79 km/h pit lane, and 20 km/h box entry; passing 25 m before the box above 100 km/h aborts the stop to a drive-through. Valid stops run a 5.0 s timer (0.5 s jack lift, fresh tires and repairs at 4.0 s, 0.5 s drop).</p>
 <h2 id="time-dilation-rubber-banding">Time-dilation rubber-banding</h2>
-<p>Instead of altering horsepower or tire grip, GT2 rubber-bands opponents by scaling each car&#39;s physics time step <code>car-&gt;step</code> independently via <code>car-&gt;scale</code> (<code>car_update_time_step()</code> in <code>src/OVL0_RACE/car_update_time_step.c</code>):</p>
+<p>Instead of altering horsepower or tire grip, GT2 rubber-bands opponents by scaling each car&#39;s physics time step <code>car-&gt;step</code> independently via <code>car-&gt;scale</code> (<code>car_update_time_step()</code> in <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/car_update_time_step.c"><code>src/OVL0_RACE/car_update_time_step.c</code></a>):</p>
 <ul>
 <li>Default envelope (overridable per event in <code>g_race_options[20..28]</code>): trailing cars ramp from 1.0× at 50 m behind up to +10% faster time at 100 m (or <code>&gt;= 1</code> lap down); leading cars ramp from 1.0× at 10 m ahead down to -10% slower time at 50 m (or <code>&gt;= 1</code> lap ahead).</li>
 <li>Operating modes: player-relative (default), adjacent-rank chain (<code>g_race_use_adjacent_rank_catchup != 0</code>), and 2-player split-screen catchup (<code>race_apply_pair_catchup_scales()</code>, accelerating only the trailing human player when boost is enabled).</li>
 <li>Pit-lane exclusion: cars on pit-lane polygons (<code>car-&gt;flags &amp; 0x10</code>) force trailing catchup back to 1.0× (<code>4096</code>).</li>
-<li>Early JP Arcade hook: <code>GT2_HAS_RACE_TIME_SCALE</code> (<code>japan/arcade</code>, <code>SCPS-10116</code>) retains a global <code>g_race_scale_q12</code> multiplier (<code>race_set_scale_percent()</code> in <code>src/OVL0_RACE/race_car_performance.c</code>) that is hardcoded to <code>4096</code> in all five later discs.</li>
+<li>Early JP Arcade hook: <code>GT2_HAS_RACE_TIME_SCALE</code> (<code>japan/arcade</code>, <code>SCPS-10116</code>) retains a global <code>g_race_scale_q12</code> multiplier (<code>race_set_scale_percent()</code> in <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/race_car_performance.c"><code>src/OVL0_RACE/race_car_performance.c</code></a>) that is hardcoded to <code>4096</code> in all five later discs.</li>
 </ul>
 </article>
-<nav class="pager" aria-label="Chapter navigation">
-<a class="pager-link pager-prev" href="systems--career-and-menus.html"><span class="pager-label">Previous</span><span class="pager-title">&larr; <span class="pager-sec">&sect;12</span> Title shell and Gran Turismo Career Mode (OVL1_TITLE and OVL4_GTMENU)</span></a>
-<a class="pager-link pager-next" href="systems--vehicle-dynamics.html"><span class="pager-label">Next</span><span class="pager-title"><span class="pager-sec">&sect;14</span> Vehicle dynamics (OVL0_RACE and RESIDENT) &rarr;</span></a>
-</nav>
-</div>
+<footer class="running-foot">
+<a class="foot-prev" href="systems--career-and-menus.html">&larr; 12. Title shell and Gran Turismo Career Mode (OVL1_TITLE and OVL4_GTMENU)</a>
+<a class="foot-center" href="../index.html">Contents</a>
+<a class="foot-next" href="systems--vehicle-dynamics.html">14. Vehicle dynamics (OVL0_RACE and RESIDENT) &rarr;</a>
+</footer>
 </main>
-</div>
 </body>
 </html>

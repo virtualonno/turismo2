@@ -5,6 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Vehicle dynamics (OVL0_RACE and RESIDENT) — Gran Turismo 2</title>
 <meta name="description" content="Vehicle dynamics (OVL0_RACE and RESIDENT) — Gran Turismo 2">
+<link rel="canonical" href="https://virtualonno.github.io/turismo2/book/systems--vehicle-dynamics.html">
+<meta property="og:url" content="https://virtualonno.github.io/turismo2/book/systems--vehicle-dynamics.html">
 <meta property="og:type" content="article">
 <meta property="og:title" content="Vehicle dynamics (OVL0_RACE and RESIDENT) — Gran Turismo 2">
 <meta property="og:description" content="Vehicle dynamics (OVL0_RACE and RESIDENT) — Gran Turismo 2">
@@ -16,76 +18,19 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<div class="shell">
-<aside class="sidebar" aria-label="Table of contents">
-<div class="sidebar-head">
-<a class="brand" href="../index.html">Gran Turismo 2</a>
-</div>
-<details class="nav-drawer" open>
-<summary class="nav-toggle">Contents</summary>
-<nav class="nav-list">
-<ul class="toc-front">
-<li><a href="../index.html"><span class="toc-num" aria-hidden="true">&mdash;</span><span class="toc-title">Overview</span></a></li>
-</ul>
-<p class="toc-group-label">Reference</p>
-<ol class="toc-group">
-<li><a href="program-map.html"><span class="toc-num">1</span><span class="toc-title">Program map and architecture</span></a></li>
-<li><a href="formats.html"><span class="toc-num">2</span><span class="toc-title">Binary formats and disc containers</span></a></li>
-<li><a href="findings.html"><span class="toc-num">3</span><span class="toc-title">What the program holds that play does not reach</span></a></li>
-<li><a href="history.html"><span class="toc-num">4</span><span class="toc-title">Build history and regional differences</span></a></li>
-</ol>
-<p class="toc-group-label">Systems</p>
-<ol class="toc-group">
-<li><a href="systems--sound-and-sequencer.html"><span class="toc-num">5</span><span class="toc-title">24-voice SPU sound engine and SEQG sequencer</span></a></li>
-<li><a href="systems--arcade-and-carprep.html"><span class="toc-num">6</span><span class="toc-title">Arcade Mode and car preparation bridge (OVL2_ARCADE and OVL3_CARPREP)</span></a></li>
-<li><a href="systems--boot-and-overlays.html"><span class="toc-num">7</span><span class="toc-title">Boot sequence, resident kernel, and overlay switching</span></a></li>
-<li><a href="systems--view-loops-and-rendering.html"><span class="toc-num">8</span><span class="toc-title">C++ view loops, double buffering, and COP2/GTE renderers</span></a></li>
-<li><a href="systems--movie-playback.html"><span class="toc-num">9</span><span class="toc-title">Full-motion movie playback (OVL5_MOVIE)</span></a></li>
-<li><a href="systems--saves-and-memory-card.html"><span class="toc-num">10</span><span class="toc-title">Saves, Memory Card driver, and regional formats (RESIDENT and OVL1_TITLE)</span></a></li>
-<li><a href="systems--streaming-and-compression.html"><span class="toc-num">11</span><span class="toc-title">Streaming, compression, and asynchronous CD I/O</span></a></li>
-<li><a href="systems--career-and-menus.html"><span class="toc-num">12</span><span class="toc-title">Title shell and Gran Turismo Career Mode (OVL1_TITLE and OVL4_GTMENU)</span></a></li>
-<li><a href="systems--track-collision-and-ai.html"><span class="toc-num">13</span><span class="toc-title">Track surface, collision, replays, and AI (OVL0_RACE)</span></a></li>
-<li><a href="systems--vehicle-dynamics.html" class="active" aria-current="page"><span class="toc-num">14</span><span class="toc-title">Vehicle dynamics (OVL0_RACE and RESIDENT)</span></a></li>
-</ol>
-<p class="toc-group-label">Appendices</p>
-<ol class="toc-group">
-<li><a href="building.html"><span class="toc-num">A</span><span class="toc-title">Building and toolchain</span></a></li>
-<li><a href="build-identities.html"><span class="toc-num">B</span><span class="toc-title">Build identities</span></a></li>
-<li><a href="names.html"><span class="toc-num">C</span><span class="toc-title">Naming conventions and provenance</span></a></li>
-<li><a href="assembly.html"><span class="toc-num">D</span><span class="toc-title">Assembly units and hardware-operation headers</span></a></li>
-<li><a href="kept-constructs.html"><span class="toc-num">E</span><span class="toc-title">Constructs the original&#39;s bytes need</span></a></li>
-</ol>
-<div class="nav-assets">
-<p class="toc-group-label">Plates</p>
-<ul class="toc-plates">
-<li><a href="../assets/progress.png">progress.png</a></li>
-<li><a href="../assets/naming.png">naming.png</a></li>
-<li><a href="../assets/social-preview.png">social-preview.png</a></li>
-<li><a href="../assets/builds/usa-sim/progress.png">usa-sim · progress</a></li>
-<li><a href="../assets/builds/usa-arcade/progress.png">usa-arcade · progress</a></li>
-<li><a href="../assets/builds/japan-sim/progress.png">japan-sim · progress</a></li>
-<li><a href="../assets/builds/japan-arcade/progress.png">japan-arcade · progress</a></li>
-<li><a href="../assets/builds/europe-sim/progress.png">europe-sim · progress</a></li>
-<li><a href="../assets/builds/europe-arcade/progress.png">europe-arcade · progress</a></li>
-<li><a href="../assets/builds/usa-sim/naming.png">usa-sim · naming</a></li>
-<li><a href="../assets/builds/usa-arcade/naming.png">usa-arcade · naming</a></li>
-<li><a href="../assets/builds/japan-sim/naming.png">japan-sim · naming</a></li>
-<li><a href="../assets/builds/japan-arcade/naming.png">japan-arcade · naming</a></li>
-<li><a href="../assets/builds/europe-sim/naming.png">europe-sim · naming</a></li>
-<li><a href="../assets/builds/europe-arcade/naming.png">europe-arcade · naming</a></li>
-</ul>
-</div>
-</nav>
-</details>
-</aside>
-<main class="main">
-<div class="container">
-<nav class="breadcrumb" aria-label="Breadcrumb"><a href="../index.html">Overview</a><span aria-hidden="true">/</span><span>Systems</span><span aria-hidden="true">/</span><span>&sect;14 Vehicle dynamics (OVL0_RACE and RESIDENT)</span></nav>
-<article class="prose">
-<h1 id="vehicle-dynamics-ovl0_race-and-resident">Vehicle dynamics (<code>OVL0_RACE</code> and <code>RESIDENT</code>)</h1>
+<main class="page">
+<header class="running-head">
+<a href="../index.html">&larr; Contents</a>
+<span class="running-title">Chapter 14. Vehicle dynamics (OVL0_RACE and RESIDENT)</span>
+</header>
+<header class="chapter-head">
+<p class="chapter-label">Chapter 14</p>
+<h1 id="vehicle-dynamics-ovl0_race-and-resident">Vehicle dynamics (OVL0_RACE and RESIDENT)</h1>
+</header>
+<article class="prose chapter-prose" style="--ch-prefix: &quot;14.&quot;;">
 <p>Gran Turismo 2 steps its six-car vehicle simulation once per rendered frame in 32-bit and 64-bit integer fixed point, using the PlayStation&#39;s 1 KiB Scratchpad RAM (<code>0x1F800000..0x1F8003FF</code>) as a per-pass physics workspace.</p>
 <h2 id="cadence-and-fixed-point-units">Cadence and fixed-point units</h2>
-<p><code>RaceViewLoop::on_update()</code> (<code>src/OVL0_RACE/race_menu_loop.cpp</code>) calls the top-level physics entry point <code>race_simulation_step()</code> (<code>src/OVL0_RACE/car_update_time_step.c</code>) once per VSync-paced frame (<code>disp_wait_vsync(m_frame_interval)</code> in <code>src/RESIDENT/psx_view_loop.cpp</code>). Session startup calls <code>race_set_rate(settings-&gt;rate)</code> (<code>src/OVL0_RACE/race_hooks.c</code>), where <code>GT2_REFRESH_HZ</code> (<code>include/gt2_timing.h</code>) is 60 Hz on NTSC and 50 Hz on PAL. Every retail session builder hardcodes <code>frame_interval = 2</code>, leaving the <code>rate == 1</code> full-refresh path intact but unused:</p>
+<p><code>RaceViewLoop::on_update()</code> (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/race_menu_loop.cpp"><code>src/OVL0_RACE/race_menu_loop.cpp</code></a>) calls the top-level physics entry point <code>race_simulation_step()</code> (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/car_update_time_step.c"><code>src/OVL0_RACE/car_update_time_step.c</code></a>) once per VSync-paced frame (<code>disp_wait_vsync(m_frame_interval)</code> in <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/psx_view_loop.cpp"><code>src/RESIDENT/psx_view_loop.cpp</code></a>). Session startup calls <code>race_set_rate(settings-&gt;rate)</code> (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/race_hooks.c"><code>src/OVL0_RACE/race_hooks.c</code></a>), where <code>GT2_REFRESH_HZ</code> (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/include/gt2_timing.h"><code>include/gt2_timing.h</code></a>) is 60 Hz on NTSC and 50 Hz on PAL. Every retail session builder hardcodes <code>frame_interval = 2</code>, leaving the <code>rate == 1</code> full-refresh path intact but unused:</p>
 <div class="table-wrap">
 <table>
 <thead>
@@ -99,7 +44,7 @@
 </tbody>
 </table>
 </div>
-<p>Fixed-point helpers in <code>src/RESIDENT/engine_curve.c</code> (<code>fixed_mul_q{8,12,16}_trunc</code>, <code>fixed_mul_q{8,12,16}_floor64</code>, <code>fixed_div_shift</code>) use inline MIPS <code>mult</code>/<code>mflo</code>/<code>mfhi</code> sequences with sign-symmetric truncation toward zero:</p>
+<p>Fixed-point helpers in <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/engine_curve.c"><code>src/RESIDENT/engine_curve.c</code></a> (<code>fixed_mul_q{8,12,16}_trunc</code>, <code>fixed_mul_q{8,12,16}_floor64</code>, <code>fixed_div_shift</code>) use inline MIPS <code>mult</code>/<code>mflo</code>/<code>mfhi</code> sequences with sign-symmetric truncation toward zero:</p>
 <div class="table-wrap">
 <table>
 <thead>
@@ -118,33 +63,62 @@
 </table>
 </div>
 <h2 id="per-tick-pipeline">Per-tick pipeline</h2>
-<div class="mermaid">flowchart TD
-    Tick[&quot;race_simulation_step()&quot;] --&gt; Inputs[&quot;1. race_update_car_control_inputs()&quot;]
-    Inputs --&gt; Dt[&quot;Per-car dt dilation, aero/slipstream, engine torque, tire wear &amp; slip&quot;]
-    Dt --&gt; Driver[&quot;Human pad/replay or AI driver -&gt; Ackermann + toe + damage steering&quot;]
-    Driver --&gt; Assists[&quot;Longitudinal slip ratios -&gt; TCS + ASM/ABS brake modulation&quot;]
-    Assists --&gt; Drive[&quot;race_update_drivetrains_and_tire_forces(): combined slip, wheels/diffs, body vel/yaw&quot;]
-    Drive --&gt; Coll[&quot;2. race_update_car_collisions() (wall sweep, car-car impulses, overlap)&quot;]
-    Coll --&gt; Surf[&quot;3. Wheel surface queries (GTE NCLIP heights &amp; procedural ripples)&quot;]
-    Surf --&gt; Susp[&quot;4. race_update_car_motion_and_orientation() -&gt; update_car_suspensions() (5 passes)&quot;]
-    Susp --&gt; Feedback[&quot;Rumble, skid/smoke, dust, audio -&gt; ground pose -&gt; wheel spin&quot;]
-    Feedback --&gt; Prog[&quot;5. Progress, sector gaps, elapsed clock, license stop-zone, standings, catchup dt&quot;]</div>
+<figure class="diagram-figure">
+<svg class="tikz-diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 452.8 720" width="452.8" height="720" role="img" aria-label="Flowchart">
+<defs>
+<marker id="tikz-arr-0" viewBox="0 0 10 9" refX="8.5" refY="4.5" markerWidth="7.5" markerHeight="6.5" orient="auto"><path d="M 0 1 L 9 4.5 L 0 8 L 2.2 4.5 Z" fill="#000000"/></marker>
+<marker id="tikz-arr-s-0" viewBox="0 0 10 9" refX="1.5" refY="4.5" markerWidth="7.5" markerHeight="6.5" orient="auto"><path d="M 10 1 L 1 4.5 L 10 8 L 7.8 4.5 Z" fill="#000000"/></marker>
+</defs>
+<path d="M 226.4 44 L 226.4 76" fill="none" stroke="#000000" stroke-width="0.9" marker-end="url(#tikz-arr-0)"/>
+<path d="M 226.4 106 L 226.4 138" fill="none" stroke="#000000" stroke-width="0.9" marker-end="url(#tikz-arr-0)"/>
+<path d="M 226.4 168 L 226.4 200" fill="none" stroke="#000000" stroke-width="0.9" marker-end="url(#tikz-arr-0)"/>
+<path d="M 226.4 230 L 226.4 262" fill="none" stroke="#000000" stroke-width="0.9" marker-end="url(#tikz-arr-0)"/>
+<path d="M 226.4 292 L 226.4 324" fill="none" stroke="#000000" stroke-width="0.9" marker-end="url(#tikz-arr-0)"/>
+<path d="M 226.4 368 L 226.4 400" fill="none" stroke="#000000" stroke-width="0.9" marker-end="url(#tikz-arr-0)"/>
+<path d="M 226.4 430 L 226.4 462" fill="none" stroke="#000000" stroke-width="0.9" marker-end="url(#tikz-arr-0)"/>
+<path d="M 226.4 492 L 226.4 524" fill="none" stroke="#000000" stroke-width="0.9" marker-end="url(#tikz-arr-0)"/>
+<path d="M 226.4 568 L 226.4 600" fill="none" stroke="#000000" stroke-width="0.9" marker-end="url(#tikz-arr-0)"/>
+<path d="M 226.4 630 L 226.4 662" fill="none" stroke="#000000" stroke-width="0.9" marker-end="url(#tikz-arr-0)"/>
+<rect x="151.8" y="14" width="149.2" height="30" fill="#ffffff" stroke="#000000" stroke-width="0.9"/>
+<text x="226.4" y="32.9" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="11.5" fill="#000000"><tspan x="226.4">race_simulation_step()</tspan></text>
+<rect x="117.5" y="76" width="217.7" height="30" fill="#ffffff" stroke="#000000" stroke-width="0.9"/>
+<text x="226.4" y="94.9" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="11.5" fill="#000000"><tspan x="226.4">1. race_update_car_control_inputs()</tspan></text>
+<rect x="28.1" y="138" width="396.5" height="30" fill="#ffffff" stroke="#000000" stroke-width="0.9"/>
+<text x="226.4" y="156.9" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="11.5" fill="#000000"><tspan x="226.4">Per-car dt dilation, aero/slipstream, engine torque, tire wear &amp; slip</tspan></text>
+<rect x="25.5" y="200" width="401.7" height="30" fill="#ffffff" stroke="#000000" stroke-width="0.9"/>
+<text x="226.4" y="218.9" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="11.5" fill="#000000"><tspan x="226.4">Human pad/replay or AI driver -&gt; Ackermann + toe + damage steering</tspan></text>
+<rect x="43.9" y="262" width="365" height="30" fill="#ffffff" stroke="#000000" stroke-width="0.9"/>
+<text x="226.4" y="280.9" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="11.5" fill="#000000"><tspan x="226.4">Longitudinal slip ratios -&gt; TCS + ASM/ABS brake modulation</tspan></text>
+<rect x="95.3" y="324" width="262.1" height="44" fill="#ffffff" stroke="#000000" stroke-width="0.9"/>
+<text x="226.4" y="342.4" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="11.5" fill="#000000"><tspan x="226.4">race_update_drivetrains_and_tire_forces():</tspan><tspan x="226.4" dy="15">combined slip, wheels/diffs, body vel/yaw</tspan></text>
+<rect x="14" y="400" width="424.8" height="30" fill="#ffffff" stroke="#000000" stroke-width="0.9"/>
+<text x="226.4" y="418.9" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="11.5" fill="#000000"><tspan x="226.4">2. race_update_car_collisions() (wall sweep, car-car impulses, overlap)</tspan></text>
+<rect x="30.6" y="462" width="391.5" height="30" fill="#ffffff" stroke="#000000" stroke-width="0.9"/>
+<text x="226.4" y="480.9" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="11.5" fill="#000000"><tspan x="226.4">3. Wheel surface queries (GTE NCLIP heights &amp; procedural ripples)</tspan></text>
+<rect x="90.9" y="524" width="270.9" height="44" fill="#ffffff" stroke="#000000" stroke-width="0.9"/>
+<text x="226.4" y="542.4" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="11.5" fill="#000000"><tspan x="226.4">4. race_update_car_motion_and_orientation()</tspan><tspan x="226.4" dy="15">-&gt; update_car_suspensions() (5 passes)</tspan></text>
+<rect x="41.5" y="600" width="369.8" height="30" fill="#ffffff" stroke="#000000" stroke-width="0.9"/>
+<text x="226.4" y="618.9" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="11.5" fill="#000000"><tspan x="226.4">Rumble, skid/smoke, dust, audio -&gt; ground pose -&gt; wheel spin</tspan></text>
+<rect x="103.4" y="662" width="246" height="44" fill="#ffffff" stroke="#000000" stroke-width="0.9"/>
+<text x="226.4" y="680.4" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="11.5" fill="#000000"><tspan x="226.4">5. Progress, sector gaps, elapsed clock,</tspan><tspan x="226.4" dy="15">license stop-zone, standings, catchup dt</tspan></text>
+</svg>
+</figure>
 <h2 id="driver-inputs-steering-and-electronic-assists">Driver inputs, steering, and electronic assists</h2>
 <h3 id="pedal-quantization-and-ramp-rates">Pedal quantization and ramp rates</h3>
-<p>In <code>race_record_or_play_input_control()</code> (<code>src/OVL0_RACE/race_input_control.c</code>), analog throttle and brake inputs (0..255 from DualShock or NeGcon) are right-shifted by 4 into 0..15 nibbles and expanded through <code>s_pedal_input_scale[16]</code> (<code>0, 273, 546, ..., 4096</code>) during live play as well as replay playback, keeping live physics bit-identical to replays. <code>car_process_control_input()</code> (<code>src/OVL0_RACE/car_control.c</code>) remaps any non-zero analog pedal to <code>((val * 7) &gt;&gt; 3) + 512</code>, imposing a 12.5% (512/4096) minimum floor. For digital buttons, <code>race_initialize_simulation_parameters()</code> (<code>src/OVL0_RACE/car_drivetrain_tires_and_sim_init.c</code>) sets throttle and brake ramps to 1365/tick at 30 Hz NTSC (1638/tick at 25 Hz PAL, 0.10 s full throw), while handbrake snaps immediately (4096/tick).</p>
+<p>In <code>race_record_or_play_input_control()</code> (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/race_input_control.c"><code>src/OVL0_RACE/race_input_control.c</code></a>), analog throttle and brake inputs (0..255 from DualShock or NeGcon) are right-shifted by 4 into 0..15 nibbles and expanded through <code>s_pedal_input_scale[16]</code> (<code>0, 273, 546, ..., 4096</code>) during live play as well as replay playback, keeping live physics bit-identical to replays. <code>car_process_control_input()</code> (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/car_control.c"><code>src/OVL0_RACE/car_control.c</code></a>) remaps any non-zero analog pedal to <code>((val * 7) &gt;&gt; 3) + 512</code>, imposing a 12.5% (512/4096) minimum floor. For digital buttons, <code>race_initialize_simulation_parameters()</code> (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/car_drivetrain_tires_and_sim_init.c"><code>src/OVL0_RACE/car_drivetrain_tires_and_sim_init.c</code></a>) sets throttle and brake ramps to 1365/tick at 30 Hz NTSC (1638/tick at 25 Hz PAL, 0.10 s full throw), while handbrake snaps immediately (4096/tick).</p>
 <h3 id="speed-sensitive-steering-countersteer-unlock-and-ackermann-geometry">Speed-sensitive steering, countersteer unlock, and Ackermann geometry</h3>
 <p><code>car_process_control_input()</code> looks up a speed-sensitive steering ceiling from <code>config-&gt;steer_curve</code>. Above 30.0 km/h (<code>0x855B</code>), whenever front slip angle exceeds <code>min(max_steer, config-&gt;max_steer)</code>, the countersteer side unlocks dynamically up to <code>min(|slip_angle|, config-&gt;steer_rate_limit)</code> while the turn-in side remains clamped; the countersteer ratio also feeds TCS to soften throttle cuts mid-drift.</p>
 <p>Digital steering integrates a second-order spring-damper (<code>race_steer_error_gain = 409600</code>, <code>race_steer_velocity_damping = 20480</code>, centering gain <code>204800</code>); analog steering applies either the 9-point <code>race_analog_steer_curve</code> or quadratic shaping <code>(steer * steer) &gt;&gt; 12</code>, slewed at ~130°/s. Front wheels receive inside/outside Ackermann scales (<code>atan2(L, L ∓ t_f/2) &lt;&lt; 3</code>) plus static front and rear toe. When mechanical damage is enabled (<code>car_get_mode_rule_class() == 2</code>), each wheel&#39;s <code>impact_damage</code> offsets its steer angle (<code>FL -</code>, <code>FR +</code>, <code>RL +</code>, <code>RR -</code>), pulling damaged cars off line.</p>
-<h3 id="tcs-asm-and-abs-srcovl0_racecar_update_time_stepc">TCS, ASM, and ABS (<code>src/OVL0_RACE/car_update_time_step.c</code>)</h3>
+<h3 id="tcs-asm-and-abs-srcovl0_racecar_update_time_stepc">TCS, ASM, and ABS (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/car_update_time_step.c"><code>src/OVL0_RACE/car_update_time_step.c</code></a>)</h3>
 <p>Understeer and oversteer diagnostics compare actual yaw rate against kinematic Ackermann yaw rate for understeer deficit, and chassis slip angle opposing yaw rate for oversteer severity. Traction Control (<code>car_apply_traction_control()</code>) scans grounded driven wheels for peak negative longitudinal slip (wheelspin) against a threshold tightened by lateral G above 0.25× peak cornering grip, scaling throttle demand proportionally. ASM and ABS (<code>car_adjust_wheel_limits()</code>) tighten inside-wheel ABS slip thresholds under understeer, inject single-front-wheel stabilizing brake pressure (<code>FR</code> for positive yaw, <code>FL</code> for negative yaw) when oversteer exceeds threshold, and modulate per-wheel brake pressure down to a floor of 1 so active braking never clears.</p>
 <h2 id="engine-torque-twin-stage-turbo-hybrid-and-cvt">Engine torque, twin-stage turbo, hybrid, and CVT</h2>
-<p><code>build_engine_curve()</code> and <code>eval_engine_curve_clamped()</code> (<code>src/RESIDENT/engine_curve.c</code>) convert each car&#39;s 16-point dyno table into Q12 rev/s and Q2 N·m, pre-dividing out steady-state boost (<code>eval_turbo_boost_clamped / engine_calc_turbo_boost</code>) so runtime spool lag scales down from the dyno curve. Linear engine braking scales with <code>engine_speed</code>, and <code>race_compute_throttle_output()</code> (<code>src/OVL0_RACE/car_transmission_and_engine.c</code>) applies a 500 RPM hysteresis rev limiter that cuts fuel at <code>max_rpm</code> and restores below <code>max_rpm - 500</code>.</p>
+<p><code>build_engine_curve()</code> and <code>eval_engine_curve_clamped()</code> (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/engine_curve.c"><code>src/RESIDENT/engine_curve.c</code></a>) convert each car&#39;s 16-point dyno table into Q12 rev/s and Q2 N·m, pre-dividing out steady-state boost (<code>eval_turbo_boost_clamped / engine_calc_turbo_boost</code>) so runtime spool lag scales down from the dyno curve. Linear engine braking scales with <code>engine_speed</code>, and <code>race_compute_throttle_output()</code> (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/car_transmission_and_engine.c"><code>src/OVL0_RACE/car_transmission_and_engine.c</code></a>) applies a 500 RPM hysteresis rev limiter that cuts fuel at <code>max_rpm</code> and restores below <code>max_rpm - 500</code>.</p>
 <p><code>engine_init_turbo_curve()</code> and <code>race_compute_engine_output()</code> model up to two independent turbo stages (mode 0 concave parabola, mode 1 quadratic, mode 2 linear below <code>peak_rpm</code>, and 4× gentler parabolic falloff up to <code>3 * peak_rpm</code>). Closed-loop target turbine RPM feeds back the previous tick&#39;s boost gain and integrates per-stage spool lag; a blow-off valve arms above 93.75% throttle and fires a one-frame audio pulse on lift below 87.5%.</p>
-<p>Two specialty powertrains live in <code>src/OVL0_RACE/car_wheel_update.c</code>: hybrid electric (<code>race_compute_speed_regulated_drive_torque()</code>, <code>mode == 1</code>, used by the Toyota Prius) combines electric motor torque minus speed-proportional back-EMF with an ICE governor that wakes above 3 km/h, holds 1,000 RPM up to 10 km/h, and ramps linearly to <code>settings-&gt;limit</code> at 130 km/h; CVT (<code>race_compute_variable_ratio_engine_output()</code>, <code>mode == 2</code>) slews effective ratio between <code>ratios[2] / ratios[1]</code> and 1.0 to hold peak-torque RPM.</p>
+<p>Two specialty powertrains live in <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/car_wheel_update.c"><code>src/OVL0_RACE/car_wheel_update.c</code></a>: hybrid electric (<code>race_compute_speed_regulated_drive_torque()</code>, <code>mode == 1</code>, used by the Toyota Prius) combines electric motor torque minus speed-proportional back-EMF with an ICE governor that wakes above 3 km/h, holds 1,000 RPM up to 10 km/h, and ramps linearly to <code>settings-&gt;limit</code> at 130 km/h; CVT (<code>race_compute_variable_ratio_engine_output()</code>, <code>mode == 2</code>) slews effective ratio between <code>ratios[2] / ratios[1]</code> and 1.0 to hold peak-torque RPM.</p>
 <h2 id="transmission-clutch-and-differentials">Transmission, clutch, and differentials</h2>
-<p>Automatic shifting (<code>determine_next_gear()</code> in <code>src/OVL0_RACE/car_suspension_and_gears.c</code>) requires a locked clutch (<code>active == 1</code>), all driven wheels grounded, and slip below peak-slip limits so the gearbox does not shift mid-air or mid-wheelspin; above 75% throttle, <code>downshift_rpm</code> drops by 500 RPM. The clutch state machine (<code>car-&gt;active</code>) runs four states: 0 disengaged (free rev), 1 locked (adds flywheel inertia to driven axles), 2 launch slip (locks with a 0.2 s shift lockout once synchronized), and 3 gear-change rev match.</p>
-<p><code>resolve_drivetrain_settings()</code> (<code>src/RESIDENT/engine_curve.c</code>) supports seven drivetrain topologies: 0 FR/MR/RR, 1 FF, 2 FF-biased viscous AWD, 3 50/50 open + viscous center AWD, 4 VCD variable center diff, 5 electronic ATTESA E-TS AWD (<code>race_compute_axle_torque_transfer_limit_q12()</code>, steering- and slip-modulated), and 6 fixed-split AWD. On rally and dirt courses (<code>course_entry[4] &amp; 4</code>), AWD modes 0, 1, and 3 are forced to a fixed 50/50 split (<code>mode = 6</code>, <code>amount = 2048</code>), leaving only tunable VCD (2) free to hold custom splits.</p>
-<p>The four-pass wheel and differential solver (<code>race_update_car_wheels()</code> in <code>src/OVL0_RACE/car_wheel_update_dispatch.c</code> and <code>car_wheel_update.c</code>) executes in order:</p>
+<p>Automatic shifting (<code>determine_next_gear()</code> in <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/car_suspension_and_gears.c"><code>src/OVL0_RACE/car_suspension_and_gears.c</code></a>) requires a locked clutch (<code>active == 1</code>), all driven wheels grounded, and slip below peak-slip limits so the gearbox does not shift mid-air or mid-wheelspin; above 75% throttle, <code>downshift_rpm</code> drops by 500 RPM. The clutch state machine (<code>car-&gt;active</code>) runs four states: 0 disengaged (free rev), 1 locked (adds flywheel inertia to driven axles), 2 launch slip (locks with a 0.2 s shift lockout once synchronized), and 3 gear-change rev match.</p>
+<p><code>resolve_drivetrain_settings()</code> (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/engine_curve.c"><code>src/RESIDENT/engine_curve.c</code></a>) supports seven drivetrain topologies: 0 FR/MR/RR, 1 FF, 2 FF-biased viscous AWD, 3 50/50 open + viscous center AWD, 4 VCD variable center diff, 5 electronic ATTESA E-TS AWD (<code>race_compute_axle_torque_transfer_limit_q12()</code>, steering- and slip-modulated), and 6 fixed-split AWD. On rally and dirt courses (<code>course_entry[4] &amp; 4</code>), AWD modes 0, 1, and 3 are forced to a fixed 50/50 split (<code>mode = 6</code>, <code>amount = 2048</code>), leaving only tunable VCD (2) free to hold custom splits.</p>
+<p>The four-pass wheel and differential solver (<code>race_update_car_wheels()</code> in <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/car_wheel_update_dispatch.c"><code>src/OVL0_RACE/car_wheel_update_dispatch.c</code></a> and <code>car_wheel_update.c</code>) executes in order:</p>
 <ol>
 <li>Road reaction and caliper torques (<code>race_compute_wheel_reaction_torques()</code>).</li>
 <li>Active Yaw Control (AYC) for diff modes <code>&#39;y&#39;</code> (6) and <code>&#39;t&#39;</code> (7) (<code>race_apply_steering_biased_lsd_torque()</code>): above 10 km/h, biases target axle speed ±12.5% in the steer direction with an asymmetric +7/16 / -9/16 torque transfer, dissipating 2/16 (12.5%) as net slowing drag.</li>
@@ -157,8 +131,8 @@
 <p>Tire wear (<code>drive_update_wear()</code>, <code>race_update_tire_wear_and_grip()</code>) accumulates only on asphalt (<code>surface == 0</code>) outside the pit lane and is disabled on dirt/rally courses. Tires follow a 3-segment curve: cold warm-up (<code>wear &lt; 0</code>, reduced grip warming to 100% at 0), linear normal wear (<code>0..breakpoint</code>), and steep cliff wear (<code>breakpoint..max</code>). Wear scales vertical load before the 4-point nonlinear <code>load_curve</code> lookup; roll relative to the road plane combines with static camber through the 4-point <code>angle_curve</code> (0°..20°), then scales by surface grip.</p>
 <h3 id="combined-slip-rolling-resistance-and-aerodynamics">Combined slip, rolling resistance, and aerodynamics</h3>
 <p>Instead of a Euclidean friction circle, <code>race_evaluate_tire_slip_curves()</code> uses a one-way ceiling clamp: it returns longitudinal grip and a lateral grip ceiling (<code>wheel-&gt;limit</code>). Longitudinal force is never reduced by lateral slip angle; lateral force is looked up from the 8-point 0°..90° curve and clamped to <code>[-wheel-&gt;limit, +wheel-&gt;limit]</code>, with a viscous stabilizer damping low-speed lateral drift below 5 km/h.</p>
-<p>Rolling resistance sums <code>wheel-&gt;load * race_surface_resistance_scale_q12[surface]</code> scaled by <code>g_race_resistance_curve</code>. In <code>car_update_aerodynamic_forces()</code>, static drag includes 10% of total downforce as induced drag, and full slipstream (<code>level == 4096</code>) scales <code>aero_scale</code> by <code>race_aero_force_base = 1024</code> (0.25), cutting 75% of both drag and front/rear downforce. For curb weight, <code>race_adjust_low_spec_f5a()</code> (<code>src/OVL0_RACE/race_car_performance.c</code>) clamps weights below 750 kg up to 750 and remaps 750..899 kg into 810..899 kg, giving every sub-750 kg car an 810 kg physics floor.</p>
-<h3 id="five-pass-suspension-update_car_suspensions-in-srcovl0_racecar_suspension_and_gearsc">Five-pass suspension (<code>update_car_suspensions()</code> in <code>src/OVL0_RACE/car_suspension_and_gears.c</code>)</h3>
+<p>Rolling resistance sums <code>wheel-&gt;load * race_surface_resistance_scale_q12[surface]</code> scaled by <code>g_race_resistance_curve</code>. In <code>car_update_aerodynamic_forces()</code>, static drag includes 10% of total downforce as induced drag, and full slipstream (<code>level == 4096</code>) scales <code>aero_scale</code> by <code>race_aero_force_base = 1024</code> (0.25), cutting 75% of both drag and front/rear downforce. For curb weight, <code>race_adjust_low_spec_f5a()</code> (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/race_car_performance.c"><code>src/OVL0_RACE/race_car_performance.c</code></a>) clamps weights below 750 kg up to 750 and remaps 750..899 kg into 810..899 kg, giving every sub-750 kg car an 810 kg physics floor.</p>
+<h3 id="five-pass-suspension-update_car_suspensions-in-srcovl0_racecar_suspension_and_gearsc">Five-pass suspension (<code>update_car_suspensions()</code> in <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/car_suspension_and_gears.c"><code>src/OVL0_RACE/car_suspension_and_gears.c</code></a>)</h3>
 <ol>
 <li>Compression lengths and bottoming mask: computes road-to-body vertical cosine <code>inv_scale</code> and per-wheel <code>susp_len[k]</code>, flagging <code>car-&gt;ground_mask</code> when <code>susp_len &lt; min_comp</code>.</li>
 <li>Springs, progressive bump stops, and square-root dampers (<code>update_wheel_suspension_force()</code>): linear spring (10..255 mapping to 1.6..8.5 kgf/mm), quadratic bump stop below <code>bump_start</code>, and digressive <code>sqrt()</code> bump/rebound dampers fitted by <code>race_fit_damper_curve()</code> over 2-tick averaged compression velocity.</li>
@@ -167,16 +141,11 @@
 <li>Geometric bottoming clamp: resolves remaining <code>ground_mask</code> penetrations directly into <code>car-&gt;roll</code>, <code>car-&gt;pitch</code>, <code>car-&gt;pos_z</code>, and downward vertical velocity.</li>
 </ol>
 </article>
-<nav class="pager" aria-label="Chapter navigation">
-<a class="pager-link pager-prev" href="systems--track-collision-and-ai.html"><span class="pager-label">Previous</span><span class="pager-title">&larr; <span class="pager-sec">&sect;13</span> Track surface, collision, replays, and AI (OVL0_RACE)</span></a>
-<a class="pager-link pager-next" href="building.html"><span class="pager-label">Next</span><span class="pager-title"><span class="pager-sec">&sect;A</span> Building and toolchain &rarr;</span></a>
-</nav>
-</div>
+<footer class="running-foot">
+<a class="foot-prev" href="systems--track-collision-and-ai.html">&larr; 13. Track surface, collision, replays, and AI (OVL0_RACE)</a>
+<a class="foot-center" href="../index.html">Contents</a>
+<a class="foot-next" href="building.html">A. Building and toolchain &rarr;</a>
+</footer>
 </main>
-</div>
-<script type="module">
-import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
-mermaid.initialize({ startOnLoad: true, theme: window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'neutral' });
-</script>
 </body>
 </html>

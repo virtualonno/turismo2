@@ -5,6 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Build identities — Gran Turismo 2</title>
 <meta name="description" content="Build identities — Gran Turismo 2">
+<link rel="canonical" href="https://virtualonno.github.io/turismo2/book/build-identities.html">
+<meta property="og:url" content="https://virtualonno.github.io/turismo2/book/build-identities.html">
 <meta property="og:type" content="article">
 <meta property="og:title" content="Build identities — Gran Turismo 2">
 <meta property="og:description" content="Build identities — Gran Turismo 2">
@@ -16,73 +18,16 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<div class="shell">
-<aside class="sidebar" aria-label="Table of contents">
-<div class="sidebar-head">
-<a class="brand" href="../index.html">Gran Turismo 2</a>
-</div>
-<details class="nav-drawer" open>
-<summary class="nav-toggle">Contents</summary>
-<nav class="nav-list">
-<ul class="toc-front">
-<li><a href="../index.html"><span class="toc-num" aria-hidden="true">&mdash;</span><span class="toc-title">Overview</span></a></li>
-</ul>
-<p class="toc-group-label">Reference</p>
-<ol class="toc-group">
-<li><a href="program-map.html"><span class="toc-num">1</span><span class="toc-title">Program map and architecture</span></a></li>
-<li><a href="formats.html"><span class="toc-num">2</span><span class="toc-title">Binary formats and disc containers</span></a></li>
-<li><a href="findings.html"><span class="toc-num">3</span><span class="toc-title">What the program holds that play does not reach</span></a></li>
-<li><a href="history.html"><span class="toc-num">4</span><span class="toc-title">Build history and regional differences</span></a></li>
-</ol>
-<p class="toc-group-label">Systems</p>
-<ol class="toc-group">
-<li><a href="systems--sound-and-sequencer.html"><span class="toc-num">5</span><span class="toc-title">24-voice SPU sound engine and SEQG sequencer</span></a></li>
-<li><a href="systems--arcade-and-carprep.html"><span class="toc-num">6</span><span class="toc-title">Arcade Mode and car preparation bridge (OVL2_ARCADE and OVL3_CARPREP)</span></a></li>
-<li><a href="systems--boot-and-overlays.html"><span class="toc-num">7</span><span class="toc-title">Boot sequence, resident kernel, and overlay switching</span></a></li>
-<li><a href="systems--view-loops-and-rendering.html"><span class="toc-num">8</span><span class="toc-title">C++ view loops, double buffering, and COP2/GTE renderers</span></a></li>
-<li><a href="systems--movie-playback.html"><span class="toc-num">9</span><span class="toc-title">Full-motion movie playback (OVL5_MOVIE)</span></a></li>
-<li><a href="systems--saves-and-memory-card.html"><span class="toc-num">10</span><span class="toc-title">Saves, Memory Card driver, and regional formats (RESIDENT and OVL1_TITLE)</span></a></li>
-<li><a href="systems--streaming-and-compression.html"><span class="toc-num">11</span><span class="toc-title">Streaming, compression, and asynchronous CD I/O</span></a></li>
-<li><a href="systems--career-and-menus.html"><span class="toc-num">12</span><span class="toc-title">Title shell and Gran Turismo Career Mode (OVL1_TITLE and OVL4_GTMENU)</span></a></li>
-<li><a href="systems--track-collision-and-ai.html"><span class="toc-num">13</span><span class="toc-title">Track surface, collision, replays, and AI (OVL0_RACE)</span></a></li>
-<li><a href="systems--vehicle-dynamics.html"><span class="toc-num">14</span><span class="toc-title">Vehicle dynamics (OVL0_RACE and RESIDENT)</span></a></li>
-</ol>
-<p class="toc-group-label">Appendices</p>
-<ol class="toc-group">
-<li><a href="building.html"><span class="toc-num">A</span><span class="toc-title">Building and toolchain</span></a></li>
-<li><a href="build-identities.html" class="active" aria-current="page"><span class="toc-num">B</span><span class="toc-title">Build identities</span></a></li>
-<li><a href="names.html"><span class="toc-num">C</span><span class="toc-title">Naming conventions and provenance</span></a></li>
-<li><a href="assembly.html"><span class="toc-num">D</span><span class="toc-title">Assembly units and hardware-operation headers</span></a></li>
-<li><a href="kept-constructs.html"><span class="toc-num">E</span><span class="toc-title">Constructs the original&#39;s bytes need</span></a></li>
-</ol>
-<div class="nav-assets">
-<p class="toc-group-label">Plates</p>
-<ul class="toc-plates">
-<li><a href="../assets/progress.png">progress.png</a></li>
-<li><a href="../assets/naming.png">naming.png</a></li>
-<li><a href="../assets/social-preview.png">social-preview.png</a></li>
-<li><a href="../assets/builds/usa-sim/progress.png">usa-sim · progress</a></li>
-<li><a href="../assets/builds/usa-arcade/progress.png">usa-arcade · progress</a></li>
-<li><a href="../assets/builds/japan-sim/progress.png">japan-sim · progress</a></li>
-<li><a href="../assets/builds/japan-arcade/progress.png">japan-arcade · progress</a></li>
-<li><a href="../assets/builds/europe-sim/progress.png">europe-sim · progress</a></li>
-<li><a href="../assets/builds/europe-arcade/progress.png">europe-arcade · progress</a></li>
-<li><a href="../assets/builds/usa-sim/naming.png">usa-sim · naming</a></li>
-<li><a href="../assets/builds/usa-arcade/naming.png">usa-arcade · naming</a></li>
-<li><a href="../assets/builds/japan-sim/naming.png">japan-sim · naming</a></li>
-<li><a href="../assets/builds/japan-arcade/naming.png">japan-arcade · naming</a></li>
-<li><a href="../assets/builds/europe-sim/naming.png">europe-sim · naming</a></li>
-<li><a href="../assets/builds/europe-arcade/naming.png">europe-arcade · naming</a></li>
-</ul>
-</div>
-</nav>
-</details>
-</aside>
-<main class="main">
-<div class="container">
-<nav class="breadcrumb" aria-label="Breadcrumb"><a href="../index.html">Overview</a><span aria-hidden="true">/</span><span>Appendices</span><span aria-hidden="true">/</span><span>&sect;B Build identities</span></nav>
-<article class="prose">
+<main class="page">
+<header class="running-head">
+<a href="../index.html">&larr; Contents</a>
+<span class="running-title">Appendix B. Build identities</span>
+</header>
+<header class="chapter-head">
+<p class="chapter-label">Appendix B</p>
 <h1 id="build-identities">Build identities</h1>
+</header>
+<article class="prose chapter-prose" style="--ch-prefix: &quot;B.&quot;;">
 <p>Gran Turismo 2 targets six MODE2/2352 retail discs (<code>GRANTURISMO2</code> ISO 9660 volume ID): Arcade Mode and Simulation / Gran Turismo Mode across North America, Japan, and Europe. Every disc targeted here is the latest bugfixed retail pressing available for its disc and region, including North America&#39;s Rev 1 Arcade disc (<code>SCUS-94455</code>, as no Rev 2 Arcade pressing exists), North America&#39;s Rev 2 Simulation disc (<code>SCUS-94488</code>, v1.2), Japan&#39;s Rev 1 Gran Turismo disc (<code>SCPS-10117</code>, v1.1), Japan&#39;s single retail Arcade pressing (<code>SCPS-10116</code>), and Europe&#39;s single 5-language PAL pressings (<code>SCES-02380</code> and <code>SCES-12380</code>, which incorporate all NTSC Rev 1 and Rev 2 fixes).</p>
 <p>Because each disc carries one main PS-X executable (<code>BOOT</code> + <code>RESIDENT</code>) plus a compressed <code>GT2.OVL</code> archive containing all six runtime overlays (<code>OVL0_RACE</code> through <code>OVL5_MOVIE</code>), the six discs span 48 logical programs and 47 distinct binaries, as Europe&#39;s Arcade and Gran Turismo discs ship a byte-identical <code>OVL3_CARPREP.bin</code>.</p>
 <p>All digests below are SHA-256. No retail disc images, executables, overlays, or vendor SDK archives are committed to this repository.</p>
@@ -93,12 +38,12 @@
 <tr><th>Build</th><th>Retail release (Redump title)</th><th>Serial</th><th>Revision</th><th>Region / video</th><th class="align-right"><code>.bin</code> size</th><th><code>.bin</code> SHA-256</th><th><code>.cue</code> SHA-256</th><th>ISO EXE timestamp</th><th><code>GT2.OVL</code> build timestamp (UTC)</th></tr>
 </thead>
 <tbody>
-<tr><td><code>japan/arcade</code></td><td>Gran Turismo 2 (Japan, Asia) (Disc 1) (Arcade)</td><td><code>SCPS-10116</code></td><td>Initial pressing</td><td>NTSC-J (60 Hz)</td><td class="align-right">725,234,496 B</td><td><code>d8f37c26d3e70ab0b51472c274372fd3627bf24f1af48a9b9e6f19a0ec11fa4c</code></td><td><code>adccc850a20c8885285e3e359944cbe6d16f84642b5deddc4bc0aef603d07674</code></td><td><code>1999-11-29T03:59:29+09:00</code></td><td><code>1999-11-28T18:59:29Z</code></td></tr>
-<tr><td><code>usa/arcade</code></td><td>Gran Turismo 2 (USA) (Arcade Mode) (Rev 1)</td><td><code>SCUS-94455</code></td><td>Rev 1 (v1.1; latest Arcade)</td><td>NTSC-U/C (60 Hz)</td><td class="align-right">729,606,864 B</td><td><code>a24523e990340fdf5a7ad29d38d0fc0fe845e0a79d203b8b708e032b24a33909</code></td><td><code>0eb5a41868b1e27980a23e3ae1be4e39e225a87d9334d3f2a7e9ca7c1291a26b</code></td><td><code>1999-10-12T22:37:18+09:00</code></td><td><code>1999-12-11T15:20:44Z</code></td></tr>
-<tr><td><code>japan/sim</code></td><td>Gran Turismo 2 (Japan) (Disc 2) (Gran Turismo) (Rev 1)</td><td><code>SCPS-10117</code></td><td>Rev 1 (v1.1; latest JP GT)</td><td>NTSC-J (60 Hz)</td><td class="align-right">698,057,136 B</td><td><code>738521f2c12443a0e5b7479903e842f78c842176e91a43047afe252e0615d716</code></td><td><code>5ce32d94c6a6b94df5f7bcc16ca40226ef9720d3d2eb2178cb5e047b4f774d0d</code></td><td><code>1999-12-22T18:33:51+09:00</code></td><td><code>1999-12-22T09:33:51Z</code></td></tr>
-<tr><td><code>europe/arcade</code></td><td>Gran Turismo 2 (Europe) (En,Fr,De,Es,It) (Disc 1) (Arcade Mode)</td><td><code>SCES-02380</code></td><td>Single PAL pressing</td><td>PAL (50 Hz, 5-lang)</td><td class="align-right">667,965,648 B</td><td><code>7068e16b538d54e7db79dc470d2b26d6bab0f16d701610268cc206c9e00053b0</code></td><td><code>e9e4132aa5218feab8ca7c001c4813c5ba4d12c71f8eeddd1d9a8ea13fb1e2d7</code></td><td><code>1999-12-19T18:19:52+09:00</code></td><td><code>1999-12-28T08:26:34Z</code></td></tr>
-<tr><td><code>europe/sim</code></td><td>Gran Turismo 2 (Europe) (En,Fr,De,Es,It) (Disc 2) (Gran Turismo Mode)</td><td><code>SCES-12380</code></td><td>Single PAL pressing</td><td>PAL (50 Hz, 5-lang)</td><td class="align-right">710,226,384 B</td><td><code>a8af76c1eccabfadfc1efc43b83dd85d43553866ec9862f6225ca5f880bc1d21</code></td><td><code>38bbbc111b8ab688ccb531bc6e130b5e842834559d05c711a776643b047577a2</code></td><td><code>1999-12-19T18:20:12+09:00</code></td><td><code>1999-12-28T08:26:47Z</code></td></tr>
-<tr><td><code>usa/sim</code></td><td>Gran Turismo 2 (USA) (Simulation Mode) (Rev 2)</td><td><code>SCUS-94488</code></td><td>Rev 2 (v1.2; latest US Sim)</td><td>NTSC-U/C (60 Hz)</td><td class="align-right">691,850,208 B</td><td><code>d0ab6e70539601057590a36299543c0adad219254d712f7d4273219094ed5031</code></td><td><code>7be0a8eca327558e522f5de70adcab5611177ec94cbcf1ef39e216676011383d</code></td><td><code>1999-10-12T22:43:26+09:00</code></td><td><code>1999-12-29T06:32:30Z</code></td></tr>
+<tr><td><code>japan/arcade</code></td><td>Gran Turismo 2 (Japan, Asia) (Disc 1) (Arcade)</td><td><code>SCPS-10116</code></td><td>Initial pressing</td><td>NTSC-J (60 Hz)</td><td class="align-right">725,234,496 B</td><td class="cell-hash"><code>d8f37c26d3e70ab0b51472c274372fd3627bf24f1af48a9b9e6f19a0ec11fa4c</code></td><td class="cell-hash"><code>adccc850a20c8885285e3e359944cbe6d16f84642b5deddc4bc0aef603d07674</code></td><td><code>1999-11-29T03:59:29+09:00</code></td><td><code>1999-11-28T18:59:29Z</code></td></tr>
+<tr><td><code>usa/arcade</code></td><td>Gran Turismo 2 (USA) (Arcade Mode) (Rev 1)</td><td><code>SCUS-94455</code></td><td>Rev 1 (v1.1; latest Arcade)</td><td>NTSC-U/C (60 Hz)</td><td class="align-right">729,606,864 B</td><td class="cell-hash"><code>a24523e990340fdf5a7ad29d38d0fc0fe845e0a79d203b8b708e032b24a33909</code></td><td class="cell-hash"><code>0eb5a41868b1e27980a23e3ae1be4e39e225a87d9334d3f2a7e9ca7c1291a26b</code></td><td><code>1999-10-12T22:37:18+09:00</code></td><td><code>1999-12-11T15:20:44Z</code></td></tr>
+<tr><td><code>japan/sim</code></td><td>Gran Turismo 2 (Japan) (Disc 2) (Gran Turismo) (Rev 1)</td><td><code>SCPS-10117</code></td><td>Rev 1 (v1.1; latest JP GT)</td><td>NTSC-J (60 Hz)</td><td class="align-right">698,057,136 B</td><td class="cell-hash"><code>738521f2c12443a0e5b7479903e842f78c842176e91a43047afe252e0615d716</code></td><td class="cell-hash"><code>5ce32d94c6a6b94df5f7bcc16ca40226ef9720d3d2eb2178cb5e047b4f774d0d</code></td><td><code>1999-12-22T18:33:51+09:00</code></td><td><code>1999-12-22T09:33:51Z</code></td></tr>
+<tr><td><code>europe/arcade</code></td><td>Gran Turismo 2 (Europe) (En,Fr,De,Es,It) (Disc 1) (Arcade Mode)</td><td><code>SCES-02380</code></td><td>Single PAL pressing</td><td>PAL (50 Hz, 5-lang)</td><td class="align-right">667,965,648 B</td><td class="cell-hash"><code>7068e16b538d54e7db79dc470d2b26d6bab0f16d701610268cc206c9e00053b0</code></td><td class="cell-hash"><code>e9e4132aa5218feab8ca7c001c4813c5ba4d12c71f8eeddd1d9a8ea13fb1e2d7</code></td><td><code>1999-12-19T18:19:52+09:00</code></td><td><code>1999-12-28T08:26:34Z</code></td></tr>
+<tr><td><code>europe/sim</code></td><td>Gran Turismo 2 (Europe) (En,Fr,De,Es,It) (Disc 2) (Gran Turismo Mode)</td><td><code>SCES-12380</code></td><td>Single PAL pressing</td><td>PAL (50 Hz, 5-lang)</td><td class="align-right">710,226,384 B</td><td class="cell-hash"><code>a8af76c1eccabfadfc1efc43b83dd85d43553866ec9862f6225ca5f880bc1d21</code></td><td class="cell-hash"><code>38bbbc111b8ab688ccb531bc6e130b5e842834559d05c711a776643b047577a2</code></td><td><code>1999-12-19T18:20:12+09:00</code></td><td><code>1999-12-28T08:26:47Z</code></td></tr>
+<tr><td><code>usa/sim</code></td><td>Gran Turismo 2 (USA) (Simulation Mode) (Rev 2)</td><td><code>SCUS-94488</code></td><td>Rev 2 (v1.2; latest US Sim)</td><td>NTSC-U/C (60 Hz)</td><td class="align-right">691,850,208 B</td><td class="cell-hash"><code>d0ab6e70539601057590a36299543c0adad219254d712f7d4273219094ed5031</code></td><td class="cell-hash"><code>7be0a8eca327558e522f5de70adcab5611177ec94cbcf1ef39e216676011383d</code></td><td><code>1999-10-12T22:43:26+09:00</code></td><td><code>1999-12-29T06:32:30Z</code></td></tr>
 </tbody>
 </table>
 </div>
@@ -111,12 +56,12 @@
 <tr><th>Build</th><th>Main EXE</th><th class="align-right">EXE size</th><th>Main EXE SHA-256</th><th><code>BOOT</code> / overlay slot</th><th><code>RESIDENT</code> (<code>pc0..end</code>)</th><th class="align-right"><code>GT2.OVL</code> size</th><th><code>GT2.OVL</code> SHA-256</th></tr>
 </thead>
 <tbody>
-<tr><td><code>usa/sim</code></td><td><code>SCUS_944.88</code></td><td class="align-right">628,736 B</td><td><code>4dd40d01a3e83967e2d4301106890eb314d72027802bee077bbbc246f152e331</code></td><td><code>0x80010000..0x8005d600</code> (<code>0x4d600</code> B)</td><td><code>0x8005d600..0x800a9000</code> (<code>0x4ba00</code> B)</td><td class="align-right">289,752 B</td><td><code>f8c6b8d94b5a5744e97b626cef1db247d49a1fc195a7615031f8468b6a86b074</code></td></tr>
-<tr><td><code>usa/arcade</code></td><td><code>SCUS_944.55</code></td><td class="align-right">628,736 B</td><td><code>43ebc26665d088ad87af1aea67c7f359a6c0a9ed9809d1f143e268b350ad69cc</code></td><td><code>0x80010000..0x8005d5c0</code> (<code>0x4d5c0</code> B)</td><td><code>0x8005d5c0..0x800a9000</code> (<code>0x4ba40</code> B)</td><td class="align-right">290,184 B</td><td><code>ccb43b625f7971892a1b41126832dd0dfbd6d9e2f5d74a965a2a94fad4e8c90f</code></td></tr>
-<tr><td><code>japan/sim</code></td><td><code>SCPS_101.17</code></td><td class="align-right">628,736 B</td><td><code>c4657d2b983b5b6a968f4e8ed33d71699bdb9d37c97594f6ef4f53f6153e6fbb</code></td><td><code>0x80010000..0x8005d4d0</code> (<code>0x4d4d0</code> B)</td><td><code>0x8005d4d0..0x800a9000</code> (<code>0x4bb30</code> B)</td><td class="align-right">288,964 B</td><td><code>1c1d4ede94c5c983b1b180bfe33c7954e4a394a2b6ca6d175bb03e47e7655432</code></td></tr>
-<tr><td><code>japan/arcade</code></td><td><code>SCPS_101.16</code></td><td class="align-right">630,784 B</td><td><code>f28da23040dd77b1f53f2190b2fa9f23654628668f51eca54f53a011b5313ac4</code></td><td><code>0x80010000..0x8005d210</code> (<code>0x4d210</code> B)</td><td><code>0x8005d210..0x800a9800</code> (<code>0x4c5f0</code> B)</td><td class="align-right">285,480 B</td><td><code>90052157f9a854da205031ee207d3d58b92258e140c1cb6bc2d839e173c68e93</code></td></tr>
-<tr><td><code>europe/sim</code></td><td><code>SCES_123.80</code></td><td class="align-right">628,736 B</td><td><code>d7ec68071a1dcb1a5607a4788ae593a3d78881f4822adda39079a231a50eac7b</code></td><td><code>0x80010000..0x8005d640</code> (<code>0x4d640</code> B)</td><td><code>0x8005d640..0x800a9000</code> (<code>0x4b9c0</code> B)</td><td class="align-right">289,848 B</td><td><code>df03f4a7686b9c02c18fadb574a181f9e37cd041563ea8f805189957b842f4d4</code></td></tr>
-<tr><td><code>europe/arcade</code></td><td><code>SCES_023.80</code></td><td class="align-right">628,736 B</td><td><code>4dcb921dfcc485e2e0fcb2e7393411fb102887f8b752a83e6948bc094f66d978</code></td><td><code>0x80010000..0x8005d640</code> (<code>0x4d640</code> B)</td><td><code>0x8005d640..0x800a9000</code> (<code>0x4b9c0</code> B)</td><td class="align-right">289,872 B</td><td><code>c62bf30f65e872af51427e7dff8de0d03364b36974dbef106c9c205edbcd4467</code></td></tr>
+<tr><td><code>usa/sim</code></td><td><code>SCUS_944.88</code></td><td class="align-right">628,736 B</td><td class="cell-hash"><code>4dd40d01a3e83967e2d4301106890eb314d72027802bee077bbbc246f152e331</code></td><td><code>0x80010000..0x8005d600</code> (<code>0x4d600</code> B)</td><td><code>0x8005d600..0x800a9000</code> (<code>0x4ba00</code> B)</td><td class="align-right">289,752 B</td><td class="cell-hash"><code>f8c6b8d94b5a5744e97b626cef1db247d49a1fc195a7615031f8468b6a86b074</code></td></tr>
+<tr><td><code>usa/arcade</code></td><td><code>SCUS_944.55</code></td><td class="align-right">628,736 B</td><td class="cell-hash"><code>43ebc26665d088ad87af1aea67c7f359a6c0a9ed9809d1f143e268b350ad69cc</code></td><td><code>0x80010000..0x8005d5c0</code> (<code>0x4d5c0</code> B)</td><td><code>0x8005d5c0..0x800a9000</code> (<code>0x4ba40</code> B)</td><td class="align-right">290,184 B</td><td class="cell-hash"><code>ccb43b625f7971892a1b41126832dd0dfbd6d9e2f5d74a965a2a94fad4e8c90f</code></td></tr>
+<tr><td><code>japan/sim</code></td><td><code>SCPS_101.17</code></td><td class="align-right">628,736 B</td><td class="cell-hash"><code>c4657d2b983b5b6a968f4e8ed33d71699bdb9d37c97594f6ef4f53f6153e6fbb</code></td><td><code>0x80010000..0x8005d4d0</code> (<code>0x4d4d0</code> B)</td><td><code>0x8005d4d0..0x800a9000</code> (<code>0x4bb30</code> B)</td><td class="align-right">288,964 B</td><td class="cell-hash"><code>1c1d4ede94c5c983b1b180bfe33c7954e4a394a2b6ca6d175bb03e47e7655432</code></td></tr>
+<tr><td><code>japan/arcade</code></td><td><code>SCPS_101.16</code></td><td class="align-right">630,784 B</td><td class="cell-hash"><code>f28da23040dd77b1f53f2190b2fa9f23654628668f51eca54f53a011b5313ac4</code></td><td><code>0x80010000..0x8005d210</code> (<code>0x4d210</code> B)</td><td><code>0x8005d210..0x800a9800</code> (<code>0x4c5f0</code> B)</td><td class="align-right">285,480 B</td><td class="cell-hash"><code>90052157f9a854da205031ee207d3d58b92258e140c1cb6bc2d839e173c68e93</code></td></tr>
+<tr><td><code>europe/sim</code></td><td><code>SCES_123.80</code></td><td class="align-right">628,736 B</td><td class="cell-hash"><code>d7ec68071a1dcb1a5607a4788ae593a3d78881f4822adda39079a231a50eac7b</code></td><td><code>0x80010000..0x8005d640</code> (<code>0x4d640</code> B)</td><td><code>0x8005d640..0x800a9000</code> (<code>0x4b9c0</code> B)</td><td class="align-right">289,848 B</td><td class="cell-hash"><code>df03f4a7686b9c02c18fadb574a181f9e37cd041563ea8f805189957b842f4d4</code></td></tr>
+<tr><td><code>europe/arcade</code></td><td><code>SCES_023.80</code></td><td class="align-right">628,736 B</td><td class="cell-hash"><code>4dcb921dfcc485e2e0fcb2e7393411fb102887f8b752a83e6948bc094f66d978</code></td><td><code>0x80010000..0x8005d640</code> (<code>0x4d640</code> B)</td><td><code>0x8005d640..0x800a9000</code> (<code>0x4b9c0</code> B)</td><td class="align-right">289,872 B</td><td class="cell-hash"><code>c62bf30f65e872af51427e7dff8de0d03364b36974dbef106c9c205edbcd4467</code></td></tr>
 </tbody>
 </table>
 </div>
@@ -133,12 +78,12 @@
 <tr><th>Build</th><th>Program</th><th>Raw size (hex / dec)</th><th class="align-right">Routines</th><th>SHA-256</th></tr>
 </thead>
 <tbody>
-<tr><td><code>usa/sim</code></td><td><code>BOOT</code></td><td><code>0x23de4</code> (146,916 B)</td><td class="align-right">47</td><td><code>675e86dc1faa7dadaf04e0297bd0d6996e787556ed443d3c97272f27499a9a08</code></td></tr>
-<tr><td><code>usa/arcade</code></td><td><code>BOOT_US_ARCADE</code></td><td><code>0x23ddc</code> (146,908 B)</td><td class="align-right">47</td><td><code>5692c19b43bf1faf5f816c7c2e487a42cfd47a19421df8e7fbb2854ad9978306</code></td></tr>
-<tr><td><code>japan/sim</code></td><td><code>BOOT_JP_SIM</code></td><td><code>0x25134</code> (151,860 B)</td><td class="align-right">47</td><td><code>b8272c97f4d5a40ebf143fdb24c2b7db427a5c3a86bf5205a570d844adb6fafe</code></td></tr>
-<tr><td><code>japan/arcade</code></td><td><code>BOOT_JP_ARCADE</code></td><td><code>0x25110</code> (151,824 B)</td><td class="align-right">47</td><td><code>86b1c1bc7bfd643cc6874d90199737366d41a3cf5ea5df7f08d9d6919beb3b91</code></td></tr>
-<tr><td><code>europe/sim</code></td><td><code>BOOT_EU_SIM</code></td><td><code>0x22238</code> (139,832 B)</td><td class="align-right">47</td><td><code>6e70de984e284c23b93e719377263a7fda87bb4484b505325dd26ced0b06a80a</code></td></tr>
-<tr><td><code>europe/arcade</code></td><td><code>BOOT_EU_ARCADE</code></td><td><code>0x22230</code> (139,824 B)</td><td class="align-right">47</td><td><code>d159b99bdd10915d15f2393596aea9f328a7151c6b2e0deea1b1c10a6aaf07a2</code></td></tr>
+<tr><td><code>usa/sim</code></td><td><code>BOOT</code></td><td><code>0x23de4</code> (146,916 B)</td><td class="align-right">47</td><td class="cell-hash"><code>675e86dc1faa7dadaf04e0297bd0d6996e787556ed443d3c97272f27499a9a08</code></td></tr>
+<tr><td><code>usa/arcade</code></td><td><code>BOOT_US_ARCADE</code></td><td><code>0x23ddc</code> (146,908 B)</td><td class="align-right">47</td><td class="cell-hash"><code>5692c19b43bf1faf5f816c7c2e487a42cfd47a19421df8e7fbb2854ad9978306</code></td></tr>
+<tr><td><code>japan/sim</code></td><td><code>BOOT_JP_SIM</code></td><td><code>0x25134</code> (151,860 B)</td><td class="align-right">47</td><td class="cell-hash"><code>b8272c97f4d5a40ebf143fdb24c2b7db427a5c3a86bf5205a570d844adb6fafe</code></td></tr>
+<tr><td><code>japan/arcade</code></td><td><code>BOOT_JP_ARCADE</code></td><td><code>0x25110</code> (151,824 B)</td><td class="align-right">47</td><td class="cell-hash"><code>86b1c1bc7bfd643cc6874d90199737366d41a3cf5ea5df7f08d9d6919beb3b91</code></td></tr>
+<tr><td><code>europe/sim</code></td><td><code>BOOT_EU_SIM</code></td><td><code>0x22238</code> (139,832 B)</td><td class="align-right">47</td><td class="cell-hash"><code>6e70de984e284c23b93e719377263a7fda87bb4484b505325dd26ced0b06a80a</code></td></tr>
+<tr><td><code>europe/arcade</code></td><td><code>BOOT_EU_ARCADE</code></td><td><code>0x22230</code> (139,824 B)</td><td class="align-right">47</td><td class="cell-hash"><code>d159b99bdd10915d15f2393596aea9f328a7151c6b2e0deea1b1c10a6aaf07a2</code></td></tr>
 </tbody>
 </table>
 </div>
@@ -151,12 +96,12 @@
 <tr><th class="align-right">Idx</th><th>Overlay</th><th><code>GT2.OVL</code> offset</th><th class="align-right">Compressed</th><th>Raw size (hex / dec)</th><th>Gzip mtime (UTC)</th><th>Raw SHA-256</th><th>GNU <code>gzip -9</code> exact</th></tr>
 </thead>
 <tbody>
-<tr><td class="align-right">0</td><td><code>OVL0_RACE.bin</code></td><td><code>0x00030</code></td><td class="align-right">144,709 B</td><td><code>0x4d5f8</code> (316,920 B)</td><td><code>1999-12-29T06:32:30Z</code></td><td><code>f1b05700bdc13ee2af125ad9bd9cea834f59d098661b45a7cb80de2213b0fd5c</code></td><td>Yes</td></tr>
-<tr><td class="align-right">1</td><td><code>OVL1_TITLE.bin</code></td><td><code>0x23578</code></td><td class="align-right">44,333 B</td><td><code>0x3c8c4</code> (248,004 B)</td><td><code>1999-12-29T06:32:30Z</code></td><td><code>45e8c55933f42abb9c4371e0268b1b6488f310e543a34e095f16c77182e7537c</code></td><td>Yes</td></tr>
-<tr><td class="align-right">2</td><td><code>OVL2_ARCADE.bin</code></td><td><code>0x2e2a8</code></td><td class="align-right">53,389 B</td><td><code>0x43544</code> (275,780 B)</td><td><code>1999-12-29T06:32:30Z</code></td><td><code>12293f9deb0c0a3a3c0124d181ff5ac452722788cbc3f49f6cc908b1eb41cd81</code></td><td>Yes</td></tr>
-<tr><td class="align-right">3</td><td><code>OVL3_CARPREP.bin</code></td><td><code>0x3b338</code></td><td class="align-right">5,195 B</td><td><code>0x02cec</code> (11,500 B)</td><td><code>1999-12-29T06:32:31Z</code></td><td><code>ae698801fa94b4143df6cc0dc8aa8e6ae15581314aa29c0ca9e6988e1c118eb0</code></td><td>Yes</td></tr>
-<tr><td class="align-right">4</td><td><code>OVL4_GTMENU.bin</code></td><td><code>0x3c784</code></td><td class="align-right">38,461 B</td><td><code>0x42a74</code> (273,012 B)</td><td><code>1999-12-29T06:32:31Z</code></td><td><code>c635f0c5a284ca5eb1a31d96aa0cf9d349fb2fb36e1ea2866fe9dbe35071af51</code></td><td>Yes</td></tr>
-<tr><td class="align-right">5</td><td><code>OVL5_MOVIE.bin</code></td><td><code>0x45dc4</code></td><td class="align-right">3,602 B</td><td><code>0x020e0</code> (8,416 B)</td><td><code>1999-12-29T06:32:31Z</code></td><td><code>872ae0a8b27f7bee1a5ec5474c2ab9bfd1be08cfc69ecd4d944d2db5dd2e7743</code></td><td>Yes</td></tr>
+<tr><td class="align-right">0</td><td><code>OVL0_RACE.bin</code></td><td><code>0x00030</code></td><td class="align-right">144,709 B</td><td><code>0x4d5f8</code> (316,920 B)</td><td><code>1999-12-29T06:32:30Z</code></td><td class="cell-hash"><code>f1b05700bdc13ee2af125ad9bd9cea834f59d098661b45a7cb80de2213b0fd5c</code></td><td>Yes</td></tr>
+<tr><td class="align-right">1</td><td><code>OVL1_TITLE.bin</code></td><td><code>0x23578</code></td><td class="align-right">44,333 B</td><td><code>0x3c8c4</code> (248,004 B)</td><td><code>1999-12-29T06:32:30Z</code></td><td class="cell-hash"><code>45e8c55933f42abb9c4371e0268b1b6488f310e543a34e095f16c77182e7537c</code></td><td>Yes</td></tr>
+<tr><td class="align-right">2</td><td><code>OVL2_ARCADE.bin</code></td><td><code>0x2e2a8</code></td><td class="align-right">53,389 B</td><td><code>0x43544</code> (275,780 B)</td><td><code>1999-12-29T06:32:30Z</code></td><td class="cell-hash"><code>12293f9deb0c0a3a3c0124d181ff5ac452722788cbc3f49f6cc908b1eb41cd81</code></td><td>Yes</td></tr>
+<tr><td class="align-right">3</td><td><code>OVL3_CARPREP.bin</code></td><td><code>0x3b338</code></td><td class="align-right">5,195 B</td><td><code>0x02cec</code> (11,500 B)</td><td><code>1999-12-29T06:32:31Z</code></td><td class="cell-hash"><code>ae698801fa94b4143df6cc0dc8aa8e6ae15581314aa29c0ca9e6988e1c118eb0</code></td><td>Yes</td></tr>
+<tr><td class="align-right">4</td><td><code>OVL4_GTMENU.bin</code></td><td><code>0x3c784</code></td><td class="align-right">38,461 B</td><td><code>0x42a74</code> (273,012 B)</td><td><code>1999-12-29T06:32:31Z</code></td><td class="cell-hash"><code>c635f0c5a284ca5eb1a31d96aa0cf9d349fb2fb36e1ea2866fe9dbe35071af51</code></td><td>Yes</td></tr>
+<tr><td class="align-right">5</td><td><code>OVL5_MOVIE.bin</code></td><td><code>0x45dc4</code></td><td class="align-right">3,602 B</td><td><code>0x020e0</code> (8,416 B)</td><td><code>1999-12-29T06:32:31Z</code></td><td class="cell-hash"><code>872ae0a8b27f7bee1a5ec5474c2ab9bfd1be08cfc69ecd4d944d2db5dd2e7743</code></td><td>Yes</td></tr>
 </tbody>
 </table>
 </div>
@@ -167,12 +112,12 @@
 <tr><th class="align-right">Idx</th><th>Overlay</th><th><code>GT2.OVL</code> offset</th><th class="align-right">Compressed</th><th>Raw size (hex / dec)</th><th>Gzip mtime (UTC)</th><th>Raw SHA-256</th><th>GNU <code>gzip -9</code> exact</th></tr>
 </thead>
 <tbody>
-<tr><td class="align-right">0</td><td><code>OVL0_RACE.bin</code></td><td><code>0x00030</code></td><td class="align-right">144,674 B</td><td><code>0x4d5b4</code> (316,852 B)</td><td><code>1999-12-11T15:20:44Z</code></td><td><code>40d362aebfd22e7799c71cb7bf985b2c8e77e62584b02e7b65a4d8f7e2cd0352</code></td><td>Yes</td></tr>
-<tr><td class="align-right">1</td><td><code>OVL1_TITLE.bin</code></td><td><code>0x23554</code></td><td class="align-right">44,471 B</td><td><code>0x3c8f8</code> (248,056 B)</td><td><code>1999-12-11T15:20:44Z</code></td><td><code>d3e42d3cf491085fee743b0e41ff0b32e77a93437f146da91cf98bbe57736df2</code></td><td>Yes</td></tr>
-<tr><td class="align-right">2</td><td><code>OVL2_ARCADE.bin</code></td><td><code>0x2e30c</code></td><td class="align-right">53,589 B</td><td><code>0x435cc</code> (275,916 B)</td><td><code>1999-12-11T15:20:44Z</code></td><td><code>3caea68c541f010c54e5374b63017eb4695eb72e9dc861a34f346129fb24d5f1</code></td><td>Yes</td></tr>
-<tr><td class="align-right">3</td><td><code>OVL3_CARPREP.bin</code></td><td><code>0x3b464</code></td><td class="align-right">5,193 B</td><td><code>0x02cec</code> (11,500 B)</td><td><code>1999-12-11T15:20:45Z</code></td><td><code>31ad32c84c53d326aa383d4c1dd39b24abff6591ba472c8bc662d972cb23a68e</code></td><td>Yes</td></tr>
-<tr><td class="align-right">4</td><td><code>OVL4_GTMENU.bin</code></td><td><code>0x3c8b0</code></td><td class="align-right">38,594 B</td><td><code>0x42b24</code> (273,188 B)</td><td><code>1999-12-11T15:20:45Z</code></td><td><code>8d9ab0a9ffcf484090362ee9cb27d1d04193298e6c730cd2d5273588d0e6715c</code></td><td>Yes</td></tr>
-<tr><td class="align-right">5</td><td><code>OVL5_MOVIE.bin</code></td><td><code>0x45f74</code></td><td class="align-right">3,604 B</td><td><code>0x020e0</code> (8,416 B)</td><td><code>1999-12-11T15:20:45Z</code></td><td><code>bb37fa7dde6ff3a420e6fe6bf7c7730d3149f00b0fd2c1fa0e8499ae5e28749e</code></td><td>Yes</td></tr>
+<tr><td class="align-right">0</td><td><code>OVL0_RACE.bin</code></td><td><code>0x00030</code></td><td class="align-right">144,674 B</td><td><code>0x4d5b4</code> (316,852 B)</td><td><code>1999-12-11T15:20:44Z</code></td><td class="cell-hash"><code>40d362aebfd22e7799c71cb7bf985b2c8e77e62584b02e7b65a4d8f7e2cd0352</code></td><td>Yes</td></tr>
+<tr><td class="align-right">1</td><td><code>OVL1_TITLE.bin</code></td><td><code>0x23554</code></td><td class="align-right">44,471 B</td><td><code>0x3c8f8</code> (248,056 B)</td><td><code>1999-12-11T15:20:44Z</code></td><td class="cell-hash"><code>d3e42d3cf491085fee743b0e41ff0b32e77a93437f146da91cf98bbe57736df2</code></td><td>Yes</td></tr>
+<tr><td class="align-right">2</td><td><code>OVL2_ARCADE.bin</code></td><td><code>0x2e30c</code></td><td class="align-right">53,589 B</td><td><code>0x435cc</code> (275,916 B)</td><td><code>1999-12-11T15:20:44Z</code></td><td class="cell-hash"><code>3caea68c541f010c54e5374b63017eb4695eb72e9dc861a34f346129fb24d5f1</code></td><td>Yes</td></tr>
+<tr><td class="align-right">3</td><td><code>OVL3_CARPREP.bin</code></td><td><code>0x3b464</code></td><td class="align-right">5,193 B</td><td><code>0x02cec</code> (11,500 B)</td><td><code>1999-12-11T15:20:45Z</code></td><td class="cell-hash"><code>31ad32c84c53d326aa383d4c1dd39b24abff6591ba472c8bc662d972cb23a68e</code></td><td>Yes</td></tr>
+<tr><td class="align-right">4</td><td><code>OVL4_GTMENU.bin</code></td><td><code>0x3c8b0</code></td><td class="align-right">38,594 B</td><td><code>0x42b24</code> (273,188 B)</td><td><code>1999-12-11T15:20:45Z</code></td><td class="cell-hash"><code>8d9ab0a9ffcf484090362ee9cb27d1d04193298e6c730cd2d5273588d0e6715c</code></td><td>Yes</td></tr>
+<tr><td class="align-right">5</td><td><code>OVL5_MOVIE.bin</code></td><td><code>0x45f74</code></td><td class="align-right">3,604 B</td><td><code>0x020e0</code> (8,416 B)</td><td><code>1999-12-11T15:20:45Z</code></td><td class="cell-hash"><code>bb37fa7dde6ff3a420e6fe6bf7c7730d3149f00b0fd2c1fa0e8499ae5e28749e</code></td><td>Yes</td></tr>
 </tbody>
 </table>
 </div>
@@ -183,12 +128,12 @@
 <tr><th class="align-right">Idx</th><th>Overlay</th><th><code>GT2.OVL</code> offset</th><th class="align-right">Compressed</th><th>Raw size (hex / dec)</th><th>Gzip mtime (UTC)</th><th>Raw SHA-256</th><th>GNU <code>gzip -9</code> exact</th></tr>
 </thead>
 <tbody>
-<tr><td class="align-right">0</td><td><code>OVL0_RACE.bin</code></td><td><code>0x00030</code></td><td class="align-right">144,520 B</td><td><code>0x4d4c8</code> (316,616 B)</td><td><code>1999-12-22T09:33:51Z</code></td><td><code>79bce831ff73a0cce4c8a7b689423ada50a304e75ed7c94235466c37833c87fd</code></td><td>Yes</td></tr>
-<tr><td class="align-right">1</td><td><code>OVL1_TITLE.bin</code></td><td><code>0x234b8</code></td><td class="align-right">44,359 B</td><td><code>0x3c8e4</code> (248,036 B)</td><td><code>1999-12-22T09:33:51Z</code></td><td><code>bc378f0eaa1ee8aa455329f032d308a84172c66dd19c6796357013e87ac908b9</code></td><td>Yes</td></tr>
-<tr><td class="align-right">2</td><td><code>OVL2_ARCADE.bin</code></td><td><code>0x2e200</code></td><td class="align-right">53,177 B</td><td><code>0x4333c</code> (275,260 B)</td><td><code>1999-12-22T09:33:51Z</code></td><td><code>ab9175aa1b08ddeda49c1f3a29db21fc25995d5b1cdbc13542aead48be85654c</code></td><td>Yes</td></tr>
-<tr><td class="align-right">3</td><td><code>OVL3_CARPREP.bin</code></td><td><code>0x3b1bc</code></td><td class="align-right">5,195 B</td><td><code>0x02cec</code> (11,500 B)</td><td><code>1999-12-22T09:33:51Z</code></td><td><code>e9bbebaa13de0cd11c3ed54fd6adbb4ac6ebb690adb991d4d8ffb5cd27b9dfd7</code></td><td>Yes</td></tr>
-<tr><td class="align-right">4</td><td><code>OVL4_GTMENU.bin</code></td><td><code>0x3c608</code></td><td class="align-right">38,051 B</td><td><code>0x42580</code> (271,744 B)</td><td><code>1999-12-22T09:33:51Z</code></td><td><code>b4324dbc567f1a128de5dd8c88f5437f765ec4c5d7d1b9ef39656c056022f865</code></td><td>Yes</td></tr>
-<tr><td class="align-right">5</td><td><code>OVL5_MOVIE.bin</code></td><td><code>0x45aac</code></td><td class="align-right">3,605 B</td><td><code>0x020e0</code> (8,416 B)</td><td><code>1999-12-22T09:33:51Z</code></td><td><code>f2f2deb359fdcc29ce3579ee4560ed3eda615ae2e17742bc1eff886d63527702</code></td><td>Yes</td></tr>
+<tr><td class="align-right">0</td><td><code>OVL0_RACE.bin</code></td><td><code>0x00030</code></td><td class="align-right">144,520 B</td><td><code>0x4d4c8</code> (316,616 B)</td><td><code>1999-12-22T09:33:51Z</code></td><td class="cell-hash"><code>79bce831ff73a0cce4c8a7b689423ada50a304e75ed7c94235466c37833c87fd</code></td><td>Yes</td></tr>
+<tr><td class="align-right">1</td><td><code>OVL1_TITLE.bin</code></td><td><code>0x234b8</code></td><td class="align-right">44,359 B</td><td><code>0x3c8e4</code> (248,036 B)</td><td><code>1999-12-22T09:33:51Z</code></td><td class="cell-hash"><code>bc378f0eaa1ee8aa455329f032d308a84172c66dd19c6796357013e87ac908b9</code></td><td>Yes</td></tr>
+<tr><td class="align-right">2</td><td><code>OVL2_ARCADE.bin</code></td><td><code>0x2e200</code></td><td class="align-right">53,177 B</td><td><code>0x4333c</code> (275,260 B)</td><td><code>1999-12-22T09:33:51Z</code></td><td class="cell-hash"><code>ab9175aa1b08ddeda49c1f3a29db21fc25995d5b1cdbc13542aead48be85654c</code></td><td>Yes</td></tr>
+<tr><td class="align-right">3</td><td><code>OVL3_CARPREP.bin</code></td><td><code>0x3b1bc</code></td><td class="align-right">5,195 B</td><td><code>0x02cec</code> (11,500 B)</td><td><code>1999-12-22T09:33:51Z</code></td><td class="cell-hash"><code>e9bbebaa13de0cd11c3ed54fd6adbb4ac6ebb690adb991d4d8ffb5cd27b9dfd7</code></td><td>Yes</td></tr>
+<tr><td class="align-right">4</td><td><code>OVL4_GTMENU.bin</code></td><td><code>0x3c608</code></td><td class="align-right">38,051 B</td><td><code>0x42580</code> (271,744 B)</td><td><code>1999-12-22T09:33:51Z</code></td><td class="cell-hash"><code>b4324dbc567f1a128de5dd8c88f5437f765ec4c5d7d1b9ef39656c056022f865</code></td><td>Yes</td></tr>
+<tr><td class="align-right">5</td><td><code>OVL5_MOVIE.bin</code></td><td><code>0x45aac</code></td><td class="align-right">3,605 B</td><td><code>0x020e0</code> (8,416 B)</td><td><code>1999-12-22T09:33:51Z</code></td><td class="cell-hash"><code>f2f2deb359fdcc29ce3579ee4560ed3eda615ae2e17742bc1eff886d63527702</code></td><td>Yes</td></tr>
 </tbody>
 </table>
 </div>
@@ -199,12 +144,12 @@
 <tr><th class="align-right">Idx</th><th>Overlay</th><th><code>GT2.OVL</code> offset</th><th class="align-right">Compressed</th><th>Raw size (hex / dec)</th><th>Gzip mtime (UTC)</th><th>Raw SHA-256</th><th>GNU <code>gzip -9</code> exact</th></tr>
 </thead>
 <tbody>
-<tr><td class="align-right">0</td><td><code>OVL0_RACE.bin</code></td><td><code>0x00030</code></td><td class="align-right">144,269 B</td><td><code>0x4d208</code> (315,912 B)</td><td><code>1999-11-28T18:59:29Z</code></td><td><code>d55895e2c444eeb1e20ca9bba1597051e5a520ec8df6e1bb275330b814e3c570</code></td><td>No (1 B final-block delta)</td></tr>
-<tr><td class="align-right">1</td><td><code>OVL1_TITLE.bin</code></td><td><code>0x233c0</code></td><td class="align-right">41,913 B</td><td><code>0x3baf8</code> (244,472 B)</td><td><code>1999-11-28T18:59:29Z</code></td><td><code>0928b2a24d801c764657dfc35efcf15ff34788e0c9a160a0f36065b404797e99</code></td><td>Yes</td></tr>
-<tr><td class="align-right">2</td><td><code>OVL2_ARCADE.bin</code></td><td><code>0x2d77c</code></td><td class="align-right">52,557 B</td><td><code>0x410b4</code> (266,420 B)</td><td><code>1999-11-28T18:59:29Z</code></td><td><code>81dc0ca81b838f147c22a1be46445259590efd6f1f58df189ce212d33608ce00</code></td><td>Yes</td></tr>
-<tr><td class="align-right">3</td><td><code>OVL3_CARPREP.bin</code></td><td><code>0x3a4cc</code></td><td class="align-right">5,196 B</td><td><code>0x02cec</code> (11,500 B)</td><td><code>1999-11-28T18:59:30Z</code></td><td><code>1c2b55a71db770e0a8daa7e679bc86a9db3a6f67ecf3e02931513ae46ece57a4</code></td><td>Yes</td></tr>
-<tr><td class="align-right">4</td><td><code>OVL4_GTMENU.bin</code></td><td><code>0x3b918</code></td><td class="align-right">37,882 B</td><td><code>0x424d4</code> (271,572 B)</td><td><code>1999-11-28T18:59:30Z</code></td><td><code>244720552007d9929cf629389ecad892e038f4e217ee954e7b0c84c13e9df4ac</code></td><td>Yes</td></tr>
-<tr><td class="align-right">5</td><td><code>OVL5_MOVIE.bin</code></td><td><code>0x44d14</code></td><td class="align-right">3,603 B</td><td><code>0x020e0</code> (8,416 B)</td><td><code>1999-11-28T18:59:30Z</code></td><td><code>8b1d01ba51ebcf606bb78692a087502563ace4ef7138548ef77f4e820897c3c7</code></td><td>Yes</td></tr>
+<tr><td class="align-right">0</td><td><code>OVL0_RACE.bin</code></td><td><code>0x00030</code></td><td class="align-right">144,269 B</td><td><code>0x4d208</code> (315,912 B)</td><td><code>1999-11-28T18:59:29Z</code></td><td class="cell-hash"><code>d55895e2c444eeb1e20ca9bba1597051e5a520ec8df6e1bb275330b814e3c570</code></td><td>No (1 B final-block delta)</td></tr>
+<tr><td class="align-right">1</td><td><code>OVL1_TITLE.bin</code></td><td><code>0x233c0</code></td><td class="align-right">41,913 B</td><td><code>0x3baf8</code> (244,472 B)</td><td><code>1999-11-28T18:59:29Z</code></td><td class="cell-hash"><code>0928b2a24d801c764657dfc35efcf15ff34788e0c9a160a0f36065b404797e99</code></td><td>Yes</td></tr>
+<tr><td class="align-right">2</td><td><code>OVL2_ARCADE.bin</code></td><td><code>0x2d77c</code></td><td class="align-right">52,557 B</td><td><code>0x410b4</code> (266,420 B)</td><td><code>1999-11-28T18:59:29Z</code></td><td class="cell-hash"><code>81dc0ca81b838f147c22a1be46445259590efd6f1f58df189ce212d33608ce00</code></td><td>Yes</td></tr>
+<tr><td class="align-right">3</td><td><code>OVL3_CARPREP.bin</code></td><td><code>0x3a4cc</code></td><td class="align-right">5,196 B</td><td><code>0x02cec</code> (11,500 B)</td><td><code>1999-11-28T18:59:30Z</code></td><td class="cell-hash"><code>1c2b55a71db770e0a8daa7e679bc86a9db3a6f67ecf3e02931513ae46ece57a4</code></td><td>Yes</td></tr>
+<tr><td class="align-right">4</td><td><code>OVL4_GTMENU.bin</code></td><td><code>0x3b918</code></td><td class="align-right">37,882 B</td><td><code>0x424d4</code> (271,572 B)</td><td><code>1999-11-28T18:59:30Z</code></td><td class="cell-hash"><code>244720552007d9929cf629389ecad892e038f4e217ee954e7b0c84c13e9df4ac</code></td><td>Yes</td></tr>
+<tr><td class="align-right">5</td><td><code>OVL5_MOVIE.bin</code></td><td><code>0x44d14</code></td><td class="align-right">3,603 B</td><td><code>0x020e0</code> (8,416 B)</td><td><code>1999-11-28T18:59:30Z</code></td><td class="cell-hash"><code>8b1d01ba51ebcf606bb78692a087502563ace4ef7138548ef77f4e820897c3c7</code></td><td>Yes</td></tr>
 </tbody>
 </table>
 </div>
@@ -215,12 +160,12 @@
 <tr><th class="align-right">Idx</th><th>Overlay</th><th><code>GT2.OVL</code> offset</th><th class="align-right">Compressed</th><th>Raw size (hex / dec)</th><th>Gzip mtime (UTC)</th><th>Raw SHA-256</th><th>GNU <code>gzip -9</code> exact</th></tr>
 </thead>
 <tbody>
-<tr><td class="align-right">0</td><td><code>OVL0_RACE.bin</code></td><td><code>0x00030</code></td><td class="align-right">144,763 B</td><td><code>0x4d640</code> (316,992 B)</td><td><code>1999-12-28T08:26:47Z</code></td><td><code>81ffa6ad3454297fddb4920f47757b956c480ffd95f6e6b80b175501cde3a98e</code></td><td>Yes</td></tr>
-<tr><td class="align-right">1</td><td><code>OVL1_TITLE.bin</code></td><td><code>0x235ac</code></td><td class="align-right">44,392 B</td><td><code>0x3c930</code> (248,112 B)</td><td><code>1999-12-28T08:26:47Z</code></td><td><code>72115c717cdca8912d3737ca910353c1cbe42ee727b50be160fbb1d67e75eeec</code></td><td>Yes</td></tr>
-<tr><td class="align-right">2</td><td><code>OVL2_ARCADE.bin</code></td><td><code>0x2e314</code></td><td class="align-right">53,411 B</td><td><code>0x434f0</code> (275,696 B)</td><td><code>1999-12-28T08:26:47Z</code></td><td><code>224eab9c032d9c680b02de42e35457eb758cd3cbf50c1eb441d9e97370e31b25</code></td><td>Yes</td></tr>
-<tr><td class="align-right">3</td><td><code>OVL3_CARPREP.bin</code></td><td><code>0x3b3b8</code></td><td class="align-right">5,196 B</td><td><code>0x02cec</code> (11,500 B)</td><td><code>1999-12-28T08:26:47Z</code></td><td><code>e2299b93cb4372539a094c3b04caa28672d156e6f7564bd1cf3ffd465115dbda</code></td><td>Yes</td></tr>
-<tr><td class="align-right">4</td><td><code>OVL4_GTMENU.bin</code></td><td><code>0x3c804</code></td><td class="align-right">38,444 B</td><td><code>0x429e0</code> (272,864 B)</td><td><code>1999-12-28T08:26:47Z</code></td><td><code>eca4f857d9b257e130a0e901701373abd4c6b4dce17327e01806c0efcd6a26c9</code></td><td>Yes</td></tr>
-<tr><td class="align-right">5</td><td><code>OVL5_MOVIE.bin</code></td><td><code>0x45e30</code></td><td class="align-right">3,592 B</td><td><code>0x020c4</code> (8,388 B)</td><td><code>1999-12-28T08:26:48Z</code></td><td><code>207da2d779adeb0d3b5eded78c1df74cf331c322873cbb2446ae9930847668d4</code></td><td>Yes</td></tr>
+<tr><td class="align-right">0</td><td><code>OVL0_RACE.bin</code></td><td><code>0x00030</code></td><td class="align-right">144,763 B</td><td><code>0x4d640</code> (316,992 B)</td><td><code>1999-12-28T08:26:47Z</code></td><td class="cell-hash"><code>81ffa6ad3454297fddb4920f47757b956c480ffd95f6e6b80b175501cde3a98e</code></td><td>Yes</td></tr>
+<tr><td class="align-right">1</td><td><code>OVL1_TITLE.bin</code></td><td><code>0x235ac</code></td><td class="align-right">44,392 B</td><td><code>0x3c930</code> (248,112 B)</td><td><code>1999-12-28T08:26:47Z</code></td><td class="cell-hash"><code>72115c717cdca8912d3737ca910353c1cbe42ee727b50be160fbb1d67e75eeec</code></td><td>Yes</td></tr>
+<tr><td class="align-right">2</td><td><code>OVL2_ARCADE.bin</code></td><td><code>0x2e314</code></td><td class="align-right">53,411 B</td><td><code>0x434f0</code> (275,696 B)</td><td><code>1999-12-28T08:26:47Z</code></td><td class="cell-hash"><code>224eab9c032d9c680b02de42e35457eb758cd3cbf50c1eb441d9e97370e31b25</code></td><td>Yes</td></tr>
+<tr><td class="align-right">3</td><td><code>OVL3_CARPREP.bin</code></td><td><code>0x3b3b8</code></td><td class="align-right">5,196 B</td><td><code>0x02cec</code> (11,500 B)</td><td><code>1999-12-28T08:26:47Z</code></td><td class="cell-hash"><code>e2299b93cb4372539a094c3b04caa28672d156e6f7564bd1cf3ffd465115dbda</code></td><td>Yes</td></tr>
+<tr><td class="align-right">4</td><td><code>OVL4_GTMENU.bin</code></td><td><code>0x3c804</code></td><td class="align-right">38,444 B</td><td><code>0x429e0</code> (272,864 B)</td><td><code>1999-12-28T08:26:47Z</code></td><td class="cell-hash"><code>eca4f857d9b257e130a0e901701373abd4c6b4dce17327e01806c0efcd6a26c9</code></td><td>Yes</td></tr>
+<tr><td class="align-right">5</td><td><code>OVL5_MOVIE.bin</code></td><td><code>0x45e30</code></td><td class="align-right">3,592 B</td><td><code>0x020c4</code> (8,388 B)</td><td><code>1999-12-28T08:26:48Z</code></td><td class="cell-hash"><code>207da2d779adeb0d3b5eded78c1df74cf331c322873cbb2446ae9930847668d4</code></td><td>Yes</td></tr>
 </tbody>
 </table>
 </div>
@@ -231,12 +176,12 @@
 <tr><th class="align-right">Idx</th><th>Overlay</th><th><code>GT2.OVL</code> offset</th><th class="align-right">Compressed</th><th>Raw size (hex / dec)</th><th>Gzip mtime (UTC)</th><th>Raw SHA-256</th><th>GNU <code>gzip -9</code> exact</th></tr>
 </thead>
 <tbody>
-<tr><td class="align-right">0</td><td><code>OVL0_RACE.bin</code></td><td><code>0x00030</code></td><td class="align-right">144,763 B</td><td><code>0x4d640</code> (316,992 B)</td><td><code>1999-12-28T08:26:34Z</code></td><td><code>a2c0df684233e7096243c57eb7072fe8fc9ca4f537ae1bc4e932f8fa556d98d1</code></td><td>Yes</td></tr>
-<tr><td class="align-right">1</td><td><code>OVL1_TITLE.bin</code></td><td><code>0x235ac</code></td><td class="align-right">44,414 B</td><td><code>0x3c950</code> (248,144 B)</td><td><code>1999-12-28T08:26:34Z</code></td><td><code>258a3d63b04a8182a9b0d82d23ba7817ffd5dc7c107f04e35163fa1623db896d</code></td><td>Yes</td></tr>
-<tr><td class="align-right">2</td><td><code>OVL2_ARCADE.bin</code></td><td><code>0x2e32c</code></td><td class="align-right">53,411 B</td><td><code>0x434f0</code> (275,696 B)</td><td><code>1999-12-28T08:26:35Z</code></td><td><code>218d8253d0db6f02c824a642ecf912f815e2aeae7661320b6690fce17d99bac1</code></td><td>Yes</td></tr>
-<tr><td class="align-right">3</td><td><code>OVL3_CARPREP.bin</code></td><td><code>0x3b3d0</code></td><td class="align-right">5,196 B</td><td><code>0x02cec</code> (11,500 B)</td><td><code>1999-12-28T08:26:35Z</code></td><td><code>e2299b93cb4372539a094c3b04caa28672d156e6f7564bd1cf3ffd465115dbda</code></td><td>Yes</td></tr>
-<tr><td class="align-right">4</td><td><code>OVL4_GTMENU.bin</code></td><td><code>0x3c81c</code></td><td class="align-right">38,444 B</td><td><code>0x429e0</code> (272,864 B)</td><td><code>1999-12-28T08:26:35Z</code></td><td><code>cf90979a988b60a9ae826aed42637f21529d18ed7e056dd4dbb108e4b2f725cb</code></td><td>Yes</td></tr>
-<tr><td class="align-right">5</td><td><code>OVL5_MOVIE.bin</code></td><td><code>0x45e48</code></td><td class="align-right">3,590 B</td><td><code>0x020c4</code> (8,388 B)</td><td><code>1999-12-28T08:26:35Z</code></td><td><code>3e0bc54ecca997d8e0e5034e61960a2885a64592742d05f394fb5d419f9bb142</code></td><td>Yes</td></tr>
+<tr><td class="align-right">0</td><td><code>OVL0_RACE.bin</code></td><td><code>0x00030</code></td><td class="align-right">144,763 B</td><td><code>0x4d640</code> (316,992 B)</td><td><code>1999-12-28T08:26:34Z</code></td><td class="cell-hash"><code>a2c0df684233e7096243c57eb7072fe8fc9ca4f537ae1bc4e932f8fa556d98d1</code></td><td>Yes</td></tr>
+<tr><td class="align-right">1</td><td><code>OVL1_TITLE.bin</code></td><td><code>0x235ac</code></td><td class="align-right">44,414 B</td><td><code>0x3c950</code> (248,144 B)</td><td><code>1999-12-28T08:26:34Z</code></td><td class="cell-hash"><code>258a3d63b04a8182a9b0d82d23ba7817ffd5dc7c107f04e35163fa1623db896d</code></td><td>Yes</td></tr>
+<tr><td class="align-right">2</td><td><code>OVL2_ARCADE.bin</code></td><td><code>0x2e32c</code></td><td class="align-right">53,411 B</td><td><code>0x434f0</code> (275,696 B)</td><td><code>1999-12-28T08:26:35Z</code></td><td class="cell-hash"><code>218d8253d0db6f02c824a642ecf912f815e2aeae7661320b6690fce17d99bac1</code></td><td>Yes</td></tr>
+<tr><td class="align-right">3</td><td><code>OVL3_CARPREP.bin</code></td><td><code>0x3b3d0</code></td><td class="align-right">5,196 B</td><td><code>0x02cec</code> (11,500 B)</td><td><code>1999-12-28T08:26:35Z</code></td><td class="cell-hash"><code>e2299b93cb4372539a094c3b04caa28672d156e6f7564bd1cf3ffd465115dbda</code></td><td>Yes</td></tr>
+<tr><td class="align-right">4</td><td><code>OVL4_GTMENU.bin</code></td><td><code>0x3c81c</code></td><td class="align-right">38,444 B</td><td><code>0x429e0</code> (272,864 B)</td><td><code>1999-12-28T08:26:35Z</code></td><td class="cell-hash"><code>cf90979a988b60a9ae826aed42637f21529d18ed7e056dd4dbb108e4b2f725cb</code></td><td>Yes</td></tr>
+<tr><td class="align-right">5</td><td><code>OVL5_MOVIE.bin</code></td><td><code>0x45e48</code></td><td class="align-right">3,590 B</td><td><code>0x020c4</code> (8,388 B)</td><td><code>1999-12-28T08:26:35Z</code></td><td class="cell-hash"><code>3e0bc54ecca997d8e0e5034e61960a2885a64592742d05f394fb5d419f9bb142</code></td><td>Yes</td></tr>
 </tbody>
 </table>
 </div>
@@ -247,34 +192,33 @@
 <tr><th>Tool / Archive</th><th>Version / Role</th><th>SHA-256</th></tr>
 </thead>
 <tbody>
-<tr><td><code>CPPPSX.EXE</code></td><td>PsyQ 4.4 Win32 preprocessor (<code>2.8.1 SN32 Build 4.0.0010</code>)</td><td><code>ba19129fc31a1ea8f2c4dba9301b87dc76ee27650ed246dcf5037205e700643f</code></td></tr>
-<tr><td><code>CC1PSX.EXE</code> (4.4)</td><td>GNU C <code>2.8.1 SN32 Build 4.0.0009</code> (game C units)</td><td><code>26eb8259fa3e077d1980eb1e0c942006752135953dd03173200bf99ef6f5b6c9</code></td></tr>
-<tr><td><code>CC1PLPSX.EXE</code> (4.4)</td><td>GNU C++ <code>2.8.1 SN32 Build 4.0.0009</code> (game C++ units)</td><td><code>70319c94de27924f5720af361afd2aa7e6de051a7718e0c1a7f07b57fa92109c</code></td></tr>
-<tr><td><code>CC1PSX.EXE</code> (4.6)</td><td>GNU C <code>2.95.2 19991024 Build 4.0.0030</code> (<code>RESIDENT/CRUNTIME.LIB</code>)</td><td><code>0755e509f148b6018e97e89e798493af37c290a44fc97ecd1ec661182ed56e65</code></td></tr>
-<tr><td><code>as.exe</code></td><td>GNU <code>as</code> 2.9.1 (<code>mipsel-unknown-elf</code>, 4-byte section align)</td><td><code>10f3f2f28628b633255806622c34726e889070f97f47563c4645b69df3f36802</code></td></tr>
-<tr><td><code>ld.exe</code></td><td>GNU <code>ld</code> 2.9.1 (<code>mipsel-unknown-ecoff</code>, 4-byte section align)</td><td><code>dde2f1c1c93dae8282eb875c12e8c634e737c0d3f61210656b696969115ab9aa</code></td></tr>
-<tr><td><code>LIBAPI.LIB</code> (4.6)</td><td>Sony Runtime Library 4.6 BIOS/event/syscall wrappers</td><td><code>00fdde1cae2b1ba8affe3f339ea420789fb1726e426d0f1a105b1b0b4d011076</code></td></tr>
-<tr><td><code>LIBC.LIB</code> (4.6)</td><td>Sony Runtime Library 4.6 BIOS C library stubs</td><td><code>9bad4da5c55fdd0a40d734215cdca4962dc0ff383c6d8199fea112448868f46d</code></td></tr>
-<tr><td><code>LIBC2.LIB</code> (4.6)</td><td>Sony Runtime Library 4.6 extended C library</td><td><code>487d28bec55982ba213d649b50e6da9a20288baadc25709b5ec9cfbefc2e2ab6</code></td></tr>
-<tr><td><code>LIBCARD.LIB</code> (4.6)</td><td>Sony Runtime Library 4.6 memory card library</td><td><code>3310af569180c4cd925f10bc2df3d21455d8fc8b2636be56579a6a0c579ec8ba</code></td></tr>
-<tr><td><code>LIBCD.LIB</code> (4.6)</td><td>Sony Runtime Library 4.6 CD-ROM driver</td><td><code>5e21bed04685b5803e694bae1f207de42f139f62f305c42275294658cc9726bf</code></td></tr>
-<tr><td><code>LIBETC.LIB</code> (4.6)</td><td>Sony Runtime Library 4.6 interrupt &amp; callback core</td><td><code>e92e0051169d92be08abc409adcee6ec47f8c8ab234cf3cf9240c8785ca9244d</code></td></tr>
-<tr><td><code>LIBGPU.LIB</code> (4.6)</td><td>Sony Runtime Library 4.6 GPU primitives (unreferenced in link)</td><td><code>a1ac2f563119dabe1466ed64f6d95c933264f47c986abf13b87a44dc572c8625</code></td></tr>
-<tr><td><code>LIBGTE.LIB</code> (4.6)</td><td>Sony Runtime Library 4.6 GTE initialization</td><td><code>9f5b43f234c3037acf38180c8e8c85e778e442f3a216b87b07a8f99fbcffcdf3</code></td></tr>
-<tr><td><code>LIBPAD.LIB</code> (4.7)</td><td>Sony Runtime Library 4.7 controller &amp; DualShock driver</td><td><code>211b6285a453b60c92a4dae4c6b35d05bc051fdec7c09c67952ddec081050547</code></td></tr>
-<tr><td><code>LIBPRESS.LIB</code> (4.6)</td><td>Sony Runtime Library 4.6 MDEC decoder</td><td><code>6ed87fda121f6dfa1a48de964599413cca3480cdb7b28cda438caef35055c159</code></td></tr>
-<tr><td><code>LIBSND.LIB</code> (4.6)</td><td>Sony Runtime Library 4.6 sound library (unreferenced in link)</td><td><code>d19d56b7254c9f6407ee4a0d3ad27d809410cf5139720e46b395a42fd986f01f</code></td></tr>
-<tr><td><code>LIBSPU.LIB</code> (4.6)</td><td>Sony Runtime Library 4.6 SPU library (unreferenced in link)</td><td><code>d471f46615137a1f47bcee6c6f2262f8f6954180283f1f2a6488d82e430584b4</code></td></tr>
+<tr><td><code>CPPPSX.EXE</code></td><td>PsyQ 4.4 Win32 preprocessor (<code>2.8.1 SN32 Build 4.0.0010</code>)</td><td class="cell-hash"><code>ba19129fc31a1ea8f2c4dba9301b87dc76ee27650ed246dcf5037205e700643f</code></td></tr>
+<tr><td><code>CC1PSX.EXE</code> (4.4)</td><td>GNU C <code>2.8.1 SN32 Build 4.0.0009</code> (game C units)</td><td class="cell-hash"><code>26eb8259fa3e077d1980eb1e0c942006752135953dd03173200bf99ef6f5b6c9</code></td></tr>
+<tr><td><code>CC1PLPSX.EXE</code> (4.4)</td><td>GNU C++ <code>2.8.1 SN32 Build 4.0.0009</code> (game C++ units)</td><td class="cell-hash"><code>70319c94de27924f5720af361afd2aa7e6de051a7718e0c1a7f07b57fa92109c</code></td></tr>
+<tr><td><code>CC1PSX.EXE</code> (4.6)</td><td>GNU C <code>2.95.2 19991024 Build 4.0.0030</code> (<code>RESIDENT/CRUNTIME.LIB</code>)</td><td class="cell-hash"><code>0755e509f148b6018e97e89e798493af37c290a44fc97ecd1ec661182ed56e65</code></td></tr>
+<tr><td><code>as.exe</code></td><td>GNU <code>as</code> 2.9.1 (<code>mipsel-unknown-elf</code>, 4-byte section align)</td><td class="cell-hash"><code>10f3f2f28628b633255806622c34726e889070f97f47563c4645b69df3f36802</code></td></tr>
+<tr><td><code>ld.exe</code></td><td>GNU <code>ld</code> 2.9.1 (<code>mipsel-unknown-ecoff</code>, 4-byte section align)</td><td class="cell-hash"><code>dde2f1c1c93dae8282eb875c12e8c634e737c0d3f61210656b696969115ab9aa</code></td></tr>
+<tr><td><code>LIBAPI.LIB</code> (4.6)</td><td>Sony Runtime Library 4.6 BIOS/event/syscall wrappers</td><td class="cell-hash"><code>00fdde1cae2b1ba8affe3f339ea420789fb1726e426d0f1a105b1b0b4d011076</code></td></tr>
+<tr><td><code>LIBC.LIB</code> (4.6)</td><td>Sony Runtime Library 4.6 BIOS C library stubs</td><td class="cell-hash"><code>9bad4da5c55fdd0a40d734215cdca4962dc0ff383c6d8199fea112448868f46d</code></td></tr>
+<tr><td><code>LIBC2.LIB</code> (4.6)</td><td>Sony Runtime Library 4.6 extended C library</td><td class="cell-hash"><code>487d28bec55982ba213d649b50e6da9a20288baadc25709b5ec9cfbefc2e2ab6</code></td></tr>
+<tr><td><code>LIBCARD.LIB</code> (4.6)</td><td>Sony Runtime Library 4.6 memory card library</td><td class="cell-hash"><code>3310af569180c4cd925f10bc2df3d21455d8fc8b2636be56579a6a0c579ec8ba</code></td></tr>
+<tr><td><code>LIBCD.LIB</code> (4.6)</td><td>Sony Runtime Library 4.6 CD-ROM driver</td><td class="cell-hash"><code>5e21bed04685b5803e694bae1f207de42f139f62f305c42275294658cc9726bf</code></td></tr>
+<tr><td><code>LIBETC.LIB</code> (4.6)</td><td>Sony Runtime Library 4.6 interrupt &amp; callback core</td><td class="cell-hash"><code>e92e0051169d92be08abc409adcee6ec47f8c8ab234cf3cf9240c8785ca9244d</code></td></tr>
+<tr><td><code>LIBGPU.LIB</code> (4.6)</td><td>Sony Runtime Library 4.6 GPU primitives (unreferenced in link)</td><td class="cell-hash"><code>a1ac2f563119dabe1466ed64f6d95c933264f47c986abf13b87a44dc572c8625</code></td></tr>
+<tr><td><code>LIBGTE.LIB</code> (4.6)</td><td>Sony Runtime Library 4.6 GTE initialization</td><td class="cell-hash"><code>9f5b43f234c3037acf38180c8e8c85e778e442f3a216b87b07a8f99fbcffcdf3</code></td></tr>
+<tr><td><code>LIBPAD.LIB</code> (4.7)</td><td>Sony Runtime Library 4.7 controller &amp; DualShock driver</td><td class="cell-hash"><code>211b6285a453b60c92a4dae4c6b35d05bc051fdec7c09c67952ddec081050547</code></td></tr>
+<tr><td><code>LIBPRESS.LIB</code> (4.6)</td><td>Sony Runtime Library 4.6 MDEC decoder</td><td class="cell-hash"><code>6ed87fda121f6dfa1a48de964599413cca3480cdb7b28cda438caef35055c159</code></td></tr>
+<tr><td><code>LIBSND.LIB</code> (4.6)</td><td>Sony Runtime Library 4.6 sound library (unreferenced in link)</td><td class="cell-hash"><code>d19d56b7254c9f6407ee4a0d3ad27d809410cf5139720e46b395a42fd986f01f</code></td></tr>
+<tr><td><code>LIBSPU.LIB</code> (4.6)</td><td>Sony Runtime Library 4.6 SPU library (unreferenced in link)</td><td class="cell-hash"><code>d471f46615137a1f47bcee6c6f2262f8f6954180283f1f2a6488d82e430584b4</code></td></tr>
 </tbody>
 </table>
 </div>
 </article>
-<nav class="pager" aria-label="Chapter navigation">
-<a class="pager-link pager-prev" href="building.html"><span class="pager-label">Previous</span><span class="pager-title">&larr; <span class="pager-sec">&sect;A</span> Building and toolchain</span></a>
-<a class="pager-link pager-next" href="names.html"><span class="pager-label">Next</span><span class="pager-title"><span class="pager-sec">&sect;C</span> Naming conventions and provenance &rarr;</span></a>
-</nav>
-</div>
+<footer class="running-foot">
+<a class="foot-prev" href="building.html">&larr; A. Building and toolchain</a>
+<a class="foot-center" href="../index.html">Contents</a>
+<a class="foot-next" href="names.html">C. Naming conventions and provenance &rarr;</a>
+</footer>
 </main>
-</div>
 </body>
 </html>

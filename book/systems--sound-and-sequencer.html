@@ -5,6 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>24-voice SPU sound engine and SEQG sequencer — Gran Turismo 2</title>
 <meta name="description" content="24-voice SPU sound engine and SEQG sequencer — Gran Turismo 2">
+<link rel="canonical" href="https://virtualonno.github.io/turismo2/book/systems--sound-and-sequencer.html">
+<meta property="og:url" content="https://virtualonno.github.io/turismo2/book/systems--sound-and-sequencer.html">
 <meta property="og:type" content="article">
 <meta property="og:title" content="24-voice SPU sound engine and SEQG sequencer — Gran Turismo 2">
 <meta property="og:description" content="24-voice SPU sound engine and SEQG sequencer — Gran Turismo 2">
@@ -16,77 +18,20 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<div class="shell">
-<aside class="sidebar" aria-label="Table of contents">
-<div class="sidebar-head">
-<a class="brand" href="../index.html">Gran Turismo 2</a>
-</div>
-<details class="nav-drawer" open>
-<summary class="nav-toggle">Contents</summary>
-<nav class="nav-list">
-<ul class="toc-front">
-<li><a href="../index.html"><span class="toc-num" aria-hidden="true">&mdash;</span><span class="toc-title">Overview</span></a></li>
-</ul>
-<p class="toc-group-label">Reference</p>
-<ol class="toc-group">
-<li><a href="program-map.html"><span class="toc-num">1</span><span class="toc-title">Program map and architecture</span></a></li>
-<li><a href="formats.html"><span class="toc-num">2</span><span class="toc-title">Binary formats and disc containers</span></a></li>
-<li><a href="findings.html"><span class="toc-num">3</span><span class="toc-title">What the program holds that play does not reach</span></a></li>
-<li><a href="history.html"><span class="toc-num">4</span><span class="toc-title">Build history and regional differences</span></a></li>
-</ol>
-<p class="toc-group-label">Systems</p>
-<ol class="toc-group">
-<li><a href="systems--sound-and-sequencer.html" class="active" aria-current="page"><span class="toc-num">5</span><span class="toc-title">24-voice SPU sound engine and SEQG sequencer</span></a></li>
-<li><a href="systems--arcade-and-carprep.html"><span class="toc-num">6</span><span class="toc-title">Arcade Mode and car preparation bridge (OVL2_ARCADE and OVL3_CARPREP)</span></a></li>
-<li><a href="systems--boot-and-overlays.html"><span class="toc-num">7</span><span class="toc-title">Boot sequence, resident kernel, and overlay switching</span></a></li>
-<li><a href="systems--view-loops-and-rendering.html"><span class="toc-num">8</span><span class="toc-title">C++ view loops, double buffering, and COP2/GTE renderers</span></a></li>
-<li><a href="systems--movie-playback.html"><span class="toc-num">9</span><span class="toc-title">Full-motion movie playback (OVL5_MOVIE)</span></a></li>
-<li><a href="systems--saves-and-memory-card.html"><span class="toc-num">10</span><span class="toc-title">Saves, Memory Card driver, and regional formats (RESIDENT and OVL1_TITLE)</span></a></li>
-<li><a href="systems--streaming-and-compression.html"><span class="toc-num">11</span><span class="toc-title">Streaming, compression, and asynchronous CD I/O</span></a></li>
-<li><a href="systems--career-and-menus.html"><span class="toc-num">12</span><span class="toc-title">Title shell and Gran Turismo Career Mode (OVL1_TITLE and OVL4_GTMENU)</span></a></li>
-<li><a href="systems--track-collision-and-ai.html"><span class="toc-num">13</span><span class="toc-title">Track surface, collision, replays, and AI (OVL0_RACE)</span></a></li>
-<li><a href="systems--vehicle-dynamics.html"><span class="toc-num">14</span><span class="toc-title">Vehicle dynamics (OVL0_RACE and RESIDENT)</span></a></li>
-</ol>
-<p class="toc-group-label">Appendices</p>
-<ol class="toc-group">
-<li><a href="building.html"><span class="toc-num">A</span><span class="toc-title">Building and toolchain</span></a></li>
-<li><a href="build-identities.html"><span class="toc-num">B</span><span class="toc-title">Build identities</span></a></li>
-<li><a href="names.html"><span class="toc-num">C</span><span class="toc-title">Naming conventions and provenance</span></a></li>
-<li><a href="assembly.html"><span class="toc-num">D</span><span class="toc-title">Assembly units and hardware-operation headers</span></a></li>
-<li><a href="kept-constructs.html"><span class="toc-num">E</span><span class="toc-title">Constructs the original&#39;s bytes need</span></a></li>
-</ol>
-<div class="nav-assets">
-<p class="toc-group-label">Plates</p>
-<ul class="toc-plates">
-<li><a href="../assets/progress.png">progress.png</a></li>
-<li><a href="../assets/naming.png">naming.png</a></li>
-<li><a href="../assets/social-preview.png">social-preview.png</a></li>
-<li><a href="../assets/builds/usa-sim/progress.png">usa-sim · progress</a></li>
-<li><a href="../assets/builds/usa-arcade/progress.png">usa-arcade · progress</a></li>
-<li><a href="../assets/builds/japan-sim/progress.png">japan-sim · progress</a></li>
-<li><a href="../assets/builds/japan-arcade/progress.png">japan-arcade · progress</a></li>
-<li><a href="../assets/builds/europe-sim/progress.png">europe-sim · progress</a></li>
-<li><a href="../assets/builds/europe-arcade/progress.png">europe-arcade · progress</a></li>
-<li><a href="../assets/builds/usa-sim/naming.png">usa-sim · naming</a></li>
-<li><a href="../assets/builds/usa-arcade/naming.png">usa-arcade · naming</a></li>
-<li><a href="../assets/builds/japan-sim/naming.png">japan-sim · naming</a></li>
-<li><a href="../assets/builds/japan-arcade/naming.png">japan-arcade · naming</a></li>
-<li><a href="../assets/builds/europe-sim/naming.png">europe-sim · naming</a></li>
-<li><a href="../assets/builds/europe-arcade/naming.png">europe-arcade · naming</a></li>
-</ul>
-</div>
-</nav>
-</details>
-</aside>
-<main class="main">
-<div class="container">
-<nav class="breadcrumb" aria-label="Breadcrumb"><a href="../index.html">Overview</a><span aria-hidden="true">/</span><span>Systems</span><span aria-hidden="true">/</span><span>&sect;5 24-voice SPU sound engine and SEQG sequencer</span></nav>
-<article class="prose">
-<h1 id="24-voice-spu-sound-engine-and-seqg-sequencer">24-voice SPU sound engine and <code>SEQG</code> sequencer</h1>
-<p>Gran Turismo 2 bypasses Sony&#39;s <code>LIBSPU</code> and <code>LIBSND</code>, driving PlayStation SPU hardware (<code>0x1F801C00..0x1F801DFF</code>) and DMA Channel 4 (<code>0x1F8010C0..0x1F8010C8</code>) directly from an in-house 24-voice driver in <code>RESIDENT</code>. Unlike Gran Turismo 1&#39;s SGI IDO-compiled sound module, GT2 compiles its C audio engine under GCC 2.8.1 (<code>src/RESIDENT/sound_driver.c</code>, <code>seq_control.c</code>, <code>seq_fade.c</code>, <code>voice_pan.c</code>, <code>sound_tables.c</code>, <code>spu_init_hardware.c</code>, <code>spu_dma_transfer.c</code>) while keeping the interrupt-sensitive voice-pool primitives in hand-written MIPS assembly (<code>sound_voice_alloc.s</code>, <code>sound_voice_control.s</code>, <code>sound_voice_mute.s</code>, <code>dma_wait.s</code>).</p>
+<main class="page">
+<header class="running-head">
+<a href="../index.html">&larr; Contents</a>
+<span class="running-title">Chapter 5. 24-voice SPU sound engine and SEQG sequencer</span>
+</header>
+<header class="chapter-head">
+<p class="chapter-label">Chapter 5</p>
+<h1 id="24-voice-spu-sound-engine-and-seqg-sequencer">24-voice SPU sound engine and SEQG sequencer</h1>
+</header>
+<article class="prose chapter-prose" style="--ch-prefix: &quot;5.&quot;;">
+<p>Gran Turismo 2 bypasses Sony&#39;s <code>LIBSPU</code> and <code>LIBSND</code>, driving PlayStation SPU hardware (<code>0x1F801C00..0x1F801DFF</code>) and DMA Channel 4 (<code>0x1F8010C0..0x1F8010C8</code>) directly from an in-house 24-voice driver in <code>RESIDENT</code>. Unlike Gran Turismo 1&#39;s SGI IDO-compiled sound module, GT2 compiles its C audio engine under GCC 2.8.1 (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/sound_driver.c"><code>src/RESIDENT/sound_driver.c</code></a>, <code>seq_control.c</code>, <code>seq_fade.c</code>, <code>voice_pan.c</code>, <code>sound_tables.c</code>, <code>spu_init_hardware.c</code>, <code>spu_dma_transfer.c</code>) while keeping the interrupt-sensitive voice-pool primitives in hand-written MIPS assembly (<code>sound_voice_alloc.s</code>, <code>sound_voice_control.s</code>, <code>sound_voice_mute.s</code>, <code>dma_wait.s</code>).</p>
 <h2 id="hardware-setup-dma4-and-spu-ram-allocation">Hardware setup, DMA4, and SPU RAM allocation</h2>
-<p><code>spu_init_hardware</code> (<code>spu_init_hardware_body()</code> in <code>src/RESIDENT/spu_init_hardware.c</code>) enables DMA4 (<code>DPCR |= 0x000B0000</code>), registers <code>DMACallback(4, spu_dma_complete)</code>, clears all 24 voice and mixer volumes, sets <code>transfer_ctrl = 4</code>, and writes <code>SPUCNT = 0xC001</code> (<code>ENABLE | UNMUTE | CD_MIX</code>). <code>sound_init()</code> (<code>src/RESIDENT/sound_driver.c</code>) sets master volume <code>0x3FFF</code>, zeroes <code>g_sound_voice_state</code> (968 bytes: 24 <code>Voice</code> slots of 40 bytes each plus header), initializes <code>last_voice = 23</code>, and configures 60 Hz (NTSC) or 50 Hz (PAL) via <code>sound_set_rate()</code>.</p>
-<p>SPU DMA4 transfers (<code>src/RESIDENT/spu_dma_transfer.c</code>, <code>src/RESIDENT/dma_wait.s</code>) program bus delay <code>0x1F801014</code>, write <code>TSA = spu_address &gt;&gt; 3</code>, round transfers to 64-byte blocks, and wait via <code>dma_wait_spu</code>. On <code>japan/arcade</code> (<code>!GT2_SPU_DMA_FLUSH_BLOCK</code>), <code>BCR = (size &lt;&lt; 16) | 16</code>; all five later discs (<code>GT2_SPU_DMA_FLUSH_BLOCK</code>) add one extra 64-byte flush block (<code>((size + 1) &lt;&lt; 16) | 16</code>).</p>
+<p><code>spu_init_hardware</code> (<code>spu_init_hardware_body()</code> in <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/spu_init_hardware.c"><code>src/RESIDENT/spu_init_hardware.c</code></a>) enables DMA4 (<code>DPCR |= 0x000B0000</code>), registers <code>DMACallback(4, spu_dma_complete)</code>, clears all 24 voice and mixer volumes, sets <code>transfer_ctrl = 4</code>, and writes <code>SPUCNT = 0xC001</code> (<code>ENABLE | UNMUTE | CD_MIX</code>). <code>sound_init()</code> (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/sound_driver.c"><code>src/RESIDENT/sound_driver.c</code></a>) sets master volume <code>0x3FFF</code>, zeroes <code>g_sound_voice_state</code> (968 bytes: 24 <code>Voice</code> slots of 40 bytes each plus header), initializes <code>last_voice = 23</code>, and configures 60 Hz (NTSC) or 50 Hz (PAL) via <code>sound_set_rate()</code>.</p>
+<p>SPU DMA4 transfers (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/spu_dma_transfer.c"><code>src/RESIDENT/spu_dma_transfer.c</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/dma_wait.s"><code>src/RESIDENT/dma_wait.s</code></a>) program bus delay <code>0x1F801014</code>, write <code>TSA = spu_address &gt;&gt; 3</code>, round transfers to 64-byte blocks, and wait via <code>dma_wait_spu</code>. On <code>japan/arcade</code> (<code>!GT2_SPU_DMA_FLUSH_BLOCK</code>), <code>BCR = (size &lt;&lt; 16) | 16</code>; all five later discs (<code>GT2_SPU_DMA_FLUSH_BLOCK</code>) add one extra 64-byte flush block (<code>((size + 1) &lt;&lt; 16) | 16</code>).</p>
 <p>The linear SPU RAM allocator (<code>sound_buffer_state</code>) starts at <code>0x1010</code> (4,112 bytes, above the SPU&#39;s reserved <code>0x0000..0x100F</code> region) and advances in 16-byte increments as <code>load_sequence_buffer_file()</code> streams <code>INST</code> and <code>ENGN</code> ADPCM samples from CD-ROM. <code>spu_set_reverb_mode</code> selects from 10 hardware reverb presets, reserving up to 98,368 bytes at the top of 512 KiB SPU RAM (<code>spu_reverb_work_bases[10]</code>) and writing all 32 FIR/comb/allpass reverb registers (<code>0x1F801DC0..0x1F801DFF</code>), computing tap delays dynamically for echo/delay modes 7 and 8.</p>
 <h2 id="lock-byte-24-voice-pool-protocol-sound_voice_s">Lock-byte 24-voice pool protocol (<code>sound_voice_*.s</code>)</h2>
 <p>Main-thread gameplay and the VSync interrupt handler (<code>update_sound_and_sequences_vsync</code>, priority <code>0x20000</code>) concurrently mutate all 24 <code>Voice</code> slots without disabling interrupts, synchronized by a 3-state lock byte (<code>Voice.lock</code> at <code>+4</code>):</p>
@@ -102,52 +47,66 @@
 </tbody>
 </table>
 </div>
-<p><code>voice_alloc(prio)</code> (<code>src/RESIDENT/sound_voice_alloc.s</code>) first scans round-robin from <code>(last_voice + 1) % 24</code> for <code>lock == 0 &amp;&amp; active == 0</code>, claims <code>lock = 1</code>, and rechecks <code>active == 0</code>. If all 24 slots are busy, its second pass steals an active voice with <code>v-&gt;prio &gt;= req_prio</code> (lower number = higher priority), ranking victims by lowest importance (<code>prio</code>), already releasing (<code>keyon == 0 &amp;&amp; trig == 0</code>), and oldest <code>age</code>, and invalidating <code>*v-&gt;handle = -1</code>. <code>voice_start</code> and <code>voice_set_*</code> (<code>sound_voice_alloc.s</code>, <code>sound_voice_control.s</code>, <code>sound_voice_mute.s</code>) upgrade to <code>lock = 2</code> across multi-field writes, then release <code>lock</code> and set dirty/trigger flags in a single 32-bit word store (<code>sw $00010700, 4(a0)</code> in <code>voice_start</code>) or restore the saved lock in the <code>jr $ra</code> branch delay slot (<code>sb v1, 4(v0)</code>).</p>
-<p>On VSync, <code>sound_flush_voices()</code> (<code>src/RESIDENT/sound_driver.c</code>) retires voices whose hardware <code>envx == 0</code> or <code>elapsed &gt; timer</code> and writes SPU hardware registers in strict order: <code>KOFF</code>, then dirty voice parameters (<code>pitch</code>/<code>vol</code>/<code>adsr</code>/<code>ssa</code>), then <code>KON</code>, then <code>EON</code> (reverb mask).</p>
+<p><code>voice_alloc(prio)</code> (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/sound_voice_alloc.s"><code>src/RESIDENT/sound_voice_alloc.s</code></a>) first scans round-robin from <code>(last_voice + 1) % 24</code> for <code>lock == 0 &amp;&amp; active == 0</code>, claims <code>lock = 1</code>, and rechecks <code>active == 0</code>. If all 24 slots are busy, its second pass steals an active voice with <code>v-&gt;prio &gt;= req_prio</code> (lower number = higher priority), ranking victims by lowest importance (<code>prio</code>), already releasing (<code>keyon == 0 &amp;&amp; trig == 0</code>), and oldest <code>age</code>, and invalidating <code>*v-&gt;handle = -1</code>. <code>voice_start</code> and <code>voice_set_*</code> (<code>sound_voice_alloc.s</code>, <code>sound_voice_control.s</code>, <code>sound_voice_mute.s</code>) upgrade to <code>lock = 2</code> across multi-field writes, then release <code>lock</code> and set dirty/trigger flags in a single 32-bit word store (<code>sw $00010700, 4(a0)</code> in <code>voice_start</code>) or restore the saved lock in the <code>jr $ra</code> branch delay slot (<code>sb v1, 4(v0)</code>).</p>
+<p>On VSync, <code>sound_flush_voices()</code> (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/sound_driver.c"><code>src/RESIDENT/sound_driver.c</code></a>) retires voices whose hardware <code>envx == 0</code> or <code>elapsed &gt; timer</code> and writes SPU hardware registers in strict order: <code>KOFF</code>, then dirty voice parameters (<code>pitch</code>/<code>vol</code>/<code>adsr</code>/<code>ssa</code>), then <code>KON</code>, then <code>EON</code> (reverb mask).</p>
 <h2 id="seqg-16-track-sequencer-and-dual-voice-engn-engine-synth"><code>SEQG</code> 16-track sequencer and dual-voice <code>ENGN</code> engine synth</h2>
-<p><code>g_seq_state</code> (724 B; <code>src/RESIDENT/sound_driver.c</code>, <code>seq_control.c</code>, <code>seq_fade.c</code>, <code>voice_pan.c</code>, <code>sound_tables.c</code>) tracks active 16-track <code>GtosSequence</code> streams and 25 polyphonic <code>GtosSeqSlot</code> entries feeding the 24 hardware voices. <code>seq_open()</code> computes <code>step = 480,000,000 / rate</code> (8,000,000 NTSC / 9,600,000 PAL); each VSync steps MIDI-style 7-bit VLQ delta times across note-on (<code>0x80..0xFF</code>, quadratic velocity, 128-entry equal-power <code>voice_pan_table</code>, 384-entry <code>voice_pitch_table</code> at 32 steps/semitone), 14-bit pitch bend (<code>0x40..0x7F</code>), 4-level short/long loops (<code>0x20..0x3F</code>, opcodes 1 and 2), program (3), volume (4), pan (5), and 24-bit tempo (6). In <code>seq_fade_tick()</code> (<code>src/RESIDENT/seq_fade.c</code>), the retail fade bug tests <code>if (f-&gt;err_dec &lt; 0)</code> instead of <code>if (f-&gt;err &lt; 0)</code>, disabling the Bresenham fractional correction branch (<a href="findings.html">findings.md</a>).</p>
-<p>For race vehicles, <code>engine_sound_update()</code> (<code>src/RESIDENT/sound_driver.c</code>) reads <code>&quot;ENGN&quot;</code> sample banks (two RPM-banded groups for on-throttle and off-throttle loops), clamps RPM to <code>&gt;= 200</code>, crossfades two adjacent RPM bands with a quarter-wave sine curve (<code>gt_sin_tbl</code>), clamps pitch slew to 2×/0.5× and volume slew to ±4096 per tick, and enables reverb (<code>rev = 1</code>, <code>adsr = 0x3000F</code>).</p>
+<p><code>g_seq_state</code> (724 B; <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/sound_driver.c"><code>src/RESIDENT/sound_driver.c</code></a>, <code>seq_control.c</code>, <code>seq_fade.c</code>, <code>voice_pan.c</code>, <code>sound_tables.c</code>) tracks active 16-track <code>GtosSequence</code> streams and 25 polyphonic <code>GtosSeqSlot</code> entries feeding the 24 hardware voices. <code>seq_open()</code> computes <code>step = 480,000,000 / rate</code> (8,000,000 NTSC / 9,600,000 PAL); each VSync steps MIDI-style 7-bit VLQ delta times across note-on (<code>0x80..0xFF</code>, quadratic velocity, 128-entry equal-power <code>voice_pan_table</code>, 384-entry <code>voice_pitch_table</code> at 32 steps/semitone), 14-bit pitch bend (<code>0x40..0x7F</code>), 4-level short/long loops (<code>0x20..0x3F</code>, opcodes 1 and 2), program (3), volume (4), pan (5), and 24-bit tempo (6). In <code>seq_fade_tick()</code> (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/seq_fade.c"><code>src/RESIDENT/seq_fade.c</code></a>), the retail fade bug tests <code>if (f-&gt;err_dec &lt; 0)</code> instead of <code>if (f-&gt;err &lt; 0)</code>, disabling the Bresenham fractional correction branch (<a href="findings.html">findings.md</a>).</p>
+<p>For race vehicles, <code>engine_sound_update()</code> (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/sound_driver.c"><code>src/RESIDENT/sound_driver.c</code></a>) reads <code>&quot;ENGN&quot;</code> sample banks (two RPM-banded groups for on-throttle and off-throttle loops), clamps RPM to <code>&gt;= 200</code>, crossfades two adjacent RPM bands with a quarter-wave sine curve (<code>gt_sin_tbl</code>), clamps pitch slew to 2×/0.5× and volume slew to ±4096 per tick, and enables reverb (<code>rev = 1</code>, <code>adsr = 0x3000F</code>).</p>
 <h2 id="direct-spu-dma4-lock-byte-voice-pool-seqg-and-engn-pipeline">Direct SPU DMA4, lock-byte voice pool, <code>SEQG</code>, and <code>ENGN</code> pipeline</h2>
-<div class="mermaid">flowchart LR
-    subgraph LOAD[&quot;Sample Upload &amp; SPU RAM (512 KiB)&quot;]
-        CD_ADPCM[&quot;load_sequence_buffer_file: INST / ENGN ADPCM from CD-ROM&quot;]
-        DMA4[&quot;spu_dma_transfer (DMA4 0x1F8010C0, 64 B blocks + flush block on late discs) → dma_wait_spu / spu_dma_complete&quot;]
-        SPURAM[&quot;SPU RAM: 0x1010.. linear bump allocator (16 B step); top up to 98,368 B reserved for 10 reverb presets (spu_set_reverb_mode)&quot;]
-        CD_ADPCM --&gt; DMA4 --&gt; SPURAM
-    end
-
-    subgraph PRODUCERS[&quot;Main-thread &amp; VSync Producers&quot;]
-        SEQG[&quot;SEQG 16-track sequencer (g_seq_state, 25 GtosSeqSlot): 7-bit VLQ delta, 128-entry pan, 384-entry pitch, seq_fade_tick&quot;]
-        ENGN[&quot;ENGN dual-voice engine synth (engine_sound_update): on/off-throttle RPM crossfade (gt_sin_tbl), pitch/vol slew clamps&quot;]
-        SFX[&quot;Gameplay / UI SFX callers&quot;]
-    end
-
-    subgraph POOL[&quot;24-Voice Lock-Byte Pool (g_sound_voice_state, 968 B; sound_voice_*.s)&quot;]
-        ALLOC[&quot;voice_alloc (round-robin + priority steal) → lock = 1 (handle-locked)&quot;]
-        MUT[&quot;voice_start / voice_set_* → lock = 2 (write barrier across multi-field update) → single 32-bit store restores lock = 0 + dirty bits&quot;]
-        ALLOC --&gt; MUT
-    end
-
-    subgraph VSYNC[&quot;VSync Handler (update_sound_and_sequences_vsync, prio 0x20000)&quot;]
-        FLUSH[&quot;sound_flush_voices: skip lock == 2; retire envx == 0 or elapsed past timer; write SPU MMIO (0x1F801C00) strictly: KOFF → dirty pitch/vol/adsr/ssa → KON → EON&quot;]
-    end
-
-    SEQG --&gt; ALLOC
-    ENGN --&gt; ALLOC
-    SFX --&gt; ALLOC
-    MUT --&gt; FLUSH
-    SPURAM -.-&gt;|&quot;ADPCM SSA pointers&quot;| FLUSH</div>
+<figure class="diagram-figure">
+<svg class="tikz-diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 824.8 565" width="824.8" height="565" role="img" aria-label="Flowchart">
+<defs>
+<marker id="tikz-arr-0" viewBox="0 0 10 9" refX="8.5" refY="4.5" markerWidth="7.5" markerHeight="6.5" orient="auto"><path d="M 0 1 L 9 4.5 L 0 8 L 2.2 4.5 Z" fill="#000000"/></marker>
+<marker id="tikz-arr-s-0" viewBox="0 0 10 9" refX="1.5" refY="4.5" markerWidth="7.5" markerHeight="6.5" orient="auto"><path d="M 10 1 L 1 4.5 L 10 8 L 7.8 4.5 Z" fill="#000000"/></marker>
+</defs>
+<rect x="276.7" y="22" width="235.3" height="315" fill="none" stroke="#333333" stroke-width="0.85" stroke-dasharray="4,3"/>
+<rect x="282.7" y="15" width="197.2" height="15" fill="#ffffff" stroke="none"/>
+<text x="286.7" y="25.5" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="10.5" font-style="italic" fill="#000000">Sample Upload &amp; SPU RAM (512 KiB)</text>
+<rect x="14" y="156" width="226.2" height="261" fill="none" stroke="#333333" stroke-width="0.85" stroke-dasharray="4,3"/>
+<rect x="20" y="149" width="170.5" height="15" fill="#ffffff" stroke="none"/>
+<text x="24" y="159.5" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="10.5" font-style="italic" fill="#000000">Main-thread &amp; VSync Producers</text>
+<rect x="272.2" y="357" width="244.2" height="194" fill="none" stroke="#333333" stroke-width="0.85" stroke-dasharray="4,3"/>
+<rect x="278.2" y="350" width="140.2" height="15" fill="#ffffff" stroke="none"/>
+<text x="282.2" y="360.5" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="10.5" font-style="italic" fill="#000000">24-Voice Lock-Byte Pool</text>
+<rect x="568.5" y="212.5" width="242.3" height="148" fill="none" stroke="#333333" stroke-width="0.85" stroke-dasharray="4,3"/>
+<rect x="574.5" y="205.5" width="84.5" height="15" fill="#ffffff" stroke="none"/>
+<text x="578.5" y="216" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="10.5" font-style="italic" fill="#000000">VSync Handler</text>
+<path d="M 394.4 96 L 394.4 128" fill="none" stroke="#000000" stroke-width="0.9" marker-end="url(#tikz-arr-0)"/>
+<path d="M 394.4 217 L 394.4 249" fill="none" stroke="#000000" stroke-width="0.9" marker-end="url(#tikz-arr-0)"/>
+<path d="M 394.4 431 L 394.4 463" fill="none" stroke="#000000" stroke-width="0.9" marker-end="url(#tikz-arr-0)"/>
+<path d="M 224.2 223 L 252 223 C 270.3 223 270.3 394.9 288.7 394.9" fill="none" stroke="#000000" stroke-width="0.9" marker-end="url(#tikz-arr-0)"/>
+<path d="M 219.4 316.5 C 254 316.5 254 409 288.7 409" fill="none" stroke="#000000" stroke-width="0.9" marker-end="url(#tikz-arr-0)"/>
+<path d="M 212.5 388 C 250.6 388 250.6 423.1 288.7 423.1" fill="none" stroke="#000000" stroke-width="0.9" marker-end="url(#tikz-arr-0)"/>
+<path d="M 500.5 500 C 542.5 500 542.5 327.8 584.5 327.8" fill="none" stroke="#000000" stroke-width="0.9" marker-end="url(#tikz-arr-0)"/>
+<path d="M 491.7 286 C 538.1 286 538.1 261.2 584.5 261.2" fill="none" stroke="#000000" stroke-width="0.9" stroke-dasharray="4,3" marker-end="url(#tikz-arr-0)"/>
+<rect x="292.7" y="52" width="203.3" height="44" fill="#ffffff" stroke="#000000" stroke-width="0.9"/>
+<text x="394.4" y="70.4" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="11.5" fill="#000000"><tspan x="394.4">load_sequence_buffer_file: INST</tspan><tspan x="394.4" dy="15">/ ENGN ADPCM from CD-ROM</tspan></text>
+<rect x="314.6" y="128" width="159.5" height="89" fill="#ffffff" stroke="#000000" stroke-width="0.9"/>
+<text x="394.4" y="146.4" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="11.5" fill="#000000"><tspan x="394.4">spu_dma_transfer (DMA4</tspan><tspan x="394.4" dy="15">0x1F8010C0, 64 B blocks</tspan><tspan x="394.4" dy="15">+ flush block on late</tspan><tspan x="394.4" dy="15">discs) → dma_wait_spu</tspan><tspan x="394.4" dy="15">/ spu_dma_complete</tspan></text>
+<rect x="297" y="249" width="194.7" height="74" fill="#ffffff" stroke="#000000" stroke-width="0.9"/>
+<text x="394.4" y="267.4" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="11.5" fill="#000000"><tspan x="394.4">SPU RAM: 0x1010.. linear bump</tspan><tspan x="394.4" dy="15">allocator (16 B step); top up to</tspan><tspan x="394.4" dy="15">98,368 B reserved for 10 reverb</tspan><tspan x="394.4" dy="15">presets (spu_set_reverb_mode)</tspan></text>
+<rect x="30" y="186" width="194.2" height="74" fill="#ffffff" stroke="#000000" stroke-width="0.9"/>
+<text x="127.1" y="204.4" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="11.5" fill="#000000"><tspan x="127.1">SEQG 16-track sequencer</tspan><tspan x="127.1" dy="15">(g_seq_state, 25 GtosSeqSlot):</tspan><tspan x="127.1" dy="15">7-bit VLQ delta, 128-entry pan,</tspan><tspan x="127.1" dy="15">384-entry pitch, seq_fade_tick</tspan></text>
+<rect x="34.9" y="272" width="184.5" height="89" fill="#ffffff" stroke="#000000" stroke-width="0.9"/>
+<text x="127.1" y="290.4" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="11.5" fill="#000000"><tspan x="127.1">ENGN dual-voice engine</tspan><tspan x="127.1" dy="15">synth (engine_sound_update):</tspan><tspan x="127.1" dy="15">on/off-throttle RPM</tspan><tspan x="127.1" dy="15">crossfade (gt_sin_tbl),</tspan><tspan x="127.1" dy="15">pitch/vol slew clamps</tspan></text>
+<rect x="41.8" y="373" width="170.7" height="30" fill="#ffffff" stroke="#000000" stroke-width="0.9"/>
+<text x="127.1" y="391.9" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="11.5" fill="#000000"><tspan x="127.1">Gameplay / UI SFX callers</tspan></text>
+<rect x="288.7" y="387" width="211.4" height="44" fill="#ffffff" stroke="#000000" stroke-width="0.9"/>
+<text x="394.4" y="405.4" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="11.5" fill="#000000"><tspan x="394.4">voice_alloc (round-robin + priority</tspan><tspan x="394.4" dy="15">steal) → lock = 1 (handle-locked)</tspan></text>
+<rect x="288.2" y="463" width="212.2" height="74" fill="#ffffff" stroke="#000000" stroke-width="0.9"/>
+<text x="394.4" y="481.4" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="11.5" fill="#000000"><tspan x="394.4">voice_start / voice_set_* → lock =</tspan><tspan x="394.4" dy="15">2 (write barrier across multi-field</tspan><tspan x="394.4" dy="15">update) → single 32-bit store</tspan><tspan x="394.4" dy="15">restores lock = 0 + dirty bits</tspan></text>
+<rect x="584.5" y="242.5" width="210.3" height="104" fill="#ffffff" stroke="#000000" stroke-width="0.9"/>
+<text x="689.6" y="260.9" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="11.5" fill="#000000"><tspan x="689.6">sound_flush_voices: skip</tspan><tspan x="689.6" dy="15">lock == 2; retire envx == 0</tspan><tspan x="689.6" dy="15">or elapsed past timer; write</tspan><tspan x="689.6" dy="15">SPU MMIO (0x1F801C00)</tspan><tspan x="689.6" dy="15">strictly: KOFF → dirty</tspan><tspan x="689.6" dy="15">pitch/vol/adsr/ssa → KON → EON</tspan></text>
+<rect x="482.1" y="265.1" width="112.1" height="17" rx="1.5" fill="#ffffff" stroke="none"/>
+<text x="538.1" y="277" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="10" font-style="italic" fill="#000000"><tspan x="538.1">ADPCM SSA pointers</tspan></text>
+</svg>
+</figure>
 </article>
-<nav class="pager" aria-label="Chapter navigation">
-<a class="pager-link pager-prev" href="history.html"><span class="pager-label">Previous</span><span class="pager-title">&larr; <span class="pager-sec">&sect;4</span> Build history and regional differences</span></a>
-<a class="pager-link pager-next" href="systems--arcade-and-carprep.html"><span class="pager-label">Next</span><span class="pager-title"><span class="pager-sec">&sect;6</span> Arcade Mode and car preparation bridge (OVL2_ARCADE and OVL3_CARPREP) &rarr;</span></a>
-</nav>
-</div>
+<footer class="running-foot">
+<a class="foot-prev" href="history.html">&larr; 4. Build history and regional differences</a>
+<a class="foot-center" href="../index.html">Contents</a>
+<a class="foot-next" href="systems--arcade-and-carprep.html">6. Arcade Mode and car preparation bridge (OVL2_ARCADE and OVL3_CARPREP) &rarr;</a>
+</footer>
 </main>
-</div>
-<script type="module">
-import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
-mermaid.initialize({ startOnLoad: true, theme: window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'neutral' });
-</script>
 </body>
 </html>

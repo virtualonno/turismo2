@@ -5,6 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Saves, Memory Card driver, and regional formats (RESIDENT and OVL1_TITLE) — Gran Turismo 2</title>
 <meta name="description" content="Saves, Memory Card driver, and regional formats (RESIDENT and OVL1_TITLE) — Gran Turismo 2">
+<link rel="canonical" href="https://virtualonno.github.io/turismo2/book/systems--saves-and-memory-card.html">
+<meta property="og:url" content="https://virtualonno.github.io/turismo2/book/systems--saves-and-memory-card.html">
 <meta property="og:type" content="article">
 <meta property="og:title" content="Saves, Memory Card driver, and regional formats (RESIDENT and OVL1_TITLE) — Gran Turismo 2">
 <meta property="og:description" content="Saves, Memory Card driver, and regional formats (RESIDENT and OVL1_TITLE) — Gran Turismo 2">
@@ -16,79 +18,22 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<div class="shell">
-<aside class="sidebar" aria-label="Table of contents">
-<div class="sidebar-head">
-<a class="brand" href="../index.html">Gran Turismo 2</a>
-</div>
-<details class="nav-drawer" open>
-<summary class="nav-toggle">Contents</summary>
-<nav class="nav-list">
-<ul class="toc-front">
-<li><a href="../index.html"><span class="toc-num" aria-hidden="true">&mdash;</span><span class="toc-title">Overview</span></a></li>
-</ul>
-<p class="toc-group-label">Reference</p>
-<ol class="toc-group">
-<li><a href="program-map.html"><span class="toc-num">1</span><span class="toc-title">Program map and architecture</span></a></li>
-<li><a href="formats.html"><span class="toc-num">2</span><span class="toc-title">Binary formats and disc containers</span></a></li>
-<li><a href="findings.html"><span class="toc-num">3</span><span class="toc-title">What the program holds that play does not reach</span></a></li>
-<li><a href="history.html"><span class="toc-num">4</span><span class="toc-title">Build history and regional differences</span></a></li>
-</ol>
-<p class="toc-group-label">Systems</p>
-<ol class="toc-group">
-<li><a href="systems--sound-and-sequencer.html"><span class="toc-num">5</span><span class="toc-title">24-voice SPU sound engine and SEQG sequencer</span></a></li>
-<li><a href="systems--arcade-and-carprep.html"><span class="toc-num">6</span><span class="toc-title">Arcade Mode and car preparation bridge (OVL2_ARCADE and OVL3_CARPREP)</span></a></li>
-<li><a href="systems--boot-and-overlays.html"><span class="toc-num">7</span><span class="toc-title">Boot sequence, resident kernel, and overlay switching</span></a></li>
-<li><a href="systems--view-loops-and-rendering.html"><span class="toc-num">8</span><span class="toc-title">C++ view loops, double buffering, and COP2/GTE renderers</span></a></li>
-<li><a href="systems--movie-playback.html"><span class="toc-num">9</span><span class="toc-title">Full-motion movie playback (OVL5_MOVIE)</span></a></li>
-<li><a href="systems--saves-and-memory-card.html" class="active" aria-current="page"><span class="toc-num">10</span><span class="toc-title">Saves, Memory Card driver, and regional formats (RESIDENT and OVL1_TITLE)</span></a></li>
-<li><a href="systems--streaming-and-compression.html"><span class="toc-num">11</span><span class="toc-title">Streaming, compression, and asynchronous CD I/O</span></a></li>
-<li><a href="systems--career-and-menus.html"><span class="toc-num">12</span><span class="toc-title">Title shell and Gran Turismo Career Mode (OVL1_TITLE and OVL4_GTMENU)</span></a></li>
-<li><a href="systems--track-collision-and-ai.html"><span class="toc-num">13</span><span class="toc-title">Track surface, collision, replays, and AI (OVL0_RACE)</span></a></li>
-<li><a href="systems--vehicle-dynamics.html"><span class="toc-num">14</span><span class="toc-title">Vehicle dynamics (OVL0_RACE and RESIDENT)</span></a></li>
-</ol>
-<p class="toc-group-label">Appendices</p>
-<ol class="toc-group">
-<li><a href="building.html"><span class="toc-num">A</span><span class="toc-title">Building and toolchain</span></a></li>
-<li><a href="build-identities.html"><span class="toc-num">B</span><span class="toc-title">Build identities</span></a></li>
-<li><a href="names.html"><span class="toc-num">C</span><span class="toc-title">Naming conventions and provenance</span></a></li>
-<li><a href="assembly.html"><span class="toc-num">D</span><span class="toc-title">Assembly units and hardware-operation headers</span></a></li>
-<li><a href="kept-constructs.html"><span class="toc-num">E</span><span class="toc-title">Constructs the original&#39;s bytes need</span></a></li>
-</ol>
-<div class="nav-assets">
-<p class="toc-group-label">Plates</p>
-<ul class="toc-plates">
-<li><a href="../assets/progress.png">progress.png</a></li>
-<li><a href="../assets/naming.png">naming.png</a></li>
-<li><a href="../assets/social-preview.png">social-preview.png</a></li>
-<li><a href="../assets/builds/usa-sim/progress.png">usa-sim · progress</a></li>
-<li><a href="../assets/builds/usa-arcade/progress.png">usa-arcade · progress</a></li>
-<li><a href="../assets/builds/japan-sim/progress.png">japan-sim · progress</a></li>
-<li><a href="../assets/builds/japan-arcade/progress.png">japan-arcade · progress</a></li>
-<li><a href="../assets/builds/europe-sim/progress.png">europe-sim · progress</a></li>
-<li><a href="../assets/builds/europe-arcade/progress.png">europe-arcade · progress</a></li>
-<li><a href="../assets/builds/usa-sim/naming.png">usa-sim · naming</a></li>
-<li><a href="../assets/builds/usa-arcade/naming.png">usa-arcade · naming</a></li>
-<li><a href="../assets/builds/japan-sim/naming.png">japan-sim · naming</a></li>
-<li><a href="../assets/builds/japan-arcade/naming.png">japan-arcade · naming</a></li>
-<li><a href="../assets/builds/europe-sim/naming.png">europe-sim · naming</a></li>
-<li><a href="../assets/builds/europe-arcade/naming.png">europe-arcade · naming</a></li>
-</ul>
-</div>
-</nav>
-</details>
-</aside>
-<main class="main">
-<div class="container">
-<nav class="breadcrumb" aria-label="Breadcrumb"><a href="../index.html">Overview</a><span aria-hidden="true">/</span><span>Systems</span><span aria-hidden="true">/</span><span>&sect;10 Saves, Memory Card driver, and regional formats (RESIDENT and OVL1_TITLE)</span></nav>
-<article class="prose">
-<h1 id="saves-memory-card-driver-and-regional-formats-resident-and-ovl1_title">Saves, Memory Card driver, and regional formats (<code>RESIDENT</code> and <code>OVL1_TITLE</code>)</h1>
+<main class="page">
+<header class="running-head">
+<a href="../index.html">&larr; Contents</a>
+<span class="running-title">Chapter 10. Saves, Memory Card driver, and regional formats (RESIDENT and OVL1_TITLE)</span>
+</header>
+<header class="chapter-head">
+<p class="chapter-label">Chapter 10</p>
+<h1 id="saves-memory-card-driver-and-regional-formats-resident-and-ovl1_title">Saves, Memory Card driver, and regional formats (RESIDENT and OVL1_TITLE)</h1>
+</header>
+<article class="prose chapter-prose" style="--ch-prefix: &quot;10.&quot;;">
 <p>Gran Turismo 2 uses a single cross-disc save and replay architecture within each region, backed by an interrupt-driven resident Memory Card driver with mandatory read-back verification and bad-sector remapping.</p>
 <h2 id="resident-memory-card-driver-srcresident">Resident Memory Card driver (<code>src/RESIDENT/</code>)</h2>
-<p><code>card_manager_init()</code> (<code>src/RESIDENT/draw_entry.c</code>) opens nine <code>EvMdINTR</code> PsyQ events (<code>HwCARD</code>/<code>SwCARD</code>, assembly stubs in <code>src/RESIDENT/card_events.s</code>) into <code>g_card_manager_state</code> and registers <code>card_manager_vsync_update()</code> (<code>src/RESIDENT/card_vsync.c</code>) at priority <code>0xFFFE0000</code>, alternating polls between Port 1 (<code>chan = 0</code>) and Port 2 (<code>chan = 16</code>). Active asynchronous transfers are tracked in <code>g_card_op_state</code> (<code>src/RESIDENT/card_op_busy.c</code>).</p>
-<p>Every 128-byte sector write in <code>cardHandleSectorTransferResult()</code> (<code>src/RESIDENT/card_sector_transfer.c</code>) retries up to 10 times and executes a mandatory read-back <code>crt_memcmp(..., 128)</code>. On mismatch or write failure, <code>card_register_bad_sector()</code> (<code>src/RESIDENT/runtime_hooks_tail.c</code>) records the failing sector in PlayStation bad-sector directory slots 16..35 and remaps it to replacement sectors 36+. For unformatted cards, <code>card_begin_format()</code> installs <code>card_format_slot_step</code> (<code>card_format_step()</code> in <code>src/RESIDENT/glyph_and_card_format.c</code>), formatting sectors incrementally inside the resident VSync state machine.</p>
+<p><code>card_manager_init()</code> (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/draw_entry.c"><code>src/RESIDENT/draw_entry.c</code></a>) opens nine <code>EvMdINTR</code> PsyQ events (<code>HwCARD</code>/<code>SwCARD</code>, assembly stubs in <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/card_events.s"><code>src/RESIDENT/card_events.s</code></a>) into <code>g_card_manager_state</code> and registers <code>card_manager_vsync_update()</code> (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/card_vsync.c"><code>src/RESIDENT/card_vsync.c</code></a>) at priority <code>0xFFFE0000</code>, alternating polls between Port 1 (<code>chan = 0</code>) and Port 2 (<code>chan = 16</code>). Active asynchronous transfers are tracked in <code>g_card_op_state</code> (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/card_op_busy.c"><code>src/RESIDENT/card_op_busy.c</code></a>).</p>
+<p>Every 128-byte sector write in <code>cardHandleSectorTransferResult()</code> (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/card_sector_transfer.c"><code>src/RESIDENT/card_sector_transfer.c</code></a>) retries up to 10 times and executes a mandatory read-back <code>crt_memcmp(..., 128)</code>. On mismatch or write failure, <code>card_register_bad_sector()</code> (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/runtime_hooks_tail.c"><code>src/RESIDENT/runtime_hooks_tail.c</code></a>) records the failing sector in PlayStation bad-sector directory slots 16..35 and remaps it to replacement sectors 36+. For unformatted cards, <code>card_begin_format()</code> installs <code>card_format_slot_step</code> (<code>card_format_step()</code> in <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/glyph_and_card_format.c"><code>src/RESIDENT/glyph_and_card_format.c</code></a>), formatting sectors incrementally inside the resident VSync state machine.</p>
 <h2 id="regional-filenames-and-unified-cross-disc-sharing">Regional filenames and unified cross-disc sharing</h2>
-<p>Both discs in each region share identical save and replay filenames, keyed to the Arcade disc&#39;s product serial (<code>src/RESIDENT/resident_hooks.c</code>, <code>src/OVL1_TITLE/title_menu_data.c</code>):</p>
+<p>Both discs in each region share identical save and replay filenames, keyed to the Arcade disc&#39;s product serial (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/resident_hooks.c"><code>src/RESIDENT/resident_hooks.c</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL1_TITLE/title_menu_data.c"><code>src/OVL1_TITLE/title_menu_data.c</code></a>):</p>
 <div class="table-wrap">
 <table>
 <thead>
@@ -102,7 +47,7 @@
 </table>
 </div>
 <h2 id="game-save-format-game-4-blocks--32416-bytes">Game save format (<code>*GAME</code>, 4 blocks / 32,416 bytes)</h2>
-<p>Serialized by <code>card_pack_game_save()</code> and verified by <code>card_validate_read_block()</code> (<code>src/RESIDENT/resident_hooks.c</code>; transferred as <code>0x7F00</code> B, or 254 sectors):</p>
+<p>Serialized by <code>card_pack_game_save()</code> and verified by <code>card_validate_read_block()</code> (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/resident_hooks.c"><code>src/RESIDENT/resident_hooks.c</code></a>; transferred as <code>0x7F00</code> B, or 254 sectors):</p>
 <div class="table-wrap">
 <table>
 <thead>
@@ -116,7 +61,7 @@
 </table>
 </div>
 <h2 id="replay-and-ghost-container-replay-215-blocks">Replay and ghost container (<code>*REPLAY</code>, 2..15 blocks)</h2>
-<p>Implemented in <code>src/RESIDENT/resident_hooks.c</code> (<code>ValidateReplayDirectory</code>, <code>ReadReplayDirectoryEntryData</code>, <code>UpdateReplayDirectoryChecksum</code>, <code>WriteReplayDirectoryEntry</code>) as a 128-byte-sector mini-FAT filesystem storing up to 32 entries (up to 917 data sectors at 15 blocks):</p>
+<p>Implemented in <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/resident_hooks.c"><code>src/RESIDENT/resident_hooks.c</code></a> (<code>ValidateReplayDirectory</code>, <code>ReadReplayDirectoryEntryData</code>, <code>UpdateReplayDirectoryChecksum</code>, <code>WriteReplayDirectoryEntry</code>) as a 128-byte-sector mini-FAT filesystem storing up to 32 entries (up to 917 data sectors at 15 blocks):</p>
 <div class="table-wrap">
 <table>
 <thead>
@@ -134,12 +79,12 @@
 <p>Neither <code>*GAME</code> nor <code>*REPLAY</code> files apply gzip or LZSS compression; replay compaction comes solely from <code>InputStream</code> delta-RLE encoding. While <code>ValidateReplayDirectory()</code> accepts 2..15 blocks, both creation UIs (<code>menu_handlers.c</code>, <code>title_state.c</code>) enforce a minimum of 3 blocks.</p>
 <h2 id="checksum-algorithms-and-gt1-license-import">Checksum algorithms and GT1 license import</h2>
 <ul>
-<li>IEEE 802.3 CRC-32 (<code>compute_data_checksum()</code> in <code>src/RESIDENT/checksum.c</code>): reflected polynomial <code>0xEDB88320</code> (init <code>~0U</code>, final <code>~crc</code>), called from all seven save and replay paths in <code>src/RESIDENT/resident_hooks.c</code>.</li>
-<li>GT1 save checksum (<code>title_save_compute_checksum()</code> in <code>src/RESIDENT/title_load_card_states.c</code>): validates 27,556-byte Gran Turismo 1 saves (<code>*GT</code>) using GT1&#39;s hybrid checksum (upper 16 bits rolling sum initialized to <code>0xAAAA</code>; lower 16 bits MSB-first CRC-16-CCITT polynomial <code>0x11021</code> initialized to <code>0x3770</code>). On success, <code>OVL1_TITLE</code> inspects GT1 license tables (<code>state[11100..11107]</code> for B, <code>state[11108..11115]</code> for A) and grants matching GT2 B and A licenses.</li>
-<li>Sector XOR checksum (<code>card_sector_checksum()</code> in <code>src/RESIDENT/debug_text_and_gpu_utils.c</code>): computes the 128-byte PlayStation Memory Card hardware sector parity byte.</li>
+<li>IEEE 802.3 CRC-32 (<code>compute_data_checksum()</code> in <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/checksum.c"><code>src/RESIDENT/checksum.c</code></a>): reflected polynomial <code>0xEDB88320</code> (init <code>~0U</code>, final <code>~crc</code>), called from all seven save and replay paths in <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/resident_hooks.c"><code>src/RESIDENT/resident_hooks.c</code></a>.</li>
+<li>GT1 save checksum (<code>title_save_compute_checksum()</code> in <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/title_load_card_states.c"><code>src/RESIDENT/title_load_card_states.c</code></a>): validates 27,556-byte Gran Turismo 1 saves (<code>*GT</code>) using GT1&#39;s hybrid checksum (upper 16 bits rolling sum initialized to <code>0xAAAA</code>; lower 16 bits MSB-first CRC-16-CCITT polynomial <code>0x11021</code> initialized to <code>0x3770</code>). On success, <code>OVL1_TITLE</code> inspects GT1 license tables (<code>state[11100..11107]</code> for B, <code>state[11108..11115]</code> for A) and grants matching GT2 B and A licenses.</li>
+<li>Sector XOR checksum (<code>card_sector_checksum()</code> in <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/debug_text_and_gpu_utils.c"><code>src/RESIDENT/debug_text_and_gpu_utils.c</code></a>): computes the 128-byte PlayStation Memory Card hardware sector parity byte.</li>
 </ul>
-<h2 id="regional-display-units-and-currency-includegt2_unitsh">Regional display units and currency (<code>include/gt2_units.h</code>)</h2>
-<p>Internal simulation and save values use metric SI units (PS, kg, kgf·m, km/h, raw Cr). Display formatting is selected by build-feature macros in <code>include/gt2_config.h</code>, <code>include/gt2_units.h</code>, and <code>include/gt2_timing.h</code>:</p>
+<h2 id="regional-display-units-and-currency-includegt2_unitsh">Regional display units and currency (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/include/gt2_units.h"><code>include/gt2_units.h</code></a>)</h2>
+<p>Internal simulation and save values use metric SI units (PS, kg, kgf·m, km/h, raw Cr). Display formatting is selected by build-feature macros in <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/include/gt2_config.h"><code>include/gt2_config.h</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/include/gt2_units.h"><code>include/gt2_units.h</code></a>, and <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/include/gt2_timing.h"><code>include/gt2_timing.h</code></a>:</p>
 <div class="table-wrap">
 <table>
 <thead>
@@ -153,12 +98,11 @@
 </table>
 </div>
 </article>
-<nav class="pager" aria-label="Chapter navigation">
-<a class="pager-link pager-prev" href="systems--movie-playback.html"><span class="pager-label">Previous</span><span class="pager-title">&larr; <span class="pager-sec">&sect;9</span> Full-motion movie playback (OVL5_MOVIE)</span></a>
-<a class="pager-link pager-next" href="systems--streaming-and-compression.html"><span class="pager-label">Next</span><span class="pager-title"><span class="pager-sec">&sect;11</span> Streaming, compression, and asynchronous CD I/O &rarr;</span></a>
-</nav>
-</div>
+<footer class="running-foot">
+<a class="foot-prev" href="systems--movie-playback.html">&larr; 9. Full-motion movie playback (OVL5_MOVIE)</a>
+<a class="foot-center" href="../index.html">Contents</a>
+<a class="foot-next" href="systems--streaming-and-compression.html">11. Streaming, compression, and asynchronous CD I/O &rarr;</a>
+</footer>
 </main>
-</div>
 </body>
 </html>

@@ -5,6 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Building and toolchain — Gran Turismo 2</title>
 <meta name="description" content="Building and toolchain — Gran Turismo 2">
+<link rel="canonical" href="https://virtualonno.github.io/turismo2/book/building.html">
+<meta property="og:url" content="https://virtualonno.github.io/turismo2/book/building.html">
 <meta property="og:type" content="article">
 <meta property="og:title" content="Building and toolchain — Gran Turismo 2">
 <meta property="og:description" content="Building and toolchain — Gran Turismo 2">
@@ -16,73 +18,16 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<div class="shell">
-<aside class="sidebar" aria-label="Table of contents">
-<div class="sidebar-head">
-<a class="brand" href="../index.html">Gran Turismo 2</a>
-</div>
-<details class="nav-drawer" open>
-<summary class="nav-toggle">Contents</summary>
-<nav class="nav-list">
-<ul class="toc-front">
-<li><a href="../index.html"><span class="toc-num" aria-hidden="true">&mdash;</span><span class="toc-title">Overview</span></a></li>
-</ul>
-<p class="toc-group-label">Reference</p>
-<ol class="toc-group">
-<li><a href="program-map.html"><span class="toc-num">1</span><span class="toc-title">Program map and architecture</span></a></li>
-<li><a href="formats.html"><span class="toc-num">2</span><span class="toc-title">Binary formats and disc containers</span></a></li>
-<li><a href="findings.html"><span class="toc-num">3</span><span class="toc-title">What the program holds that play does not reach</span></a></li>
-<li><a href="history.html"><span class="toc-num">4</span><span class="toc-title">Build history and regional differences</span></a></li>
-</ol>
-<p class="toc-group-label">Systems</p>
-<ol class="toc-group">
-<li><a href="systems--sound-and-sequencer.html"><span class="toc-num">5</span><span class="toc-title">24-voice SPU sound engine and SEQG sequencer</span></a></li>
-<li><a href="systems--arcade-and-carprep.html"><span class="toc-num">6</span><span class="toc-title">Arcade Mode and car preparation bridge (OVL2_ARCADE and OVL3_CARPREP)</span></a></li>
-<li><a href="systems--boot-and-overlays.html"><span class="toc-num">7</span><span class="toc-title">Boot sequence, resident kernel, and overlay switching</span></a></li>
-<li><a href="systems--view-loops-and-rendering.html"><span class="toc-num">8</span><span class="toc-title">C++ view loops, double buffering, and COP2/GTE renderers</span></a></li>
-<li><a href="systems--movie-playback.html"><span class="toc-num">9</span><span class="toc-title">Full-motion movie playback (OVL5_MOVIE)</span></a></li>
-<li><a href="systems--saves-and-memory-card.html"><span class="toc-num">10</span><span class="toc-title">Saves, Memory Card driver, and regional formats (RESIDENT and OVL1_TITLE)</span></a></li>
-<li><a href="systems--streaming-and-compression.html"><span class="toc-num">11</span><span class="toc-title">Streaming, compression, and asynchronous CD I/O</span></a></li>
-<li><a href="systems--career-and-menus.html"><span class="toc-num">12</span><span class="toc-title">Title shell and Gran Turismo Career Mode (OVL1_TITLE and OVL4_GTMENU)</span></a></li>
-<li><a href="systems--track-collision-and-ai.html"><span class="toc-num">13</span><span class="toc-title">Track surface, collision, replays, and AI (OVL0_RACE)</span></a></li>
-<li><a href="systems--vehicle-dynamics.html"><span class="toc-num">14</span><span class="toc-title">Vehicle dynamics (OVL0_RACE and RESIDENT)</span></a></li>
-</ol>
-<p class="toc-group-label">Appendices</p>
-<ol class="toc-group">
-<li><a href="building.html" class="active" aria-current="page"><span class="toc-num">A</span><span class="toc-title">Building and toolchain</span></a></li>
-<li><a href="build-identities.html"><span class="toc-num">B</span><span class="toc-title">Build identities</span></a></li>
-<li><a href="names.html"><span class="toc-num">C</span><span class="toc-title">Naming conventions and provenance</span></a></li>
-<li><a href="assembly.html"><span class="toc-num">D</span><span class="toc-title">Assembly units and hardware-operation headers</span></a></li>
-<li><a href="kept-constructs.html"><span class="toc-num">E</span><span class="toc-title">Constructs the original&#39;s bytes need</span></a></li>
-</ol>
-<div class="nav-assets">
-<p class="toc-group-label">Plates</p>
-<ul class="toc-plates">
-<li><a href="../assets/progress.png">progress.png</a></li>
-<li><a href="../assets/naming.png">naming.png</a></li>
-<li><a href="../assets/social-preview.png">social-preview.png</a></li>
-<li><a href="../assets/builds/usa-sim/progress.png">usa-sim · progress</a></li>
-<li><a href="../assets/builds/usa-arcade/progress.png">usa-arcade · progress</a></li>
-<li><a href="../assets/builds/japan-sim/progress.png">japan-sim · progress</a></li>
-<li><a href="../assets/builds/japan-arcade/progress.png">japan-arcade · progress</a></li>
-<li><a href="../assets/builds/europe-sim/progress.png">europe-sim · progress</a></li>
-<li><a href="../assets/builds/europe-arcade/progress.png">europe-arcade · progress</a></li>
-<li><a href="../assets/builds/usa-sim/naming.png">usa-sim · naming</a></li>
-<li><a href="../assets/builds/usa-arcade/naming.png">usa-arcade · naming</a></li>
-<li><a href="../assets/builds/japan-sim/naming.png">japan-sim · naming</a></li>
-<li><a href="../assets/builds/japan-arcade/naming.png">japan-arcade · naming</a></li>
-<li><a href="../assets/builds/europe-sim/naming.png">europe-sim · naming</a></li>
-<li><a href="../assets/builds/europe-arcade/naming.png">europe-arcade · naming</a></li>
-</ul>
-</div>
-</nav>
-</details>
-</aside>
-<main class="main">
-<div class="container">
-<nav class="breadcrumb" aria-label="Breadcrumb"><a href="../index.html">Overview</a><span aria-hidden="true">/</span><span>Appendices</span><span aria-hidden="true">/</span><span>&sect;A Building and toolchain</span></nav>
-<article class="prose">
+<main class="page">
+<header class="running-head">
+<a href="../index.html">&larr; Contents</a>
+<span class="running-title">Appendix A. Building and toolchain</span>
+</header>
+<header class="chapter-head">
+<p class="chapter-label">Appendix A</p>
 <h1 id="building-and-toolchain">Building and toolchain</h1>
+</header>
+<article class="prose chapter-prose" style="--ch-prefix: &quot;A.&quot;;">
 <p>Gran Turismo 2&#39;s six retail discs (47 distinct executables across <code>BOOT</code>, <code>RESIDENT</code>, and <code>OVL0_RACE</code> through <code>OVL5_MOVIE</code>) are rebuilt from one shared C, C++, and MIPS assembly source tree. No retail disc images, executables, Sony SDK archives, or third-party compilers are committed to this repository; the build tables under <code>config/gt2/</code> and <code>build.sh</code> specify every pinned input and expected SHA-256.</p>
 <h2 id="build-pipeline-overview">Build pipeline overview</h2>
 <div class="table-wrap">
@@ -94,7 +39,7 @@
 <tr><td>Preprocess</td><td><code>CPPPSX.EXE</code> (PsyQ 4.4, <code>2.8.1 SN32 Build 4.0.0010</code>)</td><td>Preprocesses C and C++ units against <code>include/</code> and Sony Runtime Library 4.6/4.7 headers.</td></tr>
 <tr><td>Compile (game C)</td><td><code>CC1PSX.EXE</code> (PsyQ 4.4, GNU C <code>2.8.1 SN32 Build 4.0.0009</code>)</td><td><code>-O2 -G0</code> for all own-code C units (<code>src/BOOT/</code>, <code>src/RESIDENT/</code>, <code>src/OVL*</code>).</td></tr>
 <tr><td>Compile (game C++)</td><td><code>CC1PLPSX.EXE</code> (PsyQ 4.4, GNU C++ <code>2.8.1 SN32 Build 4.0.0009</code>)</td><td><code>-O2 -G0 -frtti -fno-exceptions</code> for all 40 C++ view-loop, menu, and path units (<code>-frtti</code> emits <code>type_info</code> tables matching <code>tinfo.cc</code>).</td></tr>
-<tr><td>Compile (<code>CRUNTIME.LIB</code>)</td><td><code>CC1PSX.EXE</code> (PsyQ 4.6, GNU C <code>2.95.2 19991024 Build 4.0.0030</code>)</td><td><code>-O2 -G0</code> for the 17 own-code C runtime and heap units listed in <code>src/RESIDENT/CRUNTIME.LST</code> (required by EGCS/GCC 2.95&#39;s <code>alias.c</code> scheduling in <code>crt_vsprintf</code> and sibling routines).</td></tr>
+<tr><td>Compile (<code>CRUNTIME.LIB</code>)</td><td><code>CC1PSX.EXE</code> (PsyQ 4.6, GNU C <code>2.95.2 19991024 Build 4.0.0030</code>)</td><td><code>-O2 -G0</code> for the 17 own-code C runtime and heap units listed in <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/CRUNTIME.LST"><code>src/RESIDENT/CRUNTIME.LST</code></a> (required by EGCS/GCC 2.95&#39;s <code>alias.c</code> scheduling in <code>crt_vsprintf</code> and sibling routines).</td></tr>
 <tr><td>Compile (Sony SDK C)</td><td><code>CC1PSX.EXE</code> (GNU C 2.7.2 Sony Runtime Library builds)</td><td>Per-archive <code>-O2 -G0</code> recipes (<code>runtime-library-4-1</code>, <code>runtime-library-4-6-cd-pad</code>, <code>runtime-library-ecoff-v1-psyq-4.4-cc1psx</code>) reproducing all 23 C modules under <code>src/lib/</code>.</td></tr>
 <tr><td>Assemble (game &amp; C/C++)</td><td>GNU <code>as</code> 2.9.1 (<code>mipsel-unknown-elf</code>, 4-byte section align)</td><td><code>-mips1 -G 0</code> with unpadded 4-byte section alignment (<code>sh_addralign = 4</code>).</td></tr>
 <tr><td>Assemble (hand-written <code>.s</code> &amp; SDK)</td><td><code>ASMPSX</code> 2.45 / Unix MIPS <code>as</code></td><td>Assembles hand-written MIPS assembly units (<code>src/RESIDENT/*.s</code>, <code>src/OVL0_RACE/*.s</code>, and <code>src/lib/*/*.s</code>).</td></tr>
@@ -105,33 +50,32 @@
 <h3 id="why-gnu-as-291-and-4-byte-aligned-gnu-ld-291">Why GNU <code>as</code> 2.9.1 and 4-byte-aligned GNU <code>ld</code> 2.9.1</h3>
 <p>In <code>binutils-2.9.1</code>, checked unsigned division (<code>divu $d, $s, $t</code>) under <code>.set noreorder</code> expands to <code>bne $t, $0, +8</code> with <code>divu $0, $s, $t</code> in the branch delay slot, followed by <code>break 7</code> and <code>mflo $d</code>. GNU <code>as</code> 2.8.1 (used by Gran Turismo 1) places <code>divu</code> before <code>bne</code> with a delay-slot <code>nop</code>, which mismatches GT2&#39;s unsigned division sequences (such as the five unsigned divides in <code>libgcc2.c</code>&#39;s <code>__divdi3</code>).</p>
 <p>Stock GNU binutils pads ECOFF input sections to 16 bytes in <code>_bfd_ecoff_new_section_hook</code>. Using 4-byte section alignment while preserving 16-byte <code>COMMON</code> alignment reproduces the original GNU <code>ld</code> 2.9.1 ECOFF section layout and linker boundaries (<code>etext</code>, <code>_fdata</code>, <code>edata</code>, <code>_fbss</code>, <code>_gp</code>, <code>end</code>) across all 47 executables without artificial 16-byte gaps between object files. GNU <code>ld</code> 2.9.1 ECOFF places each <code>COMMON</code> and <code>SCOMMON</code> global in its defining object&#39;s block in link order (<code>*.LNK</code>) rather than hashing by symbol name.</p>
-<p>In <code>crt_vsprintf</code> (<code>src/RESIDENT/crt_vspr.c</code>), the retail binary schedules <code>lw $ra, 20($sp)</code> ahead of <code>sb $zero, 0($s0)</code> through EGCS&#39;s <code>alias.c</code> base-alias pass, which GCC 2.8.1 lacks; compiling all 17 units of <code>CRUNTIME.LIB</code> with PsyQ 4.6&#39;s GCC 2.95.2 (<code>19991024</code>) matches every byte across all six discs.</p>
+<p>In <code>crt_vsprintf</code> (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/crt_vspr.c"><code>src/RESIDENT/crt_vspr.c</code></a>), the retail binary schedules <code>lw $ra, 20($sp)</code> ahead of <code>sb $zero, 0($s0)</code> through EGCS&#39;s <code>alias.c</code> base-alias pass, which GCC 2.8.1 lacks; compiling all 17 units of <code>CRUNTIME.LIB</code> with PsyQ 4.6&#39;s GCC 2.95.2 (<code>19991024</code>) matches every byte across all six discs.</p>
 <h2 id="source-dialect-and-declarations">Source dialect and declarations</h2>
-<p>The source tree is written directly in period 1999 GNU C89 and GNU C++98 (<code>-frtti -fno-exceptions</code>) against Sony PsyQ 4.6 and 4.7 headers, with build differences routed through <code>include/gt2_config.h</code> and its companion manifest headers (<code>include/gt2_units.h</code>, <code>include/gt2_timing.h</code>, <code>include/gt2_volume_ids.h</code>, <code>include/gt2_hud_layout.h</code>, <code>include/gt2_race_config.h</code>). Shared struct layouts and cross-unit declarations live under <code>include/</code> and per-program headers so all eight logical programs and six retail discs build from one tree.</p>
+<p>The source tree is written directly in period 1999 GNU C89 and GNU C++98 (<code>-frtti -fno-exceptions</code>) against Sony PsyQ 4.6 and 4.7 headers, with build differences routed through <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/include/gt2_config.h"><code>include/gt2_config.h</code></a> and its companion manifest headers (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/include/gt2_units.h"><code>include/gt2_units.h</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/include/gt2_timing.h"><code>include/gt2_timing.h</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/include/gt2_volume_ids.h"><code>include/gt2_volume_ids.h</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/include/gt2_hud_layout.h"><code>include/gt2_hud_layout.h</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/include/gt2_race_config.h"><code>include/gt2_race_config.h</code></a>). Shared struct layouts and cross-unit declarations live under <code>include/</code> and per-program headers so all eight logical programs and six retail discs build from one tree.</p>
 <h2 id="sony-runtime-library-mix">Sony Runtime Library mix</h2>
 <p>Every linked Sony PsyQ Runtime Library module (63 modules, 173 routines, 26,640 bytes of code) is decompiled in <code>src/lib/</code> and linked from source (23 C modules and 40 assembly modules):</p>
 <ul>
 <li>PsyQ 4.6 (55 modules): <code>LIBAPI</code> (24 units), <code>LIBC</code>/<code>LIBC2</code> (5 units), <code>LIBCARD</code> (12 units), <code>LIBCD</code> (7 units), <code>LIBETC</code> (4 units), <code>LIBGTE</code> (2 units), and <code>LIBPRESS</code> (1 unit).</li>
 <li>PsyQ 4.7 (8 modules): <code>LIBPAD</code> (<code>src/lib/libpad/</code>: <code>pddirini.c</code>, <code>pdmaiini.c</code>, <code>pdent2.c</code>, <code>pdent4.c</code>, <code>pdcmd1.c</code>, <code>pdcmd2.c</code>, <code>pdresres.c</code>, <code>pddirres.c</code>), matching the updated DualShock and JogCon controller stack shipped across all six discs.</li>
-<li>Unreferenced archives: <code>LIBGPU.LIB</code>, <code>LIBSND.LIB</code>, and <code>LIBSPU.LIB</code> appear in <code>config/gt2/RESIDENT.LNK</code> but pull zero modules because Gran Turismo 2 uses its own direct GP0/DMA renderer and in-house 24-voice SPU sound driver.</li>
+<li>Unreferenced archives: <code>LIBGPU.LIB</code>, <code>LIBSND.LIB</code>, and <code>LIBSPU.LIB</code> appear in <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/config/gt2/RESIDENT.LNK"><code>config/gt2/RESIDENT.LNK</code></a> but pull zero modules because Gran Turismo 2 uses its own direct GP0/DMA renderer and in-house 24-voice SPU sound driver.</li>
 </ul>
 <h2 id="extracted-binary-content">Extracted binary content</h2>
 <p>Twelve embedded compressed binary assets (six regional <code>OVL1_TITLE</code> text archives, <code>data-title.txd</code> and <code>data-global.txd</code> across the three layout tiers, and six <code>BOOT</code> splash screens: <code>notice.tim</code>, <code>notice_eu.tim</code>, <code>logo-scea.tim</code>, <code>logo-scei.tim</code>, <code>logo-pdi.tim</code>, and <code>logo-scee.tim</code>) are extracted from the reader&#39;s own retail binaries into generated C byte-array includes (<code>content/*.inc</code>). None are committed to this repository.</p>
 <h2 id="verifying-with-buildsh">Verifying with <code>build.sh</code></h2>
 <p>With the pinned period tools, runners (<code>WIN32_RUNNER</code> on non-Windows hosts), and your own retail executables:</p>
-<pre><code class="language-sh">sh build.sh --help
+<pre class="listing"><code class="language-sh">sh build.sh --help
 </code></pre>
-<p><code>sh build.sh --help</code> prints every required kit variable, tool variable, runner, and optional program selector (<code>[PROGRAM...]</code>). Every build input and every linked executable is verified against its expected SHA-256 recorded in <code>config/gt2/builds.tsv</code>, <code>config/gt2/tools.tsv</code>, <code>config/gt2/libraries.tsv</code>, <code>config/gt2/headers.sha256</code>, and <a href="build-identities.html">build-identities.md</a>.</p>
+<p><code>sh build.sh --help</code> prints every required kit variable, tool variable, runner, and optional program selector (<code>[PROGRAM...]</code>). Every build input and every linked executable is verified against its expected SHA-256 recorded in <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/config/gt2/builds.tsv"><code>config/gt2/builds.tsv</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/config/gt2/tools.tsv"><code>config/gt2/tools.tsv</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/config/gt2/libraries.tsv"><code>config/gt2/libraries.tsv</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/config/gt2/headers.sha256"><code>config/gt2/headers.sha256</code></a>, and <a href="build-identities.html">build-identities.md</a>.</p>
 <p><code>.github/workflows/verify.yml</code> runs on pushes to <code>main</code>/<code>master</code> and manual dispatch (skipping on forks) to stage and upload the committed <code>objdiff</code> match reports under <code>config/gt2/reports/</code> exported from verified local builds; it does not compile or relink in CI because neither the retail executables nor the proprietary kits are committed to the repository.</p>
 <h3 id="runtime-verification-boundary">Runtime verification boundary</h3>
 <p>On the primary build (<code>usa/sim</code>, <code>SCUS_944.88</code>), a bounded boot verification confirms that the rebuilt main executable and <code>GT2.OVL</code> execute from PS1 BIOS reset through <code>CdInit</code>, <code>SCEA Presents</code>, the copyright/safety notice, <code>GT2.VOL</code> directory indexing, and <code>OVL1_TITLE</code> unpacking to the live 368×480i Title Screen over 720 frames with output identical to the retail binary.</p>
 </article>
-<nav class="pager" aria-label="Chapter navigation">
-<a class="pager-link pager-prev" href="systems--vehicle-dynamics.html"><span class="pager-label">Previous</span><span class="pager-title">&larr; <span class="pager-sec">&sect;14</span> Vehicle dynamics (OVL0_RACE and RESIDENT)</span></a>
-<a class="pager-link pager-next" href="build-identities.html"><span class="pager-label">Next</span><span class="pager-title"><span class="pager-sec">&sect;B</span> Build identities &rarr;</span></a>
-</nav>
-</div>
+<footer class="running-foot">
+<a class="foot-prev" href="systems--vehicle-dynamics.html">&larr; 14. Vehicle dynamics (OVL0_RACE and RESIDENT)</a>
+<a class="foot-center" href="../index.html">Contents</a>
+<a class="foot-next" href="build-identities.html">B. Build identities &rarr;</a>
+</footer>
 </main>
-</div>
 </body>
 </html>
