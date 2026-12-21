@@ -1,14 +1,7 @@
 #include "angle_wrap.h"
 
-extern short gt_sin_tbl[5120];
-extern short gt_cos_tbl[];
-extern int fixed_mul_q12_low32_trunc(int a, int b);
-
-void build_orientation_axes_q12(void *right_p, void *fwd_p, void *up_p, int pitch, int roll, int yaw)
+void build_orientation_axes_q12(short *right, short *fwd, short *up, int pitch, int roll, int yaw)
 {
-    short *right = (short *)right_p;
-    short *fwd = (short *)fwd_p;
-    short *up = (short *)up_p;
     int sp = gt_sin_tbl[pitch & 0xfff];
     int cp = gt_cos_tbl[pitch & 0xfff];
     int sr = gt_sin_tbl[roll & 0xfff];

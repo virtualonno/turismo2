@@ -10,7 +10,8 @@ struct BattleWork {
 
 struct BattleProgress {
     short x, y, width, height;
-    short step, pad;
+    short step;
+    unsigned char _unk_0x0a[2];
     unsigned char color[4];
     int total;
     signed char bar[32];
@@ -21,7 +22,7 @@ extern unsigned char g_gtmenu_ot_mem[];
 extern unsigned char g_battle_prim_mem[];
 extern unsigned char g_gtmenu_work_buf[];
 BattleProgress g_battle_progress = {
-    96, 280, 4, 24, 5, 0, { 12, 80, 144, 0 }, 0, { 0 }, 0,
+    96, 280, 4, 24, 5, { 0 }, { 12, 80, 144, 0 }, 0, { 0 }, 0,
 };
 extern int g_battle_res_b[];
 extern short g_battle_param_a;
@@ -40,18 +41,18 @@ extern short g_battle_param_a;
 extern short g_battle_param_b;
 extern struct BattleCarStats g_battle_res_a;
 
-void GTMenuConfigureBattleMenu(short arg1, short arg2)
+void GTMenuConfigureBattleMenu(short course_mode, short rank_limit)
 {
     struct GarageEntry {
-        unsigned char pad[148];
-        unsigned short field_94;
-        unsigned short field_96;
+        unsigned char _unk_0x00[148];
+        unsigned short weight;
+        unsigned short torque;
         unsigned short power;
-        unsigned char pad_9a[10];
+        unsigned char _unk_0x9a[10];
     };
     struct Garage {
         short count;
-        short pad2;
+        unsigned char _unk_0x02[2];
         struct GarageEntry entries[100];
         int credits;
         short selected;
@@ -64,12 +65,12 @@ void GTMenuConfigureBattleMenu(short arg1, short arg2)
         unsigned short power;
         struct GarageEntry *entry = &garage->entries[index];
 
-        g_battle_param_a = arg1;
+        g_battle_param_a = course_mode;
         power = entry->power & 0x3fff;
-        g_battle_param_b = arg2;
+        g_battle_param_b = rank_limit;
         g_battle_res_a.power = power;
-        g_battle_res_a.field_2 = entry->field_94 & 0x1fff;
-        g_battle_res_a.field_4 = 0;
+        g_battle_res_a.weight = entry->weight & 0x1fff;
+        g_battle_res_a.racing_flag = 0;
     }
 }
 

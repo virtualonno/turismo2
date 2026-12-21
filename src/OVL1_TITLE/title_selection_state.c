@@ -2,9 +2,8 @@
 #include "title_bytes.h"
 #include "title_selection_types.h"
 #include "title_selection_state.h"
-
-extern struct TitleSelection g_title_player1_selection;
-extern struct TitleSelection g_title_player2_selection;
+#include "title_internal.h"
+#include "title_bss_externs.h"
 
 void title_reset_selection_state(short *state)
 {

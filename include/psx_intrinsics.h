@@ -24,8 +24,6 @@
     __asm__ volatile ("multu %0, %1" : : "r"(a), "r"(b) : "hi", "lo")
 #define MIPS_MFLO(q) \
     __asm__ volatile ("mflo %0" : "=r"(q))
-#define MIPS_MFLO_KEEP2(q, a, b) \
-    __asm__ volatile ("mflo %0" : "=r"(q) : "r"(a), "r"(b))
 #define MIPS_MFHI(h) \
     __asm__ volatile ("mfhi %0" : "=r"(h))
 #define MIPS_MFHI_INOUT(h) \

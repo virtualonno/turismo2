@@ -1,9 +1,7 @@
 #include <memory.h>
 
 #include "boot_state_range_defaults.h"
-
-extern unsigned char g_race_options[64];
-extern short pad_axis_ranges[4];
+#include "boot_internal.h"
 
 void boot_clear_state_and_set_range(void)
 {

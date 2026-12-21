@@ -5,60 +5,49 @@
 #include "race_late_internal.h"
 #include "race_result_state.h"
 
-static int race_results_lap_list_callback(void *draw, void *list_item, int row_index)
+static int race_results_lap_list_callback(int event, struct RaceResultsLapListItem *list_item, int row_index)
 {
-    struct State {
-        short dual;
-        char pad[22];
-        int left[10], right[10];
-        short labels[20], count, delay;
-        char gap[1056];
-        struct RaceResultsPanel panel;
-    };
-    struct RaceLapListAnimation { short pad[14], delay, gap[4], phase; };
-    struct Item { struct RaceLapListAnimation *anim; int *ot; int listState; short x, y, brightness; };
     int result = 0;
     int level;
-    int *ot = ((struct Item *)list_item)->ot;
-    struct RaceLapListAnimation *anim = ((struct Item *)list_item)->anim;
-    int brightness = ((struct Item *)list_item)->brightness;
+    int *ot = list_item->ot;
+    struct RaceLapListAnimation *anim = list_item->anim;
+    int brightness = list_item->brightness;
     int x = 250, x2, y;
     int *colors = (int *)&g_race_results_panel_number_style;
-    struct { int data[7]; char flag; } storage, *text;
-    struct { int value; short label; } left, right;
-#define STATE ((struct State *)g_race_result_state)
+    struct RaceResultsKeyText storage, *text;
+    struct RaceResultsLapEntry left, right;
     initKeyText(&storage, 6);
     text = &storage;
     text->flag = 1;
-    if (STATE->dual)
+    if (((struct RaceResultsLapListState *)g_race_result_state)->dual)
         x = 210;
     x2 = x + 90;
-    switch ((int)draw) {
+    switch (event) {
     case 1: {
-        level = (short)(++STATE->count / 10);
+        level = (short)(++((struct RaceResultsLapListState *)g_race_result_state)->count / 10);
         if (level > 4)
             level = 4;
-        anim->delay = STATE->delay = g_race_results_third_panel_timing_steps[level];
+        anim->delay = ((struct RaceResultsLapListState *)g_race_result_state)->delay = g_race_results_third_panel_timing_steps[level];
         g_race_results_third_panel_timing[1] = 0;
-        STATE->panel = g_race_results_third_panel;
-        STATE->panel.index = 0;
+        ((struct RaceResultsLapListState *)g_race_result_state)->panel = g_race_results_third_panel;
+        ((struct RaceResultsLapListState *)g_race_result_state)->panel.index = 0;
         setMenuListCursor(anim, row_index - 2);
         break;
     }
     case 4:
-        y = ((struct Item *)list_item)->y + 8;
+        y = list_item->y + 8;
         if (anim->phase >= 0) {
-            if (row_index < STATE->count) {
-                int label = STATE->labels[row_index];
-                int value = STATE->left[row_index];
+            if (row_index < ((struct RaceResultsLapListState *)g_race_result_state)->count) {
+                int label = ((struct RaceResultsLapListState *)g_race_result_state)->labels[row_index];
+                int value = ((struct RaceResultsLapListState *)g_race_result_state)->left[row_index];
                 left.label = label;
                 left.value = value;
-                if (STATE->dual) {
-                    right.value = STATE->right[row_index];
+                if (((struct RaceResultsLapListState *)g_race_result_state)->dual) {
+                    right.value = ((struct RaceResultsLapListState *)g_race_result_state)->right[row_index];
                     right.label = -1;
                 }
                 brightness = brightness * 100 >> 7;
-                if (row_index == STATE->count - 1) {
+                if (row_index == ((struct RaceResultsLapListState *)g_race_result_state)->count - 1) {
                     brightness = brightness * (int)menu_get_transition_level(g_race_results_third_panel_timing) >> 7;
                     if (g_race_results_third_panel_timing[1] != g_race_results_third_panel_timing[0]) {
                         int offset;
@@ -69,7 +58,7 @@ static int race_results_lap_list_callback(void *draw, void *list_item, int row_i
                         colors[0] = colors[1] = level | level << 8 | level << 16 | 0x2000000;
                         race_draw_time_with_optional_number(&left, (unsigned int)(ot + 1), text, x - offset, y, colors, 1);
                         race_draw_time_with_optional_number(&left, (unsigned int)(ot + 1), text, x + offset, y, colors, 1);
-                        if (STATE->dual) {
+                        if (((struct RaceResultsLapListState *)g_race_result_state)->dual) {
                             race_draw_time_with_optional_number(&left, (unsigned int)(ot + 1), text, x2 - offset, y, colors, 1);
                             race_draw_time_with_optional_number(&left, (unsigned int)(ot + 1), text, x2 + offset, y, colors, 1);
                         }
@@ -78,23 +67,23 @@ static int race_results_lap_list_callback(void *draw, void *list_item, int row_i
                 colors[0] = brightness | brightness << 8 | brightness << 16;
                 colors[1] = (brightness >> 1) | (brightness >> 1) << 8 | brightness << 16;
                 race_draw_time_with_optional_number(&left, (unsigned int)(ot + 1), &storage, x, y, colors, 0);
-                if (STATE->dual)
+                if (((struct RaceResultsLapListState *)g_race_result_state)->dual)
                     race_draw_time_with_optional_number(&right, (unsigned int)(ot + 1), &storage, x2, y, colors, 0);
             }
-            if (row_index == STATE->count - 1) {
-                menu_draw_transition_gauge(&STATE->panel, ot, ((struct Item *)list_item)->x - 70, y - 16);
+            if (row_index == ((struct RaceResultsLapListState *)g_race_result_state)->count - 1) {
+                menu_draw_transition_gauge(&((struct RaceResultsLapListState *)g_race_result_state)->panel, ot, list_item->x - 70, y - 16);
                 gpu_alloc_draw_mode(ot, 544);
             }
         }
         if (anim->phase < -1) {
             int label, value;
             level = getMenuListFadeLevel(anim);
-            label = STATE->labels[row_index];
-            value = STATE->left[row_index];
+            label = ((struct RaceResultsLapListState *)g_race_result_state)->labels[row_index];
+            value = ((struct RaceResultsLapListState *)g_race_result_state)->left[row_index];
             left.label = label;
             left.value = value;
-            if (STATE->dual) {
-                right.value = STATE->right[row_index];
+            if (((struct RaceResultsLapListState *)g_race_result_state)->dual) {
+                right.value = ((struct RaceResultsLapListState *)g_race_result_state)->right[row_index];
                 right.label = -1;
             }
             brightness = brightness * 100 >> 7;
@@ -102,9 +91,9 @@ static int race_results_lap_list_callback(void *draw, void *list_item, int row_i
             colors[0] = brightness | brightness << 8 | brightness << 16;
             colors[1] = (brightness >> 1) | (brightness >> 1) << 8 | brightness << 16;
             race_draw_time_with_optional_number(&left, (unsigned int)(ot + 1), &storage, x, y, colors, 0);
-            if (STATE->dual)
+            if (((struct RaceResultsLapListState *)g_race_result_state)->dual)
                 race_draw_time_with_optional_number(&right, (unsigned int)(ot + 1), &storage, x2, y, colors, 0);
-            menu_draw_transition_gauge(&STATE->panel, ot, ((struct Item *)list_item)->x - 70, y - 16);
+            menu_draw_transition_gauge(&((struct RaceResultsLapListState *)g_race_result_state)->panel, ot, list_item->x - 70, y - 16);
             gpu_alloc_draw_mode(ot, 544);
         }
         break;
@@ -112,75 +101,76 @@ static int race_results_lap_list_callback(void *draw, void *list_item, int row_i
         result = 1;
         break;
     }
-#undef STATE
     return result;
 }
 
 
 static unsigned int race_results_init_player_icon(unsigned int player_index)
 {
-    struct PrizeIcon { short kind; short count; unsigned int value; unsigned char flag, mode; } *icon;
+    struct RaceResultsPrizeIcon *icon;
     char *state = (char *)g_race_result_state;
     char *base = (char *)&g_race_context;
+    struct RaceSimulationCarEntry *car;
 
-    icon = (struct PrizeIcon *)(state + 148);
+    icon = (struct RaceResultsPrizeIcon *)(state + 148);
     icon->mode = 64;
     icon->flag = 1;
     icon->kind = 0x7fd7;
     icon->count = 9;
-    icon->value = *(unsigned int *)(base - (int)player_index * -2880 + 2560);
+    car = (struct RaceSimulationCarEntry *)(base - (int)player_index * -2880 + 392);
+    icon->value = (unsigned int)car->motion.car_model;
     return initArcadeRingGeometry(state + 160, 0x60000, icon, state);
 }
 
-static void race_results_init_view(unsigned int view_address, unsigned int vsync_passthrough_1, unsigned int vsync_passthrough_2, unsigned int vsync_passthrough_3)
+static void race_results_init_view(RacePreviewViewState *view, unsigned int vsync_passthrough_1, unsigned int vsync_passthrough_2, unsigned int vsync_passthrough_3)
 {
-    unsigned int pitch_address;
-    unsigned int yaw_address;
+    unsigned short *pitch_ptr;
+    unsigned short *yaw_ptr;
     unsigned int vsync_count;
     unsigned int yaw_sample;
     unsigned int pitch_sample;
     unsigned int random_seed;
 
-    *(unsigned char *)(void *)(212 + view_address) = 1;
-    pitch_address = view_address + 172;
-    *(unsigned short *)(void *)pitch_address = 94;
-    yaw_address = view_address + 174;
-    *(unsigned short *)(void *)yaw_address = 0x1500;
-    *(unsigned int *)(void *)(view_address + 168) = 0x80000;
-    *(unsigned short *)(void *)(view_address + 196) = 352;
-    *(unsigned short *)(void *)(view_address + 198) = 300;
-    *(short *)(void *)(view_address + 200) = -176;
-    *(unsigned short *)(void *)(view_address + 202) = 176;
-    *(unsigned short *)(void *)(view_address + 204) = 133;
-    *(short *)(void *)(view_address + 206) = -52;
-    *(unsigned short *)(void *)(view_address + 208) = 400;
-    *(unsigned char *)(void *)(view_address + 213) = 0;
-    *(unsigned int *)(void *)(view_address + 216) = 0x3e3e3e;
-    *(unsigned short *)(void *)(view_address + 176) = 0;
-    *(unsigned int *)(void *)(view_address + 180) = 0;
-    *(unsigned int *)(void *)(view_address + 184) = 0;
-    *(unsigned int *)(void *)(view_address + 188) = 0;
-    *(unsigned int *)(void *)(view_address + 164) = 0;
-    *(unsigned int *)(void *)(view_address + 160) = 0;
-    *(unsigned short *)(void *)(view_address + 192) = 0;
-    *(unsigned short *)(void *)(view_address + 194) = 0;
-    *(unsigned short *)(void *)(view_address + 210) = 0x7fff;
-    *(unsigned int *)(void *)view_address = 0;
+    view->ringEnabled = 1;
+    pitch_ptr = &view->rotationX;
+    *pitch_ptr = 94;
+    yaw_ptr = &view->rotationY;
+    *yaw_ptr = 0x1500;
+    view->positionZ = 0x80000;
+    view->screenWidth = 352;
+    view->screenHeight = 300;
+    view->clipLeft = -176;
+    view->clipRight = 176;
+    view->clipMaxY = 133;
+    view->clipMinY = -52;
+    view->clipNear = 400;
+    view->ringMode = 0;
+    view->tint = 0x3e3e3e;
+    view->rotationZ = 0;
+    view->offsetX = 0;
+    view->offsetY = 0;
+    view->offsetZ = 0;
+    view->positionY = 0;
+    view->positionX = 0;
+    view->screenOffsetX = 0;
+    view->screenOffsetY = 0;
+    view->clipFar = 0x7fff;
+    view->active_flags = 0;
     vsync_count = ((int (*)(int, int, int, int))disp_wait_vsync)(0, vsync_passthrough_1, vsync_passthrough_2, vsync_passthrough_3);
     random_seed = vsync_count;
     yaw_sample = next_seeded_random(&random_seed);
-    *(unsigned short *)(void *)yaw_address = yaw_sample & 4095;
+    *yaw_ptr = yaw_sample & 4095;
     next_seeded_random(&random_seed);
     next_seeded_random(&random_seed);
     pitch_sample = next_seeded_random(&random_seed);
-    *(unsigned short *)(void *)pitch_address = (pitch_sample & 127) + 80;
+    *pitch_ptr = (pitch_sample & 127) + 80;
 }
 
-static void race_results_update_view(struct RaceLateHookContext *previewView, int menuAnimationValue)
+static void race_results_update_view(RacePreviewViewState *previewView, int menuAnimationValue)
 {
-    previewView->field_ae = previewView->field_ae + 12 & 0x3fff;
+    previewView->rotationY = (previewView->rotationY + 12) & 0x3fff;
     if (menuAnimationValue > 64400)
-        previewView->field_a8 += 0x8000;
+        previewView->positionZ += 0x8000;
 }
 
 static unsigned int race_results_has_record_choice(void)
@@ -200,20 +190,20 @@ static unsigned int race_results_has_record_choice(void)
 
 static void race_results_prepare_record_entry(void)
 {
-    struct RaceResultsRecordCandidate { int car_id; int amount; char name[16]; } msg;
+    struct RaceResultsRecordCandidate msg;
     char *base = (char *)&g_race_block_base;
-    unsigned char *setup;
+    struct RaceBlock *setup;
     struct RaceResultsRecordCandidate *ptr;
-    char *rec;
+    struct RaceResultsPlayerLog *rec;
     int id = -1;
     int money;
     int points, mode;
 
-    setup = get_race_setup_block();
-    msg.car_id = *(int *)(setup + 92);
-    rec = base + 0xc5a8;
-    money = *(int *)(rec + 208);
-    points = *(unsigned short *)(rec + 224);
+    setup = (struct RaceBlock *)get_race_setup_block();
+    msg.car_id = setup->cars[0].body;
+    rec = (struct RaceResultsPlayerLog *)(base + 0xc5a8);
+    money = rec->best_lap;
+    points = rec->peak_speed;
     ptr = &msg;
     strcpy(ptr->name, g_license_empty_prefix);
     mode = get_race_mode();
@@ -231,14 +221,14 @@ static void race_results_prepare_record_entry(void)
         id = insert_ranked_record_if_better(base + 15312, ptr, 1);
         break;
     }
-    *(short *)&g_race_result_state->hold = id;
+    ((struct RaceDetailedResultsState *)g_race_result_state)->count = id;
     g_race_result_state->number[0] = money;
     g_race_result_state->number[1] = points;
 }
 
 void race_results_menu_init(int mode)
 {
-    LatePageState *state = late_menu()->state;
+    LatePageState *state = tail_page_state(late_menu());
     unsigned int buf = ((unsigned int)g_race_result_state + 1603) & ~3;
 
     state->countdown = 24;
@@ -246,11 +236,9 @@ void race_results_menu_init(int mode)
     race_init_message_buffer_with_next_page((unsigned int)g_race_champion_next_page, buf);
 }
 
-extern void call_cd_stream_play_track(int);
-
 int race_results_menu_update(void)
 {
-    LatePageState *state = late_menu()->state;
+    LatePageState *state = tail_page_state(late_menu());
     int action = 0;
 
     if (state->countdown > 0 && --state->countdown == 0) {
@@ -264,7 +252,7 @@ int race_results_menu_update(void)
             case 9:
                 page = (char *)&g_race_compact_results_page;
                 race_results_prepare_record_entry();
-                if (*(short *)&g_race_result_state->hold >= 0)
+                if (((struct RaceDetailedResultsState *)g_race_result_state)->count >= 0)
                     page = (char *)&g_race_results_name_entry_page;
                 call_cd_stream_play_track(8);
                 break;
@@ -284,30 +272,7 @@ void race_results_menu_draw(void)
  * and progress unlock flags before revealing the detailed results screen. */
 void race_detailed_results_init(void)
 {
-    struct RaceResultsLoggedLap {
-        int time;
-        int rest[4];
-    };
-    struct RaceResultsPlayerLog {
-        short rank;
-        short total_laps;
-        short lap_count;
-        short pad_6;
-        struct RaceResultsLoggedLap laps[10];
-        int best_lap;
-        char pad_d4[36];
-        int total_time;
-    };
-    extern void update_progress_flags_and_count(unsigned char *, int, int);
-    extern int race_get_logged_lap_time(void *, int);
-    extern void race_init_centered_label_panel(void *, int);
-    extern void initMenuDialog(void *, void *);
-    extern char g_race_vs_winner_messages[], g_race_detailed_results_shared_panel_text[];
-    extern char *g_race_results_rank_labels[];
-    extern int g_race_results_rank_colors[];
-    extern short g_race_results_shared_panel_timing[], g_race_results_second_panel_timing[], g_race_results_third_panel_timing[];
-
-    char *menu;
+    TailMenu *menu;
     unsigned char *base;
     short *page;
     unsigned char *setup;
@@ -319,9 +284,9 @@ void race_detailed_results_init(void)
 
     winner = 0;
     bgm = 8;
-    menu = (char *)g_race_tail_menu;
+    menu = g_race_tail_menu;
     base = &g_race_block_base;
-    page = *(short **)(menu + 456);
+    page = menu->currentPage;
     setup = base + 0xbf7c;
     p1 = (struct RaceResultsPlayerLog *)(base + 0xc5a8);
     p2 = (struct RaceResultsPlayerLog *)(base + 0x10ac0);
@@ -354,23 +319,23 @@ void race_detailed_results_init(void)
                 winner = 1;
             }
         }
-        initTextSlot((char *)g_race_result_state + 840, &g_race_results_text_box, label);
-        *(int *)((char *)g_race_result_state + 860) = g_race_results_rank_colors[0];
-        *(struct RaceResultsPanel *)((char *)g_race_result_state + 880) = g_race_results_main_panel;
-        *(short *)((char *)g_race_result_state + 904) = -1;
+        initTextSlot(((struct RaceDetailedResultsState *)g_race_result_state)->label, &g_race_results_text_box, label);
+        ((struct RaceDetailedResultsState *)g_race_result_state)->label_color = g_race_results_rank_colors[0];
+        *(struct RaceResultsPanel *)&((struct RaceDetailedResultsState *)g_race_result_state)->left_panel = g_race_results_main_panel;
+        ((struct RaceDetailedResultsState *)g_race_result_state)->left_panel.frame = -1;
     } else {
         int place = p1->rank - 1;
         if ((setup[9] == 0) & (setup[10] == 4)) {
-            if ((place == 0) & (*(signed char *)(setup + 1406) >= 0)) {
-                update_progress_flags_and_count(base + 184, *(signed char *)(setup + 1406), *(signed char *)(setup + 1407));
+            if ((place == 0) & (((signed char *)setup)[1406] >= 0)) {
+                update_progress_flags_and_count(base + 184, ((signed char *)setup)[1406], ((signed char *)setup)[1407]);
             }
         }
         if ((unsigned)place >= 6)
             place = 0;
-        initTextSlot((char *)g_race_result_state + 840, &g_race_results_text_box, g_race_results_rank_labels[place]);
-        *(int *)((char *)g_race_result_state + 860) = g_race_results_rank_colors[place];
-        *(struct RaceResultsPanel *)((char *)g_race_result_state + 880) = g_race_results_main_panel;
-        *(short *)((char *)g_race_result_state + 904) = -1;
+        initTextSlot(((struct RaceDetailedResultsState *)g_race_result_state)->label, &g_race_results_text_box, g_race_results_rank_labels[place]);
+        ((struct RaceDetailedResultsState *)g_race_result_state)->label_color = g_race_results_rank_colors[place];
+        *(struct RaceResultsPanel *)&((struct RaceDetailedResultsState *)g_race_result_state)->left_panel = g_race_results_main_panel;
+        ((struct RaceDetailedResultsState *)g_race_result_state)->left_panel.frame = -1;
         if (place != 0)
             bgm = 19;
     }
@@ -413,11 +378,13 @@ void race_detailed_results_init(void)
                 int lap;
                 int number;
                 int second;
+                struct RaceResultsLoggedLap *lap1 = (struct RaceResultsLoggedLap *)((char *)p1 + offset);
+                struct RaceResultsLoggedLap *lap2 = (struct RaceResultsLoggedLap *)((char *)p2 + offset);
 
-                single->left[i] = *(int *)((char *)p1 + offset);
+                single->left[i] = lap1->time;
                 lap = p1->total_laps - p1->lap_count;
                 single->labels[i] = lap + (number = i + 1);
-                single->right[i] = *(int *)((char *)p2 + offset);
+                single->right[i] = lap2->time;
                 second = p2->total_laps - p2->lap_count + number;
                 single->labels2[i] = second;
                 i = number;
@@ -430,29 +397,29 @@ void race_detailed_results_init(void)
     page[11] = -1;
     page[12] = 0;
     race_results_init_player_icon(winner);
-    ((void (*)())race_results_init_view)((char *)g_race_result_state + 472);
+    ((void (*)(RacePreviewViewState *))race_results_init_view)(&((struct RaceDetailedResultsState *)g_race_result_state)->view);
     {
         unsigned char *data = &g_race_block_base;
-        ((void (*)())race_init_centered_label_panel)((char *)g_race_result_state + 692, data + 0xbf9c, menu + 532);
+        ((void (*)(RaceCenteredLabelPanel *, unsigned char *, KeyText *))race_init_centered_label_panel)(&((struct RaceDetailedResultsState *)g_race_result_state)->top, data + 0xbf9c, &menu->text);
     }
-    *(short *)((char *)g_race_result_state + 716) = 0;
-    startTextSlotReveal((char *)g_race_result_state + 720, -1);
-    race_init_value_panel((char *)g_race_result_state + 760, &g_race_results_title_label);
+    ((struct RaceDetailedResultsState *)g_race_result_state)->top.gauge.frame = 0;
+    startTextSlotReveal(((struct RaceDetailedResultsState *)g_race_result_state)->top.label, -1);
+    race_init_value_panel(&((struct RaceDetailedResultsState *)g_race_result_state)->first, &g_race_results_title_label);
     {
-        char *row = (char *)&g_race_results_shared_panel_label;
-        *(char **)(row + 8) = g_race_detailed_results_shared_panel_text;
-        race_init_value_panel((char *)g_race_result_state + 908, row);
+        RacePageLabel *row = &g_race_results_shared_panel_label;
+        row->label = g_race_detailed_results_shared_panel_text;
+        race_init_value_panel(&((struct RaceDetailedResultsState *)g_race_result_state)->second, row);
     }
     g_race_results_shared_panel_timing[1] = -1;
-    *(struct RaceResultsPanel *)((char *)g_race_result_state + 988) = g_race_results_shared_panel;
-    *(short *)((char *)g_race_result_state + 1012) = -1;
-    race_init_value_panel((char *)g_race_result_state + 1016, &g_race_results_second_panel_label);
+    *(struct RaceResultsPanel *)&((struct RaceDetailedResultsState *)g_race_result_state)->right_panel = g_race_results_shared_panel;
+    ((struct RaceDetailedResultsState *)g_race_result_state)->right_panel.frame = -1;
+    race_init_value_panel(&((struct RaceDetailedResultsState *)g_race_result_state)->third, &g_race_results_second_panel_label);
     g_race_results_second_panel_timing[1] = -1;
-    *(struct RaceResultsPanel *)((char *)g_race_result_state + 1096) = g_race_results_second_panel;
+    *(struct RaceResultsPanel *)&((struct RaceDetailedResultsState *)g_race_result_state)->middle_panel = g_race_results_second_panel;
     {
         struct RaceResultState *panel = (struct RaceResultState *)g_race_result_state;
         int count = panel->count_0x2;
-        *(short *)((char *)panel + 1120) = -1;
+        ((struct RaceDetailedResultsState *)panel)->middle_panel.frame = -1;
         panel->shown_count = 0;
         panel->delay = 0;
         *(short *)g_race_detailed_results_page_state = count;
@@ -462,38 +429,26 @@ void race_detailed_results_init(void)
         int delay = ((struct RaceResultState *)g_race_result_state)->delay;
         *(short *)(g_race_detailed_results_page_state + 7) = delay;
     }
-    race_init_value_panel((char *)g_race_result_state + 1124, &g_race_results_third_panel_label);
+    race_init_value_panel(&((struct RaceDetailedResultsState *)g_race_result_state)->fourth, &g_race_results_third_panel_label);
     g_race_results_third_panel_timing[1] = -1;
-    *(struct RaceResultsPanel *)((char *)g_race_result_state + 1204) = g_race_results_third_panel;
-    *(short *)((char *)g_race_result_state + 1228) = -1;
-    slot_menu_init((char *)g_race_result_state + 1272, &g_race_results_notice, 0);
-    initMenuDialog((char *)g_race_result_state + 1420, &g_race_results_prompt);
+    *(struct RaceResultsPanel *)&((struct RaceDetailedResultsState *)g_race_result_state)->bottom.gauge = g_race_results_third_panel;
+    ((struct RaceDetailedResultsState *)g_race_result_state)->bottom.gauge.frame = -1;
+    slot_menu_init(((struct RaceDetailedResultsState *)g_race_result_state)->choice, &g_race_results_notice, 0);
+    initMenuDialog(((struct RaceDetailedResultsState *)g_race_result_state)->confirm, &g_race_results_prompt);
     call_cd_stream_play_track(bgm);
 }
-
-extern void openMenuDialog(void *);
-extern void startMenuDialogClose(void *);
-extern int updateMenuDialog(void *, TailPadInput *);
 
 /* Drives timed row reveals, ranking-list scrolling, and save-record or exit
  * prompt handoffs for the detailed post-race results page. */
 int race_detailed_results_update(int active)
 {
-    extern short g_race_results_shared_panel_timing[], g_race_results_second_panel_timing[], g_race_results_third_panel_timing[];
-    extern void menu_advance_transition_timer(void *);
-    extern void menu_clamp_selection(void *, int, int);
-    extern void race_advance_text_animation_timer(unsigned int);
-    extern RacePage g_race_champion_next_page[];
-    struct Row { short recordData[2], height, rest[9], offset, gap, text[24], end, extra; };
-    struct Panel { short pad[2], height, rest[9], offset, gap; };
-    struct State { short pad, count; char gap1[140]; short limit; char gap2[546]; struct Panel top; char title[40]; struct Row first; char label[40]; struct Panel left; struct Row second; struct Panel right; struct Row third; struct Panel middle; struct Row fourth; struct Panel bottom; char footer[40], choice[148], confirm[1]; };
     TailMenu *menu = g_race_tail_menu;
-    short *page = *(short **)((char *)menu + 456);
+    short *page = menu->currentPage;
     enum { readyFrame = GT2_RESULT_READY_FRAME, exitDelay = GT2_EXIT_DELAY_FRAMES };
     TailPadInput *input = 0;
     int done = 0;
     int frame = page[10];
-    char *next;
+    RacePage *next;
     int result;
     int blocked, ready;
 
@@ -505,46 +460,46 @@ int race_detailed_results_update(int active)
         break;
     case 4 * RACE_FADE_FRAMES:
         {
-            struct Row *row = &((struct State *)g_race_result_state)->first;
-            row->offset = 0;
-            startTextSlotReveal(row->text, -1);
-            row->end = 0;
+            RaceValuePanel *row = &((struct RaceDetailedResultsState *)g_race_result_state)->first;
+            row->gauge.frame = 0;
+            startTextSlotReveal(row->label, -1);
+            row->frame = 0;
         }
         break;
     case 5 * RACE_FADE_FRAMES:
-        startTextSlotReveal(((struct State *)g_race_result_state)->label, -1);
-        ((struct State *)g_race_result_state)->left.offset = 0;
+        startTextSlotReveal(((struct RaceDetailedResultsState *)g_race_result_state)->label, -1);
+        ((struct RaceDetailedResultsState *)g_race_result_state)->left_panel.frame = 0;
         break;
     case 6 * RACE_FADE_FRAMES:
         {
-            struct Row *row = &((struct State *)g_race_result_state)->second;
-            row->offset = 0;
-            startTextSlotReveal(row->text, -1);
-            row->end = 0;
+            RaceValuePanel *row = &((struct RaceDetailedResultsState *)g_race_result_state)->second;
+            row->gauge.frame = 0;
+            startTextSlotReveal(row->label, -1);
+            row->frame = 0;
         }
         break;
     case 7 * RACE_FADE_FRAMES:
         g_race_results_shared_panel_timing[1] = 0;
-        ((struct State *)g_race_result_state)->right.offset = 0;
+        ((struct RaceDetailedResultsState *)g_race_result_state)->right_panel.frame = 0;
         break;
     case 8 * RACE_FADE_FRAMES:
         {
-            struct Row *row = &((struct State *)g_race_result_state)->third;
-            row->offset = 0;
-            startTextSlotReveal(row->text, -1);
-            row->end = 0;
+            RaceValuePanel *row = &((struct RaceDetailedResultsState *)g_race_result_state)->third;
+            row->gauge.frame = 0;
+            startTextSlotReveal(row->label, -1);
+            row->frame = 0;
         }
         break;
     case 9 * RACE_FADE_FRAMES:
         g_race_results_second_panel_timing[1] = 0;
-        ((struct State *)g_race_result_state)->middle.offset = 0;
+        ((struct RaceDetailedResultsState *)g_race_result_state)->middle_panel.frame = 0;
         break;
     case 10 * RACE_FADE_FRAMES:
         {
-            struct Row *row = &((struct State *)g_race_result_state)->fourth;
-            row->offset = 0;
-            startTextSlotReveal(row->text, -1);
-            row->end = 0;
+            RaceValuePanel *row = &((struct RaceDetailedResultsState *)g_race_result_state)->fourth;
+            row->gauge.frame = 0;
+            startTextSlotReveal(row->label, -1);
+            row->frame = 0;
         }
         break;
     case 11 * RACE_FADE_FRAMES:
@@ -552,44 +507,44 @@ int race_detailed_results_update(int active)
         break;
     case 11 * RACE_FADE_FRAMES + 1:
         frame = 11 * RACE_FADE_FRAMES;
-        ready = ((struct State *)g_race_result_state)->limit >= ((struct State *)g_race_result_state)->count;
+        ready = ((struct RaceDetailedResultsState *)g_race_result_state)->limit >= ((struct RaceDetailedResultsState *)g_race_result_state)->count;
         if (ready) {
-            menu_clamp_selection(g_race_detailed_results_page_state, 2, ((struct State *)g_race_result_state)->count - 3);
+            menu_clamp_selection(g_race_detailed_results_page_state, 2, ((struct RaceDetailedResultsState *)g_race_result_state)->count - 3);
             frame++;
         }
         break;
     case readyFrame:
         page[12] = 1;
         if (race_results_has_record_choice()) {
-            slot_menu_open(((struct State *)g_race_result_state)->choice);
-            ((struct State *)g_race_result_state)->choice[125] = 1;
+            slot_menu_open(((struct RaceDetailedResultsState *)g_race_result_state)->choice);
+            ((struct RaceDetailedResultsState *)g_race_result_state)->choice[125] = 1;
         } else
-            openMenuDialog(((struct State *)g_race_result_state)->confirm);
+            openMenuDialog(((struct RaceDetailedResultsState *)g_race_result_state)->confirm);
         frame++;
         break;
     }
     page[10] = frame;
     {
-        struct State *state = (void *)g_race_result_state;
-        menu_advance_gauge_transition(&state->top);
-        updateTextSlotTimer(state->title);
+        struct RaceDetailedResultsState *state = (struct RaceDetailedResultsState *)g_race_result_state;
+        menu_advance_gauge_transition(&state->top.gauge);
+        updateTextSlotTimer(state->top.label);
     }
-    race_update_value_panel(&((struct State *)g_race_result_state)->first);
-    updateTextSlotTimer(((struct State *)g_race_result_state)->label);
-    menu_advance_gauge_transition(&((struct State *)g_race_result_state)->left);
-    race_update_value_panel(&((struct State *)g_race_result_state)->second);
+    race_update_value_panel(&((struct RaceDetailedResultsState *)g_race_result_state)->first);
+    updateTextSlotTimer(((struct RaceDetailedResultsState *)g_race_result_state)->label);
+    menu_advance_gauge_transition(&((struct RaceDetailedResultsState *)g_race_result_state)->left_panel);
+    race_update_value_panel(&((struct RaceDetailedResultsState *)g_race_result_state)->second);
     race_advance_text_animation_timer((unsigned int)g_race_results_shared_panel_timing);
-    menu_advance_gauge_transition(&((struct State *)g_race_result_state)->right);
-    race_update_value_panel(&((struct State *)g_race_result_state)->third);
+    menu_advance_gauge_transition(&((struct RaceDetailedResultsState *)g_race_result_state)->right_panel);
+    race_update_value_panel(&((struct RaceDetailedResultsState *)g_race_result_state)->third);
     race_advance_text_animation_timer((unsigned int)g_race_results_second_panel_timing);
-    menu_advance_gauge_transition(&((struct State *)g_race_result_state)->middle);
-    race_update_value_panel(&((struct State *)g_race_result_state)->fourth);
-    ready = ((struct State *)g_race_result_state)->limit >= ((struct State *)g_race_result_state)->count;
+    menu_advance_gauge_transition(&((struct RaceDetailedResultsState *)g_race_result_state)->middle_panel);
+    race_update_value_panel(&((struct RaceDetailedResultsState *)g_race_result_state)->fourth);
+    ready = ((struct RaceDetailedResultsState *)g_race_result_state)->limit >= ((struct RaceDetailedResultsState *)g_race_result_state)->count;
     if (ready)
         input = &menu->input;
     handleMenuListInput(g_race_detailed_results_page_state, input);
     menu_advance_transition_timer(g_race_results_third_panel_timing);
-    menu_advance_gauge_transition(&((struct State *)g_race_result_state)->bottom);
+    menu_advance_gauge_transition(&((struct RaceDetailedResultsState *)g_race_result_state)->bottom.gauge);
     blocked = frame < readyFrame;
     blocked |= active ^ 1;
     input = &menu->input;
@@ -597,9 +552,9 @@ int race_detailed_results_update(int active)
         input = 0;
     next = g_race_champion_next_page;
     if (race_results_has_record_choice())
-        result = slot_menu_update(((struct State *)g_race_result_state)->choice, input);
+        result = slot_menu_update(((struct RaceDetailedResultsState *)g_race_result_state)->choice, input);
     else {
-        result = updateMenuDialog(((struct State *)g_race_result_state)->confirm, input);
+        result = updateMenuDialog(((struct RaceDetailedResultsState *)g_race_result_state)->confirm, input);
         switch (result) {
         case -2: break;
         case -1: result = -1; break;
@@ -611,96 +566,86 @@ int race_detailed_results_update(int active)
         play_menu_sfx(0);
         break;
     case 0:
-        next = (char *)&g_race_shared_record_page;
+        next = &g_race_shared_record_page;
     case 1:
         if (race_results_has_record_choice())
-            slot_menu_begin_close(((struct State *)g_race_result_state)->choice);
+            slot_menu_begin_close(((struct RaceDetailedResultsState *)g_race_result_state)->choice);
         else
-            startMenuDialogClose(((struct State *)g_race_result_state)->confirm);
+            startMenuDialogClose(((struct RaceDetailedResultsState *)g_race_result_state)->confirm);
         play_menu_sfx(3);
         {
-            struct State *state = (void *)g_race_result_state;
-            struct Panel *panel = &state->top;
-            panel->offset = ~panel->height;
-            startTextSlotFadeOut(state->title);
+            struct RaceDetailedResultsState *state = (struct RaceDetailedResultsState *)g_race_result_state;
+            RaceTransitionGauge *panel = &state->top.gauge;
+            panel->frame = ~panel->duration;
+            startTextSlotFadeOut(state->top.label);
         }
         {
-            struct Row *row = &((struct State *)g_race_result_state)->first;
-            row->offset = ~row->height;
-            startTextSlotFadeOut(row->text);
-            row->end = exitDelay;
+            RaceValuePanel *row = &((struct RaceDetailedResultsState *)g_race_result_state)->first;
+            row->gauge.frame = ~row->gauge.duration;
+            startTextSlotFadeOut(row->label);
+            row->frame = exitDelay;
         }
-        startTextSlotFadeOut(((struct State *)g_race_result_state)->label);
+        startTextSlotFadeOut(((struct RaceDetailedResultsState *)g_race_result_state)->label);
         {
-            struct Panel *panel = &((struct State *)g_race_result_state)->left;
-            panel->offset = ~panel->height;
-        }
-        {
-            struct Row *row = &((struct State *)g_race_result_state)->second;
-            row->offset = ~row->height;
-            startTextSlotFadeOut(row->text);
-            row->end = exitDelay;
+            RaceTransitionGauge *panel = &((struct RaceDetailedResultsState *)g_race_result_state)->left_panel;
+            panel->frame = ~panel->duration;
         }
         {
-            struct Label { short height, offset; } *label = (void *)g_race_results_shared_panel_timing;
+            RaceValuePanel *row = &((struct RaceDetailedResultsState *)g_race_result_state)->second;
+            row->gauge.frame = ~row->gauge.duration;
+            startTextSlotFadeOut(row->label);
+            row->frame = exitDelay;
+        }
+        {
+            struct RaceResultsTimingLabel *label = (struct RaceResultsTimingLabel *)g_race_results_shared_panel_timing;
             label->offset = ~label->height;
         }
         {
-            struct Panel *panel = &((struct State *)g_race_result_state)->right;
-            panel->offset = ~panel->height;
+            RaceTransitionGauge *panel = &((struct RaceDetailedResultsState *)g_race_result_state)->right_panel;
+            panel->frame = ~panel->duration;
         }
         {
-            struct Row *row = &((struct State *)g_race_result_state)->third;
-            row->offset = ~row->height;
-            startTextSlotFadeOut(row->text);
-            row->end = exitDelay;
+            RaceValuePanel *row = &((struct RaceDetailedResultsState *)g_race_result_state)->third;
+            row->gauge.frame = ~row->gauge.duration;
+            startTextSlotFadeOut(row->label);
+            row->frame = exitDelay;
         }
         {
-            struct Label { short height, offset; } *label = (void *)g_race_results_second_panel_timing;
+            struct RaceResultsTimingLabel *label = (struct RaceResultsTimingLabel *)g_race_results_second_panel_timing;
             label->offset = ~label->height;
         }
         {
-            struct Panel *panel = &((struct State *)g_race_result_state)->middle;
-            panel->offset = ~panel->height;
+            RaceTransitionGauge *panel = &((struct RaceDetailedResultsState *)g_race_result_state)->middle_panel;
+            panel->frame = ~panel->duration;
         }
         {
-            struct Row *row = &((struct State *)g_race_result_state)->fourth;
-            row->offset = ~row->height;
-            startTextSlotFadeOut(row->text);
-            row->end = exitDelay;
+            RaceValuePanel *row = &((struct RaceDetailedResultsState *)g_race_result_state)->fourth;
+            row->gauge.frame = ~row->gauge.duration;
+            startTextSlotFadeOut(row->label);
+            row->frame = exitDelay;
         }
         startMenuListClose(g_race_detailed_results_page_state);
         {
-            struct Label { short height, offset; } *label = (void *)g_race_results_third_panel_timing;
+            struct RaceResultsTimingLabel *label = (struct RaceResultsTimingLabel *)g_race_results_third_panel_timing;
             label->offset = ~label->height;
         }
         {
-            struct Panel *panel = &((struct State *)g_race_result_state)->bottom;
-            panel->offset = ~panel->height;
+            RaceTransitionGauge *panel = &((struct RaceDetailedResultsState *)g_race_result_state)->bottom.gauge;
+            panel->frame = ~panel->duration;
         }
         page[11] = -1;
         push_page__9QuickMenuP12BaseMenuPage(menu, next);
         done = 1;
         break;
     }
-    race_results_update_view((void *)((char *)g_race_result_state + 472), *(int *)((char *)menu + 564));
+    race_results_update_view(&((struct RaceDetailedResultsState *)g_race_result_state)->view, menu->menu_animation_value);
     return done;
 }
 
 void race_detailed_results_draw(TailPage *page)
 {
-    extern void race_draw_centered_label_panel(void *, unsigned long *, int, int, int);
-    extern void slot_button_draw(void *, unsigned long *, void *);
-    extern void race_draw_value_panel(void *, unsigned int *, int, int, void *);
-    extern void menu_draw_transition_gauge(void *, void *, int, int);
-    extern void race_draw_animated_time_or_speed(short *, int, unsigned int *, int, int, int, int, short *, int, int);
-    extern void draw_ui_list(void *, unsigned long *);
-    extern void ot_layer_set_clip(void *, void *);
-    extern short g_race_results_shared_panel_timing[];
-    extern short g_race_results_second_panel_timing[];
-
     TailMenu *menu = quick_menu();
-    LatePageState *sub = ((LateMenu *)menu)->state;
+    LatePageState *sub = tail_page_state(menu);
     KeyText *text = ({ &menu->text; });
     unsigned long *draw = page->draw;
     int x = 250;
@@ -709,32 +654,32 @@ void race_detailed_results_draw(TailPage *page)
 
     if (g_race_result_state->phase)
         x = 210;
-    race_draw_centered_label_panel((char *)g_race_result_state + 692, draw, 176, 100, (int)text);
-    slot_menu_draw((char *)g_race_result_state + 1272, draw, text);
-    slot_button_draw((char *)g_race_result_state + 1420, draw, text);
-    race_draw_value_panel((char *)g_race_result_state + 760, (unsigned int *)(draw + 2), 40, 136, text);
-    drawTextSlot((char *)g_race_result_state + 840, draw, 176, 184, text);
-    menu_draw_transition_gauge((char *)g_race_result_state + 880, draw + 1, 96, 136);
+    race_draw_centered_label_panel(&((struct RaceDetailedResultsState *)g_race_result_state)->top, draw, 176, 100, (int)text);
+    slot_menu_draw(((struct RaceDetailedResultsState *)g_race_result_state)->choice, draw, text);
+    slot_button_draw(((struct RaceDetailedResultsState *)g_race_result_state)->confirm, draw, text);
+    race_draw_value_panel(&((struct RaceDetailedResultsState *)g_race_result_state)->first, (unsigned int *)(draw + 2), 40, 136, text);
+    drawTextSlot(((struct RaceDetailedResultsState *)g_race_result_state)->label, draw, 176, 184, text);
+    menu_draw_transition_gauge(&((struct RaceDetailedResultsState *)g_race_result_state)->left_panel, draw + 1, 96, 136);
     gpu_alloc_draw_mode(draw + 1, 544);
-    race_draw_value_panel((char *)g_race_result_state + 908, (unsigned int *)(draw + 2), 40, 210, text);
-    menu_draw_transition_gauge((char *)g_race_result_state + 988, draw + 1, 116, 226);
+    race_draw_value_panel(&((struct RaceDetailedResultsState *)g_race_result_state)->second, (unsigned int *)(draw + 2), 40, 210, text);
+    menu_draw_transition_gauge(&((struct RaceDetailedResultsState *)g_race_result_state)->right_panel, draw + 1, 116, 226);
     gpu_alloc_draw_mode(draw + 1, 544);
     race_draw_animated_time_or_speed(g_race_results_shared_panel_timing, (int)(draw + 1), (unsigned int *)text, g_race_result_state->number[0], x, 242, 0, (short *)&g_race_results_medium_number_style, 0, 0);
     x2 = x + 90;
     if (g_race_result_state->phase) {
         race_draw_animated_time_or_speed(g_race_results_shared_panel_timing, (int)(draw + 1), (unsigned int *)text, g_race_result_state->number[1], x2, 242, 0, (short *)&g_race_results_medium_number_style, 0, 0);
     }
-    race_draw_value_panel((char *)g_race_result_state + 1016, (unsigned int *)(draw + 2), 40, 257, text);
-    menu_draw_transition_gauge((char *)g_race_result_state + 1096, draw + 1, 116, 273);
+    race_draw_value_panel(&((struct RaceDetailedResultsState *)g_race_result_state)->third, (unsigned int *)(draw + 2), 40, 257, text);
+    menu_draw_transition_gauge(&((struct RaceDetailedResultsState *)g_race_result_state)->middle_panel, draw + 1, 116, 273);
     gpu_alloc_draw_mode(draw + 1, 544);
     race_draw_animated_time_or_speed(g_race_results_second_panel_timing, (int)(draw + 1), (unsigned int *)text, g_race_result_state->extra, x, 289, 0, (short *)&g_race_results_medium_number_style, 0, 0);
     if (g_race_result_state->phase) {
         race_draw_animated_time_or_speed(g_race_results_second_panel_timing, (int)(draw + 1), (unsigned int *)text, g_race_result_state->ready, x2, 289, 0, (short *)&g_race_results_medium_number_style, 0, 0);
     }
-    race_draw_value_panel((char *)g_race_result_state + 1124, (unsigned int *)(draw + 1), 40, 304, text);
+    race_draw_value_panel(&((struct RaceDetailedResultsState *)g_race_result_state)->fourth, (unsigned int *)(draw + 1), 40, 304, text);
     draw_ui_list(g_race_detailed_results_page_state, draw + 2);
     if (sub->mode >= 0) {
-        race_draw_model_preview((char *)g_race_result_state + 148, (char *)menu + 192, (char *)menu + 208, (char *)g_race_result_state + 472, 0);
+        race_draw_model_preview((struct RacePreviewModel *)((struct RaceDetailedResultsState *)g_race_result_state)->icon_state, (struct RacePreviewCtx *)((char *)menu + 192), (char *)menu + 208, (struct RacePreviewView *)&((struct RaceDetailedResultsState *)g_race_result_state)->view, 0);
     }
     rect[0] = 0;
     rect[1] = 150;
@@ -749,7 +694,7 @@ void race_results_name_entry_init(void)
     LateNameField *field;
     char *base;
 
-    late_menu()->state->countdown = RACE_FADE_FRAMES * 2;
+    tail_page_state(late_menu())->countdown = RACE_FADE_FRAMES * 2;
     initMenuChoiceList((unsigned int)g_race_result_state + 1480, &g_race_results_name_input);
     field = (LateNameField *)((char *)g_race_result_state + 1480);
     base = (char *)&g_race_block_base;
@@ -758,12 +703,10 @@ void race_results_name_entry_init(void)
     field->scale = 256;
 }
 
-extern void set_name_slot_text(void *, unsigned int, char *);
-
 int race_results_name_entry_update(void)
 {
-    LateMenu *menu = late_menu();
-    LatePageState *state = menu->state;
+    TailMenu *menu = late_menu();
+    LatePageState *state = tail_page_state(menu);
     TailPadInput *input = &menu->input;
     int changed = 0;
 
@@ -791,15 +734,15 @@ int race_results_name_entry_update(void)
             base = (char *)&g_race_block_base;
             switch (get_race_mode()) {
             case 7:
-                entry = base - *(short *)&g_race_result_state->hold * -20;
+                entry = base - ((struct RaceDetailedResultsState *)g_race_result_state)->count * -20;
                 strcpy(entry + 14996, base + 0x7c8f);
                 break;
             case 8:
-                entry = base - *(short *)&g_race_result_state->hold * -20;
+                entry = base - ((struct RaceDetailedResultsState *)g_race_result_state)->count * -20;
                 strcpy(entry + 15160, base + 0x7c8f);
                 break;
             case 9:
-                entry = base - *(short *)&g_race_result_state->hold * -20;
+                entry = base - ((struct RaceDetailedResultsState *)g_race_result_state)->count * -20;
                 strcpy(entry + 15324, base + 0x7c8f);
                 break;
             }
@@ -814,13 +757,13 @@ int race_results_name_entry_update(void)
             setup = (unsigned char *)(base + 0xbf7c);
             switch (setup[10]) {
             case 7:
-                set_name_slot_text(base + 14984, ((short *)g_race_result_state)[1], base + 0x7c8f);
+                set_name_slot_text(base + 14984, ((struct RaceDetailedResultsState *)g_race_result_state)->count, base + 0x7c8f);
                 break;
             case 8:
-                set_name_slot_text(base + 15148, ((short *)g_race_result_state)[1], base + 0x7c8f);
+                set_name_slot_text(base + 15148, ((struct RaceDetailedResultsState *)g_race_result_state)->count, base + 0x7c8f);
                 break;
             case 9:
-                set_name_slot_text(base + 15312, ((short *)g_race_result_state)[1], base + 0x7c8f);
+                set_name_slot_text(base + 15312, ((struct RaceDetailedResultsState *)g_race_result_state)->count, base + 0x7c8f);
                 break;
             }
             closeTextEntryKeyboard((char *)g_race_result_state + 1480);
@@ -835,86 +778,57 @@ int race_results_name_entry_update(void)
 
 unsigned int race_results_name_entry_draw(struct RaceLateHookContext *draw_context, unsigned int unused, unsigned int transition_detail_arg3, unsigned int transition_detail_arg4)
 {
-    unsigned int value = draw_context->field_08;
+    unsigned int value = draw_context->draw;
 
     return drawTransitionScreenDetail((char *)g_race_result_state + 1480, value, transition_detail_arg3, transition_detail_arg4);
 }
 
 void race_compact_results_init(void)
 {
-    struct RaceResultsValueRowConfig {
-        int pad[2];
-        char *text;
-    };
-    struct State {
-        short phase, rank;
-        char pad4[468];
-        char view[288];
-        char first[80];
-        char label[20];
-        int color;
-        char label_pad[16];
-        struct RaceResultsPanel left;
-        char second[80];
-        struct RaceResultsPanel right;
-        char gap[256];
-        char choice[128];
-    };
-    extern char g_race_compact_results_unranked_text[], g_race_compact_results_second_panel_text[];
-    extern char *g_race_results_rank_labels[];
-    extern int g_race_results_rank_colors[];
-    extern short g_race_results_shared_panel_timing[];
-
-    char *menu = (char *)g_race_tail_menu;
-    short *page = *(short **)(menu + 456);
-    int rank = ((struct State *)g_race_result_state)->rank;
+    TailMenu *menu = g_race_tail_menu;
+    short *page = menu->currentPage;
+    int rank = ((struct RaceDetailedResultsState *)g_race_result_state)->count;
     int color;
     char *label;
-    char *cfg;
+    RaceTextBox *cfg;
     struct RaceResultsValueRowConfig *row;
 
     page[10] = 0;
     page[11] = -1;
     page[12] = 0;
-    race_init_value_panel(((struct State *)g_race_result_state)->first, &g_race_results_title_label);
+    race_init_value_panel(&((struct RaceDetailedResultsState *)g_race_result_state)->first, &g_race_results_title_label);
     label = g_race_compact_results_unranked_text;
     color = 0x1652c4;
-    cfg = (char *)&g_race_results_text_box;
-    *(short *)(cfg + 12) = 225;
+    cfg = &g_race_results_text_box;
+    ((short *)&cfg->layout[3])[0] = 225;
     if ((unsigned)rank < 10) {
         label = g_race_results_rank_labels[rank];
         color = g_race_results_rank_colors[rank];
-        *(short *)(cfg + 12) = 200;
+        ((short *)&cfg->layout[3])[0] = 200;
     }
-    initTextSlot(((struct State *)g_race_result_state)->label, cfg, label);
-    ((struct State *)g_race_result_state)->color = color;
-    ((struct State *)g_race_result_state)->left = g_race_results_main_panel;
-    ((struct State *)g_race_result_state)->left.index = -1;
+    initTextSlot(((struct RaceDetailedResultsState *)g_race_result_state)->label, cfg, label);
+    ((struct RaceDetailedResultsState *)g_race_result_state)->label_color = color;
+    *(struct RaceResultsPanel *)&((struct RaceDetailedResultsState *)g_race_result_state)->left_panel = g_race_results_main_panel;
+    ((struct RaceDetailedResultsState *)g_race_result_state)->left_panel.frame = -1;
     row = (struct RaceResultsValueRowConfig *)&g_race_results_shared_panel_label;
     row->text = g_race_compact_results_second_panel_text;
-    race_init_value_panel(((struct State *)g_race_result_state)->second, row);
+    race_init_value_panel(&((struct RaceDetailedResultsState *)g_race_result_state)->second, row);
     g_race_results_shared_panel_timing[1] = -1;
-    ((struct State *)g_race_result_state)->right = g_race_results_shared_panel;
-    ((struct State *)g_race_result_state)->right.index = -1;
-    slot_menu_init(((struct State *)g_race_result_state)->choice, &g_race_results_notice, 0);
+    *(struct RaceResultsPanel *)&((struct RaceDetailedResultsState *)g_race_result_state)->right_panel = g_race_results_shared_panel;
+    ((struct RaceDetailedResultsState *)g_race_result_state)->right_panel.frame = -1;
+    slot_menu_init(((struct RaceDetailedResultsState *)g_race_result_state)->choice, &g_race_results_notice, 0);
     race_results_init_player_icon(0);
-    ((void (*)())race_results_init_view)(((struct State *)g_race_result_state)->view);
+    ((void (*)(RacePreviewViewState *))race_results_init_view)(&((struct RaceDetailedResultsState *)g_race_result_state)->view);
 }
 
 int race_compact_results_update(int active)
 {
-    extern short g_race_results_shared_panel_timing[];
-    extern void race_advance_text_animation_timer(unsigned int);
-    extern RacePage g_race_champion_next_page[];
-    struct Row { short recordData[2], height, rest[9], offset, gap, text[24], end, extra; };
-    struct Panel { short pad[2], height, rest[9], offset, gap; };
-    struct State { char pad[760]; struct Row first; char label[40]; struct Panel left; struct Row second; struct Panel right; char gap[256]; char choice[126]; };
     TailMenu *menu = g_race_tail_menu;
-    short *page = *(short **)((char *)menu + 456);
+    short *page = menu->currentPage;
     enum { readyFrame = GT2_COMPACT_RESULT_READY_FRAME, exitDelay = GT2_EXIT_DELAY_FRAMES };
     int done = 0;
     int frame = page[10];
-    char *next;
+    RacePage *next;
     int result;
     int blocked;
     TailPadInput *input;
@@ -927,114 +841,110 @@ int race_compact_results_update(int active)
         break;
     case 4 * RACE_FADE_FRAMES:
         {
-            struct Row *row = &((struct State *)g_race_result_state)->first;
-            row->offset = 0;
-            startTextSlotReveal(row->text, -1);
-            row->end = 0;
+            RaceValuePanel *row = &((struct RaceDetailedResultsState *)g_race_result_state)->first;
+            row->gauge.frame = 0;
+            startTextSlotReveal(row->label, -1);
+            row->frame = 0;
         }
         break;
     case 5 * RACE_FADE_FRAMES:
-        startTextSlotReveal(((struct State *)g_race_result_state)->label, -1);
-        ((struct State *)g_race_result_state)->left.offset = 0;
+        startTextSlotReveal(((struct RaceDetailedResultsState *)g_race_result_state)->label, -1);
+        ((struct RaceDetailedResultsState *)g_race_result_state)->left_panel.frame = 0;
         break;
     case 6 * RACE_FADE_FRAMES:
         {
-            struct Row *row = &((struct State *)g_race_result_state)->second;
-            row->offset = 0;
-            startTextSlotReveal(row->text, -1);
-            row->end = 0;
+            RaceValuePanel *row = &((struct RaceDetailedResultsState *)g_race_result_state)->second;
+            row->gauge.frame = 0;
+            startTextSlotReveal(row->label, -1);
+            row->frame = 0;
         }
         break;
     case 7 * RACE_FADE_FRAMES:
         g_race_results_shared_panel_timing[1] = 0;
-        ((struct State *)g_race_result_state)->right.offset = 0;
+        ((struct RaceDetailedResultsState *)g_race_result_state)->right_panel.frame = 0;
         break;
     case readyFrame:
         page[12] = 1;
-        slot_menu_open(((struct State *)g_race_result_state)->choice);
-        ((struct State *)g_race_result_state)->choice[125] = 1;
+        slot_menu_open(((struct RaceDetailedResultsState *)g_race_result_state)->choice);
+        ((struct RaceDetailedResultsState *)g_race_result_state)->choice[125] = 1;
         frame = readyFrame + 1;
         break;
     }
     page[10] = frame;
-    race_update_value_panel(&((struct State *)g_race_result_state)->first);
-    updateTextSlotTimer(((struct State *)g_race_result_state)->label);
-    menu_advance_gauge_transition(&((struct State *)g_race_result_state)->left);
-    race_update_value_panel(&((struct State *)g_race_result_state)->second);
+    race_update_value_panel(&((struct RaceDetailedResultsState *)g_race_result_state)->first);
+    updateTextSlotTimer(((struct RaceDetailedResultsState *)g_race_result_state)->label);
+    menu_advance_gauge_transition(&((struct RaceDetailedResultsState *)g_race_result_state)->left_panel);
+    race_update_value_panel(&((struct RaceDetailedResultsState *)g_race_result_state)->second);
     race_advance_text_animation_timer((unsigned int)g_race_results_shared_panel_timing);
-    menu_advance_gauge_transition(&((struct State *)g_race_result_state)->right);
+    menu_advance_gauge_transition(&((struct RaceDetailedResultsState *)g_race_result_state)->right_panel);
     blocked = frame < readyFrame;
     blocked |= active ^ 1;
     input = &menu->input;
     if (blocked)
         input = 0;
     next = g_race_champion_next_page;
-    result = slot_menu_update(((struct State *)g_race_result_state)->choice, input);
+    result = slot_menu_update(((struct RaceDetailedResultsState *)g_race_result_state)->choice, input);
     switch (result) {
     case -1:
         play_menu_sfx(0);
         break;
     case 0:
-        next = (char *)&g_race_shared_record_page;
+        next = &g_race_shared_record_page;
     case 1:
-        slot_menu_begin_close(((struct State *)g_race_result_state)->choice);
+        slot_menu_begin_close(((struct RaceDetailedResultsState *)g_race_result_state)->choice);
         play_menu_sfx(3);
         {
-            struct Row *row = &((struct State *)g_race_result_state)->first;
-            row->offset = ~row->height;
-            startTextSlotFadeOut(row->text);
-            row->end = exitDelay;
+            RaceValuePanel *row = &((struct RaceDetailedResultsState *)g_race_result_state)->first;
+            row->gauge.frame = ~row->gauge.duration;
+            startTextSlotFadeOut(row->label);
+            row->frame = exitDelay;
         }
-        startTextSlotFadeOut(((struct State *)g_race_result_state)->label);
+        startTextSlotFadeOut(((struct RaceDetailedResultsState *)g_race_result_state)->label);
         {
-            struct Panel *panel = &((struct State *)g_race_result_state)->left;
-            panel->offset = ~panel->height;
-        }
-        {
-            struct Row *row = &((struct State *)g_race_result_state)->second;
-            row->offset = ~row->height;
-            startTextSlotFadeOut(row->text);
-            row->end = exitDelay;
+            RaceTransitionGauge *panel = &((struct RaceDetailedResultsState *)g_race_result_state)->left_panel;
+            panel->frame = ~panel->duration;
         }
         {
-            struct Label { short height, offset; } *label = (void *)g_race_results_shared_panel_timing;
+            RaceValuePanel *row = &((struct RaceDetailedResultsState *)g_race_result_state)->second;
+            row->gauge.frame = ~row->gauge.duration;
+            startTextSlotFadeOut(row->label);
+            row->frame = exitDelay;
+        }
+        {
+            struct RaceResultsTimingLabel *label = (struct RaceResultsTimingLabel *)g_race_results_shared_panel_timing;
             label->offset = ~label->height;
         }
         {
-            struct Panel *panel = &((struct State *)g_race_result_state)->right;
-            panel->offset = ~panel->height;
+            RaceTransitionGauge *panel = &((struct RaceDetailedResultsState *)g_race_result_state)->right_panel;
+            panel->frame = ~panel->duration;
         }
         page[11] = -1;
         push_page__9QuickMenuP12BaseMenuPage(menu, next);
         done = 1;
         break;
     }
-    race_results_update_view((void *)((char *)g_race_result_state + 472), *(int *)((char *)menu + 564));
+    race_results_update_view(&((struct RaceDetailedResultsState *)g_race_result_state)->view, menu->menu_animation_value);
     return done;
 }
 
 void race_compact_results_draw(TailPage *page)
 {
-    extern void race_draw_value_panel(void *, unsigned int *, int, int, void *);
-    extern void race_draw_animated_time_or_speed(short *, int, unsigned int *, int, int, int, int, short *, int, int);
-    extern void ot_layer_set_clip(void *, void *);
-    extern short g_race_results_shared_panel_timing[];
     unsigned long *draw = page->draw;
-    char *menu = (char *)g_race_tail_menu;
-    void *text = menu + 532;
-    short *sub = *(short **)(menu + 456);
+    TailMenu *menu = g_race_tail_menu;
+    KeyText *text = &menu->text;
+    short *sub = menu->currentPage;
     int flag = 1;
     int mode;
     unsigned int val;
     short rect[4];
 
-    slot_menu_draw((char *)g_race_result_state + 1272, draw, text);
-    race_draw_value_panel((char *)g_race_result_state + 760, (unsigned int *)(draw + 2), 40, 136, text);
-    drawTextSlot((char *)g_race_result_state + 840, draw, 176, 184, text);
-    menu_draw_transition_gauge((char *)g_race_result_state + 880, draw + 1, 96, 136);
+    slot_menu_draw(((struct RaceDetailedResultsState *)g_race_result_state)->choice, draw, text);
+    race_draw_value_panel(&((struct RaceDetailedResultsState *)g_race_result_state)->first, (unsigned int *)(draw + 2), 40, 136, text);
+    drawTextSlot(((struct RaceDetailedResultsState *)g_race_result_state)->label, draw, 176, 184, text);
+    menu_draw_transition_gauge(&((struct RaceDetailedResultsState *)g_race_result_state)->left_panel, draw + 1, 96, 136);
     gpu_alloc_draw_mode(draw + 1, 544);
-    race_draw_value_panel((char *)g_race_result_state + 908, (unsigned int *)(draw + 2), 40, 240, text);
-    menu_draw_transition_gauge((char *)g_race_result_state + 988, draw + 1, 116, 256);
+    race_draw_value_panel(&((struct RaceDetailedResultsState *)g_race_result_state)->second, (unsigned int *)(draw + 2), 40, 240, text);
+    menu_draw_transition_gauge(&((struct RaceDetailedResultsState *)g_race_result_state)->right_panel, draw + 1, 116, 256);
     gpu_alloc_draw_mode(draw + 1, 544);
     mode = get_race_mode();
     val = g_race_result_state->number[1];
@@ -1047,12 +957,12 @@ void race_compact_results_draw(TailPage *page)
     }
     race_draw_animated_time_or_speed(g_race_results_shared_panel_timing, (int)(draw + 1), (unsigned int *)text, val, 176, 272, 0, (short *)&g_race_results_body_number_style, flag, 1);
     if (sub[11] >= 0) {
-        race_draw_model_preview((char *)g_race_result_state + 148, menu + 192, menu + 208, (char *)g_race_result_state + 472, 0);
+        race_draw_model_preview((struct RacePreviewModel *)((struct RaceDetailedResultsState *)g_race_result_state)->icon_state, (struct RacePreviewCtx *)((char *)menu + 192), (char *)menu + 208, (struct RacePreviewView *)&((struct RaceDetailedResultsState *)g_race_result_state)->view, 0);
     }
     rect[0] = 0;
     rect[1] = 150;
     rect[2] = 352;
     rect[3] = 300;
-    ot_layer_set_clip(menu + 192, rect);
-    ot_layer_set_clip(menu + 208, rect);
+    ot_layer_set_clip((char *)menu + 192, rect);
+    ot_layer_set_clip((char *)menu + 208, rect);
 }

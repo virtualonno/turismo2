@@ -29,3 +29,37 @@ On VSync, `sound_flush_voices()` (`src/RESIDENT/sound_driver.c`) retires voices 
 `g_seq_state` (724 B; `src/RESIDENT/sound_driver.c`, `seq_control.c`, `seq_fade.c`, `voice_pan.c`, `sound_tables.c`) tracks active 16-track `GtosSequence` streams and 25 polyphonic `GtosSeqSlot` entries feeding the 24 hardware voices. `seq_open()` computes `step = 480,000,000 / rate` (8,000,000 NTSC / 9,600,000 PAL); each VSync steps MIDI-style 7-bit VLQ delta times across note-on (`0x80..0xFF`, quadratic velocity, 128-entry equal-power `voice_pan_table`, 384-entry `voice_pitch_table` at 32 steps/semitone), 14-bit pitch bend (`0x40..0x7F`), 4-level short/long loops (`0x20..0x3F`, opcodes 1 and 2), program (3), volume (4), pan (5), and 24-bit tempo (6). In `seq_fade_tick()` (`src/RESIDENT/seq_fade.c`), the retail fade bug tests `if (f->err_dec < 0)` instead of `if (f->err < 0)`, disabling the Bresenham fractional correction branch ([findings.md](../findings.md)).
 
 For race vehicles, `engine_sound_update()` (`src/RESIDENT/sound_driver.c`) reads `"ENGN"` sample banks (two RPM-banded groups for on-throttle and off-throttle loops), clamps RPM to `>= 200`, crossfades two adjacent RPM bands with a quarter-wave sine curve (`gt_sin_tbl`), clamps pitch slew to 2×/0.5× and volume slew to ±4096 per tick, and enables reverb (`rev = 1`, `adsr = 0x3000F`).
+
+## Direct SPU DMA4, lock-byte voice pool, `SEQG`, and `ENGN` pipeline
+
+```mermaid
+flowchart LR
+    subgraph LOAD["Sample Upload & SPU RAM (512 KiB)"]
+        CD_ADPCM["load_sequence_buffer_file: INST / ENGN ADPCM from CD-ROM"]
+        DMA4["spu_dma_transfer (DMA4 0x1F8010C0, 64 B blocks + flush block on late discs) → dma_wait_spu / spu_dma_complete"]
+        SPURAM["SPU RAM: 0x1010.. linear bump allocator (16 B step); top up to 98,368 B reserved for 10 reverb presets (spu_set_reverb_mode)"]
+        CD_ADPCM --> DMA4 --> SPURAM
+    end
+
+    subgraph PRODUCERS["Main-thread & VSync Producers"]
+        SEQG["SEQG 16-track sequencer (g_seq_state, 25 GtosSeqSlot): 7-bit VLQ delta, 128-entry pan, 384-entry pitch, seq_fade_tick"]
+        ENGN["ENGN dual-voice engine synth (engine_sound_update): on/off-throttle RPM crossfade (gt_sin_tbl), pitch/vol slew clamps"]
+        SFX["Gameplay / UI SFX callers"]
+    end
+
+    subgraph POOL["24-Voice Lock-Byte Pool (g_sound_voice_state, 968 B; sound_voice_*.s)"]
+        ALLOC["voice_alloc (round-robin + priority steal) → lock = 1 (handle-locked)"]
+        MUT["voice_start / voice_set_* → lock = 2 (write barrier across multi-field update) → single 32-bit store restores lock = 0 + dirty bits"]
+        ALLOC --> MUT
+    end
+
+    subgraph VSYNC["VSync Handler (update_sound_and_sequences_vsync, prio 0x20000)"]
+        FLUSH["sound_flush_voices: skip lock == 2; retire envx == 0 or elapsed past timer; write SPU MMIO (0x1F801C00) strictly: KOFF → dirty pitch/vol/adsr/ssa → KON → EON"]
+    end
+
+    SEQG --> ALLOC
+    ENGN --> ALLOC
+    SFX --> ALLOC
+    MUT --> FLUSH
+    SPURAM -.->|"ADPCM SSA pointers"| FLUSH
+```

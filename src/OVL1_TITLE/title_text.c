@@ -3,21 +3,7 @@
 #include "gt2_text_layout.h"
 #include "title_bar_style.h"
 #include "menu_arrows_and_transitions.h"
-
-typedef struct { long vx, vy, vz; } Vec3;
-typedef struct {
-    Vec3 font;
-    unsigned int flags;
-    void *draw;
-    unsigned int color;
-    int rest[2];
-} TitleText;
-extern Vec3 g_title_font_1, g_title_font_2;
-extern char g_title_selection_text[];
-extern void initKeyText(TitleText *, int);
-extern void applyFontStyle(Vec3 *d, Vec3 *s);
-extern unsigned int menu_interpolate_color(unsigned char *, unsigned char *, int, int);
-extern void drawSpacedTextRightAligned(TitleText *, char *, int, int, int);
+#include "title_internal.h"
 
 void title_draw_bar_alternate_text(void *context, void *draw, int x, int y, int alpha, char *label, int selection)
 {
@@ -37,10 +23,6 @@ void title_draw_bar_alternate_text(void *context, void *draw, int x, int y, int 
     text->color = menu_interpolate_color(g_title_bar_base_color, g_title_bar_label_color, alpha, scale);
     drawSpacedTextRightAligned(text, g_title_selection_text, x + 110, y + 44, 1);
 }
-
-extern char g_title_pair_row_labels[];
-extern int crt_sprintf_gtos_alias(char *, const char *, ...);
-extern void drawTextWithFixedWidthDigitsRightAligned(void *font, char *s, int x, int y, int spacing, int digitXOffset, int mode);
 
 static void title_draw_pair_value_rows(int *values, void *draw, int x, int y, int alpha, int selection, char *label)
 {
@@ -80,9 +62,6 @@ static void title_draw_pair_value_rows(int *values, void *draw, int x, int y, in
     drawTextWithFixedWidthDigitsRightAligned(text, buf, labelX, y + 20, 1, -2, 0);
 }
 
-typedef struct { short x, y, w, h; } TitleRect;
-extern unsigned long *gpu_alloc_draw_mode(unsigned long *ot, int mode);
-extern void DrawColoredBox(void *, int, TitleRect *);
 void title_draw_pair_bar(int *values, void *draw, char *label, int x, int y, int alpha, int cursor, int selection)
 {
     TitleRect frame, *rect = &frame;

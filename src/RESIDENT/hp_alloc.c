@@ -2,9 +2,6 @@
 #include "heap_block.h"
 #include "hp_alloc.h"
 
-typedef HeapBlock Block;
-extern Block *heapFirstBlock;
-
 void *heap_alloc_best_fit(unsigned int size)
 {
     HeapBlock *block, *best = 0;

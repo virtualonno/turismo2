@@ -3,19 +3,19 @@
 #include <sys/types.h>
 #include <libgte.h>
 #include "gte_inline.h"
+#include "resident_internal.h"
 
 struct ModelLodThreshold { unsigned long distance_squared; long reserved; };
 struct ModelLodThresholdTable { long count; struct ModelLodThreshold entries[1]; };
 
-void model_lod_square_distance_thresholds(void *threshold_data)
+void model_lod_square_distance_thresholds(struct ModelLodThresholdTable *table)
 {
-    struct ModelLodThresholdTable *table = threshold_data;
     struct ModelLodThreshold *entry = table->entries;
     unsigned long threshold_distance;
 
-    threshold_data = entry + table->count;
+    table = (struct ModelLodThresholdTable *)(entry + table->count);
     for (;;) {
-        if (entry == threshold_data)
+        if (entry == (struct ModelLodThreshold *)table)
             return;
         threshold_distance = entry->distance_squared >> 14;
         threshold_distance *= threshold_distance;
@@ -98,7 +98,6 @@ long *matrix_set_identity(long *m)
 }
 
 typedef short MatrixRow[3];
-extern short gt_sin_tbl[5120];
 MatrixRow *MultiplyRotationMatrices3x3(MatrixRow *dst, MatrixRow *left, MatrixRow *right);
 short *BuildRotationMatrixXYZ(short *m, int y, int x, int z);
 
@@ -240,7 +239,7 @@ long matrix_translation_highest_bit_with_margin(const MATRIX *m, long margin)
 }
 
 struct ProjectionBounds {
-    char pad[144];
+    unsigned char _unk_0x00[144];
     short center_x, center_y, width, height, distance;
 };
 

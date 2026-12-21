@@ -37,7 +37,7 @@ struct ViewOtLayer {
 };
 
 struct ViewOtPool {
-    unsigned int reserved0;
+    ViewOtLayer *layers;
     unsigned int *ot_buf;
     unsigned int active_count;
     unsigned int *ot_head;

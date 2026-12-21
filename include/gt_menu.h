@@ -5,7 +5,7 @@
 #include "base_menu.h"
 
 struct GTMenuScene {
-    unsigned char pad[1362];
+    unsigned char _unk_0x00[1362];
     signed char active;
     unsigned char pad2[13];
 };
@@ -29,11 +29,11 @@ public:
     ViewOtLayer m_layers[3];
     BaseMenuPad m_pad[2];
     BaseMenuPadOut m_pad_out[2];
-    unsigned char m_reserved_after_input[4];
+    unsigned char _unk_0x188[4];
     short m_input_delay;
-    unsigned char m_reserved_before_busy[18];
+    unsigned char _unk_0x18e[18];
     signed char m_busy_a;
-    unsigned char m_reserved_before_target[11];
+    unsigned char _unk_0x1a1[11];
     int m_panel_target;
     int m_panel_return;
     signed char m_busy_b;
@@ -43,7 +43,7 @@ public:
     short m_sub_mode;
     unsigned char m_cursor[40];
     int m_flags;
-    unsigned char m_reserved_before_scene[256];
+    unsigned char _unk_0x1e4[256];
     GTMenuScene m_scene;
     unsigned int m_update_tick;
     unsigned int m_draw_tick;

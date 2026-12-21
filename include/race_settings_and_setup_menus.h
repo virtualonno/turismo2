@@ -1,7 +1,27 @@
 #ifndef INCLUDE_RACE_SETTINGS_AND_SETUP_MENUS_H
 #define INCLUDE_RACE_SETTINGS_AND_SETUP_MENUS_H
 
-typedef struct RaceSetupCategoryPage { char *title; unsigned char *desc; int listState; char icon, reserved[3]; struct { char **label; int value; } choices[1]; } RaceSetupCategoryPage;
+typedef struct RaceSetupItemDescriptor {
+    char *name;
+    char *desc;
+    char *unit;
+    signed char index;
+    unsigned char format;
+} RaceSetupItemDescriptor;
+
+typedef struct RaceSetupCategoryEntry {
+    RaceSetupItemDescriptor *item;
+    short id;
+} RaceSetupCategoryEntry;
+
+typedef struct RaceSetupCategoryPage {
+    char *title;
+    unsigned char *desc;
+    unsigned int color;
+    char icon;
+    unsigned char _unk_0x0d[3];
+    RaceSetupCategoryEntry entries[16];
+} RaceSetupCategoryPage;
 
 struct RaceLateHookContext;
 extern const char g_race_setup_unitless_text[];

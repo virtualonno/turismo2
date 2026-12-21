@@ -7,13 +7,13 @@ typedef struct TitleRecord {
     short x;
     short y;
     short w;
-    short pad6;
+    unsigned char _unk_0x06[2];
     signed char count;
     signed char index;
-    short unkA;
-    short unkC;
-    signed char unkE;
-    signed char unkF, inputDisabled, skipInputOnce;
+    short fadeTimer;
+    short slideTimer;
+    signed char prevIndex;
+    signed char activeFlag, inputDisabled, skipInputOnce;
     TitleCallback callback;
     void *context;
 } TitleRecord;

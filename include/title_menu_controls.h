@@ -35,8 +35,10 @@ extern char g_title_option_default_and_value_format[];
 extern char g_title_option_slider_labels_and_format[];
 
 void slot_menu_init(void *menu, void *config, int selected);
+void slot_menu_open(void *menu);
+void slot_menu_begin_close(void *menu);
 int slot_menu_update(void *menu, unsigned int *input);
-void slot_menu_draw(void *menu, unsigned long *ot, TitleLabelText *text);
+void slot_menu_draw(void *menu, unsigned long *ot, void *text);
 void resetMenuSlider(struct TitleFade *slider);
 int updateMenuSlider(struct TitleFade *slider, unsigned int *input);
 void menu_advance_rect_transition(void *rect);

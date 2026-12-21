@@ -7,46 +7,34 @@
 #include "title_menu_display.h"
 #include "title_row_context.h"
 #include "title_row_state.h"
-
-
-typedef struct {
-    int pad[2];
-    char *body;
-} TitleHolder;
+#include "title_internal.h"
 
 struct TitleRowState g_title_row_menu_states[3] TITLE_BSS;
 TitleMenuItem g_title_car_purchase_confirm_dialog TITLE_BSS8;
 
-static char s_title_row_menu_style[4];
+static struct TitleRowStyle s_title_row_menu_style;
 static void *s_title_row_menu_pages[3] = { (void *)&g_title_menu_page_data_a, (void *)&g_title_menu_page_data_b, (void *)&g_title_menu_page_data_c };
-static char s_title_row_menu_style[4] = { 0x0e, 0x80, 0x40, 0x00 };
+static struct TitleRowStyle s_title_row_menu_style = { 0x0e, 0x80, 64 };
 
 static short s_title_row_menu_list[26] = {
     3, 12, 3, 0, 256, 63, 8, 2566, 176, 140, GT2_FADE_FRAMES, 128, 0, 0, 0, 0,
     0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
 };
 
-extern void initMenuList(struct UiAnimState *state, int (*callback)(int, void *, int), int arg);
-extern void startMenuListOpen(struct UiAnimState *state);
-extern int handleMenuListInput(short *list, unsigned int *input);
-extern void startMenuListClose(short *list);
-extern void play_menu_sfx(int index);
-extern void push_page__8BaseMenuP12BaseMenuPage(void *menu, void *page);
-extern void draw_ui_list(struct UiList *list, unsigned long *ot);
-
 void title_menu_noop_callback(void)
 {
 }
 
 /* Handles the title row menu's event callbacks using the same selector set as the title hook dispatcher. */
-static int title_handle_row_menu_event(int event, struct TitleRowContext *ctx, int index)
+static int title_handle_row_menu_event(int event, void *ctx_ptr, int index)
 {
+    struct TitleRowContext *ctx = (struct TitleRowContext *)ctx_ptr;
     struct TitleRowState *row = &g_title_row_menu_states[index];
     int x, y;
 
     switch (event) {
     case 0:
-        title_init_row_from_style(row, s_title_row_menu_style);
+        title_init_row_from_style(row, &s_title_row_menu_style);
         row->entry = g_title_row_menu_data[index];
         break;
     case 1:
@@ -128,9 +116,9 @@ int title_update_row_menu(int active)
     return result;
 }
 
-void title_draw_row_menu(TitleHolder* h)
+void title_draw_row_menu(struct TitleEntry *h)
 {
-    char *body = h->body;
+    char *body = h->data;
 
-    draw_ui_list(s_title_row_menu_list, body + 16);
+    draw_ui_list(s_title_row_menu_list, (unsigned long *)(body + 16));
 }

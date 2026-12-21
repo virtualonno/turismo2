@@ -4,7 +4,7 @@
 typedef struct {
     unsigned int listState;
     unsigned int ot;
-    unsigned char pad_0x8[4];
+    unsigned char _unk_0x08[4];
     short x;
     short y;
 } ArcadeTimeTrialOptionArgs;
@@ -17,7 +17,7 @@ typedef struct {
 } ArcadeTimeTrialOptionRect;
 
 typedef struct {
-    unsigned char pad_0x0[4];
+    unsigned char _unk_0x00[4];
     unsigned short point1X;
     unsigned short point1Y;
     unsigned short point2X;
@@ -30,10 +30,30 @@ typedef struct {
     unsigned short point5Y;
 } ArcadeTimeTrialOptionOutline;
 
-typedef struct ArcadeTimeTrialChoiceDrawArgs { int listState; unsigned long *ot; int unused; short x, y, value; } ArcadeTimeTrialChoiceDrawArgs;
+typedef struct ArcadeTimeTrialChoiceDrawArgs {
+    int listState;
+    unsigned long *ot;
+    unsigned char _unk_0x08[4];
+    short x, y, value;
+} ArcadeTimeTrialChoiceDrawArgs;
 
-typedef struct ArcadeTimeTrialChoiceLabel { int font[3]; unsigned short flags, unused; int field, color, rest[2]; char value, tail[7]; } ArcadeTimeTrialChoiceLabel;
+typedef struct ArcadeTimeTrialChoiceLabel {
+    int font[3];
+    unsigned short flags;
+    unsigned char _unk_0x0e[2];
+    int field, color;
+    unsigned char _unk_0x18[8];
+    char value;
+    unsigned char _unk_0x21[7];
+} ArcadeTimeTrialChoiceLabel;
 
-typedef struct ArcadeTimeTrialCourseRecord { unsigned int time; char pad4[12]; unsigned short speed; char pad12[2]; int value; char name[12]; } ArcadeTimeTrialCourseRecord;
+typedef struct ArcadeTimeTrialCourseRecord {
+    unsigned int time;
+    unsigned char _unk_0x04[12];
+    unsigned short speed;
+    unsigned char _unk_0x12[2];
+    int value;
+    char name[12];
+} ArcadeTimeTrialCourseRecord;
 
 #endif

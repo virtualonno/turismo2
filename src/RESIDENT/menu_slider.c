@@ -4,6 +4,7 @@
 #include "fade_tri.h"
 #include "menu_dialog_state.h"
 #include "menu_slider_reset_state.h"
+#include "resident_internal.h"
 
 
 
@@ -60,7 +61,8 @@ int updateMenuSlider(short *slider, unsigned int *input)
 void drawMenuSlider(void *sliderState, unsigned long *ot, void *textContext)
 {
     struct MenuSliderDrawState {
-        short x, y, value, min, max, pad;
+        short x, y, value, min, max;
+        unsigned char _unk_0x0a[2];
         unsigned int color;
         void *font;
         short height, spacing, style, changeSoundMode, timer;
@@ -71,9 +73,6 @@ void drawMenuSlider(void *sliderState, unsigned long *ot, void *textContext)
         void *draw;
         unsigned int color;
     } *text = textContext;
-    extern int crt_sprintf_gtos_alias(char *, const char *, ...);
-    extern void applyFontStyle(void *, void *);
-    extern void drawTextWithFixedWidthDigitsCentered(void *, char *, int, int, int, int, int);
     char valueText[64];
     int x, y;
     int arrowOffset;
@@ -126,28 +125,28 @@ void initMenuDialog(void *dialogStorage, void *configData)
 {
     struct Input {
         unsigned short x, y;
-        int arg, partColor, unkC, unk10;
+        int arg, partColor, highlightColor, baseColor;
         unsigned char flags;
         signed char textSlotOverride;
         unsigned char textStyleOption;
         int textStyleParameter;
     } *src = configData;
     struct MenuDialogPart {
-        char pad[10];
-        unsigned char unkA;
+        unsigned char _unk_0x00[10];
+        unsigned char textSlotOverride;
         char rest[29];
     } *part;
     struct MenuDialogLayout {
         unsigned short x, y;
         struct MenuDialogPart part;
         short flags, width, height, blinkTimer;
-        int unk34, unk38;
+        int highlightColor, baseColor;
     } *dst = dialogStorage;
     struct MenuDialogPartSettings {
-        char pad[11];
-        unsigned char unkB;
-        int padC;
-        int unk10, unk14;
+        unsigned char _unk_0x00[11];
+        unsigned char textStyleOption;
+        unsigned char _unk_0x0c[4];
+        int textStyleParameter, partColor;
     } *settings;
     int dialogWidth, dialogHeight, value;
 
@@ -175,16 +174,16 @@ void initMenuDialog(void *dialogStorage, void *configData)
     dst->width = dialogWidth;
     dst->height = dialogHeight;
     settings = (struct MenuDialogPartSettings *)gMenuDialogPartSettings;
-    settings->unk10 = src->textStyleParameter;
-    settings->unkB = src->textStyleOption;
-    settings->unk14 = src->partColor;
+    settings->textStyleParameter = src->textStyleParameter;
+    settings->textStyleOption = src->textStyleOption;
+    settings->partColor = src->partColor;
     part = &dst->part;
     initTextSlot(part, settings, src->arg);
     value = src->textSlotOverride;
-    part->unkA = value;
+    part->textSlotOverride = value;
     dst->flags = src->flags;
-    dst->unk34 = src->unkC;
-    dst->unk38 = src->unk10;
+    dst->highlightColor = src->highlightColor;
+    dst->baseColor = src->baseColor;
     dst->blinkTimer = -1;
 }
 

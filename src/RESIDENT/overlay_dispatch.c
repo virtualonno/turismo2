@@ -10,6 +10,7 @@
 #include <libapi.h>
 #include "overlay_bss_clear.h"
 #include "resident_hooks.h"
+#include "resident_internal.h"
 
 /* Default overlay entry addresses indexed by overlay id 0..5. */
 static unsigned int s_overlay_default_entries[6] = {
@@ -40,7 +41,7 @@ void overlay_switch_to_default_entry(int mode)
 struct OverlayRecord { unsigned offset, size; };
 struct OverlayArchive { int header[2]; char *base; struct OverlayRecord entries[6]; };
 struct OverlayArchive g_overlay_archive_table;
-extern char boot_load_gt2_overlay[], _edata[];
+extern char boot_load_gt2_overlay[];
 unsigned g_overlay_archive_sector;
 void cd_stream_seek_sector(char *, unsigned, unsigned);
 void load_overlay_with_callback(const char *src, char *dest);

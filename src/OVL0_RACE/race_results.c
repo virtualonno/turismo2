@@ -3,25 +3,9 @@
 #include "race_menu_text.h"
 #include "race_late_hooks.h"
 #include "race_tail_menu.h"
-
-struct RaceLateHookContext;
-
-extern int g_race_font_medium;
-extern Vec3 g_race_font_large, g_race_font_body;
-extern const char g_license_empty_prefix[];
+#include "race_page_text.h"
 
 /* Race record and results pages. */
-extern unsigned int race_shared_record_page_init(void);
-extern unsigned int race_shared_record_page_draw(struct RaceLateHookContext *ctx);
-extern unsigned int race_results_name_entry_draw(struct RaceLateHookContext *arg1, unsigned int arg2, unsigned int arg3, unsigned int arg4);
-extern int race_shared_record_page_update(int active);
-extern void race_results_menu_init(int mode), race_results_menu_draw(void), race_detailed_results_init(void);
-extern int race_results_menu_update(void), race_detailed_results_update(int active);
-extern void race_detailed_results_draw(TailPage *page), race_results_name_entry_init(void);
-extern int race_results_name_entry_update(void);
-extern void race_compact_results_init(void), race_compact_results_draw(TailPage *page);
-extern int race_compact_results_update(int active);
-
 RacePage g_race_shared_record_page = {
     (void (*)()) race_shared_record_page_init, race_shared_record_page_update, (void (*)()) race_shared_record_page_draw,
     0xf4, RACE_TEXT(0x281, 0x284, 0x26d)

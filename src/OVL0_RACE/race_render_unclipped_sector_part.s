@@ -1,12 +1,22 @@
+/* Hand-written COP2/GTE Scratchpad (0x1f800000) unclipped track sector
+ * renderer. Renders eight primitive passes in order (F3, F4, G3, G4, FT3,
+ * FT4, GT3, GT4) with GTE depth-cued lighting via DPCS/DPCT, mip-level
+ * selection, and 6-level affine midpoint subdivision with T-junction seam
+ * fillers in Scratchpad 0x1f8000e8..0x1f800387.
+ *
+ * Uses numeric GPRs ($0-$31, $sp) and numeric COP2 registers ($0-$31);
+ * COP2 $0 (VXY0 / RT11_RT12) is distinct from GPR $0 (zero). */
+
 	.text
 	.set	noreorder
 	.set	noat
 
-	.equ	RTPS,0x180001
-	.equ	RTPT,0x280030
-	.equ	NCLIP,0x1400006
-	.equ	DPCS,0x780010
-	.equ	DPCT,0xf8002a
+/* GTE COP2 command encodings (c2 <imm25>). */
+	.equ	GTE_RTPS,		0x180001	/* cmd=0x01 sf=1 lm=0: single-vertex perspective */
+	.equ	GTE_RTPT,		0x280030	/* cmd=0x30 sf=1 lm=0: triple-vertex perspective */
+	.equ	GTE_NCLIP,		0x1400006	/* cmd=0x06 sf=0 lm=0: 2D normal-clip cross product */
+	.equ	GTE_DPCS,		0x780010	/* cmd=0x10 sf=1 lm=0: single-color depth cue */
+	.equ	GTE_DPCT,		0xf8002a	/* cmd=0x2a sf=1 lm=0: triple-color depth cue */
 
 	.equ	Scratch,0x1f80
 	.equ	Ot,100
@@ -59,7 +69,7 @@
 	mtc2	$5,$5
 	mtc2	$3,$2
 	mtc2	$2,$3
-	c2	RTPT
+	c2	GTE_RTPT
 	.endm
 
 	.macro	clip_tri base,face,gouraud,ot,z,shift,bucket,area,test,skip
@@ -82,7 +92,7 @@
 	mfc2	$2,$17
 	mfc2	\z,$18
 	mfc2	$3,$19
-	c2	NCLIP
+	c2	GTE_NCLIP
 	slt	$1,$2,$3
 	beqz	$1,1f
 	 lhu	\shift,Shift(\base)
@@ -114,9 +124,9 @@
 	addiu	$2,$0,0
 	mtc2	$2,$8
 	.if	\gouraud
-	c2	DPCT
+	c2	GTE_DPCT
 	.else
-	c2	DPCS
+	c2	GTE_DPCS
 	.endif
 	.endm
 
@@ -271,7 +281,7 @@
 	lwc2	$0,0(\mid)
 	lwc2	$1,4(\mid)
 	addiu	\end,\mid,48+32*\quad
-	c2	RTPS
+	c2	GTE_RTPS
 	.if	\quad
 	quad_midpoints lbu,sb,6,\frame,\mid
 	quad_midpoints lbu,sb,7,\frame,\mid
@@ -290,7 +300,7 @@
 	lwc2	$0,8(\screen)
 	lwc2	$1,12(\screen)
 	swc2	$14,0(\screen)
-	c2	RTPS
+	c2	GTE_RTPS
 	addiu	\mid,\mid,16
 	bne	\mid,\end,1b
 	 addiu	\screen,\screen,16
@@ -302,7 +312,7 @@
 	lwc2	$14,8(\r)
 	swc2	$12,8(\out)
 	swc2	$13,8+\step(\out)
-	c2	NCLIP
+	c2	GTE_NCLIP
 	.endm
 
 	.macro	draw_edges quad,gouraud,base,frame,out,color,clut,page,tag,index,prev,mid,last,link,step,offset,tmp
@@ -734,7 +744,7 @@ $Lend_tri\@:
 	mtc2	\xy2,$2
 	mtc2	$2,$3
 	lw	$5,\stride($12)
-	c2	RTPT
+	c2	GTE_RTPT
 	lui	$2,0x800
 	and	$2,\ext,$2
 	sll	$2,\ext,3
@@ -758,7 +768,7 @@ $Lend_tri\@:
 	mfc2	$7,$18
 	mfc2	$9,$19
 	lw	\xy0,0($3)
-	c2	NCLIP
+	c2	GTE_NCLIP
 	mtc2	$6,$0
 	mtc2	$2,$1
 	andi	\p2,\p2,0xff8
@@ -766,7 +776,7 @@ $Lend_tri\@:
 	lw	\z0,4($3)
 	slt	$1,$9,$5
 	mfc2	\area,$24
-	c2	RTPS
+	c2	GTE_RTPS
 	beqz	$1,1f
 	 subu	\area,$0,\area
 	move	$9,$5
@@ -786,7 +796,7 @@ $Lend_tri\@:
 	.endif
 	cfc2	$2,$31
 	mfc2	$3,$19
-	c2	NCLIP
+	c2	GTE_NCLIP
 	lw	\xy2,0(\p2)
 	or	$2,$8,$2
 	bltz	$2,\skip
@@ -845,7 +855,7 @@ $Lend_tri\@:
 	mtc2	$2,$22
 	nop
 	nop
-	c2	DPCT
+	c2	GTE_DPCT
 	.endif
 	.endm
 
@@ -893,7 +903,7 @@ $Lend_tri\@:
 	lw	$2,Mode($13)
 	addiu	$2,$0,0
 	mtc2	$2,$8
-	c2	DPCS
+	c2	GTE_DPCS
 	shade_quad \gouraud,$5,$7,$3
 	link_quad $13,\out,$6,$4,$5,\gouraud,\len,\step,$Lend_quad\@
 $Lnext_quad\@:
@@ -940,7 +950,7 @@ $Lchild\@:
 	lwc2	$14,8($11)
 	swc2	$12,8+\step($6)
 	swc2	$13,8($6)
-	c2	NCLIP
+	c2	GTE_NCLIP
 	.if	\gouraud
 	lw	$2,12($10)
 	lw	$3,12($9)
@@ -963,7 +973,7 @@ $Lchild\@:
 	lwc2	$12,8($8)
 	lwl	$2,Texture+1(\base)
 	lw	$3,Texture(\base)
-	c2	NCLIP
+	c2	GTE_NCLIP
 	lwr	$2,6($10)
 	lwr	$3,6($9)
 	sw	$2,12($6)
@@ -1069,7 +1079,7 @@ $Lexit\@:
 	mtc2	$3,$8
 	sw	\xy0,Prefetch(\base)
 	sw	\z0,Prefetch+4(\base)
-	c2	DPCS
+	c2	GTE_DPCS
 	shade_quad \gouraud,\rgb,$19,$14,1,\uv
 	lw	$2,QuadArea(\base)
 	nop
@@ -1140,6 +1150,19 @@ $Lend_quad\@:
 	sw	$10,Out(\base)
 	.endm
 
+/* race_render_unclipped_sector_part(const void *sector_part)
+ *   In:        $4 (a0) = track sector geometry part header (vertex table ptr
+ *                        @ +0; F3..GT4 stream ptrs @ +4..+32; u16 counts
+ *                        @ +48..+62); Scratchpad camera, OT, prim, sector
+ *                        depth-shift (Shift=154), and COP2 RT/TR/fog state
+ *                        loaded by caller
+ *   Out:       updates Scratchpad Out (104) and links unclipped/subdivided
+ *              sector primitives into Ot (100)
+ *   Clobbers:  $1-$15, $24-$25; Scratchpad Vertices (112) and subdivision/mip/
+ *              prefetch workspace (156..968); COP2 data V0-V2/RGBC/IR0/
+ *              SXY0-SXY2/SZ1-SZ3/RGB0-RGB2/MAC0 and ctrl FLAG (calls
+ *              gpu_dma_sync during GT4 midpoint subdivision)
+ *   Preserves: $16-$23, $28-$31 */
 	.globl	race_render_unclipped_sector_part
 	.ent	race_render_unclipped_sector_part
 race_render_unclipped_sector_part:

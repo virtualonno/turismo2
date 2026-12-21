@@ -4,9 +4,7 @@
 #include "gt2_volume_ids.h"
 #include <memory.h>
 #include "boot_archive_path.h"
-
-extern char *g_archive_paths[];
-extern unsigned short g_archive_file_offset_indices[];
+#include "boot_internal.h"
 
 /* Cache the configured archive path indices. Missing paths retain 0xffff; a directory match selects the record immediately after its indexed start. */
 void boot_build_archive_path_indices(void)
@@ -41,7 +39,6 @@ struct VolumeDirectory {
     unsigned int offsets[(GT2_VOLUME_DIRECTORY_SIZE - 16) / 4];
 };
 extern struct VolumeDirectory g_volume_directory;
-extern void resident_read_volume_data(void *, unsigned int, unsigned int);
 
 /* Read the volume header and directory data into the archive buffer, retain the header separately, then move the directory from the sector-aligned second offset to the buffer base before resolving predefined paths. */
 void boot_load_volume_directory(void)

@@ -5,12 +5,12 @@
 #include "key_box.h"
 #include "race_key_text.h"
 typedef struct Slot { short attempts[19]; short itemTimer; } Slot;
-typedef struct SlotSet { Slot slots[3]; short pad78[2]; char sound; char selection; short pad7e[2]; short timer; short delay; unsigned short flags; } SlotSet;
+typedef struct SlotSet { Slot slots[3]; unsigned char _unk_0x78[4]; char sound; char selection; unsigned char _unk_0x7e[4]; short timer; short delay; unsigned short flags; } SlotSet;
 
 struct SlotItem {
-    char pad[10];
-    signed char field_a;
-    char pad0b[21];
+    unsigned char _unk_0x00[10];
+    signed char textSlotOverride;
+    unsigned char _unk_0x0b[21];
     unsigned char level;
     char tail[7];
 };
@@ -28,16 +28,16 @@ struct SlotMenuSource {
     int items[3];
     int attrs[2], colors[2];
     unsigned short flags;
-    signed char field_22;
-    unsigned short field_24;
-    int field_28;
+    signed char textSlotOverride;
+    unsigned short textStyleOption;
+    int textStyleParameter;
     signed char sound;
 };
 struct SlotStyle {
-    char pad[11];
-    unsigned char field_b;
+    unsigned char _unk_0x00[11];
+    unsigned char textStyleOption;
     short size;
-    int field_10, attrs;
+    int textStyleParameter, attrs;
     int color;
 };
 static int s_slot_button_black = 0;
@@ -55,8 +55,8 @@ static __inline__ void setup_slot(struct SlotItem *item, struct SlotStyle *style
 {
     int field;
     initTextSlot(item, style, value);
-    field = src->field_22;
-    item->field_a = field;
+    field = src->textSlotOverride;
+    item->textSlotOverride = field;
 }
 struct SlotButton {
     short x, y;
@@ -150,8 +150,8 @@ void slot_menu_init(struct SlotMenu *menu, struct SlotMenuSource *src, int selec
 {
     struct SlotStyle *style;
     int width, height;
-    int field_24 = src->field_24;
-    int field_28 = src->field_28;
+    int textStyleOption = src->textStyleOption;
+    int textStyleParameter = src->textStyleParameter;
     menu->x = src->x;
     menu->y = src->y;
     switch (src->flags & 6) {
@@ -163,8 +163,8 @@ void slot_menu_init(struct SlotMenu *menu, struct SlotMenuSource *src, int selec
     menu->width = width;
     menu->height = height;
     style = &s_slot_menu_text_style;
-    style->field_10 = field_28;
-    style->field_b = field_24;
+    style->textStyleParameter = textStyleParameter;
+    style->textStyleOption = textStyleOption;
     style->attrs = src->attrs[0];
     style->size = 200;
     if (src->attrs[0] & 0x02000000) style->size = 233;

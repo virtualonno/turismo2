@@ -93,6 +93,65 @@ struct RacePrompt {
 
 struct RaceResultsPanel { int data[6]; short index, reserved; };
 
+typedef struct RaceTransitionGauge {
+    short width;
+    short height;
+    short duration;
+    unsigned short flags;
+    unsigned int left_color;
+    unsigned int right_color;
+    unsigned int start_color;
+    unsigned int end_color;
+    short frame;
+} RaceTransitionGauge;
+
+typedef struct RaceCenteredLabelPanel {
+    RaceTransitionGauge gauge;
+    char label[40];
+} RaceCenteredLabelPanel;
+
+typedef struct RaceValuePanel {
+    RaceTransitionGauge gauge;
+    char label[40];
+    int value;
+    unsigned int tint;
+    short frame;
+    unsigned short flags;
+} RaceValuePanel;
+
+typedef struct RaceMenuListState {
+    short count;
+    unsigned short wrap_flags;
+    short page_step;
+    short cursor;
+    unsigned char _unk_0x08[10];
+    short base_y;
+    short fade_frames;
+    unsigned short flags;
+    short next_row;
+    short row_timer;
+    short row_delay;
+    unsigned char active;
+    unsigned char _unk_0x1f[1];
+    short step;
+    short blink;
+    short fade;
+    short focus;
+    int (*callback)(int, void *, int);
+    void *arg;
+} RaceMenuListState;
+
+typedef struct RaceMenuListEvent {
+    RaceMenuListState *state;
+    unsigned long *ot;
+    void *input;
+    short x;
+    short y;
+    short bright;
+    short row;
+    signed char enabled;
+} RaceMenuListEvent;
+
 extern short g_race_prize_bar_layout[14];
 typedef struct {
     void *font;
@@ -128,9 +187,30 @@ extern int g_race_setup_color_deep_blue;
 extern int g_race_setup_color_pale_blue;
 extern struct SetupPage *g_race_active_setup_pages[5];
 
-unsigned int race_init_message_buffer(unsigned int arg1);
-unsigned int race_init_secondary_message_buffer(unsigned int arg1);
-unsigned int race_init_message_buffer_with_next_page(unsigned int arg1, unsigned int arg2);
-unsigned int race_bind_settings_menu_workspace(unsigned int arg1);
+struct RaceLateHookContext;
+struct TailPage;
+
+extern int g_race_font_medium;
+extern const char g_license_empty_prefix[];
+
+unsigned int race_init_message_buffer(unsigned int message_buffer);
+unsigned int race_init_secondary_message_buffer(unsigned int message_buffer);
+unsigned int race_init_message_buffer_with_next_page(unsigned int next_page, unsigned int message_buffer);
+unsigned int race_bind_settings_menu_workspace(unsigned int workspace);
+unsigned int race_shared_record_page_init(void);
+int race_shared_record_page_update(int active);
+unsigned int race_shared_record_page_draw(struct RaceLateHookContext *ctx);
+void race_results_menu_init(int mode);
+int race_results_menu_update(void);
+void race_results_menu_draw(void);
+void race_detailed_results_init(void);
+int race_detailed_results_update(int active);
+void race_detailed_results_draw(struct TailPage *page);
+void race_results_name_entry_init(void);
+int race_results_name_entry_update(void);
+unsigned int race_results_name_entry_draw(struct RaceLateHookContext *draw_context, unsigned int unused, unsigned int transition_detail_arg3, unsigned int transition_detail_arg4);
+void race_compact_results_init(void);
+int race_compact_results_update(int active);
+void race_compact_results_draw(struct TailPage *page);
 
 #endif

@@ -1,7 +1,5 @@
 #include "pad_calibrate_centered_axis.h"
-#include "level_range.h"
-struct LevelCalibration { char header[8]; struct LevelRange range[3]; };
-extern struct LevelCalibration pad_level_calibrations[2];
+#include "resident_internal.h"
 
 int pad_calibrate_centered_axis(int port, int channel, int value)
 {

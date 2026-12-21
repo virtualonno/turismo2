@@ -6,13 +6,14 @@
 #include "title_entry_callbacks.h"
 #include "title_hooks.h"
 #include "title.h"
+#include "title_internal.h"
 
 
 void title_record_set_callback(TitleRecord *rec, TitleCallback callback, void *context)
 {
     rec->index = 0;
-    rec->unkA = -1;
-    rec->unkF = 0;
+    rec->fadeTimer = -1;
+    rec->activeFlag = 0;
     rec->inputDisabled = 0;
     rec->callback = callback;
     rec->context = context;
@@ -21,9 +22,9 @@ void title_record_set_callback(TitleRecord *rec, TitleCallback callback, void *c
 
 void title_record_start_fade_in(TitleRecord *rec)
 {
-    rec->unkA = 0;
-    rec->unkC = 0;
-    rec->unkE = -1;
+    rec->fadeTimer = 0;
+    rec->slideTimer = 0;
+    rec->prevIndex = -1;
 }
 
 #define TITLE_FADE_IN GT2_FADE_FRAMES
@@ -32,7 +33,7 @@ void title_record_start_fade_in(TitleRecord *rec)
 
 typedef struct TitleCallbackArgs {
     TitleRecord *rec;
-    void *pad;
+    void *controller;
     void *ot;
     short x;
     short y;
@@ -41,11 +42,8 @@ typedef struct TitleCallbackArgs {
 
 void title_record_start_fade_out(TitleRecord *rec)
 {
-    rec->unkA = -(TITLE_FADE_OUT + 1);
+    rec->fadeTimer = -(TITLE_FADE_OUT + 1);
 }
-
-extern void menu_draw_fading_horizontal_arrow(void *unused, void *ot, int x, int y, int w, int h, int t);
-extern unsigned long *gpu_alloc_draw_mode(unsigned long *ot, int mode);
 
 int title_record_handle_input(TitleRecord *rec, char *pad, char *secondary_input, int flag)
 {
@@ -55,28 +53,28 @@ int title_record_handle_input(TitleRecord *rec, char *pad, char *secondary_input
     int i;
 
     args.rec = rec;
-    args.pad = pad;
-    if (rec->unkA < 0) {
-        if (rec->unkA < -1)
-            rec->unkA++;
+    args.controller = pad;
+    if (rec->fadeTimer < 0) {
+        if (rec->fadeTimer < -1)
+            rec->fadeTimer++;
         return -2;
     }
-    if (++rec->unkA >= TITLE_FADE_IN + TITLE_ARROW_CYCLE)
-        rec->unkA = TITLE_FADE_IN;
-    if (rec->unkC > 0)
-        rec->unkC--;
-    if (rec->unkC < 0)
-        rec->unkC++;
-    if (rec->unkC == 0)
-        rec->unkE = -1;
-    if (rec->unkE >= 0)
-        rec->callback(0, &args, rec->unkE);
+    if (++rec->fadeTimer >= TITLE_FADE_IN + TITLE_ARROW_CYCLE)
+        rec->fadeTimer = TITLE_FADE_IN;
+    if (rec->slideTimer > 0)
+        rec->slideTimer--;
+    if (rec->slideTimer < 0)
+        rec->slideTimer++;
+    if (rec->slideTimer == 0)
+        rec->prevIndex = -1;
+    if (rec->prevIndex >= 0)
+        rec->callback(0, &args, rec->prevIndex);
     rec->callback(0, &args, rec->index);
     if (rec->skipInputOnce) {
         rec->skipInputOnce = 0;
         return -2;
     }
-    rec->unkF = 0;
+    rec->activeFlag = 0;
     if ((pad != 0) & (rec->inputDisabled == 0)) {
         buttons = ((unsigned int *)pad)[1];
         if (buttons & 0x500)
@@ -89,23 +87,23 @@ int title_record_handle_input(TitleRecord *rec, char *pad, char *secondary_input
         }
         buttons = ((unsigned int *)pad)[1] | ((unsigned int *)pad)[3];
         if (rec->count >= 2) {
-            rec->unkF = 1;
+            rec->activeFlag = 1;
             i = rec->index;
             if (buttons & 4) {
-                rec->unkE = i;
+                rec->prevIndex = i;
                 ret = -3;
                 if (--i < 0)
                     i = rec->count - 1;
-                rec->unkC = -TITLE_FADE_IN;
+                rec->slideTimer = -TITLE_FADE_IN;
                 rec->index = i;
                 rec->callback(4, &args, rec->index);
             }
             if (buttons & 8) {
-                rec->unkE = i;
+                rec->prevIndex = i;
                 ret = -3;
                 if (rec->count <= ++i)
                     i = 0;
-                rec->unkC = TITLE_FADE_IN;
+                rec->slideTimer = TITLE_FADE_IN;
                 rec->index = i;
                 rec->callback(4, &args, rec->index);
             }
@@ -117,12 +115,12 @@ int title_record_handle_input(TitleRecord *rec, char *pad, char *secondary_input
 int title_record_get_fade_alpha(TitleRecord *rec)
 {
     int alpha = 0;
-    if (rec->unkA < -1)
-        alpha = ((-1 - rec->unkA) << 7) / TITLE_FADE_OUT;
-    if (rec->unkA > 0) {
+    if (rec->fadeTimer < -1)
+        alpha = ((-1 - rec->fadeTimer) << 7) / TITLE_FADE_OUT;
+    if (rec->fadeTimer > 0) {
         alpha = 128;
-        if (rec->unkA < TITLE_FADE_IN)
-            alpha = (rec->unkA << 7) / TITLE_FADE_IN;
+        if (rec->fadeTimer < TITLE_FADE_IN)
+            alpha = (rec->fadeTimer << 7) / TITLE_FADE_IN;
     }
     return alpha;
 }
@@ -141,10 +139,10 @@ void title_record_draw(short *rec, int ot)
     args.rec = (TitleRecord *)rec;
     args.ot = (void *)ot;
     args.y = y;
-    t = ((TitleRecord *)rec)->unkA - TITLE_FADE_IN;
-    if (((TitleRecord *)rec)->unkA < 0) {
-        if (((TitleRecord *)rec)->unkA < -1) {
-            alpha = ((-1 - ((TitleRecord *)rec)->unkA) << 7) / TITLE_FADE_OUT;
+    t = ((TitleRecord *)rec)->fadeTimer - TITLE_FADE_IN;
+    if (((TitleRecord *)rec)->fadeTimer < 0) {
+        if (((TitleRecord *)rec)->fadeTimer < -1) {
+            alpha = ((-1 - ((TitleRecord *)rec)->fadeTimer) << 7) / TITLE_FADE_OUT;
             args.x = x;
             args.alpha = alpha;
             ((TitleRecord *)rec)->callback(1, &args, ((TitleRecord *)rec)->index);
@@ -152,7 +150,7 @@ void title_record_draw(short *rec, int ot)
         return;
     }
     if (t >= 0) {
-        int flags = ((TitleRecord *)rec)->unkF;
+        int flags = ((TitleRecord *)rec)->activeFlag;
 
         if (flags & 1) {
             char arrow[8];
@@ -164,10 +162,10 @@ void title_record_draw(short *rec, int ot)
         }
     }
     alpha = 128;
-    if (((TitleRecord *)rec)->unkA < TITLE_FADE_IN)
-        alpha = (((TitleRecord *)rec)->unkA << 7) / TITLE_FADE_IN;
-    offset = ((TitleRecord *)rec)->w * ((TitleRecord *)rec)->unkC / TITLE_FADE_IN;
-    slide = ((TitleRecord *)rec)->unkC;
+    if (((TitleRecord *)rec)->fadeTimer < TITLE_FADE_IN)
+        alpha = (((TitleRecord *)rec)->fadeTimer << 7) / TITLE_FADE_IN;
+    offset = ((TitleRecord *)rec)->w * ((TitleRecord *)rec)->slideTimer / TITLE_FADE_IN;
+    slide = ((TitleRecord *)rec)->slideTimer;
     dir = -((TitleRecord *)rec)->w;
     if (slide < 0) {
         slide = -slide;
@@ -175,28 +173,24 @@ void title_record_draw(short *rec, int ot)
     }
     slide = TITLE_FADE_IN - slide;
     alpha = alpha * slide / TITLE_FADE_IN;
-    if (((TitleRecord *)rec)->unkE >= 0) {
+    if (((TitleRecord *)rec)->prevIndex >= 0) {
         args.x = x + offset + dir;
         args.alpha = 128 - alpha;
-        ((TitleRecord *)rec)->callback(1, &args, ((TitleRecord *)rec)->unkE);
+        ((TitleRecord *)rec)->callback(1, &args, ((TitleRecord *)rec)->prevIndex);
     }
     args.x = x + offset / 2;
     args.alpha = alpha;
     ((TitleRecord *)rec)->callback(1, &args, ((TitleRecord *)rec)->index);
 }
 
-struct TitleEntry {
+struct TitleGlobalTextEntry {
     char data[GT2_GLOBAL_TEXT_RECORD_BYTES];
 };
-struct GlobalText;
-extern struct GlobalText g_global_text_table;
-extern const char g_title_global_text_data[];
-extern void load_overlay_with_callback(const char *src, char *dest);
 void title_load_selected_global_text(void)
 {
-    struct TitleEntry entries[8];
+    struct TitleGlobalTextEntry entries[8];
     load_overlay_with_callback(g_title_global_text_data, entries);
-    *(struct TitleEntry *)&g_global_text_table = entries[g_game_state.language_id];
+    *(struct TitleGlobalTextEntry *)&g_global_text_table = entries[g_game_state.language_id];
 }
 
 const char g_title_global_text_data[] = {
@@ -209,8 +203,6 @@ const char g_title_global_text_data[] = {
 #endif
 };
 
-
-extern void set_mode_flag__8BaseMenu(void *menu);
 
 void title_init_timer_task(int param)
 {

@@ -1,8 +1,13 @@
 #ifndef RACE_OPTIONS_H
 #define RACE_OPTIONS_H
 
+enum RaceOptionsTestMode {
+    RACE_OPTIONS_TEST_STOP_ZONE = 2,
+    RACE_OPTIONS_TEST_LAP_COUNT = 5
+};
+
 struct RaceOptions {
-    unsigned char _unk_0x00[1];
+    unsigned char rolling_start_speed_kmh;
     unsigned char lap_count;
     unsigned char mode;
     unsigned char _unk_0x03[1];
@@ -10,7 +15,11 @@ struct RaceOptions {
     unsigned char rear_grip_percent[4];
     unsigned char scale[4];
     unsigned char rate[4];
-    unsigned char _unk_0x14[6];
+    unsigned char base_time_scale_percent;
+    unsigned char _unk_0x15[2];
+    unsigned char max_leader_slowdown_percent;
+    unsigned char leader_slowdown_start_gap;
+    unsigned char leader_slowdown_full_gap_tens;
     unsigned char max_catchup_percent;
     unsigned char catchup_start_gap;
     unsigned char catchup_full_gap_tens;

@@ -1,14 +1,30 @@
 #ifndef INCLUDE_RACE_COURSE_LINE_H
 #define INCLUDE_RACE_COURSE_LINE_H
 
-typedef struct RaceCourseLengthView { char reserved_before_length[16]; int *length; char rest[0xb534 - 20]; } RaceCourseLengthView;
+typedef struct CourseLineSetupPoint {
+    int type;
+    int x;
+    int z;
+    int height;
+    short sector;
+    unsigned char surface0;
+    unsigned char surface1;
+    int distance;
+    int radius;
+    int pitch;
+    int bank;
+    int angle;
+} CourseLineSetupPoint;
 
-typedef struct RaceAiPitDistanceEntry { char reserved_before_dist[20]; int dist; char rest[16]; } RaceAiPitDistanceEntry;
+typedef struct CourseLineSetupRecord {
+    int count;
+    struct CourseLineSetupPoint points[1];
+} CourseLineSetupRecord;
 
-typedef struct RaceAiPitDistanceTable { int count; struct RaceAiPitDistanceEntry entries[1]; } RaceAiPitDistanceTable;
-
-typedef struct RaceCornerGripWheel { char reserved_before_value[56]; unsigned short value; char reserved_after_value[46]; } RaceCornerGripWheel;
-
-typedef struct LineWheel { char reserved_before_value[56]; unsigned short value; char reserved_after_value[46]; } LineWheel;
+typedef struct CourseLineSection {
+    int size;
+    unsigned char _unk_0x04[4];
+    struct CourseLineSetupRecord *lines[7];
+} CourseLineSection;
 
 #endif /* INCLUDE_RACE_COURSE_LINE_H */

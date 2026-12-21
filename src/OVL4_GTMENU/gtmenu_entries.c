@@ -1,28 +1,7 @@
 #include "engine_curve.h"
-#include "gtmenu_entries.h"
+#include "gtmenu_hooks_internal.h"
 #include "psx_scratchpad.h"
 #include <string.h>
-
-struct CarSettings { int words[33]; };
-struct CarMenuEntry {
-    int id, value;
-    struct CarSettings settings;
-    int category, price;
-    unsigned short weight, torque, power;
-    unsigned char colors[7];
-    short status;
-};
-struct MenuList { short count; struct CarMenuEntry entries[100]; int extra; short selected; };
-struct EntrySpec {
-    char pad[90];
-    short weight;
-    char pad2[46];
-    unsigned char category;
-};
-extern void buildCarSettingsFromRecord(void *, void *);
-
-extern char *get_car_variant_trailing_data(int id);
-extern unsigned int crt_strcmp(const char *a, const char *b);
 
 /* Build a stable index order by category name without moving the underlying car entries. */
 void gtmenu_build_category_name_order(struct MenuList *list, short *order)

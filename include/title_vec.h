@@ -8,7 +8,7 @@ typedef struct {
     unsigned int flags;
     void *draw;
     unsigned int color;
-    int pad;
+    unsigned char _unk_0x18[4];
     unsigned char shadow;
 } TitleLabelText;
 

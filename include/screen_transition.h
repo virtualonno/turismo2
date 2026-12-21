@@ -2,10 +2,10 @@
 #define SCREEN_TRANSITION_H
 
 typedef struct {
-    short pad_0x0[2];
-    unsigned short field_0x4;
+    unsigned char _unk_0x00[4];
+    unsigned short duration;
     unsigned char pad_0x6[18];
-    short field_0x18;
+    short timer;
     unsigned char pad_0x1a[2];
 } ScreenCursor;
 
@@ -16,22 +16,46 @@ typedef struct {
 } ScreenSlot;
 
 typedef struct {
+    short x, y, step, height;
+    int segments;
+    int color_mode;
+    int total;
+    unsigned char _unk_0x14[32];
+    short state;
+} ScreenProgressMeter;
+
+typedef struct {
+    char metadata[82];
+    short sector_count;
+    int data_size;
+    unsigned char _unk_0x58[4];
+} ScreenReplayDirEntry;
+
+typedef struct {
+    unsigned char header[512];
+    signed char entry_count;
+    unsigned char sector_map[1927];
+    ScreenReplayDirEntry entries[32];
+    unsigned int checksum;
+} ScreenReplayDirectory;
+
+typedef struct {
     short mode;
     short index;
     unsigned int (*handler)();
-    unsigned int field_0x8, cardSlotStatusTable;
+    unsigned int textureState, cardSlotStatusTable;
     short cardSlotIndex;
     unsigned char replayMenuTimer[2];
-    unsigned int field_0x14;
-    unsigned int field_0x18;
-    unsigned int field_0x1c;
+    unsigned int buttonsPressed;
+    unsigned int buttonsHeld;
+    unsigned int buttonsRepeat;
     unsigned char replayKeyChordActive;
-    unsigned char pad_0x21[3];
+    unsigned char _unk_0x21[3];
     unsigned int singleMessage;
     unsigned int messageLine1;
     unsigned int messageLine2;
     short textStyle;
-    unsigned char pad_0x32[2];
+    short delayTimer;
     ScreenCursor cursor;
     ScreenSlot slots[11];
     unsigned char list[120];
@@ -39,7 +63,15 @@ typedef struct {
     unsigned char choiceListBuffer[0x100];
     short sliderChoice;
     short replayListChoice;
-    unsigned char pad_0x856[0x1e4e];
+    ScreenProgressMeter meter;
+    unsigned char _unk_0x890[160];
+    short selectedReplayIndex;
+    short replayListDirty;
+    unsigned char _unk_0x934[4];
+    ScreenReplayDirectory replayDir;
+    unsigned char _unk_0x1e44[128];
+    unsigned char replayEntryMeta[92];
+    unsigned short replayBlockMap[962];
     unsigned char work[0x8000];
     unsigned int replayDataSize;
     void *work_ptr;

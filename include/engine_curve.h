@@ -41,6 +41,14 @@ typedef struct {
     unsigned char boost_mode[2];
 } EngineCurve;
 
+typedef struct {
+    unsigned short max_power, power_rpm;
+    unsigned short max_torque, torque_rpm;
+    unsigned short redline;
+    unsigned short count;
+    short rpm[16], power[16], torque[16];
+} DynoCurve;
+
 int engine_calc_turbo_boost(EngineCurve *eng, short rpm0, short rpm1);
 int eval_turbo_boost_clamped(EngineCurve *eng, short rpm0, short rpm1);
 void engine_init_turbo_curve(TurboCarSpec *car, EngineCurve *eng);

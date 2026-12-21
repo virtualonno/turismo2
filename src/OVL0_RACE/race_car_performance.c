@@ -13,7 +13,6 @@ void race_set_scale_percent(int percent)
 
 extern int race_surface_resistance_scale_q12[8];
 extern int g_race_resistance_curve[4];
-struct RaceSlipParam { unsigned char pad0[36]; short f24; short pad26; };
 struct RaceSlipParam g_race_tire_slip_params[4];
 int fixed_mul_q12_trunc(int a, int b);
 int fixed_mul_q12_floor64_shift(int, int, int);
@@ -22,7 +21,7 @@ int eval_engine_curve_clamped(void *, int);
 void race_car_estimate_top_speed(struct RaceCarData *car)
 {
     int speed_limit_kph, gear;
-    struct GearTable *gears;
+    struct RaceCarTransmission *gears;
     int speed_kph, speed_step_kph;
 
     gears = &car->gears;
@@ -39,20 +38,20 @@ void race_car_estimate_top_speed(struct RaceCarData *car)
 
         if (speed_kph >= speed_limit_kph)
             break;
-        engine_rps_q12 = fixed_mul_q12_trunc(speed_kph * 1138, gears->ratios[gear]);
+        engine_rps_q12 = fixed_mul_q12_trunc(speed_kph * 1138, gears->wheel_ratios[gear]);
         engine_rpm = engine_rps_q12 * 60 / 4096;
         engine_torque = eval_engine_curve_clamped(&car->engine, engine_rps_q12);
-        drive_force = fixed_mul_q12_trunc(engine_torque, fixed_mul_q12_trunc(25736, gears->ratios[gear]));
+        drive_force = fixed_mul_q12_trunc(engine_torque, fixed_mul_q12_trunc(25736, gears->wheel_ratios[gear]));
         scaled_speed_squared = speed_kph * 1138 < 0 ? -(speed_kph * 1138) : speed_kph * 1138;
         scaled_speed_squared >>= 5;
         scaled_speed_squared = scaled_speed_squared * scaled_speed_squared >> 12;
-        drag0 = car->resistance_load_coefficient_0 * scaled_speed_squared >> 12;
-        drag1 = car->resistance_load_coefficient_1 * scaled_speed_squared >> 12;
-        if (fixed_mul_q12_trunc(car->base_resistance_load + drag0 + drag1,
+        drag0 = car->aero_downforce_area[0] * scaled_speed_squared >> 12;
+        drag1 = car->aero_downforce_area[1] * scaled_speed_squared >> 12;
+        if (fixed_mul_q12_trunc(car->weight + drag0 + drag1,
                          fixed_mul_q12_trunc(race_surface_resistance_scale_q12[0], eval_engine_curve_clamped(&g_race_resistance_curve, speed_kph * 1138)))
-            + (car->aero_drag_coefficient * scaled_speed_squared >> 12) < drive_force)
+            + (car->aero_drag_area * scaled_speed_squared >> 12) < drive_force)
             car->top_speed_q12 = speed_kph * 1138;
-        if (gear < gears->count && engine_rpm > gears->limit)
+        if (gear < gears->count && engine_rpm > gears->redline_rpm)
             gear++;
         speed_kph += speed_step_kph;
     }

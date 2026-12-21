@@ -1,6 +1,35 @@
-.text
-.align 2
-.globl render_visible_model_part
+/* Hand-written COP2/GTE Scratchpad (0x1f800000) clipped LOD car/wheel/preview
+ * model part renderer. Projects all model vertices into a 5 KiB stack cache
+ * with 6-bit frustum clip masks, projects environment-map normals via
+ * transform_packed_model_vectors_to_xy, resets GTE RT/TR to identity/zero, and
+ * renders eight primitive passes (F3, F4, G3, G4, FT3, FT4, GT3, GT4) with
+ * per-primitive frustum culling, optional reflection overlay, and 6-level
+ * clipped affine midpoint subdivision in Scratchpad 0x1f8000e8..0x1f800328.
+ *
+ * Uses numeric GPRs ($0-$31) and numeric COP2 registers ($0-$31);
+ * COP2 $0 (VXY0 / RT11_RT12) is distinct from GPR $0 (zero). */
+
+	.text
+	.align	2
+
+/* GTE COP2 command encodings (c2 <imm25>). */
+	.equ	GTE_RTPS,		0x180001	/* cmd=0x01 sf=1 lm=0: single-vertex perspective */
+	.equ	GTE_NCLIP,		0x1400006	/* cmd=0x06 sf=0 lm=0: 2D normal-clip cross product */
+	.equ	GTE_MVMVA_LLM_IR_SF1,	0x4be012	/* cmd=0x12 sf=1 mx=LLM v=IR cv=NONE: frustum planes 1-2 */
+	.equ	GTE_MVMVA_LCM_V1_SF1,	0x4ce012	/* cmd=0x12 sf=1 mx=LCM v=V1 cv=NONE: frustum planes 3-4 */
+
+/* render_visible_model_part(const void *model)
+ *   In:        $4 (a0) = packed model header (u16 vert_count @ +0, counts at
+ *                        +4..+18 for F3, F4, G3, G4, FT3, FT4, GT3, GT4;
+ *                        vertex table ptr @ +20; primitive streams @ +28..+56);
+ *                        Scratchpad camera/frustum/OT/prim state and COP2
+ *                        RT/TR/LLM/LCM loaded by caller
+ *   Out:       updates Scratchpad SP_PRIM_OUT (104) and links primitives into OT
+ *   Clobbers:  $1-$15, $24-$25; COP2 RT set to Q12 identity (4096), TR zeroed,
+ *              COP2 data V0-V1/IR/SXY/SZ/MAC and ctrl FLAG clobbered
+ *   Preserves: $16-$23, $28-$31 */
+	.globl	render_visible_model_part
+	.ent	render_visible_model_part
 render_visible_model_part:
 .set noreorder
 .set noat
@@ -14,7 +43,7 @@ render_visible_model_part:
 	sw $16, 5160($29)
 	lhu $2, 0($18)
 	nop
-	beq $2, $0, .Lres3ef4_6ed8
+	beq $2, $0, .Lreturn
 	lui $14, 0x1f80
 	addiu $8, $29, 16
 	lw $11, 20($18)
@@ -29,46 +58,46 @@ render_visible_model_part:
 	lwc2 $0, 0($11)
 	lwc2 $1, 4($11)
 	lw $14, 12($11)
-	c2 0x180001
-.Lres3ef4_3f5c:
-	bgez $9, .Lres3ef4_3f68
+	c2 GTE_RTPS
+.Lvert_loop:
+	bgez $9, .Lvert_vx_nonneg
 	sh $9, 0($8)
 	subu $9, $0, $9
-.Lres3ef4_3f68:
-	bgez $3, .Lres3ef4_3f74
+.Lvert_vx_nonneg:
+	bgez $3, .Lvert_plane1_in
 	addu $2, $9, $0
 	ori $6, $6, 0x2
-.Lres3ef4_3f74:
-	bgez $10, .Lres3ef4_3f80
+.Lvert_plane1_in:
+	bgez $10, .Lvert_vy_nonneg
 	sh $10, 2($8)
 	subu $10, $0, $10
-.Lres3ef4_3f80:
-	bgez $13, .Lres3ef4_3f8c
+.Lvert_vy_nonneg:
+	bgez $13, .Lvert_plane2_in
 	or $2, $2, $10
 	ori $6, $6, 0x4
-.Lres3ef4_3f8c:
-	bgez $7, .Lres3ef4_3f98
+.Lvert_plane2_in:
+	bgez $7, .Lvert_vz_nonneg
 	sh $7, 6($8)
 	subu $7, $0, $7
-.Lres3ef4_3f98:
-	bgez $4, .Lres3ef4_3fa4
+.Lvert_vz_nonneg:
+	bgez $4, .Lvert_plane3_in
 	or $2, $2, $7
 	ori $6, $6, 0x8
-.Lres3ef4_3fa4:
-	bgez $12, .Lres3ef4_3fb0
+.Lvert_plane3_in:
+	bgez $12, .Lvert_plane4_in
 	sw $2, 12($8)
 	ori $6, $6, 0x10
-.Lres3ef4_3fb0:
-	bgez $16, .Lres3ef4_3fbc
+.Lvert_plane4_in:
+	bgez $16, .Lvert_flag_ok
 	sw $15, 8($8)
 	ori $6, $6, 0x20
-.Lres3ef4_3fbc:
+.Lvert_flag_ok:
 	mfc2 $9, $9
 	mfc2 $10, $10
 	mfc2 $7, $11
 	cfc2 $16, $31
 	mfc2 $15, $14
-	c2 0x4be012
+	c2 GTE_MVMVA_LLM_IR_SF1
 	andi $2, $9, 0xffff
 	lw $4, 8($11)
 	sll $3, $10, 0x10
@@ -77,7 +106,7 @@ render_visible_model_part:
 	mtc2 $7, $3
 	mfc2 $3, $9
 	mfc2 $13, $10
-	c2 0x4ce012
+	c2 GTE_MVMVA_LCM_V1_SF1
 	sh $6, 4($8)
 	mtc2 $4, $0
 	mtc2 $14, $1
@@ -86,8 +115,8 @@ render_visible_model_part:
 	lw $14, 12($11)
 	mfc2 $4, $9
 	mfc2 $12, $10
-	c2 0x180001
-	bne $11, $17, .Lres3ef4_3f5c
+	c2 GTE_RTPS
+	bne $11, $17, .Lvert_loop
 	slt $6, $7, $24
 	addu $4, $18, $0
 	jal transform_packed_model_vectors_to_xy
@@ -103,12 +132,12 @@ render_visible_model_part:
 	ctc2 $1, $4
 	lhu $2, 4($18)
 	lw $15, 28($18)
-	beq $2, $0, .Lres3ef4_42d0
+	beq $2, $0, .Lf4_pass
 	lui $8, 0x1f80
 	lw $7, 104($8)
 	sll $2, $2, 0x4
 	addu $16, $15, $2
-.Lres3ef4_4070:
+.Lf3_loop:
 	lw $3, 112($8)
 	lw $2, 0($15)
 	lw $24, 4($15)
@@ -136,7 +165,7 @@ render_visible_model_part:
 	and $2, $4, $9
 	and $2, $2, $10
 	andi $2, $2, 0x1f
-	bne $2, $0, .Lres3ef4_42c0
+	bne $2, $0, .Lf3_next
 	nop
 	lw $2, 8($13)
 	lw $5, 8($12)
@@ -146,34 +175,34 @@ render_visible_model_part:
 	mtc2 $5, $14
 	or $14, $4, $9
 	or $14, $14, $10
-	c2 0x1400006
+	c2 GTE_NCLIP
 	sw $2, 176($8)
 	sw $5, 192($8)
 	sw $6, 208($8)
 	lw $3, 152($8)
 	andi $2, $24, 0x1
 	slt $1, $4, $9
-	bne $1, $2, .Lres3ef4_412c
+	bne $1, $2, .Lf3_z_v01
 	addu $4, $4, $0
 	addu $4, $9, $0
-.Lres3ef4_412c:
+.Lf3_z_v01:
 	slt $1, $4, $10
-	bne $1, $2, .Lres3ef4_413c
+	bne $1, $2, .Lf3_z_done
 	sra $4, $4, 0x10
 	sra $4, $10, 0x10
-.Lres3ef4_413c:
+.Lf3_z_done:
 	sllv $4, $4, $3
-	bgez $4, .Lres3ef4_414c
+	bgez $4, .Lf3_z_nonneg
 	nop
 	addu $4, $0, $0
-.Lres3ef4_414c:
+.Lf3_z_nonneg:
 	srl $4, $4, 0xd
 	lw $2, 100($8)
 	slti $9, $4, 4096
-	bne $9, $0, .Lres3ef4_4164
+	bne $9, $0, .Lf3_ot_clamped
 	sll $4, $4, 0x2
 	addiu $4, $0, 16380
-.Lres3ef4_4164:
+.Lf3_ot_clamped:
 	addu $9, $2, $4
 	sll $2, $24, 0x1
 	andi $2, $2, 0x3c
@@ -183,28 +212,28 @@ render_visible_model_part:
 	andi $5, $14, 0x20
 	addiu $4, $5, -32
 	or $2, $3, $5
-	beq $2, $0, .Lres3ef4_42c0
+	beq $2, $0, .Lf3_next
 	nop
 	lb $2, 920($8)
 	addiu $3, $3, -1
-	bgez $2, .Lres3ef4_41a4
+	bgez $2, .Lf3_cull_check
 	nop
 	subu $3, $0, $3
-.Lres3ef4_41a4:
+.Lf3_cull_check:
 	and $3, $3, $4
-	bltz $3, .Lres3ef4_42c0
+	bltz $3, .Lf3_next
 	nop
 	lw $2, 0($13)
 	lw $3, 0($12)
 	lw $4, 0($11)
 	sw $2, 168($8)
 	sw $3, 184($8)
-	bne $5, $0, .Lres3ef4_42c0
+	bne $5, $0, .Lf3_next
 	sw $4, 200($8)
 	lb $2, 921($8)
 	nop
 	and $2, $24, $2
-	bgez $2, .Lres3ef4_4270
+	bgez $2, .Lf3_emit
 	nop
 	lw $3, 116($8)
 	lw $4, 8($15)
@@ -242,7 +271,7 @@ render_visible_model_part:
 	swl $2, 2($9)
 	swl $3, 2($7)
 	addiu $7, $7, 32
-.Lres3ef4_4270:
+.Lf3_emit:
 	lw $4, 108($8)
 	lwl $3, 2($9)
 	lw $2, 12($15)
@@ -261,23 +290,24 @@ render_visible_model_part:
 	sw $3, 0($7)
 	sltu $3, $4, $7
 	swl $2, 2($9)
-	bne $3, $0, .Lres3ef4_42cc
+	bne $3, $0, .Lf3_save_prim
 	addiu $7, $7, 20
-.Lres3ef4_42c0:
+.Lf3_next:
 	addiu $15, $15, 16
-	bne $15, $16, .Lres3ef4_4070
+	bne $15, $16, .Lf3_loop
 	nop
-.Lres3ef4_42cc:
+.Lf3_save_prim:
 	sw $7, 104($8)
-.Lres3ef4_42d0:
+/* Pass 2: clipped flat-shaded untextured quads (F4). */
+.Lf4_pass:
 	lhu $2, 6($18)
 	lw $25, 32($18)
-	beq $2, $0, .Lres3ef4_45cc
+	beq $2, $0, .Lg3_pass
 	lui $9, 0x1f80
 	lw $8, 104($9)
 	sll $2, $2, 0x4
 	addu $19, $25, $2
-.Lres3ef4_42ec:
+.Lf4_loop:
 	lw $3, 112($9)
 	lw $2, 0($25)
 	lw $16, 4($25)
@@ -313,7 +343,7 @@ render_visible_model_part:
 	and $2, $11, $24
 	and $2, $3, $2
 	andi $2, $2, 0x1f
-	bne $2, $0, .Lres3ef4_45bc
+	bne $2, $0, .Lf4_next
 	nop
 	or $3, $4, $10
 	or $2, $11, $24
@@ -327,42 +357,42 @@ render_visible_model_part:
 	mtc2 $2, $14
 	sw $2, 176($9)
 	sw $5, 192($9)
-	c2 0x1400006
+	c2 GTE_NCLIP
 	lw $3, 152($9)
 	andi $2, $16, 0x1
 	slt $1, $4, $10
-	bne $1, $2, .Lres3ef4_43cc
+	bne $1, $2, .Lf4_z_v01
 	addu $4, $4, $0
 	addu $4, $10, $0
-.Lres3ef4_43cc:
+.Lf4_z_v01:
 	slt $1, $4, $11
-	bne $1, $2, .Lres3ef4_43dc
+	bne $1, $2, .Lf4_z_v02
 	nop
 	addu $4, $11, $0
-.Lres3ef4_43dc:
+.Lf4_z_v02:
 	mfc2 $5, $24
 	mtc2 $7, $15
 	subu $5, $0, $5
 	sw $6, 208($9)
 	sw $7, 224($9)
-	c2 0x1400006
+	c2 GTE_NCLIP
 	slt $1, $4, $24
-	bne $1, $2, .Lres3ef4_4404
+	bne $1, $2, .Lf4_z_done
 	sra $4, $4, 0x10
 	sra $4, $24, 0x10
-.Lres3ef4_4404:
+.Lf4_z_done:
 	sllv $4, $4, $3
-	bgez $4, .Lres3ef4_4414
+	bgez $4, .Lf4_z_nonneg
 	nop
 	addu $4, $0, $0
-.Lres3ef4_4414:
+.Lf4_z_nonneg:
 	srl $4, $4, 0xd
 	lw $2, 100($9)
 	slti $10, $4, 4096
-	bne $10, $0, .Lres3ef4_442c
+	bne $10, $0, .Lf4_ot_clamped
 	sll $4, $4, 0x2
 	addiu $4, $0, 16380
-.Lres3ef4_442c:
+.Lf4_ot_clamped:
 	addu $10, $2, $4
 	sll $2, $16, 0x1
 	andi $2, $2, 0x3c
@@ -373,17 +403,17 @@ render_visible_model_part:
 	addiu $7, $6, -32
 	or $2, $5, $3
 	or $2, $2, $6
-	beq $2, $0, .Lres3ef4_45bc
+	beq $2, $0, .Lf4_next
 	nop
 	lb $2, 920($9)
 	addiu $5, $5, -1
 	addiu $4, $3, -1
-	bgez $2, .Lres3ef4_4474
+	bgez $2, .Lf4_cull_check
 	and $3, $5, $4
 	nor $3, $5, $4
-.Lres3ef4_4474:
+.Lf4_cull_check:
 	and $3, $3, $7
-	bltz $3, .Lres3ef4_45bc
+	bltz $3, .Lf4_next
 	nop
 	lw $2, 0($15)
 	lw $3, 0($14)
@@ -392,12 +422,12 @@ render_visible_model_part:
 	sw $2, 168($9)
 	sw $3, 184($9)
 	sw $4, 200($9)
-	bne $6, $0, .Lres3ef4_45bc
+	bne $6, $0, .Lf4_next
 	sw $5, 216($9)
 	lb $2, 921($9)
 	nop
 	and $2, $16, $2
-	bgez $2, .Lres3ef4_4564
+	bgez $2, .Lf4_emit
 	nop
 	lw $3, 116($9)
 	lw $4, 8($25)
@@ -442,7 +472,7 @@ render_visible_model_part:
 	swl $2, 2($10)
 	swl $3, 2($8)
 	addiu $8, $8, 40
-.Lres3ef4_4564:
+.Lf4_emit:
 	lw $4, 108($9)
 	lwl $3, 2($10)
 	lw $2, 12($25)
@@ -463,25 +493,26 @@ render_visible_model_part:
 	sw $3, 0($8)
 	sltu $3, $4, $8
 	swl $2, 2($10)
-	bne $3, $0, .Lres3ef4_45c8
+	bne $3, $0, .Lf4_save_prim
 	addiu $8, $8, 24
-.Lres3ef4_45bc:
+.Lf4_next:
 	addiu $25, $25, 16
-	bne $25, $19, .Lres3ef4_42ec
+	bne $25, $19, .Lf4_loop
 	nop
-.Lres3ef4_45c8:
+.Lf4_save_prim:
 	sw $8, 104($9)
-.Lres3ef4_45cc:
+/* Pass 3: clipped Gouraud-shaded untextured triangles (G3). */
+.Lg3_pass:
 	lhu $3, 8($18)
 	lw $14, 36($18)
-	beq $3, $0, .Lres3ef4_485c
+	beq $3, $0, .Lg4_pass
 	lui $8, 0x1f80
 	lw $7, 104($8)
 	sll $2, $3, 0x1
 	addu $2, $2, $3
 	sll $2, $2, 0x3
 	addu $16, $14, $2
-.Lres3ef4_45f0:
+.Lg3_loop:
 	lw $3, 112($8)
 	lw $2, 0($14)
 	lw $15, 4($14)
@@ -509,7 +540,7 @@ render_visible_model_part:
 	and $2, $5, $6
 	and $2, $2, $9
 	andi $2, $2, 0x1f
-	bne $2, $0, .Lres3ef4_484c
+	bne $2, $0, .Lg3_next
 	nop
 	lw $2, 8($12)
 	lw $3, 8($11)
@@ -519,34 +550,34 @@ render_visible_model_part:
 	mtc2 $3, $14
 	or $13, $5, $6
 	or $13, $13, $9
-	c2 0x1400006
+	c2 GTE_NCLIP
 	sw $2, 176($8)
 	sw $3, 192($8)
 	sw $4, 208($8)
 	lw $3, 152($8)
 	andi $2, $15, 0x1
 	slt $1, $5, $6
-	bne $1, $2, .Lres3ef4_46ac
+	bne $1, $2, .Lg3_z_v01
 	addu $4, $5, $0
 	addu $4, $6, $0
-.Lres3ef4_46ac:
+.Lg3_z_v01:
 	slt $1, $4, $9
-	bne $1, $2, .Lres3ef4_46bc
+	bne $1, $2, .Lg3_z_done
 	sra $4, $4, 0x10
 	sra $4, $9, 0x10
-.Lres3ef4_46bc:
+.Lg3_z_done:
 	sllv $4, $4, $3
-	bgez $4, .Lres3ef4_46cc
+	bgez $4, .Lg3_z_nonneg
 	nop
 	addu $4, $0, $0
-.Lres3ef4_46cc:
+.Lg3_z_nonneg:
 	srl $4, $4, 0xd
 	lw $2, 100($8)
 	slti $9, $4, 4096
-	bne $9, $0, .Lres3ef4_46e4
+	bne $9, $0, .Lg3_ot_clamped
 	sll $4, $4, 0x2
 	addiu $4, $0, 16380
-.Lres3ef4_46e4:
+.Lg3_ot_clamped:
 	addu $9, $2, $4
 	sll $2, $15, 0x1
 	andi $2, $2, 0x3c
@@ -556,28 +587,28 @@ render_visible_model_part:
 	andi $5, $13, 0x20
 	addiu $4, $5, -32
 	or $2, $3, $5
-	beq $2, $0, .Lres3ef4_484c
+	beq $2, $0, .Lg3_next
 	nop
 	lb $2, 920($8)
 	addiu $3, $3, -1
-	bgez $2, .Lres3ef4_4724
+	bgez $2, .Lg3_cull_check
 	nop
 	subu $3, $0, $3
-.Lres3ef4_4724:
+.Lg3_cull_check:
 	and $3, $3, $4
-	bltz $3, .Lres3ef4_484c
+	bltz $3, .Lg3_next
 	nop
 	lw $2, 0($12)
 	lw $3, 0($11)
 	lw $4, 0($10)
 	sw $2, 168($8)
 	sw $3, 184($8)
-	bne $5, $0, .Lres3ef4_484c
+	bne $5, $0, .Lg3_next
 	sw $4, 200($8)
 	lb $2, 921($8)
 	nop
 	and $2, $15, $2
-	bgez $2, .Lres3ef4_47f0
+	bgez $2, .Lg3_emit
 	nop
 	lw $3, 116($8)
 	lw $4, 8($14)
@@ -615,7 +646,7 @@ render_visible_model_part:
 	swl $2, 2($9)
 	swl $3, 2($7)
 	addiu $7, $7, 32
-.Lres3ef4_47f0:
+.Lg3_emit:
 	lw $6, 108($8)
 	lwl $5, 2($9)
 	lw $2, 12($14)
@@ -637,25 +668,26 @@ render_visible_model_part:
 	sw $5, 0($7)
 	sltu $3, $6, $7
 	swl $2, 2($9)
-	bne $3, $0, .Lres3ef4_4858
+	bne $3, $0, .Lg3_save_prim
 	addiu $7, $7, 28
-.Lres3ef4_484c:
+.Lg3_next:
 	addiu $14, $14, 24
-	bne $14, $16, .Lres3ef4_45f0
+	bne $14, $16, .Lg3_loop
 	nop
-.Lres3ef4_4858:
+.Lg3_save_prim:
 	sw $7, 104($8)
-.Lres3ef4_485c:
+/* Pass 4: clipped Gouraud-shaded untextured quads (G4). */
+.Lg4_pass:
 	lhu $3, 10($18)
 	lw $24, 40($18)
-	beq $3, $0, .Lres3ef4_4b74
+	beq $3, $0, .Lft3_pass
 	lui $9, 0x1f80
 	lw $8, 104($9)
 	sll $2, $3, 0x3
 	subu $2, $2, $3
 	sll $2, $2, 0x2
 	addu $19, $24, $2
-.Lres3ef4_4880:
+.Lg4_loop:
 	lw $3, 112($9)
 	lw $2, 0($24)
 	lw $16, 4($24)
@@ -691,7 +723,7 @@ render_visible_model_part:
 	and $2, $7, $11
 	and $2, $3, $2
 	andi $2, $2, 0x1f
-	bne $2, $0, .Lres3ef4_4b64
+	bne $2, $0, .Lg4_next
 	nop
 	or $3, $4, $6
 	or $2, $7, $11
@@ -705,42 +737,42 @@ render_visible_model_part:
 	mtc2 $2, $14
 	sw $2, 176($9)
 	sw $3, 192($9)
-	c2 0x1400006
+	c2 GTE_NCLIP
 	lw $3, 152($9)
 	andi $2, $16, 0x1
 	slt $1, $4, $6
-	bne $1, $2, .Lres3ef4_4960
+	bne $1, $2, .Lg4_z_v01
 	addu $4, $4, $0
 	addu $4, $6, $0
-.Lres3ef4_4960:
+.Lg4_z_v01:
 	slt $1, $4, $7
-	bne $1, $2, .Lres3ef4_4970
+	bne $1, $2, .Lg4_z_v02
 	nop
 	addu $4, $7, $0
-.Lres3ef4_4970:
+.Lg4_z_v02:
 	mfc2 $7, $24
 	mtc2 $10, $15
 	subu $7, $0, $7
 	sw $5, 208($9)
 	sw $10, 224($9)
-	c2 0x1400006
+	c2 GTE_NCLIP
 	slt $1, $4, $11
-	bne $1, $2, .Lres3ef4_4998
+	bne $1, $2, .Lg4_z_done
 	sra $4, $4, 0x10
 	sra $4, $11, 0x10
-.Lres3ef4_4998:
+.Lg4_z_done:
 	sllv $4, $4, $3
-	bgez $4, .Lres3ef4_49a8
+	bgez $4, .Lg4_z_nonneg
 	nop
 	addu $4, $0, $0
-.Lres3ef4_49a8:
+.Lg4_z_nonneg:
 	srl $4, $4, 0xd
 	lw $2, 100($9)
 	slti $11, $4, 4096
-	bne $11, $0, .Lres3ef4_49c0
+	bne $11, $0, .Lg4_ot_clamped
 	sll $4, $4, 0x2
 	addiu $4, $0, 16380
-.Lres3ef4_49c0:
+.Lg4_ot_clamped:
 	addu $11, $2, $4
 	sll $2, $16, 0x1
 	andi $2, $2, 0x3c
@@ -751,17 +783,17 @@ render_visible_model_part:
 	addiu $10, $6, -32
 	or $2, $7, $3
 	or $2, $2, $6
-	beq $2, $0, .Lres3ef4_4b64
+	beq $2, $0, .Lg4_next
 	nop
 	lb $2, 920($9)
 	addiu $5, $7, -1
 	addiu $4, $3, -1
-	bgez $2, .Lres3ef4_4a08
+	bgez $2, .Lg4_cull_check
 	and $3, $5, $4
 	nor $3, $5, $4
-.Lres3ef4_4a08:
+.Lg4_cull_check:
 	and $3, $3, $10
-	bltz $3, .Lres3ef4_4b64
+	bltz $3, .Lg4_next
 	nop
 	lw $2, 0($15)
 	lw $3, 0($14)
@@ -770,12 +802,12 @@ render_visible_model_part:
 	sw $2, 168($9)
 	sw $3, 184($9)
 	sw $4, 200($9)
-	bne $6, $0, .Lres3ef4_4b64
+	bne $6, $0, .Lg4_next
 	sw $5, 216($9)
 	lb $2, 921($9)
 	nop
 	and $2, $16, $2
-	bgez $2, .Lres3ef4_4af8
+	bgez $2, .Lg4_emit
 	nop
 	lw $3, 116($9)
 	lw $4, 8($24)
@@ -820,7 +852,7 @@ render_visible_model_part:
 	swl $2, 2($11)
 	swl $3, 2($8)
 	addiu $8, $8, 40
-.Lres3ef4_4af8:
+.Lg4_emit:
 	lw $7, 108($9)
 	lwl $6, 2($11)
 	lw $2, 12($24)
@@ -846,18 +878,19 @@ render_visible_model_part:
 	sw $6, 0($8)
 	sltu $3, $7, $8
 	swl $2, 2($11)
-	bne $3, $0, .Lres3ef4_4b70
+	bne $3, $0, .Lg4_save_prim
 	addiu $8, $8, 36
-.Lres3ef4_4b64:
+.Lg4_next:
 	addiu $24, $24, 28
-	bne $24, $19, .Lres3ef4_4880
+	bne $24, $19, .Lg4_loop
 	nop
-.Lres3ef4_4b70:
+.Lg4_save_prim:
 	sw $8, 104($9)
-.Lres3ef4_4b74:
+/* Pass 5: clipped flat-shaded textured triangles (FT3) with 6-level affine subdivision. */
+.Lft3_pass:
 	lhu $3, 12($18)
 	lw $16, 44($18)
-	beq $3, $0, .Lres3ef4_5348
+	beq $3, $0, .Lft4_pass
 	lui $15, 0x1f80
 	addiu $2, $0, 1152
 	sh $2, 916($15)
@@ -867,7 +900,7 @@ render_visible_model_part:
 	sll $2, $2, 0x2
 	addu $2, $16, $2
 	sw $2, 948($15)
-.Lres3ef4_4ba4:
+.Lft3_loop:
 	lw $3, 112($15)
 	lw $2, 0($16)
 	lw $14, 4($16)
@@ -895,7 +928,7 @@ render_visible_model_part:
 	and $2, $5, $6
 	and $2, $2, $7
 	andi $2, $2, 0x1f
-	bne $2, $0, .Lres3ef4_5334
+	bne $2, $0, .Lft3_next
 	nop
 	lw $2, 8($12)
 	lw $3, 8($11)
@@ -905,34 +938,34 @@ render_visible_model_part:
 	mtc2 $3, $14
 	or $13, $5, $6
 	or $13, $13, $7
-	c2 0x1400006
+	c2 GTE_NCLIP
 	sw $2, 176($15)
 	sw $3, 192($15)
 	sw $4, 208($15)
 	lw $3, 152($15)
 	andi $2, $14, 0x1
 	slt $1, $5, $6
-	bne $1, $2, .Lres3ef4_4c60
+	bne $1, $2, .Lft3_z_v01
 	addu $4, $5, $0
 	addu $4, $6, $0
-.Lres3ef4_4c60:
+.Lft3_z_v01:
 	slt $1, $4, $7
-	bne $1, $2, .Lres3ef4_4c70
+	bne $1, $2, .Lft3_z_done
 	sra $4, $4, 0x10
 	sra $4, $7, 0x10
-.Lres3ef4_4c70:
+.Lft3_z_done:
 	sllv $4, $4, $3
-	bgez $4, .Lres3ef4_4c80
+	bgez $4, .Lft3_z_nonneg
 	nop
 	addu $4, $0, $0
-.Lres3ef4_4c80:
+.Lft3_z_nonneg:
 	srl $4, $4, 0xd
 	lw $2, 100($15)
 	slti $10, $4, 4096
-	bne $10, $0, .Lres3ef4_4c98
+	bne $10, $0, .Lft3_ot_clamped
 	sll $4, $4, 0x2
 	addiu $4, $0, 16380
-.Lres3ef4_4c98:
+.Lft3_ot_clamped:
 	addu $10, $2, $4
 	sll $2, $14, 0x1
 	andi $2, $2, 0x3c
@@ -942,32 +975,32 @@ render_visible_model_part:
 	andi $5, $13, 0x20
 	addiu $4, $5, -32
 	or $2, $7, $5
-	beq $2, $0, .Lres3ef4_5334
+	beq $2, $0, .Lft3_next
 	nop
 	lb $2, 920($15)
 	addiu $3, $7, -1
-	bgez $2, .Lres3ef4_4cd8
+	bgez $2, .Lft3_cull_check
 	nop
 	subu $3, $0, $3
-.Lres3ef4_4cd8:
+.Lft3_cull_check:
 	and $3, $3, $4
-	bltz $3, .Lres3ef4_5334
+	bltz $3, .Lft3_next
 	nop
 	lw $2, 0($12)
 	lw $3, 0($11)
 	lw $4, 0($9)
 	sw $2, 168($15)
 	sw $3, 184($15)
-	bgez $7, .Lres3ef4_4d04
+	bgez $7, .Lft3_area_nonneg
 	sw $4, 200($15)
 	subu $7, $0, $7
-.Lres3ef4_4d04:
-	bne $5, $0, .Lres3ef4_4dbc
+.Lft3_area_nonneg:
+	bne $5, $0, .Lft3_subdiv_enter
 	nop
 	lb $2, 921($15)
 	nop
 	and $2, $14, $2
-	bgez $2, .Lres3ef4_4db4
+	bgez $2, .Lft3_subdiv_check
 	slti $2, $7, 1153
 	lw $3, 116($15)
 	lw $4, 8($16)
@@ -1006,10 +1039,10 @@ render_visible_model_part:
 	swl $3, 2($8)
 	addiu $8, $8, 32
 	slti $2, $7, 1153
-.Lres3ef4_4db4:
-	bne $2, $0, .Lres3ef4_52b4
+.Lft3_subdiv_check:
+	bne $2, $0, .Lft3_emit
 	nop
-.Lres3ef4_4dbc:
+.Lft3_subdiv_enter:
 	sw $8, 104($15)
 	sw $10, 156($15)
 	lw $2, 12($16)
@@ -1044,24 +1077,24 @@ render_visible_model_part:
 	ori $8, $8, 0xf4
 	addu $3, $12, $0
 	ori $3, $3, 0xb7
-.Lres3ef4_4e44:
+.Lft3_subdiv_reproj_loop:
 	lbu $4, 0($3)
 	sw $6, 0($5)
 	andi $2, $4, 0x20
-	beq $2, $0, .Lres3ef4_4e7c
+	beq $2, $0, .Lft3_subdiv_reproj_next
 	addiu $5, $5, 4
 	lwc2 $0, 0($6)
 	lwc2 $1, -11($3)
 	nop
-	c2 0x180001
+	c2 GTE_RTPS
 	cfc2 $2, $31
 	swc2 $14, -7($3)
-	bltz $2, .Lres3ef4_4e7c
+	bltz $2, .Lft3_subdiv_reproj_next
 	andi $4, $4, 0x1f
 	sb $4, 0($3)
-.Lres3ef4_4e7c:
+.Lft3_subdiv_reproj_next:
 	addiu $3, $3, 16
-	bne $5, $8, .Lres3ef4_4e44
+	bne $5, $8, .Lft3_subdiv_reproj_loop
 	addiu $6, $6, 16
 	sw $7, 904($12)
 	sw $7, 908($12)
@@ -1069,7 +1102,7 @@ render_visible_model_part:
 	swl $7, 914($12)
 	addiu $20, $0, 7
 	sb $20, 915($12)
-.Lres3ef4_4ea0:
+.Lft3_subdiv_push:
 	addiu $9, $10, 16
 	lw $6, 0($10)
 	lw $7, 4($10)
@@ -1113,7 +1146,7 @@ render_visible_model_part:
 	lwc2 $0, 0($9)
 	lwc2 $1, 4($9)
 	addiu $11, $9, 48
-	c2 0x180001
+	c2 GTE_RTPS
 	lbu $5, 6($6)
 	lbu $3, 6($7)
 	lbu $4, 6($8)
@@ -1143,34 +1176,34 @@ render_visible_model_part:
 	lhu $3, 96($12)
 	addiu $7, $2, -1
 	addiu $3, $3, -1
-.Lres3ef4_4fc4:
+.Lft3_subdiv_proj_loop:
 	cfc2 $6, $31
 	lwc2 $0, 16($9)
 	lwc2 $1, 20($9)
 	swc2 $14, 8($9)
 	mfc2 $2, $11
-	c2 0x180001
+	c2 GTE_RTPS
 	slt $4, $2, $8
 	lh $2, 8($9)
 	lh $5, 10($9)
-	bgez $2, .Lres3ef4_4ff4
+	bgez $2, .Lft3_subdiv_x_nonneg
 	nop
 	ori $4, $4, 0x2
-.Lres3ef4_4ff4:
+.Lft3_subdiv_x_nonneg:
 	slt $2, $7, $2
 	sll $2, $2, 0x2
-	bgez $5, .Lres3ef4_5008
+	bgez $5, .Lft3_subdiv_y_nonneg
 	or $4, $4, $2
 	ori $4, $4, 0x8
-.Lres3ef4_5008:
+.Lft3_subdiv_y_nonneg:
 	slt $2, $3, $5
 	sll $2, $2, 0x4
-	bgez $6, .Lres3ef4_501c
+	bgez $6, .Lft3_subdiv_flag_ok
 	or $4, $4, $2
 	ori $4, $4, 0x20
-.Lres3ef4_501c:
+.Lft3_subdiv_flag_ok:
 	addiu $9, $9, 16
-	bne $9, $11, .Lres3ef4_4fc4
+	bne $9, $11, .Lft3_subdiv_proj_loop
 	sb $4, -1($9)
 	lw $5, 104($12)
 	lw $25, 160($12)
@@ -1179,11 +1212,11 @@ render_visible_model_part:
 	lui $24, 0x7900
 	addiu $9, $0, 2
 	addiu $11, $10, 8
-.Lres3ef4_5044:
-	bne $9, $0, .Lres3ef4_5050
+.Lft3_subdiv_seam_loop:
+	bne $9, $0, .Lft3_subdiv_seam_wrap
 	addiu $3, $9, -1
 	addiu $3, $0, 2
-.Lres3ef4_5050:
+.Lft3_subdiv_seam_wrap:
 	sll $2, $3, 0x4
 	addiu $2, $2, 16
 	addu $8, $10, $2
@@ -1197,14 +1230,14 @@ render_visible_model_part:
 	or $2, $2, $3
 	or $2, $2, $4
 	andi $2, $2, 0x20
-	bne $2, $0, .Lres3ef4_50dc
+	bne $2, $0, .Lft3_subdiv_seam_next
 	addiu $3, $5, 32
 	lwc2 $12, 8($6)
 	lwc2 $13, 8($8)
 	lwc2 $14, 8($7)
 	swc2 $12, 8($5)
 	swc2 $13, 16($5)
-	c2 0x1400006
+	c2 GTE_NCLIP
 	lwr $14, 6($6)
 	lwr $13, 6($8)
 	sw $14, 12($5)
@@ -1215,67 +1248,67 @@ render_visible_model_part:
 	sw $3, 0($5)
 	mfc2 $2, $24
 	swc2 $14, 24($5)
-	beq $2, $0, .Lres3ef4_50dc
+	beq $2, $0, .Lft3_subdiv_seam_next
 	sw $25, 4($5)
 	sw $5, 908($12)
 	addiu $5, $5, 32
-.Lres3ef4_50dc:
+.Lft3_subdiv_seam_next:
 	addiu $11, $11, -4
 	addiu $9, $9, -1
-	bgez $9, .Lres3ef4_5044
+	bgez $9, .Lft3_subdiv_seam_loop
 	sw $5, 104($12)
 	lw $3, 104($12)
 	lw $2, 108($12)
 	lw $4, 904($12)
 	sltu $2, $2, $3
-	beq $2, $0, .Lres3ef4_5124
+	beq $2, $0, .Lft3_subdiv_child_init
 	addiu $6, $0, 3
-	j .Lres3ef4_5294
+	j .Lft3_subdiv_done
 	sw $4, 104($12)
-.Lres3ef4_510c:
+.Lft3_subdiv_push_child:
 	sb $6, 28($10)
 	addiu $10, $10, 96
 	sw $11, 0($10)
 	sw $9, 4($10)
-	j .Lres3ef4_4ea0
+	j .Lft3_subdiv_push
 	sw $7, 8($10)
-.Lres3ef4_5124:
+.Lft3_subdiv_child_init:
 	addiu $2, $0, 3
-.Lres3ef4_5128:
-	bne $6, $2, .Lres3ef4_5140
+.Lft3_subdiv_child_loop:
+	bne $6, $2, .Lft3_subdiv_child_corner
 	sll $2, $6, 0x2
 	addiu $11, $10, 16
 	addiu $9, $10, 32
-	j .Lres3ef4_5174
+	j .Lft3_subdiv_child_clip
 	addiu $7, $10, 48
-.Lres3ef4_5140:
+.Lft3_subdiv_child_corner:
 	addu $2, $10, $2
 	lw $11, 0($2)
 	sll $2, $6, 0x4
 	addiu $2, $2, 16
 	addu $9, $10, $2
-	beq $6, $0, .Lres3ef4_516c
+	beq $6, $0, .Lft3_subdiv_child_wrap
 	addiu $3, $10, 16
 	addiu $2, $6, -1
 	sll $2, $2, 0x4
-	j .Lres3ef4_5170
+	j .Lft3_subdiv_child_v2
 	addu $2, $3, $2
-.Lres3ef4_516c:
+.Lft3_subdiv_child_wrap:
 	addiu $2, $10, 48
-.Lres3ef4_5170:
+.Lft3_subdiv_child_v2:
 	addu $7, $2, $0
-.Lres3ef4_5174:
+.Lft3_subdiv_child_clip:
 	lbu $5, 15($11)
 	lbu $3, 15($9)
 	lbu $4, 15($7)
 	and $2, $5, $3
 	and $2, $2, $4
 	andi $2, $2, 0x1f
-	bne $2, $0, .Lres3ef4_5234
+	bne $2, $0, .Lft3_subdiv_child_dec
 	or $2, $5, $3
 	or $2, $2, $4
 	andi $2, $2, 0x20
-	bne $2, $0, .Lres3ef4_522c
+	bne $2, $0, .Lft3_subdiv_child_recurse
 	addiu $2, $12, 808
 	lw $4, 104($12)
 	lwc2 $12, 8($11)
@@ -1283,7 +1316,7 @@ render_visible_model_part:
 	lwc2 $14, 8($7)
 	swc2 $12, 8($4)
 	swc2 $13, 16($4)
-	c2 0x1400006
+	c2 GTE_NCLIP
 	lw $13, 160($12)
 	addiu $2, $4, 32
 	lui $3, 0x7900
@@ -1294,13 +1327,13 @@ render_visible_model_part:
 	lwr $5, 6($11)
 	mfc2 $2, $24
 	lw $3, 164($12)
-	bgez $2, .Lres3ef4_51f4
+	bgez $2, .Lft3_subdiv_child_abs_area
 	swc2 $14, 24($4)
 	subu $2, $0, $2
-.Lres3ef4_51f4:
+.Lft3_subdiv_child_abs_area:
 	sltu $2, $8, $2
 	sw $13, 4($4)
-	bne $2, $0, .Lres3ef4_522c
+	bne $2, $0, .Lft3_subdiv_child_recurse
 	addiu $2, $12, 808
 	lwr $3, 6($9)
 	sw $5, 12($4)
@@ -1310,49 +1343,49 @@ render_visible_model_part:
 	sw $4, 908($12)
 	addiu $4, $4, 32
 	sw $4, 104($12)
-	j .Lres3ef4_5238
+	j .Lft3_subdiv_child_next
 	addiu $6, $6, -1
-.Lres3ef4_522c:
-	bne $10, $2, .Lres3ef4_510c
+.Lft3_subdiv_child_recurse:
+	bne $10, $2, .Lft3_subdiv_push_child
 	nop
-.Lres3ef4_5234:
+.Lft3_subdiv_child_dec:
 	addiu $6, $6, -1
-.Lres3ef4_5238:
-	bgez $6, .Lres3ef4_5128
+.Lft3_subdiv_child_next:
+	bgez $6, .Lft3_subdiv_child_loop
 	addiu $2, $0, 3
 	addiu $2, $12, 232
-	beq $10, $2, .Lres3ef4_5258
+	beq $10, $2, .Lft3_subdiv_finish
 	nop
 	lbu $6, -68($10)
-	j .Lres3ef4_5234
+	j .Lft3_subdiv_child_dec
 	addiu $10, $10, -96
-.Lres3ef4_5258:
+.Lft3_subdiv_finish:
 	lw $6, 104($12)
 	lw $2, 108($12)
 	lw $3, 904($12)
 	sltu $2, $2, $6
-	beq $2, $0, .Lres3ef4_5278
+	beq $2, $0, .Lft3_subdiv_splice
 	nop
-	j .Lres3ef4_5294
+	j .Lft3_subdiv_done
 	sw $3, 104($12)
-.Lres3ef4_5278:
+.Lft3_subdiv_splice:
 	lw $4, 156($12)
-	beq $6, $3, .Lres3ef4_5294
+	beq $6, $3, .Lft3_subdiv_done
 	sll $5, $3, 0x8
 	lw $3, 908($12)
 	lwl $2, 2($4)
 	swl $5, 2($4)
 	swl $2, 2($3)
-.Lres3ef4_5294:
+.Lft3_subdiv_done:
 	lw $8, 104($15)
 	lw $11, 108($15)
 	nop
 	sltu $2, $8, $11
-	bne $2, $0, .Lres3ef4_5334
+	bne $2, $0, .Lft3_next
 	nop
-	j .Lres3ef4_5348
+	j .Lft4_pass
 	sw $8, 104($15)
-.Lres3ef4_52b4:
+.Lft3_emit:
 	lw $11, 108($15)
 	lwl $5, 2($10)
 	lw $2, 12($16)
@@ -1383,19 +1416,20 @@ render_visible_model_part:
 	sw $5, 0($8)
 	sltu $3, $11, $8
 	swl $2, 2($10)
-	bne $3, $0, .Lres3ef4_5344
+	bne $3, $0, .Lft3_save_prim
 	addiu $8, $8, 32
-.Lres3ef4_5334:
+.Lft3_next:
 	lw $2, 948($15)
 	addiu $16, $16, 28
-	bne $16, $2, .Lres3ef4_4ba4
+	bne $16, $2, .Lft3_loop
 	nop
-.Lres3ef4_5344:
+.Lft3_save_prim:
 	sw $8, 104($15)
-.Lres3ef4_5348:
+/* Pass 6: clipped flat-shaded textured quads (FT4) with 6-level affine subdivision. */
+.Lft4_pass:
 	lhu $3, 14($18)
 	lw $25, 48($18)
-	beq $3, $0, .Lres3ef4_5c5c
+	beq $3, $0, .Lgt3_pass
 	lui $24, 0x1f80
 	addiu $2, $0, 2048
 	sh $2, 916($24)
@@ -1405,7 +1439,7 @@ render_visible_model_part:
 	sll $2, $2, 0x2
 	addu $2, $25, $2
 	sw $2, 948($24)
-.Lres3ef4_5378:
+.Lft4_loop:
 	lw $3, 112($24)
 	lw $2, 0($25)
 	lw $16, 4($25)
@@ -1441,7 +1475,7 @@ render_visible_model_part:
 	and $2, $9, $10
 	and $2, $3, $2
 	andi $2, $2, 0x1f
-	bne $2, $0, .Lres3ef4_5c48
+	bne $2, $0, .Lft4_next
 	nop
 	or $3, $4, $5
 	or $2, $9, $10
@@ -1455,42 +1489,42 @@ render_visible_model_part:
 	mtc2 $2, $14
 	sw $2, 176($24)
 	sw $3, 192($24)
-	c2 0x1400006
+	c2 GTE_NCLIP
 	lw $3, 152($24)
 	andi $2, $16, 0x1
 	slt $1, $4, $5
-	bne $1, $2, .Lres3ef4_5458
+	bne $1, $2, .Lft4_z_v01
 	addu $4, $4, $0
 	addu $4, $5, $0
-.Lres3ef4_5458:
+.Lft4_z_v01:
 	slt $1, $4, $9
-	bne $1, $2, .Lres3ef4_5468
+	bne $1, $2, .Lft4_z_v02
 	nop
 	addu $4, $9, $0
-.Lres3ef4_5468:
+.Lft4_z_v02:
 	mfc2 $9, $24
 	mtc2 $7, $15
 	subu $9, $0, $9
 	sw $6, 208($24)
 	sw $7, 224($24)
-	c2 0x1400006
+	c2 GTE_NCLIP
 	slt $1, $4, $10
-	bne $1, $2, .Lres3ef4_5490
+	bne $1, $2, .Lft4_z_done
 	sra $4, $4, 0x10
 	sra $4, $10, 0x10
-.Lres3ef4_5490:
+.Lft4_z_done:
 	sllv $4, $4, $3
-	bgez $4, .Lres3ef4_54a0
+	bgez $4, .Lft4_z_nonneg
 	nop
 	addu $4, $0, $0
-.Lres3ef4_54a0:
+.Lft4_z_nonneg:
 	srl $4, $4, 0xd
 	lw $2, 100($24)
 	slti $10, $4, 4096
-	bne $10, $0, .Lres3ef4_54b8
+	bne $10, $0, .Lft4_ot_clamped
 	sll $4, $4, 0x2
 	addiu $4, $0, 16380
-.Lres3ef4_54b8:
+.Lft4_ot_clamped:
 	addu $10, $2, $4
 	sll $2, $16, 0x1
 	andi $2, $2, 0x3c
@@ -1501,23 +1535,23 @@ render_visible_model_part:
 	addiu $11, $7, -32
 	or $2, $9, $6
 	or $2, $2, $7
-	beq $2, $0, .Lres3ef4_5c48
+	beq $2, $0, .Lft4_next
 	nop
 	lb $2, 920($24)
 	addiu $5, $9, -1
 	addiu $4, $6, -1
-	bgez $2, .Lres3ef4_5500
+	bgez $2, .Lft4_cull_check
 	and $3, $5, $4
 	nor $3, $5, $4
-.Lres3ef4_5500:
+.Lft4_cull_check:
 	and $3, $3, $11
-	bltz $3, .Lres3ef4_5c48
+	bltz $3, .Lft4_next
 	nop
 	addu $9, $9, $6
-	bgez $9, .Lres3ef4_551c
+	bgez $9, .Lft4_area_nonneg
 	nop
 	subu $9, $0, $9
-.Lres3ef4_551c:
+.Lft4_area_nonneg:
 	lw $2, 0($15)
 	lw $3, 0($14)
 	lw $4, 0($13)
@@ -1525,12 +1559,12 @@ render_visible_model_part:
 	sw $2, 168($24)
 	sw $3, 184($24)
 	sw $4, 200($24)
-	bne $7, $0, .Lres3ef4_560c
+	bne $7, $0, .Lft4_subdiv_enter
 	sw $5, 216($24)
 	lb $2, 921($24)
 	nop
 	and $2, $16, $2
-	bgez $2, .Lres3ef4_5604
+	bgez $2, .Lft4_subdiv_check
 	slti $2, $9, 2049
 	lw $3, 116($24)
 	lw $4, 8($25)
@@ -1576,10 +1610,10 @@ render_visible_model_part:
 	swl $3, 2($8)
 	addiu $8, $8, 40
 	slti $2, $9, 2049
-.Lres3ef4_5604:
-	bne $2, $0, .Lres3ef4_5bbc
+.Lft4_subdiv_check:
+	bne $2, $0, .Lft4_emit
 	nop
-.Lres3ef4_560c:
+.Lft4_subdiv_enter:
 	sw $8, 104($24)
 	sw $10, 156($24)
 	lw $2, 12($25)
@@ -1613,24 +1647,24 @@ render_visible_model_part:
 	ori $8, $8, 0xf8
 	addu $3, $14, $0
 	ori $3, $3, 0xb7
-.Lres3ef4_5690:
+.Lft4_subdiv_reproj_loop:
 	lbu $4, 0($3)
 	sw $6, 0($5)
 	andi $2, $4, 0x20
-	beq $2, $0, .Lres3ef4_56c8
+	beq $2, $0, .Lft4_subdiv_reproj_next
 	addiu $5, $5, 4
 	lwc2 $0, 0($6)
 	lwc2 $1, -11($3)
 	nop
-	c2 0x180001
+	c2 GTE_RTPS
 	cfc2 $2, $31
 	swc2 $14, -7($3)
-	bltz $2, .Lres3ef4_56c8
+	bltz $2, .Lft4_subdiv_reproj_next
 	andi $4, $4, 0x1f
 	sb $4, 0($3)
-.Lres3ef4_56c8:
+.Lft4_subdiv_reproj_next:
 	addiu $3, $3, 16
-	bne $5, $8, .Lres3ef4_5690
+	bne $5, $8, .Lft4_subdiv_reproj_loop
 	addiu $6, $6, 16
 	sw $7, 904($14)
 	sw $7, 908($14)
@@ -1638,7 +1672,7 @@ render_visible_model_part:
 	swl $7, 914($14)
 	addiu $20, $0, 9
 	sb $20, 915($14)
-.Lres3ef4_56ec:
+.Lft4_subdiv_push:
 	addiu $12, $13, 16
 	lw $8, 0($13)
 	lw $9, 4($13)
@@ -1704,7 +1738,7 @@ render_visible_model_part:
 	lwc2 $0, 0($12)
 	lwc2 $1, 4($12)
 	addiu $15, $12, 80
-	c2 0x180001
+	c2 GTE_RTPS
 	lbu $6, 6($8)
 	lbu $3, 6($9)
 	lbu $5, 6($10)
@@ -1748,34 +1782,34 @@ render_visible_model_part:
 	lhu $3, 96($14)
 	addiu $7, $2, -1
 	addiu $3, $3, -1
-.Lres3ef4_58a0:
+.Lft4_subdiv_proj_loop:
 	cfc2 $6, $31
 	lwc2 $0, 16($12)
 	lwc2 $1, 20($12)
 	swc2 $14, 8($12)
 	mfc2 $2, $11
-	c2 0x180001
+	c2 GTE_RTPS
 	slt $4, $2, $8
 	lh $2, 8($12)
 	lh $5, 10($12)
-	bgez $2, .Lres3ef4_58d0
+	bgez $2, .Lft4_subdiv_x_nonneg
 	nop
 	ori $4, $4, 0x2
-.Lres3ef4_58d0:
+.Lft4_subdiv_x_nonneg:
 	slt $2, $7, $2
 	sll $2, $2, 0x2
-	bgez $5, .Lres3ef4_58e4
+	bgez $5, .Lft4_subdiv_y_nonneg
 	or $4, $4, $2
 	ori $4, $4, 0x8
-.Lres3ef4_58e4:
+.Lft4_subdiv_y_nonneg:
 	slt $2, $3, $5
 	sll $2, $2, 0x4
-	bgez $6, .Lres3ef4_58f8
+	bgez $6, .Lft4_subdiv_flag_ok
 	or $4, $4, $2
 	ori $4, $4, 0x20
-.Lres3ef4_58f8:
+.Lft4_subdiv_flag_ok:
 	addiu $12, $12, 16
-	bne $12, $15, .Lres3ef4_58a0
+	bne $12, $15, .Lft4_subdiv_proj_loop
 	sb $4, -1($12)
 	lw $5, 104($14)
 	lw $15, 160($14)
@@ -1787,7 +1821,7 @@ render_visible_model_part:
 	addiu $9, $0, 3
 	addiu $10, $13, 12
 	addiu $3, $9, -1
-.Lres3ef4_592c:
+.Lft4_subdiv_seam_loop:
 	andi $3, $3, 0x3
 	sll $2, $3, 0x4
 	addiu $2, $2, 32
@@ -1802,14 +1836,14 @@ render_visible_model_part:
 	or $2, $2, $3
 	or $2, $2, $4
 	andi $2, $2, 0x20
-	bne $2, $0, .Lres3ef4_59bc
+	bne $2, $0, .Lft4_subdiv_seam_next
 	addiu $3, $5, 32
 	lwc2 $12, 8($6)
 	lwc2 $13, 8($8)
 	lwc2 $14, 8($7)
 	swc2 $12, 8($5)
 	swc2 $13, 16($5)
-	c2 0x1400006
+	c2 GTE_NCLIP
 	lwr $12, 6($6)
 	lwr $11, 6($8)
 	sw $12, 12($5)
@@ -1820,33 +1854,33 @@ render_visible_model_part:
 	sw $3, 0($5)
 	mfc2 $2, $24
 	swc2 $14, 24($5)
-	beq $2, $0, .Lres3ef4_59bc
+	beq $2, $0, .Lft4_subdiv_seam_next
 	sw $15, 4($5)
 	sw $5, 908($14)
 	addiu $5, $5, 32
-.Lres3ef4_59bc:
+.Lft4_subdiv_seam_next:
 	addiu $10, $10, -4
 	addiu $9, $9, -1
 	sw $5, 104($14)
-	bgez $9, .Lres3ef4_592c
+	bgez $9, .Lft4_subdiv_seam_loop
 	addiu $3, $9, -1
 	lw $3, 104($14)
 	lw $2, 108($14)
 	lw $4, 904($14)
 	sltu $2, $2, $3
-	beq $2, $0, .Lres3ef4_5a04
+	beq $2, $0, .Lft4_subdiv_child_init
 	addiu $7, $0, 3
-	j .Lres3ef4_5b9c
+	j .Lft4_subdiv_done
 	sw $4, 104($14)
-.Lres3ef4_59f0:
+.Lft4_subdiv_push_even:
 	sw $9, 0($13)
 	sw $10, 4($13)
 	sw $11, 8($13)
-	j .Lres3ef4_56ec
+	j .Lft4_subdiv_push
 	sw $8, 12($13)
-.Lres3ef4_5a04:
+.Lft4_subdiv_child_init:
 	addiu $2, $7, -1
-.Lres3ef4_5a08:
+.Lft4_subdiv_child_loop:
 	andi $4, $2, 0x3
 	sll $3, $7, 0x2
 	addu $3, $13, $3
@@ -1866,12 +1900,12 @@ render_visible_model_part:
 	and $2, $2, $3
 	and $2, $2, $4
 	andi $2, $2, 0x1f
-	bne $2, $0, .Lres3ef4_5b3c
+	bne $2, $0, .Lft4_subdiv_child_dec
 	or $2, $6, $5
 	or $2, $2, $3
 	or $2, $2, $4
 	andi $2, $2, 0x20
-	bne $2, $0, .Lres3ef4_5b14
+	bne $2, $0, .Lft4_subdiv_child_recurse
 	addiu $2, $14, 808
 	lw $6, 104($14)
 	lwc2 $12, 8($10)
@@ -1879,7 +1913,7 @@ render_visible_model_part:
 	lwc2 $14, 8($11)
 	swc2 $12, 16($6)
 	swc2 $13, 8($6)
-	c2 0x1400006
+	c2 GTE_NCLIP
 	lw $3, 160($14)
 	addiu $2, $6, 40
 	lui $4, 0x7700
@@ -1891,7 +1925,7 @@ render_visible_model_part:
 	lwc2 $12, 8($8)
 	lwl $2, 165($14)
 	lw $3, 164($14)
-	c2 0x1400006
+	c2 GTE_NCLIP
 	lwr $2, 6($9)
 	lwr $3, 6($10)
 	sw $2, 12($6)
@@ -1903,67 +1937,67 @@ render_visible_model_part:
 	mfc2 $2, $24
 	swc2 $12, 24($6)
 	subu $2, $5, $2
-	bgez $2, .Lres3ef4_5af4
+	bgez $2, .Lft4_subdiv_child_abs_area
 	swc2 $14, 32($6)
 	subu $2, $0, $2
-.Lres3ef4_5af4:
+.Lft4_subdiv_child_abs_area:
 	sltu $2, $12, $2
-	bne $2, $0, .Lres3ef4_5b14
+	bne $2, $0, .Lft4_subdiv_child_recurse
 	addiu $2, $14, 808
 	sw $6, 908($14)
 	addiu $6, $6, 40
 	sw $6, 104($14)
-	j .Lres3ef4_5b40
+	j .Lft4_subdiv_child_next
 	addiu $7, $7, -1
-.Lres3ef4_5b14:
-	beq $13, $2, .Lres3ef4_5b3c
+.Lft4_subdiv_child_recurse:
+	beq $13, $2, .Lft4_subdiv_child_dec
 	andi $4, $7, 0x1
 	sb $7, 28($13)
-	beq $4, $0, .Lres3ef4_59f0
+	beq $4, $0, .Lft4_subdiv_push_even
 	addiu $13, $13, 96
 	sw $8, 0($13)
 	sw $9, 4($13)
 	sw $10, 8($13)
-	j .Lres3ef4_56ec
+	j .Lft4_subdiv_push
 	sw $11, 12($13)
-.Lres3ef4_5b3c:
+.Lft4_subdiv_child_dec:
 	addiu $7, $7, -1
-.Lres3ef4_5b40:
-	bgez $7, .Lres3ef4_5a08
+.Lft4_subdiv_child_next:
+	bgez $7, .Lft4_subdiv_child_loop
 	addiu $2, $7, -1
 	addiu $2, $14, 232
-	beq $13, $2, .Lres3ef4_5b60
+	beq $13, $2, .Lft4_subdiv_finish
 	nop
 	lbu $7, -68($13)
-	j .Lres3ef4_5b3c
+	j .Lft4_subdiv_child_dec
 	addiu $13, $13, -96
-.Lres3ef4_5b60:
+.Lft4_subdiv_finish:
 	lw $6, 104($14)
 	lw $2, 108($14)
 	lw $3, 904($14)
 	sltu $2, $2, $6
-	beq $2, $0, .Lres3ef4_5b80
+	beq $2, $0, .Lft4_subdiv_splice
 	nop
-	j .Lres3ef4_5b9c
+	j .Lft4_subdiv_done
 	sw $3, 104($14)
-.Lres3ef4_5b80:
+.Lft4_subdiv_splice:
 	lw $4, 156($14)
-	beq $6, $3, .Lres3ef4_5b9c
+	beq $6, $3, .Lft4_subdiv_done
 	sll $5, $3, 0x8
 	lw $3, 908($14)
 	lwl $2, 2($4)
 	swl $5, 2($4)
 	swl $2, 2($3)
-.Lres3ef4_5b9c:
+.Lft4_subdiv_done:
 	lw $8, 104($24)
 	lw $11, 108($24)
 	nop
 	sltu $2, $8, $11
-	bne $2, $0, .Lres3ef4_5c48
+	bne $2, $0, .Lft4_next
 	nop
-	j .Lres3ef4_5c5c
+	j .Lgt3_pass
 	sw $8, 104($24)
-.Lres3ef4_5bbc:
+.Lft4_emit:
 	lw $11, 108($24)
 	lwl $5, 2($10)
 	lw $2, 12($25)
@@ -1997,19 +2031,20 @@ render_visible_model_part:
 	sw $5, 0($8)
 	sltu $3, $11, $8
 	swl $2, 2($10)
-	bne $3, $0, .Lres3ef4_5c58
+	bne $3, $0, .Lft4_save_prim
 	addiu $8, $8, 40
-.Lres3ef4_5c48:
+.Lft4_next:
 	lw $2, 948($24)
 	addiu $25, $25, 28
-	bne $25, $2, .Lres3ef4_5378
+	bne $25, $2, .Lft4_loop
 	nop
-.Lres3ef4_5c58:
+.Lft4_save_prim:
 	sw $8, 104($24)
-.Lres3ef4_5c5c:
+/* Pass 7: clipped Gouraud-shaded textured triangles (GT3) with 6-level affine subdivision. */
+.Lgt3_pass:
 	lhu $3, 16($18)
 	lw $24, 52($18)
-	beq $3, $0, .Lres3ef4_64d4
+	beq $3, $0, .Lgt4_pass
 	lui $15, 0x1f80
 	addiu $2, $0, 1152
 	sh $2, 916($15)
@@ -2019,7 +2054,7 @@ render_visible_model_part:
 	sll $2, $2, 0x2
 	addu $2, $24, $2
 	sw $2, 948($15)
-.Lres3ef4_5c8c:
+.Lgt3_loop:
 	lw $3, 112($15)
 	lw $2, 0($24)
 	lw $14, 4($24)
@@ -2047,7 +2082,7 @@ render_visible_model_part:
 	and $2, $5, $6
 	and $2, $2, $8
 	andi $2, $2, 0x1f
-	bne $2, $0, .Lres3ef4_64c0
+	bne $2, $0, .Lgt3_next
 	nop
 	lw $2, 8($12)
 	lw $3, 8($11)
@@ -2057,34 +2092,34 @@ render_visible_model_part:
 	mtc2 $3, $14
 	or $13, $5, $6
 	or $13, $13, $8
-	c2 0x1400006
+	c2 GTE_NCLIP
 	sw $2, 176($15)
 	sw $3, 192($15)
 	sw $4, 208($15)
 	lw $3, 152($15)
 	andi $2, $14, 0x1
 	slt $1, $5, $6
-	bne $1, $2, .Lres3ef4_5d48
+	bne $1, $2, .Lgt3_z_v01
 	addu $4, $5, $0
 	addu $4, $6, $0
-.Lres3ef4_5d48:
+.Lgt3_z_v01:
 	slt $1, $4, $8
-	bne $1, $2, .Lres3ef4_5d58
+	bne $1, $2, .Lgt3_z_done
 	sra $4, $4, 0x10
 	sra $4, $8, 0x10
-.Lres3ef4_5d58:
+.Lgt3_z_done:
 	sllv $4, $4, $3
-	bgez $4, .Lres3ef4_5d68
+	bgez $4, .Lgt3_z_nonneg
 	nop
 	addu $4, $0, $0
-.Lres3ef4_5d68:
+.Lgt3_z_nonneg:
 	srl $4, $4, 0xd
 	lw $2, 100($15)
 	slti $10, $4, 4096
-	bne $10, $0, .Lres3ef4_5d80
+	bne $10, $0, .Lgt3_ot_clamped
 	sll $4, $4, 0x2
 	addiu $4, $0, 16380
-.Lres3ef4_5d80:
+.Lgt3_ot_clamped:
 	addu $10, $2, $4
 	sll $2, $14, 0x1
 	andi $2, $2, 0x3c
@@ -2094,32 +2129,32 @@ render_visible_model_part:
 	andi $5, $13, 0x20
 	addiu $4, $5, -32
 	or $2, $8, $5
-	beq $2, $0, .Lres3ef4_64c0
+	beq $2, $0, .Lgt3_next
 	nop
 	lb $2, 920($15)
 	addiu $3, $8, -1
-	bgez $2, .Lres3ef4_5dc0
+	bgez $2, .Lgt3_cull_check
 	nop
 	subu $3, $0, $3
-.Lres3ef4_5dc0:
+.Lgt3_cull_check:
 	and $3, $3, $4
-	bltz $3, .Lres3ef4_64c0
+	bltz $3, .Lgt3_next
 	nop
 	lw $2, 0($12)
 	lw $3, 0($11)
 	lw $4, 0($9)
 	sw $2, 168($15)
 	sw $3, 184($15)
-	bgez $8, .Lres3ef4_5dec
+	bgez $8, .Lgt3_area_nonneg
 	sw $4, 200($15)
 	subu $8, $0, $8
-.Lres3ef4_5dec:
-	bne $5, $0, .Lres3ef4_5ea4
+.Lgt3_area_nonneg:
+	bne $5, $0, .Lgt3_subdiv_enter
 	nop
 	lb $2, 921($15)
 	nop
 	and $2, $14, $2
-	bgez $2, .Lres3ef4_5e9c
+	bgez $2, .Lgt3_subdiv_check
 	slti $2, $8, 1153
 	lw $3, 116($15)
 	lw $4, 8($24)
@@ -2158,10 +2193,10 @@ render_visible_model_part:
 	swl $3, 2($7)
 	addiu $7, $7, 32
 	slti $2, $8, 1153
-.Lres3ef4_5e9c:
-	bne $2, $0, .Lres3ef4_6434
+.Lgt3_subdiv_check:
+	bne $2, $0, .Lgt3_emit
 	nop
-.Lres3ef4_5ea4:
+.Lgt3_subdiv_enter:
 	sw $7, 104($15)
 	sw $10, 156($15)
 	lw $4, 12($24)
@@ -2196,24 +2231,24 @@ render_visible_model_part:
 	ori $8, $8, 0xf4
 	addu $3, $13, $0
 	ori $3, $3, 0xb7
-.Lres3ef4_5f2c:
+.Lgt3_subdiv_reproj_loop:
 	lbu $4, 0($3)
 	sw $6, 0($5)
 	andi $2, $4, 0x20
-	beq $2, $0, .Lres3ef4_5f64
+	beq $2, $0, .Lgt3_subdiv_reproj_next
 	addiu $5, $5, 4
 	lwc2 $0, 0($6)
 	lwc2 $1, -11($3)
 	nop
-	c2 0x180001
+	c2 GTE_RTPS
 	cfc2 $2, $31
 	swc2 $14, -7($3)
-	bltz $2, .Lres3ef4_5f64
+	bltz $2, .Lgt3_subdiv_reproj_next
 	andi $4, $4, 0x1f
 	sb $4, 0($3)
-.Lres3ef4_5f64:
+.Lgt3_subdiv_reproj_next:
 	addiu $3, $3, 16
-	bne $5, $8, .Lres3ef4_5f2c
+	bne $5, $8, .Lgt3_subdiv_reproj_loop
 	addiu $6, $6, 16
 	sw $7, 904($13)
 	sw $7, 908($13)
@@ -2221,7 +2256,7 @@ render_visible_model_part:
 	swl $7, 914($13)
 	addiu $20, $0, 9
 	sb $20, 915($13)
-.Lres3ef4_5f88:
+.Lgt3_subdiv_push:
 	addiu $9, $10, 16
 	lw $6, 0($10)
 	lw $7, 4($10)
@@ -2286,7 +2321,7 @@ render_visible_model_part:
 	lwc2 $0, 0($9)
 	lwc2 $1, 4($9)
 	addiu $11, $9, 48
-	c2 0x180001
+	c2 GTE_RTPS
 	lbu $5, 6($6)
 	lbu $3, 6($7)
 	lbu $4, 6($8)
@@ -2316,34 +2351,34 @@ render_visible_model_part:
 	lhu $3, 96($13)
 	addiu $7, $2, -1
 	addiu $3, $3, -1
-.Lres3ef4_6100:
+.Lgt3_subdiv_proj_loop:
 	cfc2 $6, $31
 	lwc2 $0, 16($9)
 	lwc2 $1, 20($9)
 	swc2 $14, 8($9)
 	mfc2 $2, $11
-	c2 0x180001
+	c2 GTE_RTPS
 	slt $4, $2, $8
 	lh $2, 8($9)
 	lh $5, 10($9)
-	bgez $2, .Lres3ef4_6130
+	bgez $2, .Lgt3_subdiv_x_nonneg
 	nop
 	ori $4, $4, 0x2
-.Lres3ef4_6130:
+.Lgt3_subdiv_x_nonneg:
 	slt $2, $7, $2
 	sll $2, $2, 0x2
-	bgez $5, .Lres3ef4_6144
+	bgez $5, .Lgt3_subdiv_y_nonneg
 	or $4, $4, $2
 	ori $4, $4, 0x8
-.Lres3ef4_6144:
+.Lgt3_subdiv_y_nonneg:
 	slt $2, $3, $5
 	sll $2, $2, 0x4
-	bgez $6, .Lres3ef4_6158
+	bgez $6, .Lgt3_subdiv_flag_ok
 	or $4, $4, $2
 	ori $4, $4, 0x20
-.Lres3ef4_6158:
+.Lgt3_subdiv_flag_ok:
 	addiu $9, $9, 16
-	bne $9, $11, .Lres3ef4_6100
+	bne $9, $11, .Lgt3_subdiv_proj_loop
 	sb $4, -1($9)
 	lw $5, 104($13)
 	lbu $25, 163($13)
@@ -2352,11 +2387,11 @@ render_visible_model_part:
 	lui $16, 0x7700
 	addiu $9, $0, 2
 	addiu $11, $10, 8
-.Lres3ef4_6180:
-	bne $9, $0, .Lres3ef4_618c
+.Lgt3_subdiv_seam_loop:
+	bne $9, $0, .Lgt3_subdiv_seam_wrap
 	addiu $3, $9, -1
 	addiu $3, $0, 2
-.Lres3ef4_618c:
+.Lgt3_subdiv_seam_wrap:
 	sll $2, $3, 0x4
 	addiu $2, $2, 16
 	addu $8, $10, $2
@@ -2370,14 +2405,14 @@ render_visible_model_part:
 	or $2, $2, $3
 	or $2, $2, $4
 	andi $2, $2, 0x20
-	bne $2, $0, .Lres3ef4_6230
+	bne $2, $0, .Lgt3_subdiv_seam_next
 	addiu $3, $5, 40
 	lwc2 $12, 8($6)
 	lwc2 $13, 8($8)
 	lwc2 $14, 8($7)
 	swc2 $12, 8($5)
 	swc2 $13, 20($5)
-	c2 0x1400006
+	c2 GTE_NCLIP
 	lwr $14, 6($6)
 	lwr $12, 6($8)
 	sw $14, 12($5)
@@ -2388,7 +2423,7 @@ render_visible_model_part:
 	sw $3, 0($5)
 	mfc2 $2, $24
 	lw $4, 12($6)
-	beq $2, $0, .Lres3ef4_6230
+	beq $2, $0, .Lgt3_subdiv_seam_next
 	swc2 $14, 32($5)
 	lw $3, 12($8)
 	sw $4, 4($5)
@@ -2398,20 +2433,20 @@ render_visible_model_part:
 	sb $25, 7($5)
 	sw $5, 908($13)
 	addiu $5, $5, 40
-.Lres3ef4_6230:
+.Lgt3_subdiv_seam_next:
 	addiu $11, $11, -4
 	addiu $9, $9, -1
-	bgez $9, .Lres3ef4_6180
+	bgez $9, .Lgt3_subdiv_seam_loop
 	sw $5, 104($13)
 	lw $3, 104($13)
 	lw $2, 108($13)
 	lw $4, 904($13)
 	sltu $2, $2, $3
-	beq $2, $0, .Lres3ef4_6288
+	beq $2, $0, .Lgt3_subdiv_child_init
 	addiu $7, $0, 3
-	j .Lres3ef4_6414
+	j .Lgt3_subdiv_done
 	sw $4, 104($13)
-.Lres3ef4_6260:
+.Lgt3_subdiv_push_child:
 	lbu $3, 31($10)
 	nop
 	andi $3, $3, 0x3f
@@ -2420,45 +2455,45 @@ render_visible_model_part:
 	addiu $10, $10, 96
 	sw $11, 0($10)
 	sw $9, 4($10)
-	j .Lres3ef4_5f88
+	j .Lgt3_subdiv_push
 	sw $8, 8($10)
-.Lres3ef4_6288:
+.Lgt3_subdiv_child_init:
 	addiu $2, $0, 3
-.Lres3ef4_628c:
-	bne $7, $2, .Lres3ef4_62a4
+.Lgt3_subdiv_child_loop:
+	bne $7, $2, .Lgt3_subdiv_child_corner
 	sll $2, $7, 0x2
 	addiu $11, $10, 16
 	addiu $9, $10, 32
-	j .Lres3ef4_62d8
+	j .Lgt3_subdiv_child_clip
 	addiu $8, $10, 48
-.Lres3ef4_62a4:
+.Lgt3_subdiv_child_corner:
 	addu $2, $10, $2
 	lw $11, 0($2)
 	sll $2, $7, 0x4
 	addiu $2, $2, 16
 	addu $9, $10, $2
-	beq $7, $0, .Lres3ef4_62d0
+	beq $7, $0, .Lgt3_subdiv_child_wrap
 	addiu $3, $10, 16
 	addiu $2, $7, -1
 	sll $2, $2, 0x4
-	j .Lres3ef4_62d4
+	j .Lgt3_subdiv_child_v2
 	addu $2, $3, $2
-.Lres3ef4_62d0:
+.Lgt3_subdiv_child_wrap:
 	addiu $2, $10, 48
-.Lres3ef4_62d4:
+.Lgt3_subdiv_child_v2:
 	addu $8, $2, $0
-.Lres3ef4_62d8:
+.Lgt3_subdiv_child_clip:
 	lbu $5, 15($11)
 	lbu $3, 15($9)
 	lbu $4, 15($8)
 	and $2, $5, $3
 	and $2, $2, $4
 	andi $2, $2, 0x1f
-	bne $2, $0, .Lres3ef4_63b0
+	bne $2, $0, .Lgt3_subdiv_child_dec
 	or $2, $5, $3
 	or $2, $2, $4
 	andi $2, $2, 0x20
-	bne $2, $0, .Lres3ef4_63a8
+	bne $2, $0, .Lgt3_subdiv_child_recurse
 	addiu $2, $13, 808
 	lw $4, 104($13)
 	lwc2 $12, 8($11)
@@ -2466,7 +2501,7 @@ render_visible_model_part:
 	lwc2 $14, 8($8)
 	swc2 $12, 8($4)
 	swc2 $13, 20($4)
-	c2 0x1400006
+	c2 GTE_NCLIP
 	addiu $6, $4, 40
 	lui $3, 0x7700
 	lhu $12, 916($13)
@@ -2477,13 +2512,13 @@ render_visible_model_part:
 	sw $2, 12($4)
 	mfc2 $2, $24
 	swc2 $14, 32($4)
-	bgez $2, .Lres3ef4_6358
+	bgez $2, .Lgt3_subdiv_child_abs_area
 	subu $6, $6, $3
 	subu $2, $0, $2
-.Lres3ef4_6358:
+.Lgt3_subdiv_child_abs_area:
 	sltu $2, $12, $2
 	sw $6, 0($4)
-	bne $2, $0, .Lres3ef4_63a8
+	bne $2, $0, .Lgt3_subdiv_child_recurse
 	addiu $2, $13, 808
 	lwr $2, 6($8)
 	sw $5, 24($4)
@@ -2499,50 +2534,50 @@ render_visible_model_part:
 	sw $4, 908($13)
 	addiu $4, $4, 40
 	sw $4, 104($13)
-	j .Lres3ef4_63b4
+	j .Lgt3_subdiv_child_next
 	addiu $7, $7, -1
-.Lres3ef4_63a8:
-	bne $10, $2, .Lres3ef4_6260
+.Lgt3_subdiv_child_recurse:
+	bne $10, $2, .Lgt3_subdiv_push_child
 	sll $2, $7, 0x6
-.Lres3ef4_63b0:
+.Lgt3_subdiv_child_dec:
 	addiu $7, $7, -1
-.Lres3ef4_63b4:
-	bgez $7, .Lres3ef4_628c
+.Lgt3_subdiv_child_next:
+	bgez $7, .Lgt3_subdiv_child_loop
 	addiu $2, $0, 3
 	addiu $2, $13, 232
-	beq $10, $2, .Lres3ef4_63d8
+	beq $10, $2, .Lgt3_subdiv_finish
 	nop
 	lbu $7, -65($10)
 	addiu $10, $10, -96
-	j .Lres3ef4_63b0
+	j .Lgt3_subdiv_child_dec
 	srl $7, $7, 0x6
-.Lres3ef4_63d8:
+.Lgt3_subdiv_finish:
 	lw $6, 104($13)
 	lw $2, 108($13)
 	lw $3, 904($13)
 	sltu $2, $2, $6
-	beq $2, $0, .Lres3ef4_63f8
+	beq $2, $0, .Lgt3_subdiv_splice
 	nop
-	j .Lres3ef4_6414
+	j .Lgt3_subdiv_done
 	sw $3, 104($13)
-.Lres3ef4_63f8:
+.Lgt3_subdiv_splice:
 	lw $4, 156($13)
-	beq $6, $3, .Lres3ef4_6414
+	beq $6, $3, .Lgt3_subdiv_done
 	sll $5, $3, 0x8
 	lw $3, 908($13)
 	lwl $2, 2($4)
 	swl $5, 2($4)
 	swl $2, 2($3)
-.Lres3ef4_6414:
+.Lgt3_subdiv_done:
 	lw $7, 104($15)
 	lw $11, 108($15)
 	nop
 	sltu $2, $7, $11
-	bne $2, $0, .Lres3ef4_64c0
+	bne $2, $0, .Lgt3_next
 	nop
-	j .Lres3ef4_64d4
+	j .Lgt4_pass
 	sw $7, 104($15)
-.Lres3ef4_6434:
+.Lgt3_emit:
 	lw $11, 108($15)
 	lwl $5, 2($10)
 	lw $4, 12($24)
@@ -2576,19 +2611,20 @@ render_visible_model_part:
 	sw $5, 0($7)
 	sltu $3, $11, $7
 	swl $2, 2($10)
-	bne $3, $0, .Lres3ef4_64d0
+	bne $3, $0, .Lgt3_save_prim
 	addiu $7, $7, 40
-.Lres3ef4_64c0:
+.Lgt3_next:
 	lw $2, 948($15)
 	addiu $24, $24, 36
-	bne $24, $2, .Lres3ef4_5c8c
+	bne $24, $2, .Lgt3_loop
 	nop
-.Lres3ef4_64d0:
+.Lgt3_save_prim:
 	sw $7, 104($15)
-.Lres3ef4_64d4:
+/* Pass 8: clipped Gouraud-shaded textured quads (GT4) with 6-level affine subdivision. */
+.Lgt4_pass:
 	lhu $4, 18($18)
 	lw $25, 56($18)
-	beq $4, $0, .Lres3ef4_6ed8
+	beq $4, $0, .Lreturn
 	lui $24, 0x1f80
 	addiu $2, $0, 2048
 	sh $2, 916($24)
@@ -2598,7 +2634,7 @@ render_visible_model_part:
 	sll $2, $2, 0x3
 	addu $2, $25, $2
 	sw $2, 948($24)
-.Lres3ef4_6504:
+.Lgt4_loop:
 	lw $3, 112($24)
 	lw $2, 0($25)
 	lw $16, 4($25)
@@ -2634,7 +2670,7 @@ render_visible_model_part:
 	and $2, $9, $10
 	and $2, $3, $2
 	andi $2, $2, 0x1f
-	bne $2, $0, .Lres3ef4_6ec4
+	bne $2, $0, .Lgt4_next
 	nop
 	or $3, $4, $5
 	or $2, $9, $10
@@ -2648,42 +2684,42 @@ render_visible_model_part:
 	mtc2 $2, $14
 	sw $2, 176($24)
 	sw $3, 192($24)
-	c2 0x1400006
+	c2 GTE_NCLIP
 	lw $3, 152($24)
 	andi $2, $16, 0x1
 	slt $1, $4, $5
-	bne $1, $2, .Lres3ef4_65e4
+	bne $1, $2, .Lgt4_z_v01
 	addu $4, $4, $0
 	addu $4, $5, $0
-.Lres3ef4_65e4:
+.Lgt4_z_v01:
 	slt $1, $4, $9
-	bne $1, $2, .Lres3ef4_65f4
+	bne $1, $2, .Lgt4_z_v02
 	nop
 	addu $4, $9, $0
-.Lres3ef4_65f4:
+.Lgt4_z_v02:
 	mfc2 $9, $24
 	mtc2 $7, $15
 	subu $9, $0, $9
 	sw $6, 208($24)
 	sw $7, 224($24)
-	c2 0x1400006
+	c2 GTE_NCLIP
 	slt $1, $4, $10
-	bne $1, $2, .Lres3ef4_661c
+	bne $1, $2, .Lgt4_z_done
 	sra $4, $4, 0x10
 	sra $4, $10, 0x10
-.Lres3ef4_661c:
+.Lgt4_z_done:
 	sllv $4, $4, $3
-	bgez $4, .Lres3ef4_662c
+	bgez $4, .Lgt4_z_nonneg
 	nop
 	addu $4, $0, $0
-.Lres3ef4_662c:
+.Lgt4_z_nonneg:
 	srl $4, $4, 0xd
 	lw $2, 100($24)
 	slti $10, $4, 4096
-	bne $10, $0, .Lres3ef4_6644
+	bne $10, $0, .Lgt4_ot_clamped
 	sll $4, $4, 0x2
 	addiu $4, $0, 16380
-.Lres3ef4_6644:
+.Lgt4_ot_clamped:
 	addu $10, $2, $4
 	sll $2, $16, 0x1
 	andi $2, $2, 0x3c
@@ -2694,23 +2730,23 @@ render_visible_model_part:
 	addiu $11, $7, -32
 	or $2, $9, $6
 	or $2, $2, $7
-	beq $2, $0, .Lres3ef4_6ec4
+	beq $2, $0, .Lgt4_next
 	nop
 	lb $2, 920($24)
 	addiu $5, $9, -1
 	addiu $4, $6, -1
-	bgez $2, .Lres3ef4_668c
+	bgez $2, .Lgt4_cull_check
 	and $3, $5, $4
 	nor $3, $5, $4
-.Lres3ef4_668c:
+.Lgt4_cull_check:
 	and $3, $3, $11
-	bltz $3, .Lres3ef4_6ec4
+	bltz $3, .Lgt4_next
 	nop
 	addu $9, $9, $6
-	bgez $9, .Lres3ef4_66a8
+	bgez $9, .Lgt4_area_nonneg
 	nop
 	subu $9, $0, $9
-.Lres3ef4_66a8:
+.Lgt4_area_nonneg:
 	lw $2, 0($15)
 	lw $3, 0($14)
 	lw $4, 0($13)
@@ -2718,12 +2754,12 @@ render_visible_model_part:
 	sw $2, 168($24)
 	sw $3, 184($24)
 	sw $4, 200($24)
-	bne $7, $0, .Lres3ef4_6798
+	bne $7, $0, .Lgt4_subdiv_enter
 	sw $5, 216($24)
 	lb $2, 921($24)
 	nop
 	and $2, $16, $2
-	bgez $2, .Lres3ef4_6790
+	bgez $2, .Lgt4_subdiv_check
 	slti $2, $9, 2049
 	lw $3, 116($24)
 	lw $4, 8($25)
@@ -2769,10 +2805,10 @@ render_visible_model_part:
 	swl $3, 2($8)
 	addiu $8, $8, 40
 	slti $2, $9, 2049
-.Lres3ef4_6790:
-	bne $2, $0, .Lres3ef4_6e24
+.Lgt4_subdiv_check:
+	bne $2, $0, .Lgt4_emit
 	nop
-.Lres3ef4_6798:
+.Lgt4_subdiv_enter:
 	sw $8, 104($24)
 	sw $10, 156($24)
 	lw $6, 12($25)
@@ -2806,24 +2842,24 @@ render_visible_model_part:
 	ori $8, $8, 0xf8
 	addu $3, $14, $0
 	ori $3, $3, 0xb7
-.Lres3ef4_681c:
+.Lgt4_subdiv_reproj_loop:
 	lbu $4, 0($3)
 	sw $6, 0($5)
 	andi $2, $4, 0x20
-	beq $2, $0, .Lres3ef4_6854
+	beq $2, $0, .Lgt4_subdiv_reproj_next
 	addiu $5, $5, 4
 	lwc2 $0, 0($6)
 	lwc2 $1, -11($3)
 	nop
-	c2 0x180001
+	c2 GTE_RTPS
 	cfc2 $2, $31
 	swc2 $14, -7($3)
-	bltz $2, .Lres3ef4_6854
+	bltz $2, .Lgt4_subdiv_reproj_next
 	andi $4, $4, 0x1f
 	sb $4, 0($3)
-.Lres3ef4_6854:
+.Lgt4_subdiv_reproj_next:
 	addiu $3, $3, 16
-	bne $5, $8, .Lres3ef4_681c
+	bne $5, $8, .Lgt4_subdiv_reproj_loop
 	addiu $6, $6, 16
 	sw $7, 904($14)
 	sw $7, 908($14)
@@ -2831,7 +2867,7 @@ render_visible_model_part:
 	swl $7, 914($14)
 	addiu $20, $0, 12
 	sb $20, 915($14)
-.Lres3ef4_6878:
+.Lgt4_subdiv_push:
 	addiu $12, $13, 16
 	lw $8, 0($13)
 	lw $9, 4($13)
@@ -2934,7 +2970,7 @@ render_visible_model_part:
 	lwc2 $0, 0($12)
 	lwc2 $1, 4($12)
 	addiu $15, $12, 80
-	c2 0x180001
+	c2 GTE_RTPS
 	lbu $6, 6($8)
 	lbu $3, 6($9)
 	lbu $5, 6($10)
@@ -2978,34 +3014,34 @@ render_visible_model_part:
 	lhu $3, 96($14)
 	addiu $7, $2, -1
 	addiu $3, $3, -1
-.Lres3ef4_6ac0:
+.Lgt4_subdiv_proj_loop:
 	cfc2 $6, $31
 	lwc2 $0, 16($12)
 	lwc2 $1, 20($12)
 	swc2 $14, 8($12)
 	mfc2 $2, $11
-	c2 0x180001
+	c2 GTE_RTPS
 	slt $4, $2, $8
 	lh $2, 8($12)
 	lh $5, 10($12)
-	bgez $2, .Lres3ef4_6af0
+	bgez $2, .Lgt4_subdiv_x_nonneg
 	nop
 	ori $4, $4, 0x2
-.Lres3ef4_6af0:
+.Lgt4_subdiv_x_nonneg:
 	slt $2, $7, $2
 	sll $2, $2, 0x2
-	bgez $5, .Lres3ef4_6b04
+	bgez $5, .Lgt4_subdiv_y_nonneg
 	or $4, $4, $2
 	ori $4, $4, 0x8
-.Lres3ef4_6b04:
+.Lgt4_subdiv_y_nonneg:
 	slt $2, $3, $5
 	sll $2, $2, 0x4
-	bgez $6, .Lres3ef4_6b18
+	bgez $6, .Lgt4_subdiv_flag_ok
 	or $4, $4, $2
 	ori $4, $4, 0x20
-.Lres3ef4_6b18:
+.Lgt4_subdiv_flag_ok:
 	addiu $12, $12, 16
-	bne $12, $15, .Lres3ef4_6ac0
+	bne $12, $15, .Lgt4_subdiv_proj_loop
 	sb $4, -1($12)
 	lw $5, 104($14)
 	lbu $15, 163($14)
@@ -3016,7 +3052,7 @@ render_visible_model_part:
 	addiu $9, $0, 3
 	addiu $10, $13, 12
 	addiu $3, $9, -1
-.Lres3ef4_6b48:
+.Lgt4_subdiv_seam_loop:
 	andi $3, $3, 0x3
 	sll $2, $3, 0x4
 	addiu $2, $2, 32
@@ -3031,14 +3067,14 @@ render_visible_model_part:
 	or $2, $2, $3
 	or $2, $2, $4
 	andi $2, $2, 0x20
-	bne $2, $0, .Lres3ef4_6bf0
+	bne $2, $0, .Lgt4_subdiv_seam_next
 	addiu $3, $5, 40
 	lwc2 $12, 8($6)
 	lwc2 $13, 8($8)
 	lwc2 $14, 8($7)
 	swc2 $12, 8($5)
 	swc2 $13, 20($5)
-	c2 0x1400006
+	c2 GTE_NCLIP
 	lwr $12, 6($6)
 	lwr $11, 6($8)
 	sw $12, 12($5)
@@ -3049,7 +3085,7 @@ render_visible_model_part:
 	sw $3, 0($5)
 	mfc2 $2, $24
 	lw $4, 12($6)
-	beq $2, $0, .Lres3ef4_6bf0
+	beq $2, $0, .Lgt4_subdiv_seam_next
 	swc2 $14, 32($5)
 	lw $3, 12($8)
 	sw $4, 4($5)
@@ -3059,29 +3095,29 @@ render_visible_model_part:
 	sb $15, 7($5)
 	sw $5, 908($14)
 	addiu $5, $5, 40
-.Lres3ef4_6bf0:
+.Lgt4_subdiv_seam_next:
 	addiu $10, $10, -4
 	addiu $9, $9, -1
 	sw $5, 104($14)
-	bgez $9, .Lres3ef4_6b48
+	bgez $9, .Lgt4_subdiv_seam_loop
 	addiu $3, $9, -1
 	lw $3, 104($14)
 	lw $2, 108($14)
 	lw $4, 904($14)
 	sltu $2, $2, $3
-	beq $2, $0, .Lres3ef4_6c38
+	beq $2, $0, .Lgt4_subdiv_child_init
 	addiu $7, $0, 3
-	j .Lres3ef4_6e04
+	j .Lgt4_subdiv_done
 	sw $4, 104($14)
-.Lres3ef4_6c24:
+.Lgt4_subdiv_push_even:
 	sw $9, 0($13)
 	sw $10, 4($13)
 	sw $11, 8($13)
-	j .Lres3ef4_6878
+	j .Lgt4_subdiv_push
 	sw $8, 12($13)
-.Lres3ef4_6c38:
+.Lgt4_subdiv_child_init:
 	addiu $2, $7, -1
-.Lres3ef4_6c3c:
+.Lgt4_subdiv_child_loop:
 	andi $4, $2, 0x3
 	sll $3, $7, 0x2
 	addu $3, $13, $3
@@ -3101,12 +3137,12 @@ render_visible_model_part:
 	and $2, $2, $3
 	and $2, $2, $4
 	andi $2, $2, 0x1f
-	bne $2, $0, .Lres3ef4_6da0
+	bne $2, $0, .Lgt4_subdiv_child_dec
 	or $2, $6, $5
 	or $2, $2, $3
 	or $2, $2, $4
 	andi $2, $2, 0x20
-	bne $2, $0, .Lres3ef4_6d68
+	bne $2, $0, .Lgt4_subdiv_child_recurse
 	addiu $2, $14, 808
 	lw $6, 104($14)
 	lwc2 $12, 8($10)
@@ -3114,7 +3150,7 @@ render_visible_model_part:
 	lwc2 $14, 8($11)
 	swc2 $12, 20($6)
 	swc2 $13, 8($6)
-	c2 0x1400006
+	c2 GTE_NCLIP
 	lw $2, 12($9)
 	lw $3, 12($10)
 	sw $2, 4($6)
@@ -3127,7 +3163,7 @@ render_visible_model_part:
 	lwc2 $12, 8($8)
 	lwl $2, 165($14)
 	lw $3, 164($14)
-	c2 0x1400006
+	c2 GTE_NCLIP
 	lwr $2, 6($9)
 	lwr $3, 6($10)
 	sw $2, 12($6)
@@ -3139,13 +3175,13 @@ render_visible_model_part:
 	mfc2 $2, $24
 	lhu $3, 916($14)
 	subu $2, $5, $2
-	bgez $2, .Lres3ef4_6d2c
+	bgez $2, .Lgt4_subdiv_child_abs_area
 	swc2 $12, 32($6)
 	subu $2, $0, $2
-.Lres3ef4_6d2c:
+.Lgt4_subdiv_child_abs_area:
 	sltu $2, $3, $2
 	swc2 $14, 44($6)
-	bne $2, $0, .Lres3ef4_6d68
+	bne $2, $0, .Lgt4_subdiv_child_recurse
 	addiu $2, $14, 808
 	lbu $3, 163($14)
 	addiu $2, $6, 52
@@ -3156,62 +3192,62 @@ render_visible_model_part:
 	sw $6, 908($14)
 	addiu $6, $6, 52
 	sw $6, 104($14)
-	j .Lres3ef4_6da4
+	j .Lgt4_subdiv_child_next
 	addiu $7, $7, -1
-.Lres3ef4_6d68:
-	beq $13, $2, .Lres3ef4_6da0
+.Lgt4_subdiv_child_recurse:
+	beq $13, $2, .Lgt4_subdiv_child_dec
 	sll $2, $7, 0x6
 	lbu $4, 31($13)
 	nop
 	andi $3, $4, 0x3f
 	or $4, $3, $2
 	sb $4, 31($13)
-	beq $4, $0, .Lres3ef4_6c24
+	beq $4, $0, .Lgt4_subdiv_push_even
 	addiu $13, $13, 96
 	sw $8, 0($13)
 	sw $9, 4($13)
 	sw $10, 8($13)
-	j .Lres3ef4_6878
+	j .Lgt4_subdiv_push
 	sw $11, 12($13)
-.Lres3ef4_6da0:
+.Lgt4_subdiv_child_dec:
 	addiu $7, $7, -1
-.Lres3ef4_6da4:
-	bgez $7, .Lres3ef4_6c3c
+.Lgt4_subdiv_child_next:
+	bgez $7, .Lgt4_subdiv_child_loop
 	addiu $2, $7, -1
 	addiu $2, $14, 232
-	beq $13, $2, .Lres3ef4_6dc8
+	beq $13, $2, .Lgt4_subdiv_finish
 	nop
 	lbu $7, -65($13)
 	addiu $13, $13, -96
-	j .Lres3ef4_6da0
+	j .Lgt4_subdiv_child_dec
 	srl $7, $7, 0x6
-.Lres3ef4_6dc8:
+.Lgt4_subdiv_finish:
 	lw $6, 104($14)
 	lw $2, 108($14)
 	lw $3, 904($14)
 	sltu $2, $2, $6
-	beq $2, $0, .Lres3ef4_6de8
+	beq $2, $0, .Lgt4_subdiv_splice
 	nop
-	j .Lres3ef4_6e04
+	j .Lgt4_subdiv_done
 	sw $3, 104($14)
-.Lres3ef4_6de8:
+.Lgt4_subdiv_splice:
 	lw $4, 156($14)
-	beq $6, $3, .Lres3ef4_6e04
+	beq $6, $3, .Lgt4_subdiv_done
 	sll $5, $3, 0x8
 	lw $3, 908($14)
 	lwl $2, 2($4)
 	swl $5, 2($4)
 	swl $2, 2($3)
-.Lres3ef4_6e04:
+.Lgt4_subdiv_done:
 	lw $8, 104($24)
 	lw $11, 108($24)
 	nop
 	sltu $2, $8, $11
-	bne $2, $0, .Lres3ef4_6ec4
+	bne $2, $0, .Lgt4_next
 	nop
-	j .Lres3ef4_6ed8
+	j .Lreturn
 	sw $8, 104($24)
-.Lres3ef4_6e24:
+.Lgt4_emit:
 	lw $11, 108($24)
 	lwl $5, 2($10)
 	lw $6, 12($25)
@@ -3250,16 +3286,16 @@ render_visible_model_part:
 	sw $5, 0($8)
 	sltu $3, $11, $8
 	swl $2, 2($10)
-	bne $3, $0, .Lres3ef4_6ed4
+	bne $3, $0, .Lgt4_save_prim
 	addiu $8, $8, 52
-.Lres3ef4_6ec4:
+.Lgt4_next:
 	lw $2, 948($24)
 	addiu $25, $25, 40
-	bne $25, $2, .Lres3ef4_6504
+	bne $25, $2, .Lgt4_loop
 	nop
-.Lres3ef4_6ed4:
+.Lgt4_save_prim:
 	sw $8, 104($24)
-.Lres3ef4_6ed8:
+.Lreturn:
 	lw $31, 5180($29)
 	lw $20, 5176($29)
 	lw $19, 5172($29)
@@ -3270,3 +3306,4 @@ render_visible_model_part:
 	addiu $29, $29, 5184
 .set at
 .set reorder
+	.end	render_visible_model_part

@@ -5,7 +5,7 @@ typedef struct RaceResultTimImageBlock { unsigned size; short x, y, w, h; } Race
 
 typedef struct RaceRecordRowBackground { unsigned color; short x, y, w, h; } RaceRecordRowBackground;
 
-typedef struct RacePrizeEventFlagView { char pad[0x580]; signed char flag; } RacePrizeEventFlagView;
+typedef struct RacePrizeEventFlagView { unsigned char _unk_0x00[0x580]; signed char flag; } RacePrizeEventFlagView;
 
 typedef struct RaceEventRecordRow { int id; int recordData[4]; } RaceEventRecordRow;
 

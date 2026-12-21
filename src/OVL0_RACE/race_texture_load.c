@@ -7,57 +7,41 @@
 
 #include "race_course_pack.h"
 #include "race_hud_display.h"
-
-extern RECT race_course_code_clut_rect, race_course_code_image_rect;
-unsigned int *get_course_entry(int index);
-unsigned int find_asset_file_index_by_code(unsigned int arg1);
-void volume_read_entry_alt(int index, void *arg);
-u_long *upload_tim_to_vram(void *tim, RECT *clut, RECT *image);
-
-extern unsigned short race_auxiliary_course_pack_base_entry_index;
+#include "race_session.h"
 
 static void race_load_auxiliary_course_pack(char *state, int auxiliary_pack_index)
 {
     int data_file_index = race_auxiliary_course_pack_base_entry_index + auxiliary_pack_index * 2;
-    void *tim_pack_buffer = state + 0xe5700;
+    unsigned char *tim_pack_buffer = (unsigned char *)(state + 0xe5700);
     volume_read_entry_alt(data_file_index + 1, tim_pack_buffer);
-    race_load_tim_pack(tim_pack_buffer);
-    volume_read_entry_alt(data_file_index, state + 0x5d34);
+    race_load_tim_pack((int *)tim_pack_buffer);
+    volume_read_entry_alt(data_file_index, (unsigned char *)(state + 0x5d34));
 }
 
 static void race_load_course_code_texture(char *state, int course_index)
 {
-    int texture_file_index = find_asset_file_index_by_code(get_course_entry(course_index)[1]);
-    void *course_code_tim = state + 0xe5700;
+    int texture_file_index = find_asset_file_index_by_code(((struct CourseEntryRecord *)get_course_entry(course_index))->code);
+    unsigned char *course_code_tim = (unsigned char *)(state + 0xe5700);
     volume_read_entry_alt(texture_file_index, course_code_tim);
     upload_tim_to_vram(course_code_tim, &race_course_code_clut_rect, &race_course_code_image_rect);
 }
 
-void volume_read_file(int index, void *data);
-
-typedef struct {
-    unsigned int length;
-    RECT rect;
-} RaceTimBlock;
-
-extern unsigned short race_course_pack_base_entry_index;
-
 static void race_load_course_assets(char *state, int course_index)
 {
-    unsigned int course_entry_addr;
-    unsigned int course_pack_addr;
+    struct CourseEntryRecord *course_entry;
+    unsigned char *course_pack_addr;
     unsigned int course_file_index;
     unsigned int auxiliary_pack_index;
 
     race_load_course_code_texture(state, course_index);
-    course_entry_addr = get_course_entry(course_index);
-    course_pack_addr = (unsigned int)state + 0xb534;
+    course_entry = (struct CourseEntryRecord *)get_course_entry(course_index);
+    course_pack_addr = (unsigned char *)(state + 0xb534);
     course_file_index = (unsigned int)race_course_pack_base_entry_index + ((unsigned int)course_index << 1);
     volume_read_entry_alt(course_file_index + 1, course_pack_addr);
-    race_load_tim_pack(course_pack_addr);
+    race_load_tim_pack((int *)course_pack_addr);
     volume_read_entry_alt(course_file_index, course_pack_addr);
-    race_relocate_course_pack(course_pack_addr);
-    auxiliary_pack_index = *(unsigned short *)(void *)(10 + course_entry_addr);
+    race_relocate_course_pack((struct CoursePack *)course_pack_addr);
+    auxiliary_pack_index = course_entry->auxiliary_pack_index;
     race_load_auxiliary_course_pack(state, auxiliary_pack_index);
 }
 
@@ -66,21 +50,21 @@ static void race_load_course_sprite_textures(char *state)
     char *race_data = state + 4;
     unsigned int *sprite_pack = (unsigned int *)(state + 0xe5700);
     unsigned int tim_offset;
-    char *tim;
-    RaceTimBlock *tim_block;
+    unsigned char *tim;
+    struct RaceTimBlock *tim_block;
     int course_flags, sprite_entry_index, sprite_entry_offset;
-    volume_read_file(GT2_VOL_RACE_SPRITES, sprite_pack);
-    race_load_sprite_texture_pair(state + 0x450c, sprite_pack);
+    volume_read_file(GT2_VOL_RACE_SPRITES, (unsigned char *)sprite_pack);
+    race_load_sprite_texture_pair((struct SpriteList *)(state + 0x450c), sprite_pack);
     tim_offset = sprite_pack[4];
-    tim = (char *)sprite_pack + tim_offset;
-    tim_block = (RaceTimBlock *)(tim + 8);
+    tim = (unsigned char *)sprite_pack + tim_offset;
+    tim_block = (struct RaceTimBlock *)(tim + 8);
     tim_block->rect.x = 368;
     tim_block->rect.y = 509;
-    tim_block = (RaceTimBlock *)((char *)tim_block + tim_block->length);
+    tim_block = (struct RaceTimBlock *)((char *)tim_block + tim_block->length);
     tim_block->rect.x = 608;
     tim_block->rect.y = 64;
     upload_tim_to_vram(tim, 0, 0);
-    course_flags = *(unsigned short *)(get_course_entry((unsigned char)race_data[0x5d2c]) + 2);
+    course_flags = ((struct CourseEntryRecord *)get_course_entry((unsigned char)race_data[0x5d2c]))->flags;
     sprite_entry_index = 3;
     if (course_flags & 1) sprite_entry_index = 5;
     if (course_flags & 2) sprite_entry_index = 4;
@@ -88,46 +72,17 @@ static void race_load_course_sprite_textures(char *state)
         sprite_entry_offset = sprite_entry_index * 12;
     } while (0);
     tim_offset = ((unsigned int *)(sprite_entry_offset + (unsigned int)sprite_pack))[4];
-    tim = (char *)sprite_pack + tim_offset;
-    tim_block = (RaceTimBlock *)(tim + 8);
+    tim = (unsigned char *)sprite_pack + tim_offset;
+    tim_block = (struct RaceTimBlock *)(tim + 8);
     tim_block->rect.x = 368;
     tim_block->rect.y = 511;
-    tim_block = (RaceTimBlock *)((char *)tim_block + tim_block->length);
+    tim_block = (struct RaceTimBlock *)((char *)tim_block + tim_block->length);
     tim_block->rect.x = 576;
     tim_block->rect.y = 0;
     upload_tim_to_vram(tim, 0, 0);
 }
 
-struct RaceTextureProfileSettings {
-    char pad[9];
-    unsigned char use_custom_profile;
-    char pad2[58];
-    char profile_name[16];
-    unsigned int random_seed;
-};
-
-struct RaceTextureGroup {
-    unsigned short (*image_slot_coords)[2];
-    unsigned short clut_x;
-    unsigned short clut_base_y;
-    unsigned short tim_stride;
-    unsigned char slot_count;
-};
-
-typedef struct {
-    unsigned int id;
-    unsigned int flags;
-    unsigned int clut_length;
-    RECT clut;
-} RaceTim;
-
-extern unsigned char g_race_block_base, g_split_recording_disabled;
 static const char race_default_texture_profile_name[12] = "General01";
-extern struct RaceTextureGroup race_texture_groups[5];
-void volume_read_file_alt(int index, void *data);
-int crt_strcmp(const char *, const char *);
-unsigned int next_seeded_random(unsigned int *seed);
-int disp_wait_vsync(int frames);
 
 /* Selects a seeded randomized billboard/texture profile for eligible courses,
  * reads the packed TIM set from volume storage, and uploads it to VRAM. */
@@ -137,15 +92,15 @@ static void race_load_randomized_course_textures(char *state, int course_index)
     char *profile_name;
     unsigned short *texture_pack_header;
     char *profile_cursor, *matched_profile;
-    RaceTim *fallback_tim, *candidate_tim;
-    RaceTimBlock *fallback_image, *fallback_clut;
+    struct RaceTim *fallback_tim, *candidate_tim;
+    struct RaceTimBlock *fallback_image, *fallback_clut;
     unsigned int seed;
     signed char slot_order[8];
     int candidates_per_profile;
     char *texture_pack_buffer;
     int i, texture_group_index, group_slot_count, candidate_index, tim_stride, slot;
 
-    if (*(unsigned short *)(get_course_entry(course_index) + 2) & 0x40)
+    if (((struct CourseEntryRecord *)get_course_entry(course_index))->flags & 0x40)
         return;
     {
         unsigned char *base = &g_race_block_base;
@@ -154,11 +109,11 @@ static void race_load_randomized_course_textures(char *state, int course_index)
     }
     profile_name = profile_settings->profile_name;
     if (!profile_settings->use_custom_profile)
-        profile_name = race_default_texture_profile_name;
+        profile_name = (char *)race_default_texture_profile_name;
     if (!*profile_name)
         return;
     texture_pack_buffer = state + 0xe5700;
-    volume_read_file_alt(GT2_VOL_RACE_TEXTURES, texture_pack_buffer);
+    volume_read_file_alt(GT2_VOL_RACE_TEXTURES, (unsigned char *)texture_pack_buffer);
     texture_pack_header = (unsigned short *)texture_pack_buffer;
     profile_cursor = (char *)texture_pack_header + 16;
     matched_profile = 0;
@@ -176,8 +131,8 @@ static void race_load_randomized_course_textures(char *state, int course_index)
         struct RaceTextureProfileSettings *seed_settings = (struct RaceTextureProfileSettings *)(base + offset);
         seed_settings->random_seed = disp_wait_vsync(-1);
     }
-    fallback_tim = (RaceTim *)profile_cursor;
-    candidate_tim = (RaceTim *)(profile_cursor + 8032);
+    fallback_tim = (struct RaceTim *)profile_cursor;
+    candidate_tim = (struct RaceTim *)(profile_cursor + 8032);
     candidate_index = 0;
     {
         unsigned char *base = &g_race_block_base;
@@ -225,36 +180,36 @@ static void race_load_randomized_course_textures(char *state, int course_index)
                     break;
                 default:
                     if (selection_threshold >= selection_roll) {
-                        RaceTimBlock *candidate_clut, *candidate_image;
+                        struct RaceTimBlock *candidate_clut, *candidate_image;
                         slot = slot_order[filled_slot_count++];
-                        candidate_clut = (RaceTimBlock *)&candidate_tim->clut_length;
-                        candidate_image = (RaceTimBlock *)((char *)candidate_clut + candidate_clut->length);
+                        candidate_clut = (struct RaceTimBlock *)&candidate_tim->clut_length;
+                        candidate_image = (struct RaceTimBlock *)((char *)candidate_clut + candidate_clut->length);
                         candidate_clut->rect.x = race_texture_groups[texture_group_index].clut_x;
                         candidate_clut->rect.y = race_texture_groups[texture_group_index].clut_base_y + slot;
                         candidate_image->rect.x = race_texture_groups[texture_group_index].image_slot_coords[slot][0];
                         candidate_image->rect.y = race_texture_groups[texture_group_index].image_slot_coords[slot][1];
-                        upload_tim_to_vram(candidate_tim, 0, 0);
+                        upload_tim_to_vram((unsigned char *)candidate_tim, 0, 0);
                     }
                     break;
                 }
             }
-            candidate_tim = (RaceTim *)((char *)candidate_tim + tim_stride);
+            candidate_tim = (struct RaceTim *)((char *)candidate_tim + tim_stride);
         }
         for (;;) {
             int slot;
             if (filled_slot_count >= group_slot_count)
                 break;
             slot = slot_order[filled_slot_count];
-            fallback_clut = (RaceTimBlock *)&fallback_tim->clut_length;
-            fallback_image = (RaceTimBlock *)((char *)fallback_clut + fallback_clut->length);
+            fallback_clut = (struct RaceTimBlock *)&fallback_tim->clut_length;
+            fallback_image = (struct RaceTimBlock *)((char *)fallback_clut + fallback_clut->length);
             fallback_clut->rect.x = race_texture_groups[texture_group_index].clut_x;
             fallback_clut->rect.y = race_texture_groups[texture_group_index].clut_base_y + slot;
             fallback_image->rect.x = race_texture_groups[texture_group_index].image_slot_coords[slot][0];
             fallback_image->rect.y = race_texture_groups[texture_group_index].image_slot_coords[slot][1];
-            upload_tim_to_vram(fallback_tim, 0, 0);
+            upload_tim_to_vram((unsigned char *)fallback_tim, 0, 0);
             filled_slot_count++;
         }
-        fallback_tim = (RaceTim *)((char *)fallback_tim + tim_stride);
+        fallback_tim = (struct RaceTim *)((char *)fallback_tim + tim_stride);
     }
 }
 

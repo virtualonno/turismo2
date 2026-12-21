@@ -1,10 +1,5 @@
 #include "menu_race_data.h"
 
-typedef struct {
-    unsigned char pad[92];
-    CarPrepEntry entries[1];
-} CarPrepList;
-
 extern "C" CarPrepEntry *GTMenuPreparePackedCarEntry(CarPrepList *list, int i, int type, int group, int flags, int id, int value, void *src)
 {
     CarPrepEntry *entry = &list->entries[i];
@@ -41,8 +36,8 @@ extern "C" CarPrepEntry *GTMenuPrepareGarageCarEntry(CarPrepEntryList *list, int
     rec = &entry->rec;
     ((unsigned char *)rec)[122] |= 0x40;
     strcpy(entry->name, get_car_variant_trailing_data(entry->car_id));
-    list->field_582 = a;
-    list->field_584 = b;
+    list->garage_slot_a = a;
+    list->garage_slot_b = b;
     buildCarSettingsFromRecord(rec, data);
     return entry;
 }

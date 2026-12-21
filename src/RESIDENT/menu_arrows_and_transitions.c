@@ -6,6 +6,9 @@
 #include "menu_dialog_state.h"
 #include "menu_slider_reset_state.h"
 #include "menu_arrows_and_transitions.h"
+#include "gradient_rect.h"
+#include "gradient_quad.h"
+#include "font_and_prim_render.h"
 
 
 
@@ -61,14 +64,12 @@ void menu_draw_fading_horizontal_arrow(void *unused, void *ot, int x, int y, int
     p->y2 = y - halfHeight;
 }
 
-extern unsigned long *allocGradientQuad(unsigned long *ot);
-extern unsigned long *gpu_alloc_draw_mode(unsigned long *ot, int mode);
 typedef struct { short x, y, w, h; } KeyRect;
 
 void menu_draw_gradient_box(unsigned long *ot, void *box, int level)
 {
     struct Box { KeyRect rect; unsigned color; } *src = box;
-    struct Quad { unsigned c0; short x0, y0; unsigned c1; short x1, y1; unsigned c2; short x2, y2; unsigned c3; short x3, y3; } *v;
+    struct GradientQuad *v;
     KeyRect *backingRect;
     int r = ((src->color & 31) * level) >> 4;
     int g = ((src->color & 0x3e0) * level) >> 9;
@@ -79,11 +80,11 @@ void menu_draw_gradient_box(unsigned long *ot, void *box, int level)
     if (r > 255) r = 255;
     if (g > 255) g = 255;
     if (b > 255) b = 255;
-    v = (struct Quad *)allocGradientQuad(ot);
-    v->c0 = gray | (gray << 8) | (gray << 16) | 0x38000000;
-    v->c1 = r | (g << 8) | (b << 16);
-    v->c2 = 0;
-    v->c3 = 0;
+    v = (struct GradientQuad *)allocGradientQuad(ot);
+    v->color0 = gray | (gray << 8) | (gray << 16) | 0x38000000;
+    v->color1 = r | (g << 8) | (b << 16);
+    v->color2 = 0;
+    v->color3 = 0;
     v->x0 = v->x2 = src->rect.x + 1;
     v->x1 = v->x3 = src->rect.x + src->rect.w - 1;
     v->y0 = v->y1 = src->rect.y + 1;
@@ -108,7 +109,6 @@ void menu_advance_rect_transition(short *p)
     }
 }
 
-extern unsigned int menu_interpolate_color(const unsigned char *start, const unsigned char *end, int step, int total);
 void menu_draw_centered_transition_rect(short *p, void *ot)
 {
     int duration, transitionTime;
@@ -182,7 +182,7 @@ int menu_get_gauge_transition_level(void *gaugeData)
 void menu_draw_transition_gauge(void *gaugeData, unsigned long *draw, int x, int top)
 {
     struct Gauge { short w, h, duration; unsigned short flags; unsigned left, right, start, end; short t; } *g = gaugeData;
-    struct Quad { unsigned c0; short x0, y0; unsigned c1; short x1, y1; unsigned c2; short x2, y2; unsigned c3; short x3, y3; } *v;
+    struct GradientQuad *v;
     int w = g->w, h = g->h;
     int duration = g->duration;
     unsigned transitionColor = g->start;
@@ -207,9 +207,9 @@ void menu_draw_transition_gauge(void *gaugeData, unsigned long *draw, int x, int
     margin = w * remaining / duration;
     left -= margin;
     right += margin;
-    v = (struct Quad *)allocGradientQuad(ot);
-    v->c0 = v->c2 = menu_interpolate_color((unsigned char *)&g->left, (unsigned char *)&transitionColor, remaining, duration) | 0x38000000;
-    v->c1 = v->c3 = menu_interpolate_color((unsigned char *)&g->right, (unsigned char *)&transitionColor, remaining, duration);
+    v = (struct GradientQuad *)allocGradientQuad(ot);
+    v->color0 = v->color2 = menu_interpolate_color((unsigned char *)&g->left, (unsigned char *)&transitionColor, remaining, duration) | 0x38000000;
+    v->color1 = v->color3 = menu_interpolate_color((unsigned char *)&g->right, (unsigned char *)&transitionColor, remaining, duration);
     v->x0 = v->x2 = left;
     v->x1 = v->x3 = right;
     v->y0 = v->y1 = y;

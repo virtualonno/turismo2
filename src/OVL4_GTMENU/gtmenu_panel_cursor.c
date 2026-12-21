@@ -1,21 +1,8 @@
-#include "gtmenu_panel_cursor.h"
-#include "gtmenu_hooks.h"
-#include "gtmenu_state_accessor.h"
+#include "gtmenu_hooks_internal.h"
 #include "panel_sprite.h"
-#include "game_state.h"
-#include "gtmenu_actions.h"
 #include "cursor_image.h"
 #include "gtmenu_garage_parts_and_shop.h"
 #include "gtmenu_panel_renderer_and_anim.h"
-
-struct GtMenuPanel {
-    signed char active;
-    int index, previous, older;
-    int model_id, base_car_id;
-    char pad18[16];
-    char preview[1104];
-    char animation[1];
-};
 
 void gtmenu_configure_panel(struct GtMenuPanel *panel, int model_id, int base_car_id, int color,
                             int garage_index, int use_wheels, int wheel_code, int garage_value)
@@ -48,8 +35,6 @@ unsigned int gtmenu_lookup_active_record_value(const struct GtMenuPanel *panel)
     return gtmenu_lookup_panel_key_value(panel->base_car_id);
 }
 
-extern int g_gtmenu_panel_entry_count;
-
 static void *gtmenu_find_default_cursor_target(const struct GtMenuPanel *panel)
 {
     int i;
@@ -72,18 +57,9 @@ static short g_gtmenu_cursor_direction_vectors[10][2] = {
     { 0, 0 }, { 0, 0 }, { 0, -4096 }, { 0, 4096 }, { -4096, 0 }, { 4096, 0 },
     { 2896, -2896 }, { -2896, -2896 }, { 2896, 2896 }, { -2896, 2896 },
 };
-extern int ComputeSquareRoot(unsigned x, int fraction);
 
 static void *gtmenu_find_directional_cursor_target(unsigned char *list, int x, int y, int dir, void *exclude, int unused)
 {
-    struct MenuRect {
-        short x0;
-        short y0;
-        short x1;
-        short y1;
-        unsigned char pad8[3];
-        unsigned char flags;
-    };
     int bestScore;
     void *best;
     int i;
@@ -101,8 +77,8 @@ static void *gtmenu_find_directional_cursor_target(unsigned char *list, int x, i
     dirY = direction[1];
 
     for (i = 0;; i++) {
-        struct MenuRect *r;
-        struct MenuRect *item;
+        struct GtMenuCursorRect *r;
+        struct GtMenuCursorRect *item;
         int skip;
         int ok;
         int dx, dy, dist, nx, ny, dot, invDist, score;
@@ -175,7 +151,6 @@ void gtmenu_clear_record_type(GtMenuRecord *rec)
 }
 
 
-extern unsigned char g_race_block_base;
 void gtmenu_set_garage_car_record(GtMenuRecord *rec, int index)
 {
     unsigned char *base = &g_race_block_base;
@@ -201,8 +176,6 @@ void gtmenu_set_car_purchase_record(GtMenuRecord *rec, unsigned int id, unsigned
     else
         rec->price = price;
 }
-
-extern short g_gtmenu_current_garage_car_index;
 
 void gtmenu_set_type5_record(GtMenuRecord *rec)
 {
@@ -230,11 +203,6 @@ void gtmenu_set_current_car_part_record(GtMenuRecord *rec, int part)
     rec->price = GTMenu_GetCarPartPrice(garage->entries[rec->part_car_index].car_id, part);
 }
 
-unsigned short compute_car_max_power(void *spec, unsigned short *dyno);
-unsigned int GetCarPartOwnershipStatus(unsigned int car, int part);
-int buildCarSettingsFromRecord(void *record, void *out);
-int buildCarSettingsTable(void *input, void *out);
-
 void gtmenu_compute_part_power_preview(GtMenuRecord *rec, int part)
 {
     unsigned char *base = &g_race_block_base;
@@ -260,9 +228,6 @@ void gtmenu_compute_part_power_preview(GtMenuRecord *rec, int part)
         rec->preview_power = dyno[0];
     }
 }
-
-struct GTMenu;
-extern struct GTMenu *g_current_gt_menu;
 
 int gtmenu_reset_transaction_stage_and_check_sale(GtMenuRecord *rec)
 {
@@ -667,10 +632,6 @@ void gtmenu_set_cursor_target(MenuCursor *cursor, short *target)
     cursor->frame = 0;
 }
 
-
-extern struct CursorImage g_gtmenu_cursor_images[2];
-extern struct PanelSprite *ot_alloc_sprite(void *, unsigned);
-extern unsigned long *gpu_alloc_draw_mode(unsigned long *, int);
 
 void gtmenu_draw_cursor(MenuCursor *cursor, unsigned long *draw)
 {

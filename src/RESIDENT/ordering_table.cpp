@@ -17,7 +17,7 @@ void ot_pool_begin(ViewOtPool *pool, ViewRect *rect)
     PSX_OT_SET_TAG_O(p, link);
     unsigned int *cursor = p + 2;
     unsigned int *ot = pool->ot_head;
-    ViewOtLayer *next = (ViewOtLayer *)pool->reserved0;
+    ViewOtLayer *next = pool->layers;
     ViewOtLayer *layer;
     while ((layer = next) != 0) {
         layer->clip_packet = cursor;
@@ -33,7 +33,7 @@ void ot_pool_begin(ViewOtPool *pool, ViewRect *rect)
 /* GPU ordering-table tags link through their low three address bytes. */
 extern "C" void ot_pool_finalize(ViewOtPool *pool)
 {
-    ViewOtLayer *cur = (ViewOtLayer *)pool->reserved0;
+    ViewOtLayer *cur = pool->layers;
     ViewOtLayer *layer = cur;
     unsigned int *ot;
     unsigned int mode;

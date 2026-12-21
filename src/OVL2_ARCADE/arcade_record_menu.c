@@ -9,58 +9,7 @@
 #include "screen_transition.h"
 #include "race_block_base.h"
 #include "record_view_entry.h"
-
-
-typedef union {
-    TitleMenuItem menu;
-    struct {
-        unsigned char body[148];
-        short choice;
-    } slot;
-} RecordViewItem;
-
-struct RecordView {
-    short pageIndex;
-    unsigned int (*handler)();
-    void *data;
-    void *context;
-    char pad_10[24];
-    void *promptLine0;
-    void *promptLine1;
-    unsigned short font;
-    TitleMenuStyle style;
-    RecordViewItem items[5];
-    TitleMenuLayout layout;
-    void *saveBuffer;
-    unsigned char saveStorage[0x8000];
-};
-
-struct RecordViewConfig {
-    struct RecordView *view;
-    void *data;
-    void *context;
-    struct RecordViewEntry *first, *second, *third;
-    unsigned short font;
-};
-
-extern struct RecordViewEntry g_record_first, g_record_second, g_record_third;
-extern struct RecordView *g_record_view;
-
-extern unsigned char g_arcadeRecordDefaultPromptText[];
-
-extern char g_arcade_record_item0_prompt[];
-extern char g_arcade_record_shared_first_choice[];
-extern char g_arcade_record_shared_second_choice[];
-extern char g_arcade_record_item1_prompt[];
-extern char g_arcade_record_item1_first_choice[];
-extern char g_arcade_record_item1_second_choice[];
-extern char g_arcade_record_item2_prompt[];
-extern char g_arcade_record_item3_prompt[];
-extern char g_arcade_record_item4_prompt[];
-extern char g_race_result_slot_notice_first_choice[];
-extern char g_race_result_slot_notice_second_choice[];
-extern char g_arcade_record_gauge_label_0[];
-extern char g_arcade_record_gauge_label_1[];
+#include "arcade_internal.h"
 
 static TitleMenuStyle g_record_style = {
     0x0010009c, GT2_GAUGE_FRAMES, 0, { 0x02783618, 0x02000000, 0x02dedede, 0x02000000 },
@@ -96,15 +45,6 @@ static TitleMenuLayout g_record_layout = {
 };
 static char *g_record_gauge_labels[] = { g_arcade_record_gauge_label_0, g_arcade_record_gauge_label_1 };
 
-extern int arcade_record_wait_initial_delay(int);
-extern int arcade_record_handle_error_prompt(int, unsigned long *);
-extern int arcade_record_select_card_port(int);
-extern int arcade_record_check_card_status(int);
-extern int arcade_record_handle_unavailable_card(int);
-extern int arcade_record_handle_missing_save(int);
-extern int arcade_record_confirm_load(int);
-extern int arcade_record_read_card_block(int, unsigned int *);
-extern int arcade_record_handle_load_result(int);
 static unsigned int (*g_record_handlers[9])() = {
     (unsigned int (*)())arcade_record_wait_initial_delay, (unsigned int (*)())arcade_record_handle_error_prompt, (unsigned int (*)())arcade_record_select_card_port, (unsigned int (*)())arcade_record_check_card_status,
     (unsigned int (*)())arcade_record_handle_unavailable_card, (unsigned int (*)())arcade_record_handle_missing_save, (unsigned int (*)())arcade_record_confirm_load, (unsigned int (*)())arcade_record_read_card_block,
@@ -160,8 +100,6 @@ void *arcade_record_menu_configure(struct RecordViewConfig *config)
     return view + 1;
 }
 
-extern void card_init_game_save_header(unsigned char *buffer);
-
 void arcade_record_menu_init(void)
 {
     struct RecordView *view = g_record_view;
@@ -170,32 +108,6 @@ void arcade_record_menu_init(void)
     record_menu_init_items();
     record_menu_select_page(0);
 }
-
-
-typedef struct {
-    int head;
-    void (*draw)(int, unsigned long *);
-    int pad0[2];
-    short gaugeLabelIndex;
-    short pad1[11];
-    char *line0;
-    char *line1;
-    short font;
-    short pad2;
-    unsigned char gauge[28];
-    unsigned char items[5][152];
-} ArcadeTitleScreen;
-
-extern unsigned char g_race_block_base;
-extern void drawSpacedTextCentered(KeyText *, char *, int, int, int);
-extern int menu_get_gauge_transition_level(void *arg0);
-extern void menu_draw_transition_gauge(void *arg, unsigned long *draw, int x, int top);
-extern unsigned long *gpu_alloc_draw_mode(unsigned long *ot, int mode);
-extern void slot_menu_draw(void *, unsigned long *, KeyText *);
-
-
-extern void menu_advance_gauge_transition(void *);
-extern int slot_menu_update(void *, unsigned int *);
 
 int arcade_record_menu_update(input)
     unsigned int *input;
@@ -252,7 +164,7 @@ void arcade_record_menu_draw(unsigned long *ot)
     applyFontStyle(&text.font, (Vec3 *)&g_record_third);
     promptText = &text;
     promptText->flags = (promptText->flags & ~0x600000) | 0x200000;
-    ((unsigned char *)promptText->rest)[4] = 1;
+    promptText->mode = 1;
     promptText->orderingTable = ot;
     promptText->color = 0x25c5248;
     promptAlignment = 1;

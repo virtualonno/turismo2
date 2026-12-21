@@ -2,12 +2,10 @@
 #include "gt2_config.h"
 #include "gt2_timing.h"
 #include "title.h"
+#include "title_internal.h"
 void title_option_selection_draw(void)
 {
 }
-
-
-extern void set_mode_flag__8BaseMenu(void *menu);
 
 void title_choice3_root_enter(int param)
 {

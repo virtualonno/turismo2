@@ -9,8 +9,7 @@
 #include <libpress.h>
 #include "glyph_and_card_format.h"
 #include "overlay_bss_clear.h"
-
-extern int g_race_tick_offset;
+#include "boot_internal.h"
 
 /* Initializes the boot tick counter. */
 void boot_init_tick_counter(void)
@@ -44,11 +43,6 @@ void boot_wait_for_vsync_count_four(void)
         ;
     VSyncCallback(0);
 }
-extern void spu_init_hardware(void);
-extern void gpu_reset(void);
-struct PadPorts;
-extern struct PadPorts g_pad_ports_state;
-
 void boot_init_hardware(void)
 {
     unsigned char *ports;

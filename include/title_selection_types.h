@@ -9,9 +9,9 @@ typedef struct { int held, pressed, released, repeat; } TitleSlotButtons;
 
 
 struct TitleInput;
-struct TitleRecord;
+struct TitleBindingIcon;
 
-struct TitleRecord *title_lookup_binding_icon(int id);
+struct TitleBindingIcon *title_lookup_binding_icon(int id);
 void title_mark_selection_inactive(struct TitleSelection *selection);
 void title_build_selection_from_input(struct TitleSelection *out, struct TitleInput *input, int n);
 void title_store_selection_in_settings(struct TitleSelection *sel, int n);

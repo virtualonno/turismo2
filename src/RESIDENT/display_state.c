@@ -242,7 +242,7 @@ unsigned int card_begin_file_creation(int port, void *name, unsigned int size)
         result = 1;
         if (slot->handler) goto done;
         result = 6;
-        if (slot->unk608) goto done;
+        if (slot->op_locked) goto done;
         result = 7;
         if (card_find_directory_entry(slot, name)) goto done;
         blocks = (size + 8191) >> 13;
@@ -285,7 +285,7 @@ static int card_create_file_step_body(struct CardOpState *op, int error, int *se
         step = op->step;
         *data = (int)g_card_manager_state.buf;
         if (!step) {
-            slot->unk607 = 0;
+            slot->directory_loaded = 0;
             entry = card_allocate_file_chain(slot, op->count);
             entry->size = op->size;
             strcpy(entry->name, card_pending_file_name);
@@ -305,10 +305,10 @@ static int card_create_file_step_body(struct CardOpState *op, int error, int *se
             flags++;
         }
         card_validate_directory_and_rebuild_free_list(slot);
-        slot->unk607 = 1;
+        slot->directory_loaded = 1;
         op->busy = 0;
     } else {
-        slot->unk607 = 0;
+        slot->directory_loaded = 0;
     }
     slot->handler = 0;
     return 0;

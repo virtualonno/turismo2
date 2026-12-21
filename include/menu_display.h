@@ -4,7 +4,7 @@
 typedef struct {
     int word0;
     unsigned short code;
-    unsigned short reserved_06;
+    unsigned short flags;
     int words[4];
     short index;
     short reserved;
@@ -13,15 +13,15 @@ typedef struct {
 typedef struct {
     unsigned char reserved[125];
     unsigned char active;
-    unsigned char reserved2[22];
+    unsigned char _unk_0x7e[22];
     short value;
-    unsigned char reserved3[2];
+    unsigned char _unk_0x96[2];
 } TitleMenuItem;
 
 typedef struct {
     int words[14];
 } TitleMenuLayout;
 
-extern void slot_menu_init(TitleMenuItem *, unsigned int *, int);
+extern void slot_menu_init(void *, void *, int);
 
 #endif

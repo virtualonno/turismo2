@@ -23,12 +23,12 @@ typedef struct {
     char torque_text[1];
 } CarPaletteState;
 typedef struct {
-    unsigned char pad_0x0[1362];
+    unsigned char before_animation[1362];
     unsigned char panel_animation_byte;
-    unsigned char pad_0x553;
+    unsigned char _unk_0x553[1];
     unsigned short panel_animation_value;
 } GTMenuActionByteShortView;
-typedef struct { int id, variant; int mods; char rest[117]; unsigned char type; char pad130[10]; int paint; char pad[8]; unsigned short flags; char tail[8]; unsigned short value; } RowCar;
+typedef struct { int id, variant; int mods; char rest[117]; unsigned char type; unsigned char _unk_0x82[10]; int paint; unsigned char _unk_0x94[8]; unsigned short flags; char tail[8]; unsigned short value; } RowCar;
 typedef struct { int count; RowCar cars[100]; int extra; short current; char tail[14]; } RowGarage;
 
 struct GtMenuPanel;

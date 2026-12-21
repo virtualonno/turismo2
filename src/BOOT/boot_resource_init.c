@@ -5,19 +5,16 @@
 #include "boot_sound_bank.h"
 #include "boot_volume_key.h"
 #include "boot_course_resources.h"
-
-extern unsigned char g_boot_default_byte __attribute__((section(".sbss"), aligned(4)));
+#include "boot_internal.h"
 
 void boot_set_default_byte_to_96(void)
 {
     g_boot_default_byte = 96;
 }
 
-extern unsigned char g_overlay_transition_state[32];
-
 void boot_reset_indexed_state(void)
 {
-    struct { char a, b, c; char pad[5]; int value; short index, count; char flag; } *state = (void *)g_overlay_transition_state;
+    struct BootOverlayTransitionState *state = (void *)g_overlay_transition_state;
     state->a = 0;
     state->b = 0;
     state->c = 0;

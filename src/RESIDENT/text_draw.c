@@ -1,18 +1,18 @@
 #include "menu_draw.h"
 #include "race_key_text.h"
 #include "gradient_rect.h"
+#include "bitmap_font.h"
 #include "text_draw.h"
 unsigned long *g_prim_buf_ptr;
 extern void applyTextStyle(void *font, int texturePageIndex);
 
-void initKeyText(KeyText *text, int style)
+void initKeyText(void *text, int style)
 {
     applyTextStyle(text, style);
-    *(unsigned char *)&text->rest[1] = 0;
+    ((KeyText *)text)->mode = 0;
 }
 
 int getGlyphAdvance(void *font, int c, int next);
-extern void drawFontGlyph(void *font, int c, int x, int y);
 int drawSpacedText(void *font, char *s, int x, int y, int spacing)
 {
     int startX = x;

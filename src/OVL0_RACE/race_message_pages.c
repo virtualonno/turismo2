@@ -33,7 +33,7 @@ static int race_message_page_a_update(int active)
 
 static unsigned int race_message_page_a_draw(struct RaceLateHookContext *ctx)
 {
-    return drawScreenTransitionLabelsAndItems((void *)(ctx->field_08 + 16));
+    return drawScreenTransitionLabelsAndItems((char *)ctx->draw + 16);
 }
 
 static unsigned int race_message_page_b_init(void)
@@ -61,7 +61,7 @@ static int race_message_page_b_update(int active)
 
 static unsigned int race_message_page_b_draw(struct RaceLateHookContext *ctx)
 {
-    return drawScreenTransitionLabelsAndItems((void *)(ctx->field_08 + 16));
+    return drawScreenTransitionLabelsAndItems((char *)ctx->draw + 16);
 }
 
 static unsigned int race_message_page_c_init(void)
@@ -97,7 +97,7 @@ static int race_transition_message_page_update(int active)
 
 static unsigned int race_transition_message_page_draw(struct RaceLateHookContext *ctx)
 {
-    return drawScreenTransitionLabelsAndItems((void *)(ctx->field_08 + 16));
+    return drawScreenTransitionLabelsAndItems((char *)ctx->draw + 16);
 }
 
 unsigned int race_shared_record_page_init(void)
@@ -119,7 +119,7 @@ int race_shared_record_page_update(int active)
             play_menu_sfx(4);
             action = 2;
         } else {
-            push_page__9QuickMenuP12BaseMenuPage(menu, (void *)g_race_record_next_page);
+            push_page__9QuickMenuP12BaseMenuPage(menu, (RacePage *)g_race_record_next_page);
             play_menu_sfx(3);
             action = 1;
         }
@@ -130,51 +130,49 @@ int race_shared_record_page_update(int active)
     return action;
 }
 
-extern short g_race_results_third_panel_timing[], g_race_results_third_panel_timing_steps[];
-
 unsigned int race_shared_record_page_draw(struct RaceLateHookContext *ctx)
 {
-    return drawScreenTransitionLabelsAndItems((void *)(ctx->field_08 + 16));
+    return drawScreenTransitionLabelsAndItems((char *)ctx->draw + 16);
 }
 
-unsigned int race_init_message_buffer(unsigned int arg1)
+unsigned int race_init_message_buffer(unsigned int message_buffer)
 {
     unsigned int *msg = g_race_message_context.state;
 
-    msg[0] = arg1;
+    msg[0] = message_buffer;
     msg[2] = (unsigned int)&g_race_message_auxiliary_state;
     msg[1] = g_race_double_byte_font;
     return card_menu_bind_transition_state(msg);
 }
 
-unsigned int race_init_secondary_message_buffer(unsigned int arg1)
+unsigned int race_init_secondary_message_buffer(unsigned int message_buffer)
 {
     unsigned int *msg = g_race_message_context.state;
 
-    msg[0] = arg1;
+    msg[0] = message_buffer;
     msg[2] = (unsigned int)&g_race_message_auxiliary_state;
     msg[1] = g_race_double_byte_font;
     return card_menu_bind_transition_state(msg);
 }
 
-unsigned int race_init_message_buffer_with_extra_args(unsigned int arg1, unsigned int arg2, unsigned int arg3)
+unsigned int race_init_message_buffer_with_extra_args(unsigned int message_buffer, unsigned int unused_a, unsigned int unused_b)
 {
     unsigned int *msg = g_race_message_context.state;
 
-    msg[0] = arg1;
+    msg[0] = message_buffer;
     msg[2] = (unsigned int)&g_race_message_auxiliary_state;
     msg[1] = g_race_double_byte_font;
     return card_menu_bind_transition_state(msg);
 }
 
-unsigned int race_init_message_buffer_with_next_page(unsigned int arg1, unsigned int arg2)
+unsigned int race_init_message_buffer_with_next_page(unsigned int next_page, unsigned int message_buffer)
 {
     unsigned int *msg = g_race_message_context.state;
 
-    msg[0] = arg2;
+    msg[0] = message_buffer;
     msg[2] = (unsigned int)&g_race_message_auxiliary_state;
     msg[1] = g_race_double_byte_font;
-    g_race_record_next_page = arg1;
+    g_race_record_next_page = next_page;
     return card_menu_bind_transition_state(msg);
 }
 

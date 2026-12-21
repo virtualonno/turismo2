@@ -7,8 +7,6 @@
 #include "gte_inline.h"
 #include "track_geometry_queries.h"
 
-struct Vec3 { long x, y, z; };
-struct Plane { char pad[24]; struct Vec3 origin; SVECTOR normal; };
 extern int vec3_dot_svector(int *v, short *s);
 
 struct GridFace { unsigned int packed_vertex_indices_and_flags, last_vertex_and_surface_flags; };
@@ -18,7 +16,7 @@ struct FaceGrid {
     struct GridFace **cells[16];
 };
 
-struct CourseVertex { short x, z, y, pad; };
+struct CourseVertex { short x, z, y; unsigned char _unk_0x06[2]; };
 
 struct WallEdge {
     unsigned int packed_vertex_indices;
@@ -39,22 +37,22 @@ struct TrackNode {
     int distance;
     short next_plane_scale_q12;
     short current_plane_scale_q12;
-    struct Vec3 origin;
+    Vec3i origin;
     SVECTOR normal;
-    int pad2c;
-    struct Vec3 center;
-    char pad3c[92];
+    unsigned char _unk_0x2c[4];
+    Vec3i center;
+    unsigned char _unk_0x3c[92];
     struct WallList *walls;
     struct FaceGrid *grid;
-    int pada0;
+    unsigned char _unk_0xa0[4];
     struct CourseVertex *vertices;
 };
 
 struct TrackNodeList {
     int length;
     unsigned short count;
-    short unk6;
-    int unk8;
+    unsigned char _unk_0x06[2];
+    unsigned char _unk_0x08[4];
     struct TrackNode *nodes[1];
 };
 
@@ -65,7 +63,7 @@ struct SurfaceQuery {
         unsigned char bytes[4];
     } surface;
     unsigned short sector;
-    struct Vec3 pos;
+    Vec3i pos;
     int height;
 };
 
@@ -185,36 +183,27 @@ check:
 }
 
 /* Treat points on the sector plane as belonging to its forward half-space. */
-static int point_on_or_in_front_of_plane(struct Plane *plane, struct Vec3 *pos)
+static int point_on_or_in_front_of_plane(struct TrackNode *plane, Vec3i *pos)
 {
-    struct Vec3 displacement;
-    struct Vec3 *plane_origin = &plane->origin;
-    struct Vec3 *p = &displacement;
+    Vec3i displacement;
+    Vec3i *plane_origin = &plane->origin;
+    Vec3i *p = &displacement;
     p->x = pos->x - plane_origin->x;
     p->y = pos->y - plane_origin->y;
     p->z = pos->z - plane_origin->z;
-    return vec3_dot_svector(p, &plane->normal) >= 0;
+    return vec3_dot_svector((int *)p, (short *)&plane->normal) >= 0;
 }
 
-struct GridOwner {
-    char pad0[48];
-    struct Vec3 origin;
-    char pad3c[96];
-    struct FaceGrid *grid;
-    int pada0;
-    unsigned int (*vertices)[2];
-};
-
 /* Convert the track position to node-relative vertex coordinates and look up the containing face. */
-static struct GridFace *find_track_face_at_position(struct GridOwner *owner, struct Vec3 *pos)
+static struct GridFace *find_track_face_at_position(struct TrackNode *owner, Vec3i *pos)
 {
-    return find_grid_face_at_xz(owner->grid, owner->vertices,
-                         (pos->x - (owner->origin.x & ~0x3fffff)) >> 10,
-                         (pos->z - (owner->origin.z & ~0x3fffff)) >> 10);
+    return find_grid_face_at_xz(owner->grid, (unsigned int (*)[2])owner->vertices,
+                         (pos->x - (owner->center.x & ~0x3fffff)) >> 10,
+                         (pos->z - (owner->center.z & ~0x3fffff)) >> 10);
 }
 
 /* Interpolate height on a triangle or a quad's center fan. Side masks 1/3/7 select edge 30, 4/12/13 select 12, 8/9/11 select 23, and all others select 01. */
-static int interpolate_track_face_height(struct TrackNode *node, struct GridFace *face, struct Vec3 *pos)
+static int interpolate_track_face_height(struct TrackNode *node, struct GridFace *face, Vec3i *pos)
 {
     struct CourseVertex *a, *b, *c, *p3, *p0, *p1, *p2;
     struct CourseVertex *verts = node->vertices;
@@ -405,7 +394,7 @@ static void test_track_node_wall_probes(struct TrackNode *node, struct WallProbe
 }
 
 /* Choose the closest node center by weighted coordinate differences and refine positive sector indices against the boundary planes. Return -1 for an empty list. */
-int find_nearest_track_sector(struct TrackNodeList *list, struct Vec3 *pos)
+int find_nearest_track_sector(struct TrackNodeList *list, Vec3i *pos)
 {
     struct TrackNode **p = list->nodes;
     unsigned int best_dist = 0xffffffff;
@@ -414,7 +403,7 @@ int find_nearest_track_sector(struct TrackNodeList *list, struct Vec3 *pos)
     int sector_number = 0;
 
     while (1) {
-        struct Vec3 *node_center;
+        Vec3i *node_center;
         int dx, dy, dz, delta_z_or_swap;
         unsigned int swap_component, approx_distance;
         if (p == end)
@@ -447,14 +436,14 @@ int find_nearest_track_sector(struct TrackNodeList *list, struct Vec3 *pos)
 int resolve_track_sector(list, index, pos)
     struct TrackNodeList *list;
     int index;
-    struct Vec3 *pos;
+    Vec3i *pos;
 {
     struct TrackNode *node, *next, *start;
     int start_index;
 
     node = list->nodes[index];
     while (node != 0) {
-        if (point_on_or_in_front_of_plane((struct Plane *)node, pos))
+        if (point_on_or_in_front_of_plane(node, pos))
             break;
         index = node->prev_index;
         node = node->prev;
@@ -464,7 +453,7 @@ int resolve_track_sector(list, index, pos)
         start = node;
         next = node->next;
         while (next != 0) {
-            int side = point_on_or_in_front_of_plane((struct Plane *)next, pos);
+            int side = point_on_or_in_front_of_plane(next, pos);
             side ^= 1;
             if (side)
                 break;
@@ -485,11 +474,11 @@ static void query_nearby_track_surface(struct TrackNodeList *list, int index, st
     struct TrackNode *node, *prev, *next;
     struct GridFace *face;
     int search_steps_remaining;
-    struct Vec3 *pos = &query->pos;
+    Vec3i *pos = &query->pos;
     unsigned int surface_flags;
 
     node = list->nodes[index];
-    face = find_track_face_at_position((struct GridOwner *)node, pos);
+    face = find_track_face_at_position(node, pos);
     if (face != 0) {
     found:
         surface_flags = face->last_vertex_and_surface_flags;
@@ -505,11 +494,11 @@ static void query_nearby_track_surface(struct TrackNodeList *list, int index, st
     next = node->next;
     do {
         node = prev;
-        face = find_track_face_at_position((struct GridOwner *)node, pos);
+        face = find_track_face_at_position(node, pos);
         if (face != 0)
             goto found;
         node = next;
-        face = find_track_face_at_position((struct GridOwner *)node, pos);
+        face = find_track_face_at_position(node, pos);
         if (face != 0)
             goto found;
         prev = prev->prev;
@@ -521,11 +510,11 @@ static void query_nearby_track_surface(struct TrackNodeList *list, int index, st
     query->height = 0x7fffffff;
 }
 
-static int interpolate_track_distance(struct TrackNodeList *list, int index, struct Vec3 *pos)
+static int interpolate_track_distance(struct TrackNodeList *list, int index, Vec3i *pos)
 {
-    struct Vec3 rel;
-    struct Vec3 *r = &rel;
-    struct Vec3 *sector_origin, *next_sector_origin;
+    Vec3i rel;
+    Vec3i *r = &rel;
+    Vec3i *sector_origin, *next_sector_origin;
     struct TrackNode *node, *next;
     int distance_from_plane, distance_to_next_plane, plane_distance_sum, sector_fraction;
     int distance, course_length, result;
@@ -565,35 +554,27 @@ static int interpolate_track_distance(struct TrackNodeList *list, int index, str
     return result;
 }
 
-int race_resolve_track_sector(RaceState *race, int index, struct Vec3 *pos)
+int race_resolve_track_sector(RaceState *race, int index, Vec3i *pos)
 {
     CourseState *course = &race->course;
-    struct Vec3 p = *pos;
+    Vec3i p = *pos;
     p.z = -p.z;
-    return resolve_track_sector(course->track_nodes, index, &p);
+    return resolve_track_sector((struct TrackNodeList *)course->track_nodes, index, &p);
 }
 
-void race_query_track_surface(void *state, void *data)
+void race_query_track_surface(RaceState *race, struct SurfaceQuery *query)
 {
-    RaceState *race = state;
-    struct SurfaceQuery *query = data;
     CourseState *course = &race->course;
     struct SurfaceQuery track_query = *query;
     unsigned short sector;
     track_query.pos.z = -track_query.pos.z;
-    sector = resolve_track_sector(course->track_nodes, track_query.sector, &track_query.pos);
+    sector = resolve_track_sector((struct TrackNodeList *)course->track_nodes, track_query.sector, &track_query.pos);
     track_query.sector = sector;
-    query_nearby_track_surface(course->track_nodes, sector, &track_query);
+    query_nearby_track_surface((struct TrackNodeList *)course->track_nodes, sector, &track_query);
     track_query.pos.z = -track_query.pos.z;
     *query = track_query;
 }
 
-
-typedef struct {
-    unsigned char pad_0x0[4];
-    unsigned int field_0x4;
-    unsigned int field_0x8;
-} TrackWallProbeSet;
 
 /* Update the sector hint and return race-space height, preserving the no-surface sentinel 0x7fffffff. */
 int race_query_track_surface_height(RaceState *race, int race_space_x, int race_space_z, int race_space_y, unsigned int *sector_in_out)
@@ -613,10 +594,14 @@ int race_query_track_surface_height(RaceState *race, int race_space_x, int race_
     return track_height;
 }
 
+struct ProbeSet {
+    struct WallProbe p[4];
+};
+
 /* Search nearby sectors for the earliest wall hit on each of four race-space probes. A Q12 fraction of 4096 denotes no earlier hit. */
 void race_find_nearest_track_wall_hits(RaceState *race, int start_sector_index, struct WallProbe *probes)
 {
-    struct ProbeSet { struct WallProbe p[4]; } local;
+    struct ProbeSet local;
     struct TrackNode *start_node, *backward_node, *forward_node;
     CourseState *course;
     int input_probe_index, search_depth, output_probe_index, backward_search_distance, forward_search_distance;
@@ -640,7 +625,7 @@ void race_find_nearest_track_wall_hits(RaceState *race, int start_sector_index, 
         if (search_depth >= 8) break;
         search_complete = 1;
         if (backward_search_distance < 0x100000) {
-            struct Vec3 *a, *b;
+            Vec3i *a, *b;
             int dx, dy, dz;
             unsigned int delta_z;
             test_track_node_wall_probes(backward_node, local.p);
@@ -662,7 +647,7 @@ void race_find_nearest_track_wall_hits(RaceState *race, int start_sector_index, 
             search_complete = 0;
         }
         if (forward_search_distance < 0x100000) {
-            struct Vec3 *a, *b;
+            Vec3i *a, *b;
             int dx, dy, dz;
             unsigned int delta_z;
             test_track_node_wall_probes(forward_node, local.p);
@@ -695,10 +680,10 @@ void race_find_nearest_track_wall_hits(RaceState *race, int start_sector_index, 
 }
 
 /* Convert the race-space position to track space and interpolate its distance along the course. */
-int race_interpolate_distance_along_track(RaceState *race, int sector_hint, struct Vec3 *race_space_position)
+int race_interpolate_distance_along_track(RaceState *race, int sector_hint, Vec3i *race_space_position)
 {
     CourseState *course = &race->course;
-    struct Vec3 track_position = *race_space_position;
+    Vec3i track_position = *race_space_position;
     track_position.z = -track_position.z;
     return interpolate_track_distance(course->track_nodes, sector_hint, &track_position);
 }

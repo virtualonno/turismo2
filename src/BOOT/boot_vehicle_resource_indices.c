@@ -6,9 +6,7 @@
 #include "boot_core.h"
 #include "boot_archive_path.h"
 #include "volume_directory.h"
-
-extern struct VolumeKey g_volume_range_table[];
-extern unsigned int encode_five_character_code(const char *);
+#include "boot_internal.h"
 
 /* Use the first filename of each four-file car object group to derive its key. Store a trailing index four positions beyond the last group start. */
 void boot_build_car_object_index(void)
@@ -35,8 +33,6 @@ void boot_build_car_object_index(void)
     g_volume_range_table_count = count;
     g_volume_range_table[g_volume_range_table_count].index = g_volume_range_table[g_volume_range_table_count - 1].index + 4;
 }
-
-extern struct VolumeKey *volume_find_pair_by_key(unsigned int);
 
 /* Associate paired logo files with car keys, applying the regional filename exclusions. Unmatched cars use the first logo index. */
 void boot_assign_car_logo_indices(void)
@@ -84,9 +80,6 @@ void boot_assign_car_logo_indices(void)
     }
 }
 
-extern unsigned int g_sorted_entry_codes[];
-extern short g_wheel_key_table_count __attribute__((section(".sbss")));
-
 static void boot_build_wheel_key_table(void)
 {
     struct BootEntry *entry = boot_resolve_archive_path("/carwheel", 0);
@@ -105,9 +98,6 @@ static void boot_build_wheel_key_table(void)
     }
     g_wheel_key_table_count = count;
 }
-
-extern short g_sorted_lookup_values[];
-extern short g_engine_id_table_count __attribute__((section(".sbss")));
 
 /* Parse the decimal prefix of the first filename in each nine-entry engine group. Stop at the last group or when its first filename byte exceeds '9'. */
 void boot_build_engine_id_table(void)

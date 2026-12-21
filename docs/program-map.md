@@ -1,6 +1,6 @@
 # Program map and architecture
 
-Gran Turismo 2 replaces Gran Turismo 1's five self-replacing BIOS `Exec` executables with a single permanent `RESIDENT` kernel (`pc0..end`) anchored above a shared `0x80010000` overlay slot. At boot, the main PS-X executable loads `BOOT` into `0x80010000..pc0` and `RESIDENT` at `pc0..end`; once `BOOT` indexes `GT2.VOL` and `GT2.OVL`, `RESIDENT` stays loaded for the lifetime of the process while `overlay_load_by_index()` inflates whichever of the six `GT2.OVL` overlays (`OVL0_RACE` through `OVL5_MOVIE`) the active game mode requires into `0x80010000`.
+Gran Turismo 2 replaces Gran Turismo 1's five self-replacing BIOS `Exec` executables with a single permanent `RESIDENT` kernel (`pc0.._edata`, zero-padded on disc to the 2 KiB sector-aligned PS-X EXE envelope) anchored above a shared `0x80010000` overlay slot. At boot, the main PS-X executable loads `BOOT` into `0x80010000..pc0` and `RESIDENT` at `pc0.._edata`; once `BOOT` indexes `GT2.VOL` and `GT2.OVL`, `RESIDENT` stays loaded for the lifetime of the process while `overlay_load_by_index()` inflates whichever of the six `GT2.OVL` overlays (`OVL0_RACE` through `OVL5_MOVIE`) the active game mode requires into `0x80010000`.
 
 ## Memory map (`0x80010000..0x801FFF00`)
 
@@ -8,11 +8,34 @@ Gran Turismo 2 replaces Gran Turismo 1's five self-replacing BIOS `Exec` executa
 | --- | ---: | --- | --- |
 | `0x80000000..0x8000FFFF` | 64 KiB | PlayStation BIOS | Kernel vectors, IRQ dispatch, memory card & CD-ROM BIOS state. |
 | `0x80010000..0x8005D5FF` | 309.5 KiB | Active overlay (`BOOT` or `OVL0`–`OVL5`) | Overlaid code, `.rdata`, and `.data`. Size is `align16(sizeof(OVL0_RACE))` (`0x4D600` B on `usa/sim`). |
-| `0x8005D600..0x800A8FFF` | 302.5 KiB | `RESIDENT` | Permanent kernel: `crt0`, overlay loader, gzip/LZSS, CD streaming, GTE car renderers, 24-voice SPU engine, view loops, memory card manager, `CRUNTIME.LIB`, and Sony PsyQ 4.6/4.7 libraries. |
-| `0x800A9000..0x801C93AF` | 1,152.9 KiB | Active overlay `.bss` / `COMMON` + game state | Overlay-scoped working buffers, race context (`g_race_context`), menu arenas, and `g_race_block_base` persistent save/session state. |
-| `0x801C93B0..0x801F1xxx` | ~160 KiB | `RESIDENT` `.sbss` / `.bss` / `COMMON` | Permanent kernel state (`g_display_vsync_state`, `g_card_manager_state`, `g_pad_ports_state`, `g_overlay_archive_table`, `g_global_text_table`, `g_cd_stream_state`, `g_sound_voice_state`). |
-| `0x801Fxxxx..0x801FFF00` | Dynamic | Stack (grows down from `0x801FFF00`) | Guarded by `check_stack_heap_gap()` (`src/RESIDENT/runtime_hooks.c`). |
+| `0x8005D600..0x800A8D5B` | 301.8 KiB (`0x4B75C` B) | `RESIDENT` (live image to `_edata`) | Permanent kernel: `crt0`, overlay loader, gzip/LZSS, CD streaming, GTE car renderers, 24-voice SPU engine, view loops, memory card manager, `CRUNTIME.LIB`, and Sony PsyQ 4.6/4.7 libraries. On disc, `SCUS_944.88` appends 676 zero bytes (`0x800A8D5C..0x800A8FFF`) to pad the PS-X EXE body to a 2 KiB sector boundary (`0x800A9000`, `628,736` B file including the `0x800` B header). |
+| `0x800A8D5C..0x801C93AF` | 1,153.6 KiB (1,181,268 B) | Active overlay `.bss` / `COMMON` + game state | Starts at linker symbol `_edata` (`0x800A8D5C`) and spans to `_fbss` (`0x801C93B0`); cleared on every overlay switch by `overlay_clear_edata_to_fbss()` (`src/RESIDENT/overlay_bss_clear.c`) and temporarily holds the ~290 KiB `GT2.OVL` CD staging buffer on retail 2 MiB consoles. Holds overlay-scoped working buffers, race context (`g_race_context`), menu arenas, and `g_race_block_base`. |
+| `0x801C93B0..0x801F0D5F` | 158.4 KiB (162,224 B) | `RESIDENT` `.sbss` / `.bss` / `COMMON` | Permanent kernel state zeroed once in `crt0` (`g_display_vsync_state`, `g_card_manager_state`, `g_pad_ports_state`, `g_overlay_archive_table`, `g_global_text_table`, `g_cd_stream_state`, `g_sound_voice_state`). |
+| `0x801F0D60..0x801FFF00` | ~60.7 KiB | CRT block heap & stack (grows down from `0x801FFF00`) | 0 B heap on 5 of 6 retail 2 MiB discs (3,680 B on `japan/arcade`), reserving 64 KiB of stack headroom guarded by `check_stack_heap_gap()` (`src/RESIDENT/runtime_hooks.c`); expands to ~6 MiB on 8 MiB devkits. |
 | `0x1F800000..0x1F8003FF` | 1 KiB | Scratchpad RAM (D-cache) | Shared working RAM for the 8 GTE renderers, 6-level affine subdivision stack, Sutherland-Hodgman clipper, and per-tick physics state. |
+
+### `RESIDENT` + `GT2.OVL` dynamic inflation and `longjmp` root dispatch
+
+```mermaid
+flowchart TD
+    CRT0["crt0_resident_entry (src/RESIDENT/crt0.s at pc0 = 0x8005D600): zero RESIDENT BSS (_fbss.._end: 0x801C93B0..0x801F0D5F)"]
+    BOOT["resident_main → boot_initialize_game (BOOT at 0x80010000..0x8005D5FF): ISO-9660 scan, GT2.VOL index, GT2.OVL table → g_overlay_archive_table"]
+    ROOT["overlay_dispatch_entry (src/RESIDENT/overlay_dispatch.c): capture root setjmp(s_overlay_dispatch_context)"]
+    SWITCH["overlay_switch_to_entry(mode, entry, args[0..3]): stash s_overlay_entry_args[4] → overlay_load_by_index"]
+    SILENCE["spu_wait_for_voice_silence + call_voice_stop_all (keep SPU reverb, sys.ins, VSync, PAD, CARD, CD live)"]
+    DEVKIT{"8 MiB devkit cache (g_overlay_archive_table.base != 0)?"}
+    STAGE["Retail 2 MiB: cd_stream_seek_sector reads ~290 KiB GT2.OVL into _edata (0x800A8D5C)"]
+    CACHED["Devkit 8 MiB: read GT2.OVL directly from upper RAM (0x80200000+)"]
+    INFLATE["load_overlay_with_callback: inflate gzip -9 OVL0_RACE..OVL5_MOVIE into 0x80010000..pc0"]
+    FLUSH["FlushCache (invalidate 4 KiB I-cache) → overlay_clear_edata_to_fbss: memset(_edata, 0, _fbss - _edata) = 1,181,268 B (erases staged GT2.OVL)"]
+    LJMP["longjmp(s_overlay_dispatch_context, entry) → unwind stack to overlay_dispatch_entry → invoke new overlay entry(args[0..3])"]
+
+    CRT0 --> BOOT --> ROOT --> SWITCH --> SILENCE --> DEVKIT
+    DEVKIT -->|"No"| STAGE --> INFLATE
+    DEVKIT -->|"Yes"| CACHED --> INFLATE
+    INFLATE --> FLUSH --> LJMP
+    LJMP -.->|"next mode switch"| SWITCH
+```
 
 ## The eight logical programs (47 distinct executables)
 
@@ -66,6 +89,52 @@ Gran Turismo 2 compiles 40 C++ translation units with `-frtti -fno-exceptions`, 
 - `RaceMenuLoop` (`src/OVL0_RACE/race_menu_loop.cpp`): GNU computed-`goto` (`&&label` / `goto *ptr`) state machine driving pre-race -> race -> replay -> results -> retry (composing `RaceViewLoop`, `PreQuickMenuIO`, and `QuickMenu` as value members)
   - `ArcadeRaceLoop` (`src/OVL0_RACE/arcade_race_loop.cpp`)
   - `GranTurismoRaceLoop` (`src/OVL0_RACE/gran_turismo_race_loop.cpp`)
+
+```mermaid
+flowchart TD
+    subgraph TREE1["ScreenViewLoop hierarchy (15 classes, _vptr at +0x00)"]
+        SVL["ScreenViewLoop (RESIDENT)"]
+        PVL["psxViewLoop (RESIDENT): VSync, PAD, display"]
+        PMV["psxMovieLoop (OVL5_MOVIE): 24-bit MDEC paging"]
+        PDB["psxViewLoopDoubleBuffer (RESIDENT): ViewOtPool + ViewPrimBuf"]
+        VBL["VendorBootLogo (BOOT)"]
+        RVL["RaceViewLoop (OVL0_RACE)"]
+        RDEV["RaceDevelopment (OVL0_RACE, unreachable)"]
+        QM["QuickMenu (OVL0_RACE)"]
+        PQM["PreQuickMenuIO (OVL0_RACE)"]
+        BM["BaseMenu (OVL1_TITLE)"]
+        AM["ArcadeMenu (OVL2_ARCADE)"]
+        ARM["ArcadeRacingMenu (OVL2_ARCADE)"]
+        GTM["GTMenu (OVL4_GTMENU)"]
+        GTL["GTLoadingMenu (OVL4_GTMENU)"]
+        GTB["GTBattleMenu (OVL4_GTMENU)"]
+        SVL --> PVL
+        PVL --> PMV
+        PVL --> PDB
+        PDB --> VBL
+        PDB --> RVL --> RDEV
+        PDB --> QM
+        PDB --> PQM
+        PDB --> BM
+        PDB --> AM
+        PDB --> ARM
+        PDB --> GTM
+        PDB --> GTL
+        PDB --> GTB
+    end
+
+    subgraph TREE2["RaceMenuLoop hierarchy (3 classes, _vptr at +0x0C, computed-goto FSM)"]
+        RML["RaceMenuLoop (OVL0_RACE)"]
+        ARL["ArcadeRaceLoop (OVL0_RACE)"]
+        GTRL["GranTurismoRaceLoop (OVL0_RACE)"]
+        RML --> ARL
+        RML --> GTRL
+    end
+
+    RML -.->|"value members"| RVL
+    RML -.->|"value members"| PQM
+    RML -.->|"value members"| QM
+```
 
 ## Subsystem guides (`docs/systems/`)
 

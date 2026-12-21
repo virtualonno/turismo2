@@ -38,7 +38,7 @@ struct TitleFontSlot {
     unsigned char *ptr1;
     unsigned char attr0;
     unsigned char attr1;
-    unsigned short pad;
+    unsigned char _unk_0x0a[2];
 };
 
 struct TitleTextCtx {
@@ -98,7 +98,7 @@ public:
     short m_trans_timer;
     unsigned int m_last_frame_cnt;
     int m_update_cnt;
-    int m_reserved_after_update_count;
+    unsigned char _unk_0x218[4];
     signed char m_flag_21c;
 };
 

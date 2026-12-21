@@ -1,10 +1,5 @@
 #include "menu_race_data.h"
 
-struct RaceCarColorRecord {
-    unsigned char pad[5];
-    unsigned char b;
-    unsigned short h;
-};
 extern unsigned char g_five_character_decode_table[64];
 extern "C" int get_car_variant_value_by_code(int, char);
 extern "C" unsigned int get_car_variant_values_and_codes(int, unsigned short **, unsigned char **);
@@ -148,7 +143,7 @@ unsigned short chosen = model;
     return color;
 }
 
-extern "C" void GTMenuAssignRaceCarColor(RaceCarColorRecord *rec, int x, int idx, int y)
+extern "C" void GTMenuAssignRaceCarColor(CarColorDst *rec, int x, int idx, int y)
 {
     unsigned char b;
     unsigned short h;
@@ -168,8 +163,8 @@ extern "C" void GTMenuAssignRaceCarColor(RaceCarColorRecord *rec, int x, int idx
         b = bs[i];
         h = hs[i];
     }
-    rec->b = b;
-    rec->h = h;
+    rec->color_id = b;
+    rec->color_val = h;
 }
 
 extern "C" RaceSetup *GTMenuCreateRaceSetupFromEvent(int load, int flag, RaceDef *def, void *car1, CarPick *pick1, void *car2, CarPick *pick2)
@@ -192,7 +187,7 @@ extern "C" RaceSetup *GTMenuCreateRaceSetupFromEvent(int load, int flag, RaceDef
     if (load == 0) {
         models = (const ModelList *)def;
 
-        setup->field_58 = 0;
+        setup->initial_dirt_q12 = 0;
         seed = disp_wait_vsync(0);
         memset(setup, 0, sizeof(*setup));
         setup->tag = *(RaceTag *)(1 + base);
@@ -207,11 +202,11 @@ extern "C" RaceSetup *GTMenuCreateRaceSetupFromEvent(int load, int flag, RaceDef
         copy_string_to_second_16byte_field(setup, packed_directory_get_name_entry(tables, def->name_id));
         set_session_course_by_name(setup, packed_directory_get_name_entry(tables, def->desc_id));
         strcpy(setup->title, packed_directory_get_name_entry(tables, def->title_id));
-        setup->field_57c = -1;
-        setup->field_582 = -1;
-        setup->field_584 = -1;
-        setup->field_586 = 0;
-        setup->field_580 = 0;
+        setup->event_index = -1;
+        setup->garage_slot_a = -1;
+        setup->garage_slot_b = -1;
+        setup->power_limit = 0;
+        setup->is_gtw_event = 0;
         setup->flags = (setup->flags | 1) & ~6;
         npicks = 0;
         if (pick1 != 0) {
@@ -278,7 +273,7 @@ extern "C" RaceSetup *GTMenuCreateRaceSetupFromEvent(int load, int flag, RaceDef
                     row = (unsigned char *)table_lookup_row(5, entry->rec.fields[12]);
                     if (row[14] != 0) {
                         entry->car_id = *(int *)(8 + row);
-                        GTMenuAssignRaceCarColor((RaceCarColorRecord *)pick, entry->car_id, color, (int)&seed);
+                        GTMenuAssignRaceCarColor((CarColorDst *)pick, entry->car_id, color, (int)&seed);
                         entry->value = (char)pick->color_id;
                     }
                     break;

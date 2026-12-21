@@ -3,7 +3,7 @@
 
 typedef struct RaceSettingsPartRow { char *label; int recordData; struct RaceSettingsPartChoice *choices; short id; signed char icon; unsigned char flags; } RaceSettingsPartRow;
 
-typedef struct RaceSettingsCategoryPage { char *title; unsigned char *desc; unsigned int color; signed char icon; char pad[3]; struct RaceSettingsPartRow rows[8]; } RaceSettingsCategoryPage;
+typedef struct RaceSettingsCategoryPage { char *title; unsigned char *desc; unsigned int color; signed char icon; unsigned char _unk_0x0d[3]; struct RaceSettingsPartRow rows[8]; } RaceSettingsCategoryPage;
 
 typedef struct RaceSetupCategoryEntry { struct RaceSettingItem *item; short id; } RaceSetupCategoryEntry;
 

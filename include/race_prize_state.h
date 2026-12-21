@@ -19,7 +19,7 @@ struct RacePrizeState {
     char item2[60];
     int active;
     short timer;
-    char pad_20e[2];
+    unsigned char _unk_0x20e[2];
     char panel[324];
     char detail[356];
     short value;

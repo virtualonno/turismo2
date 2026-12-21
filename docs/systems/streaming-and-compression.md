@@ -23,6 +23,34 @@ Instead of rewriting the DEFLATE decoder as an explicit resumable state machine,
 3. On each subsequent frame, `inflate_stream_step()` (`src/RESIDENT/inflate_resume.c`) swaps back into `g_inflate_worker_jmpbuf`. Upon resuming from a flush yield, `output_end` advances by `inflate_output_size` while `output` continues monotonically across the flat output buffer, keeping the full 32 KiB LZ77 history directly addressable without a separate sliding-window copy buffer.
 4. When `inflateGzipStream()` returns, `inflate_stream_worker()` zeroes `g_inflate_stream_state` and exits with `longjmp(g_inflate_caller_jmpbuf, 2)`.
 
+```mermaid
+flowchart LR
+    subgraph MODES["Three modes of inflateGzipStream (src/RESIDENT/inflate_tables.c)"]
+        SYNC["Sync RAM: load_overlay_with_callback (poll=0, refill=0, flush=0) → GT2.OVL to 0x80010000"]
+        RING["On-demand CD ring: InflateCdStream (refill=cd_stream_refill_inflate_sector) ← g_cd_stream_state 8/16-sector ring"]
+        CORO["Incremental coroutine: inflate_stream_start / inflate_stream_step (poll=inflate_suspend, flush=inflate_suspend_on_flush)"]
+    end
+
+    subgraph WORK["16 KiB InflateWorkspace (src/RESIDENT/inflate_stream.c)"]
+        WS_META["InflateState (76 B) + pad (4 B) + Huffman pool[1536] (12,288 B)"]
+        WS_STACK["Private stack[1004] (4,016 B; $sp pivoted to &stack[1003] in jal delay slot)"]
+    end
+
+    subgraph STEP["Frame-sliced coroutine handoff (setjmp / longjmp)"]
+        START["Frame 0: inflate_stream_start → setjmp(g_inflate_caller_jmpbuf) → pivot $sp → inflate_stream_worker"]
+        DEC["inflateGzipStream runs on private 4,016 B stack over flat output buffer (keeps 32 KiB LZ77 history)"]
+        YIELD["inflate_suspend (5 block checkpoints) or inflate_suspend_on_flush (output == output_end) → setjmp(g_inflate_worker_jmpbuf) → longjmp(caller, 1) → return 0"]
+        NEXT["Next frame: inflate_stream_step → setjmp(g_inflate_caller_jmpbuf) → longjmp(g_inflate_worker_jmpbuf, 1); flush advances output_end += inflate_output_size"]
+        DONE["Stream end: g_inflate_stream_state = 0 → longjmp(g_inflate_caller_jmpbuf, 2) → return 1"]
+        START --> DEC --> YIELD --> NEXT --> DEC
+        DEC --> DONE
+    end
+
+    CORO --> START
+    WS_META --- DEC
+    WS_STACK --- START
+```
+
 ## Companion headerless LZSS (`gtzip_decompress`)
 
 `src/RESIDENT/lzss_decompress.c` implements a separate LSB-first flag-byte LZSS decompressor (bit 0 literal, bit 1 length 3..258 plus 2-byte 1..128 or 3-byte 1..32768 distance, with unaligned 4-byte `lwr`/`lwl` + `swr`/`swl` copy loops when `distance >= 4`). It unpacks `OVL5_MOVIE` MDEC DC coefficient planes (`src/OVL5_MOVIE/movie_loop.c`) and compressed Arcade lists (`src/OVL2_ARCADE/arcade_list.c`).

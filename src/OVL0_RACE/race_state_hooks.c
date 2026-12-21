@@ -1,23 +1,25 @@
 #include "race_course_objects.h"
+#include "matrix.h"
+#include "offsets.h"
 #include "race_state_hooks.h"
 #include "offsets.h"
 #include "gte_inline.h"
 
 
-struct RaceTransformOrigin { int pad[11]; int radius, x, y, z; };
+struct RaceTransformOrigin { unsigned char _unk_0x00[44]; int radius, x, y, z; };
 struct RaceTransformState {
     int sourceMatrix[8];
     int x, y, z;
-    int reserved[19];
+    unsigned char _unk_0x2c[76];
     int translation[3];
-    char reserved2[22];
+    unsigned char _unk_0x84[22];
     short shift;
     int rotation[5];
 };
 extern short *matrix3x3_shift_left(short *dst, short *src, int shift);
 void race_setup_sector_gte_transform(struct RaceTransformOrigin *origin, struct RaceTransformState *state)
 {
-    void *matrix = state->sourceMatrix;
+    short *matrix = (short *)state->sourceMatrix;
     int stateX = state->x, originX = origin->x, stateY = state->y, originY = origin->y, stateZ = state->z, originZ = origin->z;
     int x = originX + stateX, y = originY + stateY, z = originZ + stateZ;
     int sectorRadius = origin->radius;
@@ -94,7 +96,7 @@ static void race_node_ref98_relocation_noop(unsigned int referenceAddress, unsig
 }
 
 struct RaceNodeGrid {
-    short pad[4];
+    unsigned char _unk_0x00[8];
     unsigned short counts[16];
     unsigned int cells[16];
 };
@@ -130,7 +132,7 @@ static void race_node_refa0_relocation_noop(unsigned int referenceAddress, unsig
 static void race_relocate_node_refs(unsigned int nodeAddress, unsigned int relocationBase)
 {
     struct RaceNodeRefs {
-        char pad[148];
+        unsigned char _unk_0x00[148];
         unsigned int offsets;
         unsigned int dataRef98;
         unsigned int grid;
@@ -156,9 +158,9 @@ void race_relocate_course_node_table(unsigned int tableAddress, unsigned int rel
         unsigned int linkedNodeAddresses[2];
     };
     struct RaceNodeTable {
-        int pad0;
+        int length;
         unsigned short count;
-        short pad6;
+        unsigned char _unk_0x06[2];
         unsigned int dataRef;
         unsigned int nodes[1];
     };
@@ -186,14 +188,13 @@ void race_course_section_relocation_noop(unsigned int sectionAddress, unsigned i
 {
 }
 
-extern void model_lod_square_distance_thresholds(void *data);
 struct RaceModelLodEntry { unsigned int squaredThreshold, offset; };
 struct RaceModelLodTable { unsigned int count; struct RaceModelLodEntry entries[1]; };
 
 static void race_relocate_model_lod_table(struct RaceModelLodTable *lodTable, unsigned int relocationBase)
 {
     unsigned int entryIndex;
-    model_lod_square_distance_thresholds(lodTable);
+    model_lod_square_distance_thresholds((struct ModelLodThresholdTable *)lodTable);
     entryIndex = 0;
 loop:
     if (entryIndex < lodTable->count) {
@@ -234,7 +235,7 @@ void race_relocate_course_offset_directory(unsigned int *directory, unsigned int
         courseOffsetTableAddressPtr = (unsigned int *)(tableIndex * 4 + (unsigned long)directory);
         ++courseOffsetTableAddressPtr;
         *courseOffsetTableAddressPtr += relocationBase;
-        race_relocate_course_offsets((void *)directoryCursor[1], relocationBase);
+        race_relocate_course_offsets((struct Offsets *)directoryCursor[1], relocationBase);
         ++directoryCursor;
         ++tableIndex;
     }

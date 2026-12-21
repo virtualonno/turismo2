@@ -3,6 +3,7 @@
 #include "arcade_selection.h"
 #include "fade_tri.h"
 #include "panel_band.h"
+#include "arcade_internal.h"
 
 struct SelectionPair { short row, column; };
 struct SelectionDraw;
@@ -80,12 +81,12 @@ void arcade_selection_begin_fade_out(struct ArcadeSelection *selection)
     selection->frame = -SELECTION_OUT_FRAMES - 1;
 }
 
-typedef struct {
+struct ArcadeSelectionInput {
     unsigned char pad_0x0[4];
     unsigned int pressed_buttons;
     unsigned char pad_0x8[4];
     unsigned int repeat_buttons;
-} ArcadeSelectionInput;
+};
 
 /* Steps carousel fade-in and slide-axis interpolation for arcade icon grids,
  * handling directional wrap-around, confirm, and cancel button edges. */
@@ -240,9 +241,6 @@ struct SelectionDraw {
     struct SelectionPair entry;
     int callback_data;
 };
-extern void arcade_draw_band(void *orderingTable, void *bandRect);
-extern unsigned long *gpu_alloc_draw_mode(unsigned long *ot, int mode);
-extern void *gpu_alloc_flat_triangle(void *ot, long color);
 void arcade_selection_draw(struct ArcadeSelection *s, unsigned long *ot)
 {
     int x = s->center_x, y = s->center_y;

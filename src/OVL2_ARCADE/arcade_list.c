@@ -2,40 +2,12 @@
 #include "gt2_volume_ids.h"
 #include "volume_directory.h"
 #include "movie_loop.h"
+#include "menu_draw.h"
+#include "arcade_car_menu_api.h"
 #include "arcade_image.h"
 #include "arcade_entry.h"
 #include "arcade_load_owner.h"
 #include "arcade_list.h"
-
-typedef struct {
-    int key;
-    int size;
-    int offset;
-    int name;
-} ArcadeListEntry;
-
-typedef struct {
-    int count;
-    ArcadeListEntry entries[1];
-} ArcadeListData;
-
-struct ArcadeCallback;
-
-typedef struct ArcadeListState {
-    short page;
-    char pad2[2];
-    ArcadeListData *data;
-    unsigned char *packed;
-    unsigned char *image;
-    short active;
-    char pad12[2];
-    int requestedKey;
-    char drawEnabled, packedReadComplete, notify, callbackRegistrationPending;
-    char loaded, phase;
-    char ownsLoaderLock, loaderCancelPending;
-    int keys[1];
-} ArcadeList;
-
 
 /* Wait for the packed read, decompress past the 16-byte header, then upload the palette and pixels on consecutive texture-page rows. Returning zero stops the callback. */
 static int arcade_list_image_callback(struct ArcadeListState *state, int enabled, int step)
@@ -93,8 +65,6 @@ static int arcade_list_image_callback(struct ArcadeListState *state, int enabled
     return 1;
 }
 
-extern unsigned int compute_name_key(const unsigned char *s);
-
 void arcade_init_list_images(struct ArcadeListState *state, short page, ArcadeListData *data, unsigned char *packed, unsigned char *image)
 {
     int i;
@@ -125,9 +95,9 @@ static void arcade_begin_list_image_load(struct ArcadeListState *state, struct A
     state->drawEnabled = 0;
 }
 
-void arcade_request_list_image(unsigned int arg1, unsigned int arg2, unsigned int arg3)
+void arcade_request_list_image(struct ArcadeListState *state, struct ArcadeCallback *cb, int value)
 {
-    arcade_begin_list_image_load(arg1, arg2, arg3);
+    arcade_begin_list_image_load(state, cb, value);
 }
 
 void arcade_cancel_list_image_load(struct ArcadeListState *state, struct ArcadeCallback *cb)
@@ -158,10 +128,6 @@ static int arcade_list_find_key_or_first(ArcadeList *list, int key)
     }
 }
 
-extern unsigned int g_volume_base_lba;
-typedef struct ArcadeSlot ArcadeSlot;
-int arcade_try_register_callback(ArcadeSlot *slot, int arg0, int arg1);
-
 /* Release the loader when the packed read completes. Drawing remains disabled until the image callback finishes and the subsequent delay states expire. */
 void arcade_update_list_image_load(struct ArcadeListState *state, struct ArcadeLoadOwner *owner)
 {
@@ -179,7 +145,7 @@ void arcade_update_list_image_load(struct ArcadeListState *state, struct ArcadeL
         return;
     }
     if (state->callbackRegistrationPending) {
-        if (arcade_try_register_callback((ArcadeSlot *)owner, (int)arcade_list_image_callback, (int)state)) {
+        if (arcade_try_register_callback((struct ArcadeCallbackSlot *)owner, (int)arcade_list_image_callback, (int)state)) {
             state->notify = 1;
             state->callbackRegistrationPending = 0;
         }
@@ -237,27 +203,15 @@ void arcade_update_list_image_load(struct ArcadeListState *state, struct ArcadeL
     }
 }
 
-typedef struct {
-    unsigned short x;
-    unsigned short y;
-    unsigned char u;
-    unsigned char v;
-    unsigned short clut;
-    unsigned short width;
-    unsigned short height;
-} ArcadeListImageSprite;
-unsigned long *gpu_alloc_draw_mode(unsigned long *ot, int mode);
-extern void *ot_alloc_sprite(void *, unsigned);
-
 void arcade_draw_list_image(struct ArcadeListState *state, void *draw, int x, int y, int level)
 {
-    ArcadeListImageSprite *sprite;
+    struct MenuSpritePrim *sprite;
     int page = state->page;
 
     if (!state->drawEnabled)
         return;
 
-    sprite = (ArcadeListImageSprite *)ot_alloc_sprite(draw, level | level << 8 | level << 16);
+    sprite = (struct MenuSpritePrim *)ot_alloc_sprite(draw, level | level << 8 | level << 16);
     sprite->x = x - 28;
     sprite->y = y - 100;
     sprite->clut = (page & 16) << 10 | (page & 15) << 2;
@@ -268,14 +222,10 @@ void arcade_draw_list_image(struct ArcadeListState *state, void *draw, int x, in
     gpu_alloc_draw_mode(draw, page);
 }
 
-unsigned int arcade_list_get_entry_word_by_key(unsigned int arg1, unsigned int arg2)
+unsigned int arcade_list_get_entry_word_by_key(ArcadeList *list, int key)
 {
-    unsigned int entryIndex;
-    unsigned int entryOffset;
-
-    entryIndex = arcade_list_find_key_or_first(arg1, arg2);
-    entryOffset = *(unsigned int *)((char *)*(void * *)(void *)(4 + arg1) + (entryIndex << 4) + 12);
-    return entryOffset;
+    int index = arcade_list_find_key_or_first(list, key);
+    return list->data->entries[index].offset;
 }
 
 int arcade_list_get_size_by_key(ArcadeList *list, int key)

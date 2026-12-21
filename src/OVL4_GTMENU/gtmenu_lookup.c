@@ -1,7 +1,4 @@
-#include "gt2_config.h"
-#include "gt2_text_layout.h"
-#include "gt2_race_config.h"
-#include "gtmenu_lookup.h"
+#include "gtmenu_hooks_internal.h"
 #include "panel_sprite.h"
 
 void gtmenu_init_lookup_tables(void)
@@ -59,13 +56,6 @@ typedef struct {
     unsigned int uv_clut;
     unsigned int size;
 } GtMenuGlyphSprite;
-struct GlyphImage {
-    unsigned uv, size;
-    unsigned short page;
-};
-extern struct GlyphImage g_gtmenu_glyph_a[GTMENU_GLYPH_TABLE_A_COUNT];
-unsigned long *gpu_alloc_draw_mode(unsigned long *ot, int mode);
-extern struct PanelSprite *ot_alloc_sprite(void *, unsigned);
 
 int gtmenu_draw_garage_text_run(void *ot, int string, int x, int y, unsigned int color)
 {
@@ -80,12 +70,12 @@ int gtmenu_draw_garage_text_run(void *ot, int string, int x, int y, unsigned int
         sprite = (GtMenuGlyphSprite *)ot_alloc_sprite(ot, color);
         e = &g_gtmenu_table_a[i];
 
-        sprite->xy = (x + (short)e->pad[0]) + ((y + (short)e->pad[1]) << 16);
+        sprite->xy = (x + (short)e->metrics[0]) + ((y + (short)e->metrics[1]) << 16);
         sprite->uv_clut = g_gtmenu_glyph_a[i].uv;
         sprite->size = g_gtmenu_glyph_a[i].size;
         gpu_alloc_draw_mode(ot, g_gtmenu_glyph_a[i].page | 0x40);
-        x += (short)e->pad[2];
-        width += (short)e->pad[2];
+        x += (short)e->metrics[2];
+        width += (short)e->metrics[2];
     }
     return width;
 }
@@ -108,12 +98,12 @@ int gtmenu_draw_buffer_text(void *ot, const char *string, int x, int y, unsigned
         sprite = (GtMenuGlyphSprite *)ot_alloc_sprite(ot, color);
         e = &g_gtmenu_table_a[i];
 
-        sprite->xy = (x + (short)e->pad[0]) + ((y + (short)e->pad[1]) << 16);
+        sprite->xy = (x + (short)e->metrics[0]) + ((y + (short)e->metrics[1]) << 16);
         sprite->uv_clut = g_gtmenu_glyph_a[i].uv;
         sprite->size = g_gtmenu_glyph_a[i].size;
         gpu_alloc_draw_mode(ot, g_gtmenu_glyph_a[i].page | 0x40);
-        x += (short)e->pad[2];
-        width += (short)e->pad[2];
+        x += (short)e->metrics[2];
+        width += (short)e->metrics[2];
     }
     return width;
 }
@@ -130,7 +120,7 @@ int gtmenu_measure_wtext(const unsigned short *s)
     unsigned short c;
 
     while ((c = *s++) != 0) {
-        width += (short)g_gtmenu_table_a[gtmenu_lookup_glyph_a(c)].pad[2];
+        width += (short)g_gtmenu_table_a[gtmenu_lookup_glyph_a(c)].metrics[2];
     }
     return width;
 }
@@ -142,7 +132,7 @@ static int gtmenu_text_width_a(const char *s)
     unsigned short c;
 
     while ((c = *s++) != 0) {
-        width += (short)g_gtmenu_table_a[gtmenu_lookup_glyph_a(c)].pad[2];
+        width += (short)g_gtmenu_table_a[gtmenu_lookup_glyph_a(c)].metrics[2];
     }
     return width;
 }
@@ -450,8 +440,6 @@ struct GlyphImage g_gtmenu_glyph_a[GTMENU_GLYPH_TABLE_A_COUNT] = {
     { GT2_GLYPH_A_UV(0x40df86, 0x40e2e6), 1048589U, 10 },
     { GT2_GLYPH_A_UV(0x40dfb0, 0x40e3a0), 1179662U, 10 },
 };
-extern unsigned long *gpu_alloc_draw_mode(unsigned long *ot, int mode);
-
 /* Draw a 16-bit string in glyph set B at (x, y); returns its advance width. */
 static int gtmenu_draw_wtext_b(void *ot, const unsigned short *text, int x, int y, unsigned int color)
 {
@@ -463,12 +451,12 @@ static int gtmenu_draw_wtext_b(void *ot, const unsigned short *text, int x, int 
         struct PanelSprite *sprite = ot_alloc_sprite(ot, color);
         GtMenuLookupEntry *e = &g_gtmenu_table_b[i];
 
-        sprite->xy = (x + (short)e->pad[0]) + ((y + (short)e->pad[1]) << 16);
+        sprite->xy = (x + (short)e->metrics[0]) + ((y + (short)e->metrics[1]) << 16);
         sprite->uv = g_gtmenu_glyph_b[i].uv;
         sprite->size = g_gtmenu_glyph_b[i].size;
         gpu_alloc_draw_mode(ot, g_gtmenu_glyph_b[i].page | 0x40);
-        x += (short)e->pad[2];
-        width += (short)e->pad[2];
+        x += (short)e->metrics[2];
+        width += (short)e->metrics[2];
     }
     return width;
 }
@@ -491,12 +479,12 @@ static int gtmenu_draw_text_b(void *ot, const char *text, int x, int y, unsigned
         struct PanelSprite *sprite = ot_alloc_sprite(ot, color);
         GtMenuLookupEntry *e = &g_gtmenu_table_b[i];
 
-        sprite->xy = (x + (short)e->pad[0]) + ((y + (short)e->pad[1]) << 16);
+        sprite->xy = (x + (short)e->metrics[0]) + ((y + (short)e->metrics[1]) << 16);
         sprite->uv = g_gtmenu_glyph_b[i].uv;
         sprite->size = g_gtmenu_glyph_b[i].size;
         gpu_alloc_draw_mode(ot, g_gtmenu_glyph_b[i].page | 0x40);
-        x += (short)e->pad[2];
-        width += (short)e->pad[2];
+        x += (short)e->metrics[2];
+        width += (short)e->metrics[2];
     }
     return width;
 }
@@ -515,7 +503,7 @@ static int gtmenu_wtext_width_b(const unsigned short *s)
 
     while ((c = *s++) != 0) {
         int i = g_gtmenu_lookup_b[c & 0xff];
-        width += (short)g_gtmenu_table_b[i].pad[2];
+        width += (short)g_gtmenu_table_b[i].metrics[2];
     }
     return width;
 }
@@ -527,7 +515,7 @@ static int gtmenu_text_width_b(const char *s)
 
     while ((c = *s++) != 0) {
         int i = g_gtmenu_lookup_b[c & 0xff];
-        width += (short)g_gtmenu_table_b[i].pad[2];
+        width += (short)g_gtmenu_table_b[i].metrics[2];
     }
     return width;
 }

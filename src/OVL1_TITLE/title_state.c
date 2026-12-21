@@ -5,11 +5,10 @@
 #include "title_state.h"
 #include "title_vec.h"
 #include "title_fade.h"
+#include "menu_draw.h"
+#include "menu_list_api.h"
+#include "title_menu_controls.h"
 
-extern char g_titleCardOperationSecondaryText;
-extern char g_titleCardFormatProgressText, g_titleCardFormatErrorText;
-int card_poll_operation_status(void);
-int card_begin_format(int port);
 int title_replay_format_card(int phase, int unused_ot)
 {
     int result = -1;
@@ -45,10 +44,6 @@ int title_replay_format_card(int phase, int unused_ot)
     return result;
 }
 
-extern struct TitleFade g_title_menu_slider;
-extern unsigned char g_titleReplayAvailableBlockCount;
-extern char g_titleReplayBlockCountPrompt;
-void InitializeReplayDirectory(void *arg1, int arg2);
 int title_select_replay_file_block_count(int phase, int unused_ot)
 {
     TitleState *state = g_title_state;
@@ -65,7 +60,7 @@ int title_select_replay_file_block_count(int phase, int unused_ot)
         g_title_menu_slider.minimum_value = 3;
         g_title_menu_slider.maximum_value = count;
         g_title_menu_slider.current_value = 3;
-        g_title_menu_slider.field_1c = 0;
+        g_title_menu_slider.timer = 0;
         state->message_line1 = &g_titleReplayBlockCountPrompt;
         state->message_line2 = &g_title_empty_message;
         title_prepare_message_pair_glyphs();
@@ -74,7 +69,7 @@ int title_select_replay_file_block_count(int phase, int unused_ot)
         break;
     case 1:
         if (state->status[1]) {
-            g_title_menu_slider.field_1c = -1;
+            g_title_menu_slider.timer = -1;
             next = 2;
             break;
         }
@@ -83,11 +78,11 @@ int title_select_replay_file_block_count(int phase, int unused_ot)
         case -2:
             break;
         case -1:
-            g_title_menu_slider.field_1c = -1;
+            g_title_menu_slider.timer = -1;
             next = 22;
             break;
         default:
-            g_title_menu_slider.field_1c = -1;
+            g_title_menu_slider.timer = -1;
             InitializeReplayDirectory(state->card_slot_a, selection);
             next = 7;
         }
@@ -98,10 +93,6 @@ int title_select_replay_file_block_count(int phase, int unused_ot)
     return next;
 }
 
-extern char g_titleReplayMenu0PromptText;
-void play_menu_sfx(int index);
-void slot_menu_open(void *arg);
-void slot_menu_begin_close(void *);
 int title_replay_handle_insufficient_space(int phase, int unused_ot)
 {
     TitleState *state = g_title_state;
@@ -141,8 +132,6 @@ int title_replay_handle_insufficient_space(int phase, int unused_ot)
     return next;
 }
 
-extern char g_titleReplayFileCreationProgressText, g_titleReplayFileCreationErrorText;
-int card_start_replay_file_creation(void *, int);
 int title_create_replay_file(int phase, int unused_ot)
 {
     int result = -1;
@@ -177,14 +166,6 @@ int title_create_replay_file(int phase, int unused_ot)
 }
 
 struct ResidentSlots;
-void menu_reset_meter_slots(struct ResidentSlots *);
-void level_meter_update(struct ResidentSlots *, int);
-void level_meter_draw(struct ResidentSlots *, int);
-void UpdateReplayDirectoryChecksum(void *);
-int card_start_replay_directory_write(unsigned char *directory_buffer, int port);
-extern char g_titleReplayWriteErrorText[];
-extern int g_cardTransferProgress;
-extern char g_titleReplayWriteProgressText;
 int title_write_initial_replay_directory(int phase, int arg)
 {
     int result = -1;
@@ -233,9 +214,6 @@ int title_write_initial_replay_directory(int phase, int arg)
     return result;
 }
 
-extern char g_title_card2_status1_message, g_titleReplayDestinationReadErrorText, g_titleReplayDestinationDataErrorText;
-int card_start_replay_directory_read(void *, int);
-int ValidateReplayDirectory(void *);
 int title_copy_read_destination_replay_directory(int phase, int arg)
 {
     int result = -1;
@@ -300,7 +278,6 @@ int title_copy_read_destination_replay_directory(int phase, int arg)
     return result;
 }
 
-extern char g_title_card1_status1_message, g_titleReplaySourceReadErrorText, g_titleReplaySourceDataErrorText;
 int title_copy_read_source_replay_directory(int phase, int arg)
 {
     int result = -1;
@@ -376,20 +353,6 @@ int title_copy_read_source_replay_directory(int phase, int arg)
     return result;
 }
 
-extern short g_title_save_entry_list[26];
-extern char g_titleSaveSelectionActionLabels[], g_titleSaveSelectionStatusLabels[];
-extern TitleVec3 g_title_small_font_style;
-void startMenuListOpen(short *);
-void startMenuListClose(short *);
-void initKeyText(TitleLabelText *, int);
-void applyFontStyle(TitleVec3 *, TitleVec3 *);
-void drawSpacedTextCentered(TitleLabelText *, char *, int, int, int);
-static inline void title_set_entry(short *e, int r, int v)
-{
-    e[0] = r;
-    e[1] = v;
-}
-extern TitleVec3 g_title_large_font_style;
 /* Drives the memory-card replay multi-select copy screen across init, pad
  * input, sector-capacity checks, and draw phases for up to 32 replay slots. */
 int title_copy_select_replay_entries(int phase, int arg)
@@ -403,8 +366,8 @@ int title_copy_select_replay_entries(int phase, int arg)
     case 0: {
         int i;
         int value, selected, r;
-        state->message_line1 = &g_title_empty_message;
-        state->message_line2 = &g_title_empty_message;
+        state->message_line1 = (char *)&g_title_empty_message;
+        state->message_line2 = (char *)&g_title_empty_message;
         title_prepare_message_pair_glyphs();
         i = 0;
         g_title_save_entry_list[0] = count + 1;
@@ -480,7 +443,7 @@ int title_copy_select_replay_entries(int phase, int arg)
         default:
             play_menu_sfx(1);
             pick = -1;
-            if (!*(short *)((char *)state + selection * 6 + 920))
+            if (!selection[state->slot_items].kind)
                 pick = selection;
             if (pick >= 0) {
                 play_menu_sfx(1);
@@ -501,10 +464,10 @@ int title_copy_select_replay_entries(int phase, int arg)
         int color;
         title_draw_save_capacity_summary(arg, 0);
         title_draw_selected_save_count(arg);
-        label = &g_title_empty_message;
+        label = (char *)&g_title_empty_message;
         color = 0x646464;
         selection = g_title_save_entry_list[3];
-        switch (*(short *)((char *)state + selection * 6 + 924)) {
+        switch (selection[state->slot_items].status) {
         case 3:
             label = g_titleSaveSelectionActionLabels + 0x24;
             if (title_count_selected_saves() > 0)
@@ -544,7 +507,6 @@ int title_copy_select_replay_entries(int phase, int arg)
     return result;
 }
 
-extern char g_titleReplayReadProgressText;
 static inline TitleSaveEntry *directory_record(char *dir, int index)
 {
     return (TitleSaveEntry *)(dir + (2440 + index * sizeof(TitleSaveEntry)));
@@ -597,8 +559,6 @@ int title_prepare_replay_copy_plan(int unused_phase, int unused_ot)
     return 13;
 }
 
-unsigned int card_start_replay_entry_read(unsigned char *directory_buffer, int port, int index, unsigned char *buffer, unsigned short *blocks);
-int ReadReplayDirectoryEntryData(void *, int, void *);
 int title_copy_read_replay_entry(int phase, int arg)
 {
     TitleState *state = g_title_state;
@@ -686,8 +646,6 @@ int title_copy_prepare_replay_writes(int unused_phase, int unused_ot)
     return 16;
 }
 
-int WriteReplayDirectoryEntry(void *, int, void *, void *, int, void *);
-int card_start_replay_entry_write(void *, int, void *, int, void *);
 int title_copy_write_replay_entry(int phase, int arg)
 {
     TitleState *state = g_title_state;
@@ -754,8 +712,6 @@ int title_copy_advance_replay_write(int unused_phase, int unused_ot)
     return result;
 }
 
-extern unsigned char g_titleReplayMenu1PromptTexts[];
-extern char g_titleReplayMenu4PromptText;
 int title_copy_write_replay_directory(int phase, int arg)
 {
     int result = -1;

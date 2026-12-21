@@ -2,7 +2,7 @@
 #include "title_entry.h"
 #include "title_setup.h"
 #include "screen_transition_modes.h"
-extern void *card_menu_bind_transition_state(struct TitleSetup *);
+#include "title_internal.h"
 
 void title_start_card_menu_transition(void)
 {
@@ -14,20 +14,17 @@ void title_start_card_menu_transition(void)
     startScreenTransitionMode5WithBuffer(0);
 }
 
-int card_menu_update(unsigned int, ...);
-void play_menu_sfx(int index);
-
-unsigned int title_update_card_menu(unsigned int arg1, unsigned int arg2, unsigned int arg3, unsigned int arg4)
+unsigned int title_update_card_menu(unsigned int active, unsigned int unused_a, unsigned int unused_b, unsigned int unused_c)
 {
     unsigned int ret = 0;
     unsigned int cardMenuDataAddress;
     unsigned int cardMenuResult;
 
     cardMenuDataAddress = *(unsigned int *)&g_title_menu_ptr + 420;
-    if (arg1 == 0) {
+    if (active == 0) {
         cardMenuDataAddress = 0;
     }
-    cardMenuResult = card_menu_update(cardMenuDataAddress, arg2, arg3, arg4);
+    cardMenuResult = card_menu_update((void *)cardMenuDataAddress, unused_a, unused_b, unused_c);
     switch (cardMenuResult) {
     case 0:
         break;
@@ -41,5 +38,5 @@ unsigned int title_update_card_menu(unsigned int arg1, unsigned int arg2, unsign
 
 void title_draw_entry_transition_labels_and_items(struct TitleEntry *entry)
 {
-    drawScreenTransitionLabelsAndItems(entry->data + 16);
+    drawScreenTransitionLabelsAndItems((unsigned long *)(entry->data + 16));
 }

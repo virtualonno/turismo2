@@ -23,7 +23,7 @@ void race_reset_clock_and_sector_timing(void)
     g_race_elapsed_time = 0;
     for (i = 0; i < 4; i++) {
         for (j = 0; j < 6; j++) {
-            sector_crossing_times[i][j] = 0x157529ff;
+            sector_crossing_times[i][j] = RACE_TIME_UNSET_SENTINEL;
         }
         sector_leader_laps[i] = -1;
         sector_crossing_counts[i] = 0;
@@ -37,9 +37,9 @@ void race_reset_clock_and_sector_timing(void)
 
     g_race_finish_check_state = 0;
     switch (race_active_block(&g_race_block_base)->race_type) {
-    case 2:
-    case 4:
-    case 12:
+    case RACE_TYPE_EVENT_RACE:
+    case RACE_TYPE_ARCADE_RACE:
+    case RACE_TYPE_DEMO:
         if (race_active_block(&g_race_block_base)->lap_limit == 99) {
             g_race_finish_check_state = 1;
         }
@@ -50,7 +50,7 @@ void race_reset_clock_and_sector_timing(void)
 static signed char sector_crossing_car_indices[4][6];
 extern void race_hook_noop(int, int);
 
-static void race_record_sector_crossing(int car_address, int lap, int sector, unsigned int time, int elapsed_lap_time, int car)
+static void race_record_sector_crossing(struct RaceCarMotion *car_motion, int lap, int sector, unsigned int time, int elapsed_lap_time, int car)
 {
     int pos, i;
     int best = sector_leader_laps[sector];
@@ -85,66 +85,32 @@ static void race_record_sector_crossing(int car_address, int lap, int sector, un
 }
 
 /* Return the course timing data within the race context. */
-static inline unsigned char *race_course_data(unsigned char *base)
+static inline CourseState *race_course_state(unsigned char *base)
 {
-    return base + 0xb534;
+    return (CourseState *)(base + 0xb534);
 }
 
-/* Return the split count followed by the course split distances. */
-static inline unsigned char *race_split_data(unsigned char *base)
+static int race_process_car_lap_and_split_crossings(struct RaceCarMotion *car, int old, int index)
 {
-    return base + 0xb558;
-}
-
-struct LapCar {
-    char pad[1118];
-    unsigned char mode;
-    char pad1[421];
-    int distance;
-    short lap;
-    char pad2[164];
-    unsigned short count;
-    unsigned char split;
-    char pad3[71];
-    unsigned short lap_count;
-    unsigned char flag, flag2, finished;
-    char pad4[131];
-    unsigned int start;
-    char pad5[9];
-    unsigned char flags;
-};
-
-static int race_process_car_lap_and_split_crossings(struct LapCar *car, int old, int index)
-{
-    struct Course {
-        char pad[16];
-        int *length;
-        char gap[16];
-        int splits;
-    };
-    struct Marks {
-        int pad;
-        int distance[1];
-    };
     enum { tick_fast = GT2_LAP_TIME_SCALE_HALF, tick_slow = GT2_LAP_TIME_SCALE_NUM };
     enum { check_split_lap = GT2_CHECK_SPLIT_LAP };
     int result = 0;
-    int pos = car->distance;
-    int length = *((struct Course *)race_course_data((unsigned char *)&g_race_context))->length;
+    int pos = car->track_dist;
+    int length = race_course_state((unsigned char *)&g_race_context)->track_nodes->length;
     int mark, last, lap, fraction, rest, finish, update;
 
     if (pos >= old) {
         if (old + length / 2 < pos) {
-            car->flags |= 2;
+            car->flags |= CAR_FLAG_PRE_START_LAP;
             result = 1;
         } else {
             if (!car->finished) {
                 int drag_mark = 0;
                 switch (race_active_block(&g_race_block_base)->race_type) {
-                case 7: drag_mark = 400 << 16; break;
-                case 8: drag_mark = 1000 << 16; break;
+                case RACE_TYPE_MACHINE_TEST_400M: drag_mark = 400 << 16; break;
+                case RACE_TYPE_MACHINE_TEST_1000M: drag_mark = 1000 << 16; break;
                 }
-                if (drag_mark && !(car->flags & 2) && old < drag_mark && pos >= drag_mark) {
+                if (drag_mark && !(car->flags & CAR_FLAG_PRE_START_LAP) && old < drag_mark && pos >= drag_mark) {
                     int dist, span, part;
                     unsigned int raw, time;
                     dist = drag_mark - old;
@@ -153,14 +119,14 @@ static int race_process_car_lap_and_split_crossings(struct LapCar *car, int old,
                             dist * tick_fast : dist * tick_slow) / span;
                     raw = g_race_elapsed_time + part;
                     time = raw / 3;
-                    race_hook_lap_time(index, 1, time, time - car->start, car->lap_count, car->flag);
+                    race_hook_lap_time(index, 1, time, time - car->lap_start_time, car->peak_speed, car->penalty_flags);
                 }
             }
             {
-                struct Marks *marks = (struct Marks *)(race_course_data((unsigned char *)&g_race_context) + 0x24);
-                mark = marks->distance[car->split];
+                CourseSplitMarks *marks = &race_course_state((unsigned char *)&g_race_context)->split_marks;
+                mark = marks->distance[car->checkpoint];
             }
-            if (!(car->flags & 2) && (!check_split_lap || car->lap) && old < mark && pos >= mark) {
+            if (!(car->flags & CAR_FLAG_PRE_START_LAP) && (!check_split_lap || car->current_lap) && old < mark && pos >= mark) {
                 if (!car->finished) {
                     int dist, span, part;
                     unsigned int raw, time, elapsed;
@@ -170,48 +136,48 @@ static int race_process_car_lap_and_split_crossings(struct LapCar *car, int old,
                             dist * tick_fast : dist * tick_slow) / span;
                     raw = g_race_elapsed_time + part;
                     time = raw / 3;
-                    if (race_is_recorded_car_enabled() && car->mode == 2)
-                        elapsed = (raw + ((int *)race_get_timing_record_pair())[48]) / 3 - car->start;
+                    if (race_is_recorded_car_enabled() && car->data.car_role == CAR_SLOT_RECORDED)
+                        elapsed = (raw + race_get_timing_record_pair()->time_adjustment) / 3 - car->lap_start_time;
                     else
-                        elapsed = time - car->start;
-                    race_record_sector_crossing((int)car, car->lap - 1, car->split, time, elapsed, index);
-                    if (race_active_block(&g_race_block_base)->race_type == 3) {
-                        car_record_sector_time(car, index, car->lap, car->split, elapsed);
+                        elapsed = time - car->lap_start_time;
+                    race_record_sector_crossing(car, car->current_lap - 1, car->checkpoint, time, elapsed, index);
+                    if (race_active_block(&g_race_block_base)->race_type == RACE_TYPE_LICENSE_TEST) {
+                        car_record_sector_time(car, index, car->current_lap, car->checkpoint, elapsed);
                     } else {
                         struct RaceContext *race = (struct RaceContext *)&g_race_context;
-                        finish = (((unsigned short *)get_course_entry(race->id))[4] & 0x20) &&
-                            (car->split == ((struct Course *)race_course_data((unsigned char *)race))->splits - 1);
+                        finish = (get_course_entry(race->payload.id)[4] & COURSE_FLAG_POINT_TO_POINT) &&
+                            (car->checkpoint == race_course_state((unsigned char *)race)->split_marks.count - 1);
                         if (finish) {
-                            race_hook_lap_time(index, 1, time, elapsed, car->lap_count, car->flag);
-                            car->lap = 2;
+                            race_hook_lap_time(index, 1, time, elapsed, car->peak_speed, car->penalty_flags);
+                            car->current_lap = 2;
                             race_apply_post_finish_driving_mode(car);
-/* SCPS-10116 overwrote car->start before recording the point-to-point finish time. */
+/* SCPS-10116 overwrote car->lap_start_time before recording the point-to-point finish time. */
 #if !GT2_RECORD_BEFORE_START_RESET
-                            car->start = time;
+                            car->lap_start_time = time;
                             if (race_is_recorded_car_enabled())
-                                race_process_car_finish_time(car, raw, 0, 0, car->flag, 0);
+                                race_process_car_finish_time(car, raw, 0, 0, car->penalty_flags, 0);
 #else
                             if (race_is_recorded_car_enabled())
-                                race_process_car_finish_time(car, raw, 0, 0, car->flag, 0);
-                            car->start = time;
+                                race_process_car_finish_time(car, raw, 0, 0, car->penalty_flags, 0);
+                            car->lap_start_time = time;
 #endif
                         } else {
-                            race_hook_split_time(index, car->split, elapsed, car->flag);
+                            race_hook_split_time(index, car->checkpoint, elapsed, car->penalty_flags);
                         }
                     }
                 }
-                car->split++;
+                car->checkpoint++;
             }
         }
     } else if (pos + length / 2 < old) {
-        if (car->flags & 2) {
-            car->flags &= ~2;
+        if (car->flags & CAR_FLAG_PRE_START_LAP) {
+            car->flags &= ~CAR_FLAG_PRE_START_LAP;
 #if GT2_LOCALE_JP
-            if (!car->lap)
-                car->lap++;
+            if (!car->current_lap)
+                car->current_lap++;
 #endif
-        } else if (!car->lap && !g_race_lap_split_crossing_state) {
-            car->lap++;
+        } else if (!car->current_lap && !g_race_lap_split_crossing_state) {
+            car->current_lap++;
         } else {
             int dist, span, part;
             unsigned int raw, time, elapsed;
@@ -219,38 +185,38 @@ static int race_process_car_lap_and_split_crossings(struct LapCar *car, int old,
             span = dist + pos;
             part = (race_active_block(&g_race_block_base)->frame_interval == 1 ?
                     dist * tick_fast : dist * tick_slow) / span;
-            last = car->split;
-            car->split = 0;
+            last = car->checkpoint;
+            car->checkpoint = 0;
             if (!car->finished) {
                 raw = g_race_elapsed_time + part;
                 time = raw / 3;
-                if (race_is_recorded_car_enabled() && car->mode == 2)
-                    elapsed = (raw + ((int *)race_get_timing_record_pair())[48]) / 3 - car->start;
+                if (race_is_recorded_car_enabled() && car->data.car_role == CAR_SLOT_RECORDED)
+                    elapsed = (raw + race_get_timing_record_pair()->time_adjustment) / 3 - car->lap_start_time;
                 else
-                    elapsed = time - car->start;
+                    elapsed = time - car->lap_start_time;
                 rest = (race_active_block(&g_race_block_base)->frame_interval == 1 ? tick_fast : tick_slow) - part;
-                lap = car->lap;
-                car->lap++;
+                lap = car->current_lap;
+                car->current_lap++;
                 fraction = (dist << 12) / span;
                 if (!lap) {
                     if (race_is_recorded_car_enabled())
                         race_process_car_finish_time(car, 0x405f7dfd, fraction, rest, 0, 1);
                 } else {
-                    race_record_sector_crossing((int)car, lap - 1, last, time, elapsed, index);
-                    if (race_active_block(&g_race_block_base)->race_type == 3) {
-                        car_record_lap_time(car, index, lap, time, elapsed, car->lap_count);
+                    race_record_sector_crossing(car, lap - 1, last, time, elapsed, index);
+                    if (race_active_block(&g_race_block_base)->race_type == RACE_TYPE_LICENSE_TEST) {
+                        car_record_lap_time(car, index, lap, time, elapsed, car->peak_speed);
                     } else {
-                        race_hook_lap_time(index, lap, time, elapsed, car->lap_count, car->flag);
+                        race_hook_lap_time(index, lap, time, elapsed, car->peak_speed, car->penalty_flags);
                         if (race_is_recorded_car_enabled())
-                            race_process_car_finish_time(car, raw, fraction, rest, car->flag, 1);
-                        if (race_active_block(&g_race_block_base)->race_type != 9) {
-                            car->lap_count = car->count;
-                            car->flag2 = car->flag = 0;
+                            race_process_car_finish_time(car, raw, fraction, rest, car->penalty_flags, 1);
+                        if (race_active_block(&g_race_block_base)->race_type != RACE_TYPE_MACHINE_TEST_MAX_SPEED) {
+                            car->peak_speed = (unsigned short)car->converted_speed;
+                            car->offroad_frames = car->penalty_flags = 0;
                         }
                     }
                 }
-                if (race_active_block(&g_race_block_base)->race_type != 3)
-                    car->start = time;
+                if (race_active_block(&g_race_block_base)->race_type != RACE_TYPE_LICENSE_TEST)
+                    car->lap_start_time = time;
             }
         }
     } else {
@@ -260,54 +226,46 @@ static int race_process_car_lap_and_split_crossings(struct LapCar *car, int old,
     if (race_is_recorded_car_enabled())
         update = !g_race_context.replay_flag;
     if (update)
-        race_update_car_record_snapshots((unsigned int)car);
+        race_update_car_record_snapshots(car);
     return result;
 }
 
 /* Refresh track distance and, after the countdown, process crossings, wrong-way notices and pit-stop state. */
-static void race_update_car_track_progress(struct PlaceCar *car, int index)
+static void race_update_car_track_progress(struct RaceCarMotion *car, int index)
 {
     struct PlaceVec3 pos;
     int old = car->track_dist;
     struct RaceEntries *race = &g_race_context;
     int x, z, speed;
 
-    pos.x = car->pos_x << 4;
-    pos.y = car->pos_y << 4;
-    pos.z = car->pos_z << 4;
+    pos.x = car->body_pose.pos[0] << 4;
+    pos.y = car->body_pose.pos[2] << 4;
+    pos.z = car->body_pose.pos[1] << 4;
     car->track_dist = race_interpolate_distance_along_track(race, car->sector, &pos);
     if (race->countdown_frames)
         return;
     if (race_process_car_lap_and_split_crossings(car, old, index) == 1) {
-        car->flags |= 1;
+        car->flags |= CAR_FLAG_REVERSE_PROGRESS;
         x = car->longitudinal_velocity;
         speed = fixed_mul_q12_floor64(x, x);
         z = car->lateral_velocity;
         speed += fixed_mul_q12_floor64(z, z);
         if (speed >= 7905) {
-            if (!car->collision_flags && ((signed char *)car)[1117] != 2 && !car->driving_mode)
+            if (!car->collision_flags && car->data.control_mode != CAR_CONTROL_AI && !car->driving_mode)
                 car_set_timed_notice(car, 1, 0);
         } else if (speed < 2845) {
             car_set_timed_notice(car, 0, 0);
         }
     } else {
-        car->flags &= ~1;
+        car->flags &= ~CAR_FLAG_REVERSE_PROGRESS;
         car_set_timed_notice(car, 0, 0);
     }
     race_update_pit_stop_state(car, car->track_dist, old);
 }
 
 /* Update cars in rank order, then report newly recorded sector gaps relative to each sector's first crossing. */
-void race_update_car_progress_and_sector_gaps(unsigned int car_entries_base, int car_count)
+void race_update_car_progress_and_sector_gaps(struct RaceSimulationCarEntry *cars, int car_count)
 {
-    struct RaceCarEntry {
-        unsigned char pad0[44];
-        unsigned char data[2880 - 44];
-    };
-    struct CourseSectorInfo {
-        unsigned char pad[36];
-        int count;
-    };
     int i;
     int j;
 
@@ -316,12 +274,12 @@ void race_update_car_progress_and_sector_gaps(unsigned int car_entries_base, int
         if (i >= car_count)
             break;
         idx = g_race_car_rank_order[i];
-        race_update_car_track_progress(((struct RaceCarEntry *)car_entries_base)[idx].data, idx);
+        race_update_car_track_progress(&cars[idx].motion, idx);
     }
 
     for (i = 0; ; i++) {
-        struct CourseSectorInfo *course = (struct CourseSectorInfo *)&g_race_course_sector_info;
-        if (i >= course->count + 1)
+        struct RaceContext *course = (struct RaceContext *)&g_race_course_sector_info;
+        if (i >= course->payload.checkpoints[0] + 1)
             break;
         if (sector_processed_crossing_counts[i] != sector_crossing_counts[i]) {
             for (j = sector_processed_crossing_counts[i]; ; j++) {
@@ -352,11 +310,11 @@ void race_advance_elapsed_time(void)
     int off = RACE_SETUP_OFFSET;
     int blocked;
 
-    if (race->paused != 0)
+    if (race->payload.paused != 0)
         return;
 
     block = (struct RaceBlock *)(&g_race_block_base + off);
-    blocked = (block->race_type == 6 && race->timer == 0);
+    blocked = (block->race_type == RACE_TYPE_TIME_TRIAL && race->payload.cars[0].motion.current_lap == 0);
     if (blocked)
         return;
 
@@ -364,19 +322,19 @@ void race_advance_elapsed_time(void)
 }
 
 /* Return the displayed lap, using lap one before the first lap or when the timing mode requires it. */
-int race_get_car_display_lap(RaceCarStateView *car)
+int race_get_car_display_lap(struct RaceCarMotion *car)
 {
     int value = car->current_lap;
 
-    if (value <= 0 || (race_active_block(&g_race_block_base)->race_type == 3 && g_race_timing_mode == 5))
+    if (value <= 0 || (race_active_block(&g_race_block_base)->race_type == RACE_TYPE_LICENSE_TEST && g_race_timing_mode == RACE_TIMING_MODE_LAP_TEST))
         value = 1;
     return value;
 }
 
 /* Clear two car timing status bytes and restore the unset time sentinel. */
-void race_reset_car_timing_fields(unsigned char *p)
+void race_reset_car_timing_fields(struct RaceCarMotion *car)
 {
-    p[0x751] = 0;
-    p[0x756] = 0;
-    *(unsigned int *)(0x75c + p) = 0x157529ff;
+    car->test_status = CAR_TEST_STATUS_RUNNING;
+    car->test_result_code = CAR_TEST_RESULT_NONE;
+    car->test_finish_time = RACE_TIME_UNSET_SENTINEL;
 }

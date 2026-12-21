@@ -12,10 +12,11 @@
 #include "transition_texture.h"
 #include "event_panel.h"
 #include "transition_triple.h"
+#include "resident_internal.h"
 
 struct CardMenuChoiceListConfig {
     void *font;
-    short f4, f6, f8, fa, fc, fe, f10, f12;
+    short cell_dims, cell_spacing, text_style, baseline, char_spacing, center_x, top_y, flags;
 };
 extern struct CardMenuChoiceListConfig g_mc_choice_list_config;
 extern unsigned int g_mc_slot_set_template[14];
@@ -56,7 +57,6 @@ static unsigned int mc_menu_handle_game_file_creation(int phase)
     return next;
 }
 
-extern void play_menu_sfx(int);
 extern void slot_menu_open(void *);
 /* Asks whether to replace an existing game file and rechecks the slot if its status changes. */
 static unsigned int mc_menu_handle_overwrite_confirmation(int phase)
@@ -105,16 +105,12 @@ static unsigned int mc_menu_handle_overwrite_confirmation(int phase)
     return next;
 }
 
-extern void menu_reset_meter_slots(void *);
-extern void level_meter_update(void *, int);
-extern void level_meter_draw(void *, unsigned int *);
-
 /* Starts the save block write, tracks transfer progress and draws the meter during the draw phase. */
 static unsigned int mc_menu_handle_game_save_write(int phase, unsigned int *ot)
 {
     ScreenTransitionState *state = g_screen_transition_state;
     unsigned int next = -1;
-    char *meter;
+    ScreenProgressMeter *meter;
     unsigned int message;
     switch (phase) {
     case 0:
@@ -123,9 +119,9 @@ static unsigned int mc_menu_handle_game_save_write(int phase, unsigned int *ot)
             message = (unsigned int)g_global_text_table.saving_data_failed;
             goto failed;
         }
-        meter = (char *)state + 2136;
-        *(int *)(meter + 16) = GetCardTransferTotal(state->work_ptr);
-        *(int *)(meter + 12) = 0xc5090;
+        meter = &state->meter;
+        meter->total = GetCardTransferTotal(state->work_ptr);
+        meter->color_mode = 0xc5090;
         menu_reset_meter_slots(meter);
         state->messageLine1 = (unsigned int)g_global_text_table.saving;
         state->messageLine2 = (unsigned int)g_global_text_table.please_do_not_remove_memory_card;
@@ -134,15 +130,15 @@ static unsigned int mc_menu_handle_game_save_write(int phase, unsigned int *ot)
     case 1:
         switch (card_poll_operation_status()) {
         case 1:
-            level_meter_update((char *)state + 2136, g_card_op_state.count);
+            level_meter_update(&state->meter, g_card_op_state.count);
             break;
         case 0:
-            *(short *)((char *)state + 2188) = -1;
+            state->meter.state = -1;
             next = 16;
             break;
         default:
             message = (unsigned int)g_global_text_table.saving_data_failed;
-            *(short *)((char *)state + 2188) = -1;
+            state->meter.state = -1;
         failed:
             state->singleMessage = message;
             apply_single_screen_transition();
@@ -252,7 +248,7 @@ static unsigned int mc_menu_handle_game_save_load(int phase, unsigned int *ot)
 {
     ScreenTransitionState *state = g_screen_transition_state;
     unsigned int next = -1;
-    char *meter;
+    ScreenProgressMeter *meter;
     unsigned int message;
     switch (phase) {
     case 0:
@@ -261,9 +257,9 @@ static unsigned int mc_menu_handle_game_save_load(int phase, unsigned int *ot)
             message = (unsigned int)g_global_text_table.loading_data_failed;
             goto failed;
         }
-        meter = (char *)state + 2136;
-        *(int *)(meter + 16) = GetCardTransferTotal(state->work_ptr);
-        *(int *)(meter + 12) = 0x90500c;
+        meter = &state->meter;
+        meter->total = GetCardTransferTotal(state->work_ptr);
+        meter->color_mode = 0x90500c;
         menu_reset_meter_slots(meter);
         state->messageLine1 = (unsigned int)g_global_text_table.loading;
         state->messageLine2 = (unsigned int)g_global_text_table.please_do_not_remove_memory_card;
@@ -272,10 +268,10 @@ static unsigned int mc_menu_handle_game_save_load(int phase, unsigned int *ot)
     case 1:
         switch (card_poll_operation_status()) {
         case 1:
-            level_meter_update((char *)state + 2136, g_card_op_state.count);
+            level_meter_update(&state->meter, g_card_op_state.count);
             break;
         case 0:
-            *(short *)((char *)state + 2188) = -1;
+            state->meter.state = -1;
             if (card_validate_read_block(state->work_ptr, state->work_ptr)) {
                 card_restore_game_save(state->work_ptr, state->work_ptr);
                 next = 37;
@@ -285,7 +281,7 @@ static unsigned int mc_menu_handle_game_save_load(int phase, unsigned int *ot)
             goto failed;
         default:
             message = (unsigned int)g_global_text_table.loading_data_failed;
-            *(short *)((char *)state + 2188) = -1;
+            state->meter.state = -1;
         failed:
             state->singleMessage = message;
             apply_single_screen_transition();
@@ -341,10 +337,10 @@ static unsigned int mc_menu_handle_initial_delay(int phase)
 
     switch (phase) {
     case 0:
-        *(short *)((char *)state + 0x32) = GT2_MENU_DELAY_FRAMES;
+        state->delayTimer = GT2_MENU_DELAY_FRAMES;
         break;
     case 1:
-        if (--*(short *)((char *)state + 0x32) < 0)
+        if (--state->delayTimer < 0)
             next = 2;
         break;
     case 2:
@@ -352,9 +348,6 @@ static unsigned int mc_menu_handle_initial_delay(int phase)
     }
     return next;
 }
-
-extern Vec3 g_screen_transition_third_vec __attribute__((section(".bss"), aligned(8)));
-extern void drawSpacedTextCentered(KeyText *, char *, int, int, int);
 
 /* Draws the pending error message and lets the user return to slot selection or exit. */
 static unsigned int mc_menu_handle_error_message(int phase, unsigned long *ot)
@@ -392,7 +385,7 @@ static unsigned int mc_menu_handle_error_message(int phase, unsigned long *ot)
         initKeyText(&text, state->textStyle);
         applyFontStyle(&text.font, &g_screen_transition_third_vec);
         t = &text;
-        ((unsigned char *)t->rest)[4] = 1;
+        t->mode = 1;
         t->orderingTable = ot;
         t->color = 0x6f6f6f;
         if (!g_race_block_base[0])
@@ -414,8 +407,8 @@ static unsigned int mc_menu_handle_slot_selection(int phase)
     switch (phase) {
     case 0: {
         ScreenCursor *cursor = &state->cursor;
-        if (cursor->field_0x18 >= 0)
-            cursor->field_0x18 = ~cursor->field_0x4;
+        if (cursor->timer >= 0)
+            cursor->timer = ~cursor->duration;
         slot_menu_open(&state->slots[1]);
         state->messageLine1 = (unsigned int)g_global_text_table.select_a_slot;
         state->messageLine2 = (unsigned int)g_empty_menu_text;
@@ -445,17 +438,16 @@ static unsigned int mc_menu_handle_slot_selection(int phase)
  * capacity, branching to format, overwrite, error, or proceed transitions. */
 static unsigned int card_menu_check_slot(int phase)
 {
-    extern const unsigned char g_empty_menu_text[];
-    struct CardData { unsigned char pad[670], count; };
+    struct CardData { unsigned char _unk_0x00[670], count; };
     extern struct CardManagerState g_card_manager_state;
     extern unsigned int card_has_save_block(void *, int);
     extern unsigned int GetGameSaveBlockCount(void);
-    extern unsigned int card_has_replay_file(void *, int);
     extern void apply_single_screen_transition(void);
     auto int choice(ScreenTransitionState *);
     __inline__ int choice(ScreenTransitionState *state)
     {
-        return *(short *)((char *)state->cardSlotStatusTable + (state->cardSlotIndex << 1));
+        short *slot = (short *)((char *)state->cardSlotStatusTable + (state->cardSlotIndex << 1));
+        return *slot;
     }
     unsigned int next = -1;
     ScreenTransitionState *state = g_screen_transition_state;
@@ -463,7 +455,7 @@ static unsigned int card_menu_check_slot(int phase)
     switch (phase) {
     case 0:
         state->messageLine1 = (unsigned int)g_global_text_table.checking_slot;
-        state->cursor.field_0x18 = 0;
+        state->cursor.timer = 0;
         state->messageLine2 = (unsigned int)g_empty_menu_text;
         apply_paired_screen_transition();
     case 1:
@@ -532,7 +524,7 @@ static unsigned int card_menu_check_slot(int phase)
                 next = 1;
                 break;
             case 0:
-                if (!card_has_replay_file(&state->pad_0x856[0xe2], state->cardSlotIndex))
+                if (!card_has_replay_file(&state->replayDir, state->cardSlotIndex))
                     next = 8;
                 else
                     next = 7;
@@ -553,7 +545,7 @@ static unsigned int card_menu_check_slot(int phase)
                 next = 1;
                 break;
             case 0:
-                if (!card_has_replay_file(&state->pad_0x856[0xe2], state->cardSlotIndex))
+                if (!card_has_replay_file(&state->replayDir, state->cardSlotIndex))
                     next = 17;
                 else
                     next = 7;
@@ -576,7 +568,7 @@ static unsigned int card_menu_check_slot(int phase)
                 next = 1;
                 break;
             case 0:
-                if (!card_has_replay_file(&state->pad_0x856[0xe2], state->cardSlotIndex))
+                if (!card_has_replay_file(&state->replayDir, state->cardSlotIndex))
                     next = 22;
                 else
                     next = 7;
@@ -899,10 +891,10 @@ unsigned int card_menu_enter_state(int index)
 
 struct TransitionSetup {
     ScreenTransitionState *state;
-    unsigned int field_0x4, field_0x8;
+    unsigned int menu_state_arg, card_slot_status_table;
     struct TransitionTriple *first, *second;
     Vec3 *third;
-    short field_0x18;
+    short text_style;
 };
 extern struct TransitionTriple g_screen_transition_first_triple, g_screen_transition_second_triple;
 
@@ -910,79 +902,77 @@ static const char s_defaultReplayEntryName[8] = "No Name";
 
 struct ReplayCardEntryMetadata {
     unsigned char pad_00[64];
-    unsigned char field_40;
-    unsigned char field_41;
-    unsigned char field_42;
-    unsigned char pad_43;
-    unsigned int field_44;
-    unsigned int field_48;
+    unsigned char race_mode;
+    unsigned char race_subtype;
+    unsigned char is_single_car;
+    unsigned char _unk_0x43[1];
+    unsigned int course_id;
+    unsigned int event_or_car_id;
 };
 
 struct RaceReplayMetadataSource {
     unsigned char pad_00[9];
-    unsigned char field_09;
-    unsigned char field_0a;
+    unsigned char race_mode;
+    unsigned char race_subtype;
     unsigned char pad_0b[53];
-    unsigned int field_40;
+    unsigned int course_id;
     unsigned char pad_44[24];
-    unsigned int field_5c;
+    unsigned int event_or_car_id;
     unsigned char pad_60[140];
-    unsigned char field_ec;
+    unsigned char display_text;
 };
 
 /* Packs a race replay and initializes its card entry with the default name, race metadata and display text. */
 void prepare_race_replay_card_entry(void)
 {
-    unsigned char *base = (unsigned char *)g_screen_transition_state;
+    ScreenTransitionState *st = g_screen_transition_state;
     unsigned char *state = g_race_block_base;
     struct RaceReplayMetadataSource *hdr = (struct RaceReplayMetadataSource *)(state + 0xbf7c);
-    struct ReplayCardEntryMetadata *dst = (struct ReplayCardEntryMetadata *)(base + 0x1ec4);
+    struct ReplayCardEntryMetadata *dst = (struct ReplayCardEntryMetadata *)st->replayEntryMeta;
 
-    *(unsigned int *)(base + 0xa6a4) = pack_race_replay((unsigned int)(base + 0x26a4));
+    st->replayDataSize = pack_race_replay((unsigned int)st->work);
     CopyCardEntryName((char *)dst, s_defaultReplayEntryName);
-    dst->field_40 = hdr->field_09;
-    dst->field_41 = hdr->field_0a;
-    dst->field_42 = 0;
-    dst->field_44 = hdr->field_40;
-    dst->field_48 = hdr->field_5c;
-    SetReplayEntryDisplayText(dst, (const char *)&hdr->field_ec);
+    dst->race_mode = hdr->race_mode;
+    dst->race_subtype = hdr->race_subtype;
+    dst->is_single_car = 0;
+    dst->course_id = hdr->course_id;
+    dst->event_or_car_id = hdr->event_or_car_id;
+    SetReplayEntryDisplayText(dst, (const char *)&hdr->display_text);
 }
 
 /* Packs a single-car replay and marks its card entry as single-car while copying the race metadata and display text. */
 void prepare_single_car_replay_card_entry(void)
 {
-    unsigned char *base = (unsigned char *)g_screen_transition_state;
+    ScreenTransitionState *st = g_screen_transition_state;
     unsigned char *state = g_race_block_base;
     struct RaceReplayMetadataSource *hdr = (struct RaceReplayMetadataSource *)(state + 0xbf7c);
-    struct ReplayCardEntryMetadata *dst = (struct ReplayCardEntryMetadata *)(base + 0x1ec4);
+    struct ReplayCardEntryMetadata *dst = (struct ReplayCardEntryMetadata *)st->replayEntryMeta;
 
-    *(unsigned int *)(base + 0xa6a4) = pack_single_car_replay((unsigned int)(base + 0x26a4));
+    st->replayDataSize = pack_single_car_replay((unsigned int)st->work);
     CopyCardEntryName((char *)dst, s_defaultReplayEntryName);
-    dst->field_40 = hdr->field_09;
-    dst->field_41 = hdr->field_0a;
-    dst->field_42 = 1;
-    dst->field_44 = hdr->field_40;
-    dst->field_48 = hdr->field_5c;
-    SetReplayEntryDisplayText(dst, (const char *)&hdr->field_ec);
+    dst->race_mode = hdr->race_mode;
+    dst->race_subtype = hdr->race_subtype;
+    dst->is_single_car = 1;
+    dst->course_id = hdr->course_id;
+    dst->event_or_car_id = hdr->event_or_car_id;
+    SetReplayEntryDisplayText(dst, (const char *)&hdr->display_text);
 }
 
 /* Initializes the card dialogs, replay list, slider, transfer meter template and choice list text buffer. */
 void card_menu_init_controls(void)
 {
     struct SlotSet { unsigned int words[14]; };
-    struct List { short pad[15], field_1e, size, pad22; unsigned char *buffer; };
-    extern const unsigned char g_empty_menu_text[];
+    struct List { unsigned char _unk_0x00[30]; short max_characters, width; unsigned char _unk_0x22[2]; unsigned char *buffer; };
     extern struct McDialogDesc g_mc_retry_or_change_slot_dialog, g_mc_error_change_slot_or_exit_dialog, g_mc_success_change_slot_or_exit_dialog, g_mc_confirm_overwrite_dialog, g_mc_confirm_save_dialog, g_mc_confirm_load_dialog, g_mc_confirm_cancel_dialog;
     extern void slot_menu_init(void *, void *, int);
     extern void resetMenuSlider(void *);
     extern int replay_menu_row_callback(int, void *, int);
-    extern void initMenuList(void *, int (*)(int, void *, int), int);
     extern void initMenuChoiceList(void *, void *);
     ScreenTransitionState *state = g_screen_transition_state;
     struct List *list;
 
     *(struct CursorData *)&state->cursor = g_menu_cursor_data;
-    state->cursor.field_0x18 = -1;
+    state->cursor.timer = -1;
     slot_menu_init(&state->slots[0], &g_mc_dialog_desc_0, 0);
     slot_menu_init(&state->slots[1], &g_mc_dialog_desc_1, 0);
     slot_menu_init(&state->slots[2], &g_mc_dialog_desc_2, 0);
@@ -992,17 +982,17 @@ void card_menu_init_controls(void)
     slot_menu_init(&state->slots[4], &g_mc_retry_or_change_slot_dialog, 0);
     slot_menu_init(&state->slots[5], &g_mc_error_change_slot_or_exit_dialog, 0);
     slot_menu_init(&state->slots[6], &g_mc_success_change_slot_or_exit_dialog, 0);
-    *(struct SlotSet *)&state->pad_0x856[2] = *(struct SlotSet *)g_mc_slot_set_template;
+    *(struct SlotSet *)&state->meter = *(struct SlotSet *)g_mc_slot_set_template;
     slot_menu_init(&state->slots[7], &g_mc_confirm_overwrite_dialog, 0);
     slot_menu_init(&state->slots[8], &g_mc_confirm_save_dialog, 0);
     slot_menu_init(&state->slots[9], &g_mc_confirm_load_dialog, 0);
     slot_menu_init(&state->slots[10], &g_mc_confirm_cancel_dialog, 0);
     list = (struct List *)state->list;
-    g_mc_choice_list_config.f8 = state->textStyle;
+    g_mc_choice_list_config.text_style = state->textStyle;
     initMenuChoiceList(list, &g_mc_choice_list_config);
     list->buffer = state->choiceListBuffer;
-    list->field_1e = 31;
-    list->size = 256;
+    list->max_characters = 31;
+    list->width = 256;
     state->choiceListBuffer[0] = 0;
     state->messageLine2 = state->messageLine1 = (unsigned int)g_empty_menu_text;
     apply_paired_screen_transition();
@@ -1015,17 +1005,15 @@ void *card_menu_bind_transition_state(struct TransitionSetup *setup)
     g_screen_transition_first_triple = *setup->first;
     g_screen_transition_second_triple = *setup->second;
     g_screen_transition_third_vec = *setup->third;
-    state->field_0x8 = setup->field_0x4;
-    state->cardSlotStatusTable = setup->field_0x8;
+    state->textureState = setup->menu_state_arg;
+    state->cardSlotStatusTable = setup->card_slot_status_table;
     g_screen_transition_state = state;
-    state->textStyle = setup->field_0x18;
+    state->textStyle = setup->text_style;
     return (char *)state + 0xa6ac;
 }
 
-void menu_advance_gauge_transition(void *);
 int slot_menu_update(void *, unsigned int *);
 int updateMenuSlider(short *, unsigned int *);
-int handleMenuListInput(short *, unsigned int *);
 int handleMenuChoiceListInput(void *, unsigned int *);
 
 /* Updates input and menu controls, then follows immediate state transitions until the handler waits or exits. Returns 0 while active and 1 or 2 on exit. */
@@ -1036,15 +1024,15 @@ int card_menu_update(unsigned int *input)
     int index;
     unsigned int keys;
 
-    state->field_0x1c = 0;
-    state->field_0x14 = 0;
-    state->field_0x18 = 0;
+    state->buttonsRepeat = 0;
+    state->buttonsPressed = 0;
+    state->buttonsHeld = 0;
     state->replayKeyChordActive = 0;
     if (input) {
         keys = input[0];
-        state->field_0x18 = keys;
-        state->field_0x14 = input[1];
-        state->field_0x1c = input[3];
+        state->buttonsHeld = keys;
+        state->buttonsPressed = input[1];
+        state->buttonsRepeat = input[3];
         switch (state->mode) {
         case 0:
         case 2:
@@ -1079,8 +1067,8 @@ dispatch:
     case 39:
         {
             ScreenCursor *cursor = &state->cursor;
-            if (cursor->field_0x18 >= 0)
-                cursor->field_0x18 = ~cursor->field_0x4;
+            if (cursor->timer >= 0)
+                cursor->timer = ~cursor->duration;
         }
         state->messageLine1 = (unsigned int)g_empty_menu_text;
         state->messageLine2 = (unsigned int)g_empty_menu_text;
@@ -1091,8 +1079,8 @@ dispatch:
     case 40:
         {
             ScreenCursor *cursor = &state->cursor;
-            if (cursor->field_0x18 >= 0)
-                cursor->field_0x18 = ~cursor->field_0x4;
+            if (cursor->timer >= 0)
+                cursor->timer = ~cursor->duration;
         }
         state->messageLine1 = (unsigned int)g_empty_menu_text;
         state->messageLine2 = (unsigned int)g_empty_menu_text;

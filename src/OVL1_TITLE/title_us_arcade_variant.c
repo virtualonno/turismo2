@@ -2,6 +2,8 @@
 #include "gt2_timing.h"
 #include "title_selection_types.h"
 #include "title_us_arcade_variant.h"
+#include "title_internal.h"
+#include "title_bss_externs.h"
 
 void title_deactivate_slot_cursor(TitleSlotIds *p)
 {
@@ -9,11 +11,6 @@ void title_deactivate_slot_cursor(TitleSlotIds *p)
     p->a = -1;
     p->d = -1;
 }
-
-struct TitleInput;
-struct TitleSelection;
-extern struct TitleSelection g_title_player1_selection, g_title_player2_selection;
-void play_menu_sfx(int index);
 
 int title_handle_slot_buttons(TitleSlotIds *slots, TitleSlotButtons *buttons)
 {

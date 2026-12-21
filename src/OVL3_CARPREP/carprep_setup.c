@@ -10,28 +10,9 @@
 #include "race.h"
 #include "arcade_dispatch.h"
 
-typedef struct {
-    unsigned char pad[2];
-    char mode;
-    unsigned char pad_3[3];
-    short first, second;
-    unsigned char pad_a[14];
-    char car_flag;
-    unsigned char pad_19[135];
-    short slot_first[2];
-    short slot_second[2];
-    unsigned char pad_a8[14];
-    char slot_flag[2];
-    unsigned char pad_b8[528];
-    int active;
-    int force_parts;
-    unsigned char pad_2d0[4];
-} CarPrepState;
-
 static CarPrepState s_carprep_state_copy;
 static unsigned char s_carprep_work_buffer[0xc8000];
 static CarSource s_carprep_car_source;
-extern GameState g_game_state;
 
 static inline GarageEntry *get_garage_entry(GameState *gs, int a, int b)
 {
@@ -101,15 +82,6 @@ static int carprep_min3(int a, int b, int c)
     return a;
 }
 
-typedef struct {
-    unsigned char pad[92];
-    CarPrepEntry entries[1];
-} CarPrepList;
-
-char *get_car_variant_trailing_data(int id);
-void build_packed_car_record(void *src, CarRecord *dst);
-void buildCarSettingsFromRecord(CarRecord *rec, void *data);
-
 static inline void *entry_data(GameState *gs, int i)
 {
     return gs->entry_records[i];
@@ -159,36 +131,10 @@ static void carprep_rgb555_to_hsv(unsigned short col, short *hsv)
     hsv[2] = max;
 }
 
-typedef struct {
-    unsigned char pad[5];
-    unsigned char color_id;
-    unsigned short color_val;
-} CarColorDst;
-
-extern unsigned char g_five_character_decode_table[];
-unsigned short get_car_variant_value_by_code(int car_id, int color_id);
-int get_car_variant_values_and_codes(int car_id, unsigned short **out_colors, unsigned char **out_ids);
-unsigned int next_seeded_random(int seed);
-
 static inline unsigned char lookup_color_id(int idx)
 {
     return g_five_character_decode_table[idx & 0x3f];
 }
-
-
-typedef struct {
-    int car_id;
-    signed char entry_flags;
-    unsigned char color_id;
-    unsigned short color_val;
-    unsigned short model;
-} CarPick;
-
-extern int table_directory_mode;
-extern struct TableDirectory *override_table_directory;
-int count_nonzero_entries_after_header_16(const unsigned int *models);
-char *stride_table_get_row(struct StrideTable *table, int index);
-int is_car_available_in_current_region(int car_id);
 
 static int carprep_pick_model_and_color(CarPick *dst, struct PackedTableDirectory *group, const ModelList *models,
                   int seed, CarPick *taken, int ntaken)
@@ -291,19 +237,6 @@ static void carprep_select_car_color(CarColorDst *dst, int car_id, int color_ind
     dst->color_val = col;
 }
 
-extern int g_gtmenu_event_directory;
-extern int g_license_test_table_directory;
-
-
-extern RaceOpts g_race_options;
-int disp_wait_vsync(int);
-char *packed_directory_get_name_entry(void *tables, int id);
-RaceDef *packed_directory_find_row_by_name(void *tables, char *name);
-void copy_string_to_second_16byte_field(RaceSetup *setup, char *name);
-void set_session_course_by_name(RaceSetup *setup, char *desc);
-void *resolve_packed_event_row(int model);
-void build_packed_car_record_with_overrides(void *src, CarRecord *dst);
-
 static inline void *race_tables(int flag)
 {
     void *t = (void *)g_license_test_table_directory;
@@ -334,7 +267,7 @@ RaceSetup *carprep_prepare_race_setup(int load, int flag, RaceDef *def, void *ca
     if (load == 0) {
         models = (const ModelList *)def;
 
-        setup->field_58 = 0;
+        setup->initial_dirt_q12 = 0;
         seed = disp_wait_vsync(0);
         memset(setup, 0, sizeof(*setup));
         setup->tag = *(RaceTag *)(base + 1);
@@ -349,11 +282,11 @@ RaceSetup *carprep_prepare_race_setup(int load, int flag, RaceDef *def, void *ca
         copy_string_to_second_16byte_field(setup, packed_directory_get_name_entry(tables, def->name_id));
         set_session_course_by_name(setup, packed_directory_get_name_entry(tables, def->desc_id));
         strcpy(setup->title, packed_directory_get_name_entry(tables, def->title_id));
-        setup->field_57c = -1;
-        setup->field_582 = -1;
-        setup->field_584 = -1;
-        setup->field_586 = 0;
-        setup->field_580 = 0;
+        setup->event_index = -1;
+        setup->garage_slot_a = -1;
+        setup->garage_slot_b = -1;
+        setup->power_limit = 0;
+        setup->is_gtw_event = 0;
         setup->flags = (setup->flags | 1) & ~6;
         npicks = 0;
         if (pick1 != 0) {
@@ -488,17 +421,14 @@ static CarPrepEntry *carprep_set_entry_from_source(CarPrepEntryList *list, int i
     rec = &entry->rec;
     ((unsigned char *)rec)[122] |= 0x40;
     strcpy(entry->name, get_car_variant_trailing_data(entry->car_id));
-    list->field_582 = a;
-    list->field_584 = b;
+    list->garage_slot_a = a;
+    list->garage_slot_b = b;
     buildCarSettingsFromRecord(rec, data);
     return entry;
 }
 
-int load_car_data_table_directory(void *buffer, int size);
 static void carprep_populate_garage_entries(CarPrepState *state);
 static void carprep_load_garage_car_source(int first, int second);
-void race_session_overlay_entry(int);
-void overlay_switch_to_entry(int slot, void (*callback)(int), ...);
 
 static inline GarageEntry *carprep_load_car(GameState *gs, int a, int b, int c)
 {

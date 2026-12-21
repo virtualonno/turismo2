@@ -17,22 +17,8 @@
 #include "title_page_data.h"
 #include "gt2_timing.h"
 #include "title_fade.h"
-
-extern unsigned char *g_title_load_state_ptr;
-
-struct TextureState;
-
-extern unsigned char g_arcade_record_gauge_label_0[];
-void resetTextureGlyphCache(struct TextureState *state);
-
-extern unsigned char g_title_car_purchase_messages[];
-
-struct TitleFlagRecord {
-    char reserved;
-    char flag;
-    char rest[162];
-};
-extern struct TitleFlagRecord g_title_first_unlock_records[], g_title_second_unlock_records[];
+#include "title_internal.h"
+#include "title_bss_externs.h"
 
 static __inline__ void enable_records(struct TitleFlagRecord *p, int count)
 {
@@ -43,10 +29,6 @@ static __inline__ void enable_records(struct TitleFlagRecord *p, int count)
     }
 }
 
-
-extern char g_title_font_3[];
-extern Vec3 g_title_font_2;
-extern Vec3 g_title_font_1;
 static TitleMenuSetup s_title_menu_setup = {
     0,
     0,
@@ -54,26 +36,6 @@ static TitleMenuSetup s_title_menu_setup = {
     { (void *)&g_title_font_3, (void *)&g_title_font_2, (void *)&g_title_font_1 },
     30,
 };
-typedef struct {
-    unsigned char reserved[20];
-    int busy;
-} TitleListView;
-
-typedef struct {
-    short count;
-    short reserved_02;
-    short reserved_04;
-    short cursor;
-    short width, height, spacing, flags, x, y;
-    short field_14;
-    short visible;
-    unsigned char reserved_18[12];
-    short field_24;
-    short field_26;
-    unsigned char reserved_28[4];
-    TitleListView *view;
-    void *layout;
-} TitleList;
 
 TitleMenuStyle g_title_car_list_credits_gauge = {
     0x00180080, GT2_REFRESH_HZ / 15, 0, { 0x3490, 0x10140 }
@@ -94,26 +56,16 @@ int g_title_car_purchase_confirm_config[12] = {
 #else
 #define TITLE_TIMER_DRAW title_noop_stub_c
 #endif
-extern void title_init_timer_task(int), TITLE_TIMER_DRAW(void), title_task_sound_transition_enter(int), title_menu_noop_callback(void);
-extern int title_choice5_root_update(int), title_task_sound_transition_update(void);
 struct TitlePageData g_title_menu_page_pair[2] = {
     { title_init_timer_task, title_choice5_root_update, TITLE_TIMER_DRAW },
     { title_task_sound_transition_enter, title_task_sound_transition_update, title_menu_noop_callback }
 };
-extern void title_init_row_menu(int), title_draw_row_menu(void *);
-extern int title_update_row_menu(int);
 struct TitlePageData g_title_menu_labeled_page = {
     title_init_row_menu, title_update_row_menu, title_draw_row_menu, 0xd6142c, TITLE_LABEL(0x69f, 0x6c3, 0x6c7)
 };
-extern void title_menu_init_setup(void), title_setup_car_purchase_list(void), title_setup_record_merge_menu(void), title_setup_record_unlock_menu(void);
-extern int title_update_car_purchase_entry_menu(int), title_update_garage_list_menu(int), title_update_record_merge_menu(int), title_update_record_unlock_menu(int);
-extern unsigned int title_draw_car_purchase_entry_menu(unsigned int, unsigned int, unsigned int);
-extern unsigned int title_draw_record_merge_menu(unsigned int, unsigned int, unsigned int);
-extern unsigned int title_draw_record_unlock_menu(unsigned int, unsigned int, unsigned int);
 struct TitlePageData g_title_menu_page_data_a = {
     title_menu_init_setup, title_update_car_purchase_entry_menu, title_draw_car_purchase_entry_menu, 0xd68c9a, TITLE_LABEL(0x6b0, 0x6d5, 0x6d9)
 };
-extern void title_draw_garage_list_menu(char **);
 #define TITLE_LIST_DRAW title_draw_garage_list_menu
 static struct TitlePageData g_title_car_purchase_list_page = {
     title_setup_car_purchase_list, title_update_garage_list_menu, TITLE_LIST_DRAW, 0xd68c9a, TITLE_LABEL(0x6b0, 0x6d5, 0x6d9)
@@ -135,10 +87,6 @@ void title_menu_init_setup(void)
     title_load_bind_menu_setup(setup);
     title_load_start_menu(0);
 }
-
-
-void push_page__8BaseMenuP12BaseMenuPage(void *, void *);
-void play_menu_sfx(int index);
 
 int title_update_car_purchase_entry_menu(int active)
 {
@@ -164,47 +112,25 @@ int title_update_car_purchase_entry_menu(int active)
 }
 
 
-unsigned int title_draw_car_purchase_entry_menu(unsigned int arg1, unsigned int arg2, unsigned int arg3)
+unsigned int title_draw_car_purchase_entry_menu(unsigned int entry, unsigned int draw_mode, unsigned int flags)
 {
-    unsigned int var1;
-    unsigned int var2;
+    unsigned int ot;
+    unsigned int result;
 
-    var1 = *(unsigned int *)(void *)(8 + arg1) + 16;
-    var2 = title_load_draw_menu((unsigned long *)var1, arg2, arg3);
-    return var2;
+    ot = *(unsigned int *)(void *)(8 + entry) + 16;
+    result = title_load_draw_menu((unsigned long *)ot, draw_mode, flags);
+    return result;
 }
-
-
-typedef struct {
-    unsigned int time;
-    unsigned char body[16];
-} TitleRecord;
-
-typedef struct {
-    int reserved;
-    TitleRecord records[5];
-    char names[5][12];
-} TitleRecordTable;
-
-
 
 /* Merge 128 corresponding time records into the game state. An all-ones time denotes an empty entry; equal times retain the existing record. */
 static void title_merge_best_times(void)
 {
-    typedef struct {
-        unsigned int time;
-        unsigned char body[32];
-    } Record;
-    struct Records {
-        unsigned char reserved[536];
-        Record entries[128];
-    };
-    Record *src = (Record *)title_load_get_saved_records();
+    TitleBestTimeRecord *src = (TitleBestTimeRecord *)title_load_get_saved_records();
     int i;
 
     for (i = 0; ; src++, i++) {
-        Record *dst;
-        struct Records *state = (struct Records *)(unsigned char *)&g_game_state;
+        TitleBestTimeRecord *dst;
+        TitleBestTimeState *state = (TitleBestTimeState *)(unsigned char *)&g_game_state;
         if (i >= 128)
             return;
         dst = &state->entries[i];
@@ -220,7 +146,7 @@ static void title_merge_best_times(void)
 }
 
 /* Return the first eligible slot in the five-entry ranking, or -1 for an empty candidate, an exact record and name duplicate, or a candidate that does not rank. Equal times alone do not establish a duplicate. */
-static int title_find_record_insert_index(TitleRecord *rec, const char *name, TitleRecordTable *table)
+static int title_find_record_insert_index(TitleRankedRecord *rec, const char *name, TitleRankedRecordTable *table)
 {
     int i, j, len;
     const unsigned char *p, *q;
@@ -228,7 +154,7 @@ static int title_find_record_insert_index(TitleRecord *rec, const char *name, Ti
     if (!~rec->time)
         return -1;
     for (i = 0; ; i++) {
-        TitleRecord *entry;
+        TitleRankedRecord *entry;
         if (i >= 5)
             break;
         entry = &table->records[i];
@@ -264,20 +190,18 @@ static int title_find_record_insert_index(TitleRecord *rec, const char *name, Ti
     return -1;
 }
 
-int insert_named_rank_entry(void *, void *, char *);
-
 static void title_merge_ranked_record_tables(void)
 {
-    TitleRecordTable *src = (TitleRecordTable *)title_load_get_saved_record_table();
+    TitleRankedRecordTable *src = (TitleRankedRecordTable *)title_load_get_saved_record_table();
     unsigned int data = (unsigned int)(unsigned char *)&g_game_state;
-    TitleRecordTable *dst;
+    TitleRankedRecordTable *dst;
     int i, j, k, offset;
 
-    for (i = 0, offset = 0x1418; ; i++, offset += 10 * sizeof(TitleRecordTable)) {
+    for (i = 0, offset = 0x1418; ; i++, offset += 10 * sizeof(TitleRankedRecordTable)) {
         if (i >= 6) return;
         for (j = 0; ; src++, j++) {
             if (j >= 10) goto next_group;
-            dst = (TitleRecordTable *)(offset + data) + j;
+            dst = (TitleRankedRecordTable *)(offset + data) + j;
             for (k = 0; ; k++) {
                 if (k >= 5) goto next_table;
                 if (title_find_record_insert_index(&src->records[k], src->names[k], dst) >= 0)
@@ -289,15 +213,9 @@ static void title_merge_ranked_record_tables(void)
     }
 }
 
-int insert_ranked_record_if_better(void *, void *, int);
-
 static void title_merge_record_list_1(void)
 {
-    typedef struct {
-        signed char count;
-        TitleRecord records[1];
-    } TitleRecordList;
-    TitleRecordList *list = (TitleRecordList *)title_load_get_saved_record_list_a();
+    TitleRankedRecordList *list = (TitleRankedRecordList *)title_load_get_saved_record_list_a();
     unsigned char *base = (unsigned char *)&g_game_state;
     unsigned char *dst = base + 14984;
     int i;
@@ -312,11 +230,7 @@ static void title_merge_record_list_1(void)
 
 static void title_merge_record_list_2(void)
 {
-    typedef struct {
-        signed char count;
-        TitleRecord records[1];
-    } TitleRecordList;
-    TitleRecordList *list = (TitleRecordList *)title_load_get_saved_record_list_b();
+    TitleRankedRecordList *list = (TitleRankedRecordList *)title_load_get_saved_record_list_b();
     unsigned char *base = (unsigned char *)&g_game_state;
     unsigned char *dst = base + 15148;
     int i;
@@ -331,11 +245,7 @@ static void title_merge_record_list_2(void)
 
 static void title_merge_record_list_3(void)
 {
-    typedef struct {
-        signed char count;
-        TitleRecord records[1];
-    } TitleRecordList;
-    TitleRecordList *list = (TitleRecordList *)title_load_get_saved_record_list_c();
+    TitleRankedRecordList *list = (TitleRankedRecordList *)title_load_get_saved_record_list_c();
     unsigned char *base = (unsigned char *)&g_game_state;
     unsigned char *dst = base + 15312;
     int i;
@@ -384,14 +294,14 @@ int title_update_record_merge_menu(int active)
     return result;
 }
 
-unsigned int title_draw_record_merge_menu(unsigned int arg1, unsigned int arg2, unsigned int arg3)
+unsigned int title_draw_record_merge_menu(unsigned int entry, unsigned int draw_mode, unsigned int flags)
 {
-    unsigned int var1;
-    unsigned int var2;
+    unsigned int ot;
+    unsigned int result;
 
-    var1 = *(unsigned int *)(void *)(8 + arg1) + 16;
-    var2 = title_load_draw_menu((unsigned long *)var1, arg2, arg3);
-    return var2;
+    ot = *(unsigned int *)(void *)(8 + entry) + 16;
+    result = title_load_draw_menu((unsigned long *)ot, draw_mode, flags);
+    return result;
 }
 
 static void title_enable_records_from_completion_flags(unsigned char *state)
@@ -449,14 +359,14 @@ int title_update_record_unlock_menu(int active)
 }
 
 
-unsigned int title_draw_record_unlock_menu(unsigned int arg1, unsigned int arg2, unsigned int arg3)
+unsigned int title_draw_record_unlock_menu(unsigned int entry, unsigned int draw_mode, unsigned int flags)
 {
-    unsigned int var1;
-    unsigned int var2;
+    unsigned int ot;
+    unsigned int result;
 
-    var1 = *(unsigned int *)(void *)(8 + arg1) + 16;
-    var2 = title_load_draw_menu((unsigned long *)var1, arg2, arg3);
-    return var2;
+    ot = *(unsigned int *)(void *)(8 + entry) + 16;
+    result = title_load_draw_menu((unsigned long *)ot, draw_mode, flags);
+    return result;
 }
 
 static void title_format_credit_amount(char *out, unsigned int price)
@@ -558,56 +468,17 @@ static void title_draw_car_purchase_message_glyphs(unsigned int *ot, const unsig
 
 static unsigned int title_check_car_purchase(int index)
 {
-    struct Car { int code, color; unsigned char r[132]; int model, price; unsigned char r2[16]; };
-    struct CarList { int count; struct Car cars[1]; };
-    struct Garage { short count; struct Car cars[100]; int money; };
     unsigned char *state = (unsigned char *)&g_game_state;
-    struct Garage *garage = (struct Garage *)(0x3c74 + state);
-    struct CarList *list = (struct CarList *)title_load_get_saved_car_list();
+    TitleGarage *garage = (TitleGarage *)(0x3c74 + state);
+    TitleCarList *list = (TitleCarList *)title_load_get_saved_car_list();
     int result = 1;
 
     if (garage->count < 100) {
-        struct Car *car = &list->cars[index];
+        TitleCar *car = &list->cars[index];
         result = (car->price > garage->money) << result;
     }
     return result;
 }
-
-extern TitleList g_title_car_purchase_list;
-extern int g_title_car_purchase_confirm_config[12];
-extern TitleMenuItem g_title_car_purchase_confirm_dialog;
-typedef struct {
-    TitleList *list;
-    void *ot;
-    int reserved_08;
-    short x;
-    short y;
-    short level;
-} TitleListItemCtx;
-
-void initMenuList(void *, void *, int);
-
-typedef struct {
-    int code;
-    int color;
-    unsigned char reserved_08[132];
-    int model;
-    int price;
-    unsigned char reserved_94[16];
-} TitleCar;
-
-typedef struct {
-    int count;
-    TitleCar cars[1];
-} TitleCarList;
-
-typedef struct {
-    short count;
-    TitleCar cars[100];
-    int money;
-} TitleGarage;
-
-extern void append_ranking_table(TitleGarage *garage, TitleCar *car);
 
 static void title_purchase_listed_car(int index)
 {
@@ -618,28 +489,6 @@ static void title_purchase_listed_car(int index)
     append_ranking_table(garage, car);
     garage->money -= car->price;
 }
-
-typedef struct {
-    short x, y, w, h;
-    unsigned int color;
-} TitleCarSwatch;
-
-
-typedef struct {
-    unsigned int xy;
-    unsigned int uv_clut;
-    unsigned int wh;
-} TitleSpritePrim;
-
-extern TitleSpriteDef g_title_menu_wide_sprite;
-extern void initKeyText(TitleText *, int);
-extern void applyFontStyle(Vec3 *d, Vec3 *s);
-extern void drawTextWithFixedWidthDigitsRightAligned(void *font, char *s, int x, int y, int spacing, int digitXOffset, int mode);
-extern unsigned long *gpu_alloc_draw_mode(unsigned long *ot, int mode);
-extern int get_car_variant_value_by_code(int, int);
-extern char *get_car_variant_trailing_data(int model);
-extern void menu_draw_gradient_box(void *ot, TitleCarSwatch *swatch, int level);
-extern TitleSpritePrim *ot_alloc_sprite(void *ot, unsigned int color);
 
 static void title_draw_car_purchase_row(void *ot, int index, int x, int y, int level, int fade)
 {
@@ -657,7 +506,7 @@ static void title_draw_car_purchase_row(void *ot, int index, int x, int y, int l
     initKeyText(&text, 30);
     applyFontStyle(&text.font, &g_title_font_2);
     text.draw = ot;
-    ((struct Flags { unsigned int pad : 21, mode : 2; } *)&text.flags)->mode = 1;
+    ((TitleTextFlagBits *)&text.flags)->mode = 1;
     b = level;
     if (fade < 0)
         b = b + (128 + fade);
@@ -684,9 +533,6 @@ static void title_draw_car_purchase_row(void *ot, int index, int x, int y, int l
     gpu_alloc_draw_mode(ot, sprite->tpage);
 }
 
-extern int getMenuListFadeLevel(TitleList *list);
-extern void drawSpacedTextCentered(void *font, char *s, int x, int y, int spacing);
-
 static int title_handle_car_purchase_list_item(int event, TitleListItemCtx *ctx, int index)
 {
     TitleList *list = ctx->list;
@@ -707,13 +553,13 @@ static int title_handle_car_purchase_list_item(int event, TitleListItemCtx *ctx,
     case 4:
         if (index < 0)
             break;
-        fade = (list->field_24 << 7) / list->field_14;
+        fade = (list->fade_timer << 7) / list->fade_duration;
         if (index == list->cursor)
             fade = -getMenuListFadeLevel(list);
         if (fade == 0)
             break;
-        visible = list->field_26 >= 0;
-        draw = visible | (list->field_26 < -1);
+        visible = list->fade_state >= 0;
+        draw = visible | (list->fade_state < -1);
         if (draw)
             title_draw_car_purchase_row(ot + 1, index, ctx->x, ctx->y, ctx->level, fade);
         if (index != list->cursor)
@@ -734,7 +580,7 @@ static int title_handle_car_purchase_list_item(int event, TitleListItemCtx *ctx,
         }
         if (view->busy)
             break;
-        enabled = list->field_26 >= 0;
+        enabled = list->fade_state >= 0;
         show = str ? (enabled & 1) : 0;
         if (show) {
             if (!g_game_state.language_id) {
@@ -763,16 +609,10 @@ static int title_handle_car_purchase_list_item(int event, TitleListItemCtx *ctx,
     return ret;
 }
 
-
 void title_setup_car_purchase_list(void)
 {
-    struct Page {
-        unsigned char reserved[20];
-        int state;
-        int timer;
-    };
     short *count = (short *)title_load_get_saved_car_list();
-    struct Page *page = *(struct Page **)((char *)g_title_menu_ptr + 452);
+    struct TitleTask *page = ((struct TitleEntryContext *)g_title_menu_ptr)->task;
     int n;
 
     title_prepare_car_purchase_message_glyphs();
@@ -780,37 +620,16 @@ void title_setup_car_purchase_list(void)
     g_title_car_list_capacity_gauge.index = -1;
     n = *count;
     g_title_car_purchase_list.count = n;
-    initMenuList(&g_title_car_purchase_list.count, title_handle_car_purchase_list_item, page);
+    initMenuList(&g_title_car_purchase_list.count, (MenuListCallback)title_handle_car_purchase_list_item, (int)page);
     slot_menu_init(&g_title_car_purchase_confirm_dialog, &g_title_car_purchase_confirm_config[0], 0);
     page->state = 0;
-    page->timer = GT2_FADE_FRAMES;
+    page->param = GT2_FADE_FRAMES;
 }
-
-typedef struct {
-    unsigned char reserved[20];
-    int state;
-    int timer;
-} TitlePageState;
-
-typedef struct {
-    unsigned char reserved[420];
-    unsigned char input[32];
-    TitlePageState *page;
-} TitleOwner;
-
-extern TitleMenuStyle g_title_car_list_credits_gauge, g_title_car_list_capacity_gauge;
-extern void menu_advance_gauge_transition(void *);
-extern void startMenuListOpen(short *list);
-extern int handleMenuListInput(short *list, void *input);
-extern void startMenuListClose(short *list);
-extern int slot_menu_update(TitleMenuItem *item, void *input);
-extern void slot_menu_open(void *menuData);
-extern void slot_menu_begin_close(TitleMenuItem *item);
 
 int title_update_garage_list_menu(int active)
 {
-    TitleOwner *owner = (TitleOwner *)g_title_menu_ptr;
-    TitlePageState *page = owner->page;
+    struct TitleEntryContext *owner = (struct TitleEntryContext *)g_title_menu_ptr;
+    struct TitleTask *page = owner->task;
     void *input = owner->input;
     int result = 0;
 
@@ -818,7 +637,7 @@ int title_update_garage_list_menu(int active)
         input = 0;
     menu_advance_gauge_transition(&g_title_car_list_credits_gauge);
     menu_advance_gauge_transition(&g_title_car_list_capacity_gauge);
-    if (page->timer > 0 && --page->timer == 0) {
+    if (page->param > 0 && --page->param == 0) {
         startMenuListOpen(&g_title_car_purchase_list.count);
         g_title_car_list_credits_gauge.index = 0;
         g_title_car_list_capacity_gauge.index = 0;
@@ -877,22 +696,14 @@ int title_update_garage_list_menu(int active)
     return result;
 }
 
-extern void slot_menu_draw(TitleMenuItem *, void *, TitleText *);
-extern void draw_ui_list(TitleList *, void *);
-extern void drawSpacedTextRightAligned(TitleText *, char *, int, int, int);
-extern void menu_draw_transition_gauge(TitleMenuStyle *, void *, int, int);
-extern int crt_sprintf_gtos_alias(char *, const char *, ...);
-extern char g_title_car_list_footer_strings[];
-
 void title_draw_garage_list_menu(char **arg)
 {
-    struct Garage { short count; char reserved[16402]; int money; };
     TitleText storage;
     char buf[256];
     char *ot = arg[2];
     unsigned char *state = (unsigned char *)&g_game_state;
-    struct Garage *garage = (struct Garage *)(0x3c74 + state);
-    TitlePageState *page = ((TitleOwner *)g_title_menu_ptr)->page;
+    TitleGarage *garage = (TitleGarage *)(0x3c74 + state);
+    struct TitleTask *page = ((struct TitleEntryContext *)g_title_menu_ptr)->task;
     TitleText *text;
     int enabled;
 
@@ -900,21 +711,21 @@ void title_draw_garage_list_menu(char **arg)
     applyFontStyle(&storage.font, &g_title_font_2);
     text = &storage;
     text->draw = ot + 16;
-    ((struct Flags { unsigned int pad : 21, mode : 2; } *)&text->flags)->mode = 1;
+    ((TitleTextFlagBits *)&text->flags)->mode = 1;
     enabled = 1;
     *(char *)&text->rest[1] = enabled;
-    slot_menu_draw(&g_title_car_purchase_confirm_dialog, ot + 16, text);
-    draw_ui_list(&g_title_car_purchase_list, ot + 24);
+    slot_menu_draw(&g_title_car_purchase_confirm_dialog, (unsigned long *)(ot + 16), text);
+    draw_ui_list(&g_title_car_purchase_list, (unsigned long *)(ot + 24));
     if (page->state != enabled) {
         text->draw = ot + 24;
         title_format_credit_amount(buf, garage->money);
         text->color = 0x02604214;
         drawSpacedTextRightAligned(text, g_title_car_list_footer_strings, 64, 440, enabled);
         drawTextWithFixedWidthDigitsRightAligned(text, buf, 144, 440, enabled, -2, 0);
-        menu_draw_transition_gauge(&g_title_car_list_credits_gauge, ot + 24, 32, 420);
+        menu_draw_transition_gauge(&g_title_car_list_credits_gauge, (unsigned long *)(ot + 24), 32, 420);
         crt_sprintf_gtos_alias(buf, g_title_car_list_footer_strings + 4, garage->count, 100);
         drawTextWithFixedWidthDigitsRightAligned(text, buf, 310, 440, enabled, -2, 0);
-        menu_draw_transition_gauge(&g_title_car_list_capacity_gauge, ot + 24, 326, 420);
+        menu_draw_transition_gauge(&g_title_car_list_capacity_gauge, (unsigned long *)(ot + 24), 326, 420);
     }
 }
 

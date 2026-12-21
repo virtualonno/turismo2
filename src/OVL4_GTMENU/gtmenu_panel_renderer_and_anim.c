@@ -5,15 +5,9 @@
 #include "gtmenu_hooks_internal.h"
 #include "gtmenu_panel_renderer_and_anim.h"
 
-unsigned int GTMenuCheckPanelCursorEligibility(void *arg1)
+unsigned int GTMenuCheckPanelCursorEligibility(void *item_ptr)
 {
-    struct EventState {
-        char pad[8];
-        unsigned int flags;
-        char pad2[62];
-        unsigned char group;
-    };
-    struct EventState *state = arg1;
+    struct GTMenuPanelCursorItem *state = item_ptr;
     unsigned int result = 1;
     unsigned int flags = state->flags;
 
@@ -33,15 +27,9 @@ unsigned int GTMenuCheckPanelCursorEligibility(void *arg1)
 
 /* Evaluates event, license, and shop visibility bitflags against garage state,
  * installed upgrades, and completed license groups to gate GT Mode menu items. */
-unsigned int GTMenu_IsPanelItemEligible(unsigned int arg1, unsigned int arg2, int *arg3)
+unsigned int GTMenu_IsPanelItemEligible(unsigned int item_addr, unsigned int unused_mode, int *unused_out)
 {
-    struct EventState {
-        char pad[8];
-        unsigned int flags;
-        char pad2[62];
-        unsigned char group;
-    };
-    struct EventState *state = (struct EventState *)arg1;
+    struct GTMenuPanelCursorItem *state = (struct GTMenuPanelCursorItem *)item_addr;
     unsigned int flags = state->flags;
     unsigned int result = 0;
 
@@ -184,43 +172,15 @@ static void GTMenuDrawAlignedCarName(void *draw, int index, int x, int y, int st
     }
 }
 
-extern int format_lap_record_time(char *out, unsigned int time);
-int ot_layer_set_clip(void *layer, void *rect);
-extern unsigned g_gtmenu_icons_24x24[][3], g_gtmenu_icons_40x26[][3], g_gtmenu_icon_16x20[];
-extern int g_gtmenu_panel_entry_count;
-extern int g_gtmenu_panel_flags;
-extern char g_gtmenu_event_power_limit_format[];
-extern signed char g_title_first_unlock_records[][164];
-extern signed char g_title_second_unlock_records[][164];
-extern signed char g_license_ic_rank_records[][164];
-extern signed char g_license_ib_rank_records[][164];
-extern signed char g_license_ia_rank_records[][164];
-extern unsigned g_gtmenu_icon_40x24[], g_gtmenu_wide_icons_84px[][3];
-extern unsigned char g_gtmenu_action_record[];
-extern char g_gtmenu_car_dimension_format[], g_gtmenu_display_weight_format[], g_gtmenu_multiplied_displacement_format[], g_gtmenu_displacement_format[], g_gtmenu_power_ps_format[], g_gtmenu_power_rpm_format[], g_gtmenu_torque_format[], g_gtmenu_display_power_format[];
-extern unsigned g_gtmenu_icons_40x72[5][3];
-extern char g_gtmenu_car_spec_label_0[];
-extern char g_gtmenu_car_spec_label_1[];
-extern char g_gtmenu_car_spec_label_2[];
-extern char g_gtmenu_car_spec_label_3[];
-extern char g_gtmenu_car_spec_label_4[];
 static char *g_gtmenu_car_spec_panel_labels[5] = {
     (void *)&g_gtmenu_car_spec_label_0, (void *)&g_gtmenu_car_spec_label_1, (void *)&g_gtmenu_car_spec_label_2, (void *)&g_gtmenu_car_spec_label_3,
     (void *)&g_gtmenu_car_spec_label_4,
 };
-extern unsigned char g_arcade_course_rank_flags[];
 /* Populates dynamic GT Mode panel widgets per frame: credits, power/weight
  * limits, license trophies, completion percentage, and dealer/event text rows. */
 void GTMenuDrawDynamicPanelContent(char *scene, char *ot, int phase, void *back, void *layer)
 {
-    typedef struct { unsigned char bytes[GT2_GTMENU_RECORD_BYTES]; } Record;
-    extern Record g_gtmenu_panel_text_record;
-    struct Item {
-        short x, y, right, bottom;
-        unsigned flags;
-        char name[62];
-        unsigned char type, slot;
-    } *p;
+    struct GTMenuDynamicPanelItem *p;
     unsigned short wide[256];
     char text[256];
     short rect[4];
@@ -955,71 +915,47 @@ draw_number:
     }
 }
 
-typedef struct {
-    unsigned char pad_0x0[156];
-    unsigned int field_0x9c;
-    unsigned int field_0xa0;
-    unsigned int field_0xa4;
-    unsigned short field_0xa8;
-    unsigned short field_0xaa;
-    unsigned short field_0xac;
-    unsigned char pad_0xae[2];
-    unsigned int field_0xb0;
-    unsigned int field_0xb4;
-    unsigned int field_0xb8;
-    unsigned char pad_0xbc[16];
-    unsigned short field_0xcc;
-    unsigned char pad_0xce[2];
-    unsigned char field_0xd0;
-    unsigned char field_0xd1;
-    unsigned char pad_0xd2[2];
-    unsigned int field_0xd4;
-} GTMenuPartStyleView;
-
 void GTMenuInitPanelAnimationStyle(char *part)
 {
     GTMenuPartStyleView *style = (GTMenuPartStyleView *)part;
 
-    style->field_0xd0 = 1;
-    style->field_0xa8 = 160;
-    style->field_0xaa = 0x1500;
-    style->field_0xd1 = 0;
-    style->field_0xd4 = 0x525252;
-    style->field_0xac = 0;
-    style->field_0xb0 = 0;
-    style->field_0xb4 = 0;
-    style->field_0xb8 = 0;
-    style->field_0xa0 = 0;
-    style->field_0x9c = 0;
-    style->field_0xa4 = 0x94ccc;
-    style->field_0xcc = 400;
+    style->show_ring = 1;
+    style->pitch = 160;
+    style->yaw = 0x1500;
+    style->blend = 0;
+    style->color = 0x525252;
+    style->roll = 0;
+    style->target_x = 0;
+    style->target_y = 0;
+    style->target_z = 0;
+    style->pos_y = 0;
+    style->pos_x = 0;
+    style->pos_z = 0x94ccc;
+    style->distance = 400;
 }
 
-static void GTMenuAdvancePanelAnimationAngle(unsigned int arg1, unsigned int arg2)
+static void GTMenuAdvancePanelAnimationAngle(unsigned int anim_addr, unsigned int step)
 {
-    unsigned int var1;
-    unsigned int var2;
+    unsigned int yaw_addr;
+    unsigned int current_yaw;
 
-    var1 = arg1 + 170;
-    var2 = *(unsigned short *)(void *)var1;
-    *(unsigned short *)(void *)(arg1 + 168) = 110;
-    *(unsigned short *)(void *)var1 = var2 + arg2 & 0x3fff;
+    yaw_addr = anim_addr + 170;
+    current_yaw = *(unsigned short *)(void *)yaw_addr;
+    *(unsigned short *)(void *)(anim_addr + 168) = 110;
+    *(unsigned short *)(void *)yaw_addr = current_yaw + step & 0x3fff;
 }
 
 
-void GTMenuStartFastPanelAnimation(GTMenuActionByteShortView *arg1)
+void GTMenuStartFastPanelAnimation(GTMenuActionByteShortView *panel_anim)
 {
-    arg1->panel_animation_byte = 1;
-    arg1->panel_animation_value = 64;
+    panel_anim->panel_animation_byte = 1;
+    panel_anim->panel_animation_value = 64;
 }
 
-extern unsigned char g_overlay_transition_state[32];
-extern int g_gtmenu_active_panel_ptr;
 void GTMenuInitEventPanelState(unsigned char *menu, int *init, const GTMenuCarPreviewConfig *config)
 {
-    struct Buffers { int a, b, c; };
     unsigned char *state = g_overlay_transition_state;
-    *(struct Buffers *)(menu + 28) = *(struct Buffers *)init;
+    *(struct GTMenuPanelInitBuffers *)(menu + 28) = *(struct GTMenuPanelInitBuffers *)init;
     *(int *)(menu + 8) = -1;
     *(int *)(menu + 12) = -1;
     menu[0] = 0;
@@ -1050,40 +986,29 @@ void GTMenuDrawCurrentEventPanels(unsigned char *menu, unsigned int ot)
     }
 }
 
-void GTMenuUpdatePanelAnimation(unsigned int arg1)
+void GTMenuUpdatePanelAnimation(unsigned int panel_addr)
 {
-    unsigned int var1;
-    unsigned int var2;
-    unsigned char var3;
-    unsigned int var4;
-    unsigned int var5;
+    unsigned int anim_addr;
+    unsigned int fast_flag_addr;
+    unsigned char is_idle;
+    unsigned int countdown_addr;
+    unsigned int remaining;
 
-    var1 = arg1 + 1144;
-    GTMenuAdvancePanelAnimationAngle(var1, 12);
-    var2 = arg1 + 1362;
-    var3 = *(signed char *)(void *)var2 == 0;
-    if (!var3) {
-        var4 = arg1 + 1364;
-        var5 = (unsigned int)*(unsigned short *)(void *)var4 - 1;
-        *(unsigned short *)(void *)var4 = var5;
-        if ((int)(var5 << 16) <= 0) {
-            *(unsigned char *)(void *)var2 = 0;
-            *(unsigned int *)(void *)(arg1 + 60) = 0;
+    anim_addr = panel_addr + 1144;
+    GTMenuAdvancePanelAnimationAngle(anim_addr, 12);
+    fast_flag_addr = panel_addr + 1362;
+    is_idle = *(signed char *)(void *)fast_flag_addr == 0;
+    if (!is_idle) {
+        countdown_addr = panel_addr + 1364;
+        remaining = (unsigned int)*(unsigned short *)(void *)countdown_addr - 1;
+        *(unsigned short *)(void *)countdown_addr = remaining;
+        if ((int)(remaining << 16) <= 0) {
+            *(unsigned char *)(void *)fast_flag_addr = 0;
+            *(unsigned int *)(void *)(panel_addr + 60) = 0;
         }
-        GTMenuAdvancePanelAnimationAngle(var1, 113);
+        GTMenuAdvancePanelAnimationAngle(anim_addr, 113);
     }
 }
-
-extern int g_gtmenu_panel_entry_count, g_gtmenu_panel_flags;
-extern unsigned char g_gtmenu_action_record[], g_gtmenu_panel_music_selection;
-struct GtMenuEventPanel {
-    char active;
-    int index, previous, older, reserved[2];
-    unsigned int *result;
-    int event, unused, packet;
-    char data[1320];
-    short selection;
-};
 
 void GTMenuSwitchPanelEvent(struct GtMenuEventPanel *panel, int index, unsigned int keep)
 {
@@ -1141,38 +1066,38 @@ void GTMenuSwitchPanelEvent(struct GtMenuEventPanel *panel, int index, unsigned 
 
 unsigned int GTMenuFindEntryPanelCursorTarget(void *panel)
 {
-    int var1;
-    unsigned int var2;
+    int index;
+    unsigned int entry_addr;
 
-    var1 = 0;
+    index = 0;
     for (;;) {
-        if (var1 >= *(int *)&g_gtmenu_panel_entry_count) {
+        if (index >= *(int *)&g_gtmenu_panel_entry_count) {
             return 0;
         }
-        var2 = GTMenuGetPanelEntry(var1);
-        if (*(unsigned short *)(void *)(var2 + 8) != 9) {
-            var1 = var1 + 1;
+        entry_addr = (unsigned int)GTMenuGetPanelEntry(index);
+        if (*(unsigned short *)(void *)(entry_addr + 8) != 9) {
+            index = index + 1;
         } else {
-            return var2;
+            return entry_addr;
         }
     }
 }
 
 unsigned int GTMenuFindItemPanelCursorTarget(void *panel)
 {
-    int var1;
-    unsigned int var2;
+    int index;
+    unsigned int entry_addr;
 
-    var1 = 0;
+    index = 0;
     for (;;) {
-        if (var1 >= *(int *)&g_gtmenu_panel_entry_count) {
+        if (index >= *(int *)&g_gtmenu_panel_entry_count) {
             return 0;
         }
-        var2 = GTMenuGetPanelEntry(var1);
-        if (*(unsigned short *)(void *)(var2 + 8) != 80) {
-            var1 = var1 + 1;
+        entry_addr = (unsigned int)GTMenuGetPanelEntry(index);
+        if (*(unsigned short *)(void *)(entry_addr + 8) != 80) {
+            index = index + 1;
         } else {
-            return var2;
+            return entry_addr;
         }
     }
 }

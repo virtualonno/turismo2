@@ -5,14 +5,14 @@
 
 struct MenuDrawStyle {
     Vec3 *heading;
-    short pad, headingStyle;
+    short headingSize, headingStyle;
     Vec3 *body;
-    short reserved, bodyStyle;
+    short bodySize, bodyStyle;
     int color;
-    short field_14, field_16;
+    short marginX, marginY;
 };
 struct PanelInfo {
-    char pad[65];
+    unsigned char _unk_0x00[65];
     unsigned char type, special;
     unsigned int id;
     char reserved[10];

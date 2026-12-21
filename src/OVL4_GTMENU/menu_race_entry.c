@@ -4,24 +4,8 @@
 #include "car_prep_entry.h"
 #include "engine_curve.h"
 #include "license_formats.h"
-
-extern struct TableDirectory * override_table_directory;
-extern int table_directory_mode;
-extern struct PackedTableDirectory *g_license_test_table_directory;
-extern CarRecord g_gtmenu_license_car_record;
-extern char g_gtmenu_race_entry_state[];
-extern unsigned short g_gtmenu_license_car_dyno_result[54];
-char *get_car_variant_trailing_data(unsigned int);
-void * resolve_packed_event_row(unsigned int);
-void build_packed_car_record(void *source, int *paint);
-void buildCarSettingsFromRecord(void *, void *);
-char *stride_table_get_row(struct StrideTable *table, int index);
-struct CarSpec * packed_directory_find_row_by_name(void *, const char *);
-struct CarSpec {
-    unsigned char pad_00[4];
-    unsigned int field_04;
-};
-extern int crt_sprintf_gtos_alias(char *, const char *, ...);
+#include "packed_table.h"
+#include "stride_table.h"
 
 void gtmenu_build_license_car_table(void *arg0)
 {
@@ -47,19 +31,21 @@ void gtmenu_build_license_car_table(void *arg0)
             unsigned int id;
             int n, col;
             struct CarSpec *(*lookup)() = packed_directory_find_row_by_name;
+            const char **fmt_entry;
 
             if (j >= 10)
                 break;
-            crt_sprintf_gtos_alias(key, *(char **)((char *)g_gtmenu_license_format_table + offset), j);
+            fmt_entry = (const char **)((char *)g_gtmenu_license_format_table + offset);
+            crt_sprintf_gtos_alias(key, *fmt_entry, j);
             db = (char *)g_license_test_table_directory;
             spec = lookup(db, key);
             if (table_directory_mode == 2)
                 table = (char *)override_table_directory + 16;
             else
                 table = db + 256;
-            id = spec->field_04 & 0x3ffffff;
+            id = spec->car_id_flags & 0x3ffffff;
             do {
-                car = stride_table_get_row(table, id - 1);
+                car = stride_table_get_row((struct StrideTable *)table, id - 1);
                 build_packed_car_record(resolve_packed_event_row(id), &g_gtmenu_license_car_record);
                 buildCarSettingsFromRecord(&g_gtmenu_license_car_record, work);
             } while (0);

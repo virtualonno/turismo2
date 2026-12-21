@@ -13,6 +13,7 @@
 #include "resident_hooks.h"
 
 #include "cd_stream.h"
+#include "resident_internal.h"
 
 CdStreamDriverContext g_cd_stream_state;
 static int cd_stream_dispatch_sequence(CdStreamDriverContext *, int);
@@ -32,7 +33,6 @@ static int cd_stream_init_driver(CdStreamDriverContext *driver)
     extern void cd_stream_default_callback(void);
     extern void cd_stream_sync_callback(unsigned char, unsigned char *);
     extern void cd_stream_ready_callback(unsigned char, unsigned int *);
-    extern void vsync_list_add(void *, void *);
     extern void *memset(void *, int, unsigned int);
 
     memset(driver, 0, sizeof(*driver));
@@ -315,8 +315,6 @@ static void cd_stream_prepare_error_recovery(CdStreamDriverContext *driver)
     driver->ready = 0;
     driver->mode_flags = 0;
 }
-
-extern unsigned char cd_bcd_to_binary_table[];
 
 __asm__(".text\n"
         ".align 2\n"

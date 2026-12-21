@@ -3,19 +3,7 @@
 #include "gt2_timing.h"
 #include "arcade_hooks.h"
 #include "screen_transition.h"
-
-extern unsigned char g_race_block_base;
-extern struct RecordView *g_record_view;
-extern void applyFontStyle(void *, void *);
-extern void drawSpacedTextCentered(void *, char *, int, int, int);
-extern void play_menu_sfx(int);
-extern void initKeyText(void *, int);
-extern unsigned char g_arcadeRecordDefaultPromptText[], g_arcadeEmptyGarageMessage[], g_arcadeRecordLoadedRecordsPromptText[];
-unsigned char *card_get_saved_best_records(void *, void *);
-void slot_menu_open(void *);
-
-extern unsigned char g_arcadeRecordConfirmLoadPromptText[];
-void slot_menu_begin_close(void *);
+#include "arcade_internal.h"
 
 int arcade_record_confirm_load(int phase)
 {
@@ -63,19 +51,8 @@ int arcade_record_confirm_load(int phase)
     return nextState;
 }
 
-extern unsigned char g_arcadeRecordCardReadErrorText[], g_arcadeRecordInvalidBlockErrorText[], g_arcadeRecordLoadingPromptText[];
-extern void menu_reset_meter_slots(void *);
-extern void level_meter_update(void *, int);
-extern void level_meter_draw(void *, unsigned int *);
-extern void card_copy_saved_best_records(int, unsigned char *);
-
 int arcade_record_read_card_block(int phase, unsigned int *orderingTable)
 {
-    struct LoadMeter {
-        char pad[12];
-        int field_c;
-        int size;
-    };
     unsigned char *state = (unsigned char *)g_record_view;
     unsigned char *cardBlock;
     int nextState = -1;
@@ -89,10 +66,10 @@ int arcade_record_read_card_block(int phase, unsigned int *orderingTable)
             nextState = 1;
         } else {
             int size = GetCardTransferTotal(*(void **)(state + 896));
-            struct LoadMeter *transferMeter = (struct LoadMeter *)(state + 840);
+            struct ArcadeLoadMeter *transferMeter = (struct ArcadeLoadMeter *)(state + 840);
             unsigned char *loadingPrompt;
             transferMeter->size = size;
-            transferMeter->field_c = 0x90500c;
+            transferMeter->color = 0x90500c;
             menu_reset_meter_slots(transferMeter);
             loadingPrompt = g_arcadeRecordLoadingPromptText;
             *(unsigned char **)(state + 40) = loadingPrompt;
@@ -188,23 +165,12 @@ int arcade_record_wait_initial_delay(int phase)
     return nextState;
 }
 
-extern unsigned char g_arcadeRecordSelectCardPortPromptText[];
-
 int arcade_record_handle_error_prompt(int phase, unsigned long *orderingTable)
 {
-    typedef struct { long vx, vy, vz; } Vec3;
-    extern struct RecordViewEntry g_record_third;
     unsigned char *state = (unsigned char *)g_record_view;
     int errorPromptSelection = *(short *)(228 + state);
     int nextState = -1;
-    struct KeyText {
-        Vec3 font;
-        unsigned int flags;
-        void *orderingTable;
-        unsigned int color;
-        int pad;
-        unsigned char enabled;
-    } text, *t;
+    KeyText text, *t;
 
     switch (phase) {
     case 0: {
@@ -234,7 +200,7 @@ int arcade_record_handle_error_prompt(int phase, unsigned long *orderingTable)
         initKeyText(&text, *(short *)(state + 48));
         applyFontStyle(&text.font, &g_record_third);
         t = &text;
-        t->enabled = 1;
+        t->mode = 1;
         t->orderingTable = orderingTable;
         t->color = 0x6f6f6f;
         if (!g_race_block_base)
@@ -246,13 +212,6 @@ int arcade_record_handle_error_prompt(int phase, unsigned long *orderingTable)
     return nextState;
 }
 
-struct ArcadeRecordMenuPanel {
-    unsigned char pad_00[4];
-    unsigned short field_04;
-    unsigned char pad_06[18];
-    short panelState;
-};
-
 int arcade_record_select_card_port(int phase)
 {
     unsigned char *state = (unsigned char *)g_record_view;
@@ -263,7 +222,7 @@ int arcade_record_select_card_port(int phase)
     case 0: {
         struct ArcadeRecordMenuPanel *cardMenuPanel = (struct ArcadeRecordMenuPanel *)(52 + state);
         if (cardMenuPanel->panelState >= 0)
-            cardMenuPanel->panelState = ~cardMenuPanel->field_04;
+            cardMenuPanel->panelState = ~cardMenuPanel->fade_code;
         slot_menu_open(state + 232);
         *(unsigned char **)(state + 40) = g_arcadeRecordSelectCardPortPromptText;
         *(unsigned char **)(state + 44) = g_arcadeRecordDefaultPromptText;
@@ -288,28 +247,6 @@ int arcade_record_select_card_port(int phase)
     }
     return nextState;
 }
-
-extern unsigned char g_arcadeRecordUnavailableCardPromptText[];
-
-extern unsigned char g_arcadeRecordCheckingCardPromptText[], g_arcadeRecordCardStatusErrorText[];
-
-struct ArcadeRecordCardState {
-    unsigned char pad_00[12];
-    short *cardPortStatuses;
-    short selectedPort;
-    unsigned char pad_12[18];
-    unsigned char *errorMessage;
-    unsigned char *primaryPrompt;
-    unsigned char *secondaryPrompt;
-    unsigned char pad_30[28];
-    short panelState;
-    unsigned char pad_4e[306];
-    unsigned char unavailableCardMenu;
-    unsigned char pad_181[147];
-    short unavailableCardSelection;
-    unsigned char pad_216[362];
-    void *cardBlock;
-};
 
 int arcade_record_check_card_status(int phase)
 {
@@ -392,8 +329,6 @@ int arcade_record_handle_unavailable_card(int phase)
     }
     return nextState;
 }
-
-extern unsigned char g_arcadeRecordMissingSavePromptText[];
 
 int arcade_record_handle_missing_save(int phase)
 {

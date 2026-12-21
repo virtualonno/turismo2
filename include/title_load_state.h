@@ -8,15 +8,15 @@ typedef struct TitleMenuBox {
     unsigned char flag;
     unsigned char pad7e[22];
     short selection;
-    short pad96;
+    unsigned char _unk_0x96[2];
 } TitleMenuBox;
 
 typedef struct TitleLoadToggle {
-    short pad0[2];
+    unsigned char _unk_0x00[4];
     short cur;
-    short pad6[9];
+    unsigned char _unk_0x06[18];
     short mask;
-    short pad1a;
+    unsigned char _unk_0x1a[2];
 } TitleLoadToggle;
 
 typedef struct TitleSaveBuffer {

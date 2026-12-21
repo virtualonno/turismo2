@@ -5,12 +5,12 @@ unsigned char pad_port_values[4] = { 0, 0, 0, 0 };
 
 struct PadVibEntry {
     unsigned char align_pending;
-    unsigned char pad1;
+    unsigned char motor_count;
     unsigned char act[6];
 };
 struct PadVibSource {
     short id;
-    char pad[0x58];
+    unsigned char _unk_0x02[0x58];
     short force;
     unsigned short level1;
     unsigned short level0;
@@ -84,7 +84,7 @@ extern "C" int pad_map_button_bits(int port, unsigned char *data, int len);
 extern "C" void pad_buttons_update(void *dst, int src);
 struct PadAxisSource {
     short id;
-    char pad2[10];
+    unsigned char _unk_0x02[10];
     char state[60];
     unsigned short flags;
     short value;
@@ -133,7 +133,7 @@ extern "C" void pad_update_vibration_levels(PadVibSource *src)
     char *base = (char *)&g_pad_ports_state;
     int ofs = id * 8 + 24;
     PadVibEntry *e = (PadVibEntry *)(base + ofs);
-    int cnt = e->pad1;
+    int cnt = e->motor_count;
     int a = (short)src->level0;
     int b = (short)src->level1;
 

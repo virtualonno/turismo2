@@ -17,30 +17,16 @@
 #include "title_us_arcade_variant.h"
 #include "vector_copy.h"
 #include "title_selection.h"
-extern struct TitleSelectEntry g_title_select_list_b_entry_0, g_title_select_list_b_entry_1;
+#include "title_internal.h"
 char g_title_slot_cursor_state[8] TITLE_BSS;
 char g_title_choice_menu_p1[128] TITLE_BSS;
 char g_title_choice_menu_p2[128] TITLE_BSS;
-extern unsigned int g_title_menu_fade_base_color, g_title_choice_menu_text_color;
-extern Vec3 g_title_font_0, g_title_font_1;
-extern char g_title_select_list_a_labels[], g_title_select_list_b_labels[];
-extern void initKeyText(void *, int);
-extern void applyFontStyle(void *, void *);
-extern void play_menu_sfx(int index);
-extern void menu_advance_gauge_transition(void *);
-extern void drawSpacedTextCentered(void *font, char *s, int x, int y, int spacing);
-extern void draw_ui_list(void *, void *);
-extern void menu_draw_transition_gauge(void *, void *, int, int);
-extern unsigned long *gpu_alloc_draw_mode(unsigned long *ot, int mode);
-extern int handleMenuListInput(short *, void *);
-extern unsigned int menu_interpolate_color(void *, void *, int, int);
 
 /* Dispatches title menu events. Event 4 processes the previous and current choices separately, with cases 0 through 4 for each. */
 int title_handle_choice_menu_event(int event, void *data, int index)
 {
-    struct State { char pad[9], current, reserved[4], previous, unused, active, changed; };
-    struct Context { struct State *state; void *input; void *draw; short x, y, color; } *ctx = data;
-    struct MenuSliderTextContext { int pad[3]; unsigned int low:21, mode:2, high:9; void *draw; int color, reserved[2]; } text, *t;
+    struct TitleChoicePanelCtx *ctx = data;
+    struct TitleSliderTextContext text, *t;
     int intensity;
     int enabled = 1;
     void *input = ctx->input;
@@ -48,7 +34,7 @@ int title_handle_choice_menu_event(int event, void *data, int index)
     int x = ctx->x;
     int y = ctx->y;
     int color = ctx->color;
-    struct State *state = ctx->state;
+    struct TitleChoicePanelState *state = ctx->state;
 
     initKeyText(&text, 30);
     t = &text;
@@ -242,7 +228,7 @@ int title_handle_choice_menu_event(int event, void *data, int index)
         switch (index) {
         case 0:
             {
-                struct MenuSliderTextContext *label;
+                struct TitleSliderTextContext *label;
                 unsigned int c;
                 enum { secondLabel = GT2_TITLE_SECOND_LABEL_OFFSET };
                 g_title_select_list_a.fields[8] = x;
@@ -268,7 +254,7 @@ int title_handle_choice_menu_event(int event, void *data, int index)
             break;
         case 1:
             {
-                struct MenuSliderTextContext *label;
+                struct TitleSliderTextContext *label;
                 unsigned int c;
                 g_title_select_list_b.fields[8] = x;
                 g_title_select_list_b.fields[9] = y + 46;

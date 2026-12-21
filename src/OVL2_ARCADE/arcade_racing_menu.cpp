@@ -40,12 +40,15 @@ struct ShadowScratch {
     struct ShadowScratchCopy view;
     void *prim_ptr;
     unsigned char *prim_limit;
-    unsigned int field_70;
-    unsigned int field_74;
-    unsigned char pad_78[800];
+    unsigned int stream_a;
+    unsigned int stream_b;
+    unsigned char _unk_0x78[200];
+    unsigned char _unk_0x140[200];
+    unsigned char _unk_0x208[200];
+    unsigned char _unk_0x2d0[200];
     unsigned char flag_398;
     signed char flag_399;
-    unsigned short pad_39a;
+    unsigned char _unk_0x39a[2];
     unsigned int packed_flag1;
     unsigned int packed_flag2;
     unsigned int textured_triangle_command;
@@ -55,10 +58,10 @@ struct ShadowScratch {
 };
 
 struct ShadowPart {
-    unsigned char pad_00[20];
-    unsigned int field_14;
-    unsigned int field_18;
-    unsigned char pad_1c[32];
+    unsigned char _unk_0x00[20];
+    unsigned int stream_a;
+    unsigned int stream_b;
+    unsigned char _unk_0x1c[32];
     unsigned char bbox_min[8];
     unsigned char bbox_max[8];
     unsigned short clipParameter2;
@@ -66,7 +69,7 @@ struct ShadowPart {
 };
 
 struct ShadowHeader {
-    unsigned int pad_00[2];
+    unsigned char _unk_0x00[8];
     struct ShadowPart *part;
 };
 
@@ -128,12 +131,12 @@ extern "C" void arcade_render_car_shadow(ArcadeRacingView *view_arg, ArcadeRacin
 
     part = hdr->part;
     SetupModelClipParameters(spad, part->clipParameter1, part->clipParameter2, 12);
-    f14 = part->field_14;
-    spad->field_70 = f14;
-    f18 = part->field_18;
+    f14 = part->stream_a;
+    spad->stream_a = f14;
+    f18 = part->stream_b;
     spad->prim_ptr = g_prim_buf_ptr;
     spad->prim_limit = (unsigned char *)g_prim_buf_end - 0x2000;
-    spad->field_74 = f18;
+    spad->stream_b = f18;
     if ((TestModelBoundsClip(spad, part->bbox_min, part->bbox_max) & 0x1f) == 0) {
         render_visible_model_part(part, mat);
     }
@@ -161,10 +164,12 @@ void ArcadeRacingMenu::on_start()
         unsigned int input[2];
 #if !GT2_HAS_ROSTER_VARIANT
         short mode;
-        char pad[320];
+        unsigned char _unk_0x0a[160];
+        unsigned char _unk_0xaa[160];
 #else
         short variant, mode;
-        char pad[324];
+        unsigned char _unk_0x0c[162];
+        unsigned char _unk_0xae[162];
 #endif
         char *image;
     };
@@ -368,17 +373,17 @@ struct ArcadeRacingState {
     unsigned int input[2];
 #if !GT2_HAS_ROSTER_VARIANT
     short mode;
-    unsigned char pad[66];
+    unsigned char _unk_0x0a[66];
 #else
     short variant, mode;
-    unsigned char pad[68];
+    unsigned char _unk_0x0c[68];
 #endif
     ArcadeRacingEntry entries[6];
 };
 
 struct ArcadeRacingImage {
     unsigned int mode;
-    unsigned int pad;
+    unsigned short size[2];
     unsigned short clut;
 };
 

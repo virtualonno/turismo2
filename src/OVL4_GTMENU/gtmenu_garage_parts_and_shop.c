@@ -32,18 +32,12 @@ static void GTMenuUpdateGarageSetupAndStats(GarageEntry *entry, CarSource *car)
     entry->power = (entry->power & 0x7fff) | (flag << 15);
 }
 
-static void GTMenuApplySetting6AndCopySetup(void *arg1, void *arg2)
+static void GTMenuApplySetting6AndCopySetup(void *source_work, void *dest_setup)
 {
-    struct Record {
-        unsigned int data[30];
-        unsigned char pad[2];
-        unsigned char flags;
-        unsigned char tail[9];
-    };
-    struct Record *src = arg1;
-    struct Record *dst = arg2;
+    struct GTMenuSetupCopyRecord *src = source_work;
+    struct GTMenuSetupCopyRecord *dst = dest_setup;
 
-    apply_car_part_selection(arg1, 6, ((CarSource *)arg1)->grades.transmission);
+    apply_car_part_selection(source_work, 6, ((CarSource *)source_work)->grades.transmission);
     src->flags |= 0xc0;
     *dst = *src;
 }
@@ -225,12 +219,9 @@ static unsigned char s_gtmenu_two_column_text_layout[184] = {
 
 void GTMenuDrawInstalledPartLabels(void *context, int x, int y)
 {
-    struct Entry {
-        short index, first, x, y;
-    };
     unsigned char *base = g_race_hud_second_record_base;
     unsigned char *work = (unsigned char *)(((unsigned int)base + 280) & ~3);
-    struct Entry *entry = (struct Entry *)s_gtmenu_two_column_text_layout;
+    struct GTMenuPartLabelLayoutEntry *entry = (struct GTMenuPartLabelLayoutEntry *)s_gtmenu_two_column_text_layout;
     int index, value;
 
 next:
@@ -259,9 +250,9 @@ static void GTMenuPopulateGarageCarWork(int index, unsigned int row)
     load_car_record_grades(work, &car->setup);
 }
 
-void GTMenuLoadGarageCarByRow(int arg1, unsigned int arg2)
+void GTMenuLoadGarageCarByRow(int index, unsigned int row)
 {
-    GTMenuPopulateGarageCarWork(arg1, arg2);
+    GTMenuPopulateGarageCarWork(index, row);
 }
 
 unsigned int GTMenu_GetCarSetup(void)
@@ -308,19 +299,19 @@ unsigned int GTMenu_SelectNextUpgradeValue(void)
 
 unsigned int GTMenu_IsCurrentCarTurbo(void)
 {
-    unsigned int var1;
+    unsigned int is_turbo;
 
-    var1 = *(unsigned char *)&g_gtmenu_car_aspiration_code == 0;
-    return var1;
+    is_turbo = *(unsigned char *)&g_gtmenu_car_aspiration_code == 0;
+    return is_turbo;
 }
 
 
 unsigned int GTMenu_IsCurrentCarModified(void)
 {
-    unsigned int var1;
+    unsigned int is_modified;
 
-    var1 = (int)g_gtmenu_car_race_mod_setting > 0;
-    return var1;
+    is_modified = (int)g_gtmenu_car_race_mod_setting > 0;
+    return is_modified;
 }
 
 unsigned int GTMenu_MeetsStockSettingsRequirement(void)
@@ -401,27 +392,27 @@ unsigned int GTMenu_HasCarModificationSetting(unsigned int car_id, void *setting
 }
 
 
-int GTMenu_GetCarPurchasePrice(unsigned int arg1, unsigned int arg2, unsigned int arg3, unsigned int arg4)
+int GTMenu_GetCarPurchasePrice(unsigned int car_id, unsigned int unused_a, unsigned int unused_b, unsigned int unused_c)
 {
-    unsigned int var1;
-    unsigned int var2;
-    unsigned int var3;
+    unsigned int table_dir;
+    unsigned int entry_addr;
+    unsigned int price;
 
-    var1 = get_car_data_table_directory();
-    var2 = table_directory_find_entry_by_key(var1, 30, arg1);
-    if (var2 != 0) {
-        var3 = *(unsigned int *)(void *)(var2 + 68);
-        return var3;
+    table_dir = get_car_data_table_directory();
+    entry_addr = (unsigned int)table_directory_find_entry_by_key((struct TableDirectory *)table_dir, 30, car_id);
+    if (entry_addr != 0) {
+        price = *(unsigned int *)(void *)(entry_addr + 68);
+        return price;
     }
     return 0;
 }
 
 static int s_gtmenu_car_lookup_ids[4] = { 2621479, 2752553, 2883627, -65491 };
 
-unsigned int GTMenu_BuildInitialCarPartFlags(unsigned int arg1, void *arg2, unsigned int arg3, unsigned int arg4)
+unsigned int GTMenu_BuildInitialCarPartFlags(unsigned int car_id, void *flags_out, unsigned int unused_a, unsigned int unused_b)
 {
     unsigned int data = get_car_data_table_directory();
-    unsigned int entry = table_directory_find_entry_by_key(data, 30, arg1);
+    unsigned int entry = (unsigned int)table_directory_find_entry_by_key((struct TableDirectory *)data, 30, car_id);
     int i, id;
     unsigned char *p;
 
@@ -429,28 +420,28 @@ unsigned int GTMenu_BuildInitialCarPartFlags(unsigned int arg1, void *arg2, unsi
         return 0;
     }
     i = 6;
-    for (p = (unsigned char *)arg2 + i; i >= 0; i--) {
+    for (p = (unsigned char *)flags_out + i; i >= 0; i--) {
         *p-- = 0;
     }
     for (i = 0; (id = ((short *)&s_gtmenu_car_lookup_ids[0])[i]) >= 0; i++) {
-        if (find_car_part_row_by_kind(id, arg1, 0) >= 0) {
-            set_bitmap_bit_and_get_byte(id, arg2);
+        if (find_car_part_row_by_kind(id, car_id, 0) >= 0) {
+            set_bitmap_bit_and_get_byte(id, flags_out);
         }
     }
-    return (unsigned int)arg2;
+    return (unsigned int)flags_out;
 }
 
-unsigned int GTMenu_IsCarTable17ValueBelowThree(unsigned int arg1)
+unsigned int GTMenu_IsCarTable17ValueBelowThree(unsigned int car_id)
 {
     CarRecord settings;
     unsigned char *row;
 
-    initialize_car_record_from_id(arg1, &settings);
+    initialize_car_record_from_id(car_id, &settings);
     row = table_lookup_row(CAR_TABLE_TRANSMISSION, settings.fields[6]);
     return row[9] < 3;
 }
 
-int GTMenu_CheckCarPurchase(int arg0, int price, int player)
+int GTMenu_CheckCarPurchase(int unused_car_id, int price, int player)
 {
     SaveData *save = (SaveData *)&g_race_block_base;
     GarageSlot *garage = &save->garages[player];
@@ -499,8 +490,6 @@ unsigned int GTMenu_GetCarSalePrice(int unused_car_id)
     return 0;
 }
 
-extern unsigned int adjust_clamped_eight_digit_total(unsigned int arg1, unsigned int arg2);
-
 void GTMenu_SellGarageCar(int index, int player)
 {
     SaveData *save = (SaveData *)&g_race_block_base;
@@ -515,11 +504,11 @@ void GTMenu_SellGarageCar(int index, int player)
     adjust_clamped_eight_digit_total((unsigned int)garage, price / 4);
 }
 
-int GTMenu_GetCarPartPrice(unsigned int arg1, unsigned int arg2)
+int GTMenu_GetCarPartPrice(unsigned int car_id, unsigned int part_id)
 {
     unsigned int result;
 
-    if (find_car_part_row_by_kind(arg2, arg1, &result) < 0) {
+    if (find_car_part_row_by_kind(part_id, car_id, &result) < 0) {
         result = -1;
     }
     return result;
@@ -621,8 +610,6 @@ int GTMenu_InstallCarPart(int index, int part, int player, unsigned int variant)
     return 1;
 }
 
-extern void build_car_part_refs_with_override(void *, void *, int, int);
-
 void GTMenu_GetCarPartSettingRefs(int index, int part, int player, void *refs)
 {
     SaveData *save = (SaveData *)&g_race_block_base;
@@ -702,13 +689,12 @@ static const char *g_gtmenu_excluded_car_codes[9] = {
     s_gtmenu_car_code_gb0cn, s_gtmenu_car_code_gbc3n, s_gtmenu_car_code_gbc8n, s_gtmenu_car_code_gb28n, s_gtmenu_car_code_gb2cn,
     s_gtmenu_car_code_gb52n, s_gtmenu_car_code_gb74n, s_gtmenu_car_code_gb84n, 0,
 };
-extern unsigned int encode_five_character_code(char *);
 
 /* Excludes 8 licensed BMW models from the Wheel Shop (routes them to modal 0x8000001e). */
 int GTMenu_IsCarOutsideExclusionList(unsigned int id)
 {
     int i = 0;
-    char *entry;
+    const char *entry;
 
     while ((entry = g_gtmenu_excluded_car_codes[i]) != 0) {
         if (id == encode_five_character_code(entry)) {
@@ -721,10 +707,10 @@ int GTMenu_IsCarOutsideExclusionList(unsigned int id)
 
 unsigned int GTMenu_HasAtLeast50RacePrizes(void)
 {
-    unsigned int var1;
+    unsigned int reached;
 
-    var1 = *(int *)&g_race_prize_tally_total >= 50;
-    return var1;
+    reached = *(int *)&g_race_prize_tally_total >= 50;
+    return reached;
 }
 
 static unsigned short g_gtmenu_missing_car_name[8] = { 'N', 'o', ' ', 'N', 'a', 'm', 'e', 0 };
@@ -732,57 +718,48 @@ static unsigned short g_gtmenu_missing_car_name[8] = { 'N', 'o', ' ', 'N', 'a', 
 static int s_gtmenu_car_flag_off_text = 0;
 static int s_gtmenu_car_flag_on_text = 127;
 
-unsigned int GTMenu_GetCarFlagText(unsigned int arg1)
+unsigned int GTMenu_GetCarFlagText(unsigned int flag)
 {
     unsigned int result = (unsigned int)&s_gtmenu_car_flag_off_text;
 
-    if (arg1)
+    if (flag)
         result = (unsigned int)&s_gtmenu_car_flag_on_text;
     return result;
 }
 
 
-int GTMenu_GetPrimaryCarText(int arg1)
+int GTMenu_GetPrimaryCarText(int car_id)
 {
-    struct {
-        char pad[60];
-        unsigned short field_3c;
-    } *entry;
+    struct GTMenuCarCatalogEntry *entry;
 
-    entry = (void *)table_directory_find_entry_by_key(get_car_data_table_directory(), 30, arg1);
+    entry = (void *)table_directory_find_entry_by_key((struct TableDirectory *)get_car_data_table_directory(), 30, car_id);
     if (entry != 0) {
-        return get_loaded_packed_text_entry(entry->field_3c);
+        return get_loaded_packed_text_entry(entry->primary_name_idx);
     }
     return (int)g_gtmenu_missing_car_name;
 }
 
-int GTMenu_GetSecondaryCarText(int arg1)
+int GTMenu_GetSecondaryCarText(int car_id)
 {
-    struct {
-        char pad[62];
-        unsigned short field_3e;
-    } *entry;
+    struct GTMenuCarCatalogEntry *entry;
 
-    entry = (void *)table_directory_find_entry_by_key(get_car_data_table_directory(), 30, arg1);
+    entry = (void *)table_directory_find_entry_by_key((struct TableDirectory *)get_car_data_table_directory(), 30, car_id);
     if (entry != 0) {
-        return get_loaded_packed_text_entry(entry->field_3e);
+        return get_loaded_packed_text_entry(entry->secondary_name_idx);
     }
     return (int)g_gtmenu_missing_car_name;
 }
 
-extern int g_gtmenu_text_indices[25];
-
-
-int GTMenuFindCarVariantIndex(int arg1, int arg2)
+int GTMenuFindCarVariantIndex(int car_id, int variant_code)
 {
-    int local0;
+    int values;
     signed char *arr;
     int count;
     int i;
 
-    count = get_car_variant_values_and_codes(arg1, &local0, &arr);
+    count = get_car_variant_values_and_codes(car_id, &values, &arr);
     for (i = 0; i < count; i++) {
-        if (arr[i] == arg2) {
+        if (arr[i] == variant_code) {
             return i;
         }
     }

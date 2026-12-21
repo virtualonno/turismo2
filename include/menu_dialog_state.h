@@ -13,7 +13,7 @@ typedef struct MenuDialogState {
 typedef struct MenuDialogConfig {
     unsigned short x, y;
     char *text;
-    int partColor, unkC, unk10;
+    int partColor, highlightColor, baseColor;
     unsigned char flags;
     signed char textSlotOverride;
     unsigned char textStyleOption;

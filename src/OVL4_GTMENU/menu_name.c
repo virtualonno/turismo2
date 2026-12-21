@@ -18,7 +18,6 @@ static const char *s_license_test_prefixes[6] = {
     s_license_test_prefix_lis, s_license_test_prefix_lia, s_license_test_prefix_lib, s_license_test_prefix_lic, s_license_test_prefix_lja,
     s_license_test_prefix_ljb,
 };
-extern int crt_strcmp(const char *, const char *);
 
 static int gtmenu_prefix_index(const char *name)
 {
@@ -35,21 +34,6 @@ static int gtmenu_prefix_index(const char *name)
 }
 
 
-
-extern struct PackedTableDirectory *g_license_test_table_directory;
-extern struct TableDirectory *override_table_directory;
-extern int table_directory_mode;
-extern unsigned char g_five_character_decode_table[];
-extern struct CarSetup g_race_options;
-
-struct CarSpec *packed_directory_find_row_by_name(struct PackedTableDirectory *group, const char *name);
-signed char *packed_directory_get_name_entry(struct PackedTableDirectory *group, int row);
-char *stride_table_get_row(struct StrideTable *table, int index);
-void *resolve_packed_event_row(int model);
-void build_packed_car_record(void *source, int *paint);
-void buildCarSettingsFromRecord(int *paint, unsigned char *dst);
-void copy_string_to_second_16byte_field(struct RaceSessionConfig *config, signed char *text);
-void set_session_course_by_name(struct RaceSessionConfig *config, signed char *text);
 
 struct RaceSessionConfig *GTMenuBuildLicenseTestSessionConfig(const char *name)
 {
@@ -70,7 +54,7 @@ struct RaceSessionConfig *GTMenuBuildLicenseTestSessionConfig(const char *name)
     config->mode_dispatch = dispatch = 1;
     config->race_type = 3;
     config->has_countdown = spec->setup.no_countdown == 0;
-    config->field_0e = 0;
+    config->race_submode = 0;
     copy_string_to_second_16byte_field(config, packed_directory_get_name_entry(group, spec->name_row));
     set_session_course_by_name(config, packed_directory_get_name_entry(group, spec->maker_row));
     strcpy(config->car_name, (char *)packed_directory_get_name_entry(group, spec->label_row));
@@ -78,14 +62,14 @@ struct RaceSessionConfig *GTMenuBuildLicenseTestSessionConfig(const char *name)
     number = (name[3] - '0') * 10 - '0';
     number += name[4];
     config->car_number = number;
-    config->field_0f = spec->setup.field_01;
-    config->field_57c = -1;
+    config->lap_count = spec->setup.lap_count;
+    config->event_index = -1;
     config->garage_slot_a = -1;
     config->garage_slot_b = -1;
     config->car_count = dispatch;
-    config->field_586 = 0;
+    config->power_limit = 0;
     config->flags = (config->flags | dispatch) & ~6;
-    config->field_580 = 0;
+    config->is_gtw_event = 0;
     table = table_directory_mode == interval ? &override_table_directory->tables[1] : &group->tables[1];
     model = spec->model;
     color = model >> 26;
@@ -96,10 +80,10 @@ struct RaceSessionConfig *GTMenuBuildLicenseTestSessionConfig(const char *name)
     car->body = *(int *)row;
     car->color = g_five_character_decode_table[color];
     car->active = 1;
-    car->field_8d = 0;
+    car->grid_slot = 0;
     build_packed_car_record(resolve_packed_event_row(model), car->paint);
-    car->field_8e = 3;
-    car->field_8f = 0;
+    car->driver_mode = 3;
+    car->init_option = 0;
     wheel = car->wheel;
     if (wheel > 0)
         car->body = ((int *)table_lookup_row(5, wheel))[2];

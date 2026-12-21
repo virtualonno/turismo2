@@ -4,6 +4,7 @@
 #include "gt2_volume_ids.h"
 #include "boot_entry.h"
 #include "boot_archive_path.h"
+#include "boot_internal.h"
 
 char *boot_find_char_before_nul(char *s, int c)
 {
@@ -13,11 +14,6 @@ char *boot_find_char_before_nul(char *s, int c)
         return boot_find_char_before_nul(s + 1, c);
     return s;
 }
-
-extern unsigned short g_course_map_base_file_index;
-extern unsigned short g_course_map_entry_count;
-extern unsigned int g_asset_file_codes[];
-extern unsigned int compute_name_key(const unsigned char *s);
 
 void boot_build_course_map_index(void)
 {
@@ -48,9 +44,6 @@ void boot_build_course_map_index(void)
     g_course_map_entry_count = count;
 }
 
-extern struct { char pad[6]; unsigned short count; } g_course_table;
-extern void volume_read_file(unsigned int file_id, unsigned int destination);
-
 static inline int is_course_index(unsigned int index, unsigned int count)
 {
     return index < count;
@@ -59,10 +52,7 @@ static inline int is_course_index(unsigned int index, unsigned int count)
 /* After indexing course maps, load the resource table and convert each record's first word from a relative offset to an address based at the table header. */
 void boot_init_course_resources(void)
 {
-    struct {
-        char pad[6];
-        unsigned short count;
-    } *hdr;
+    struct BootCourseTableHeader *hdr;
     unsigned int base;
     unsigned int i;
 

@@ -9,7 +9,7 @@ struct ArcadeEntry {
     const unsigned char *name;
     char *present;
     struct CourseSpec *spec;
-    int field_0c;
+    int extra;
     unsigned int hash;
     short kind;
     int index;

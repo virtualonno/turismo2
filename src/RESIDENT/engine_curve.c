@@ -1,4 +1,5 @@
 #include "engine_curve.h"
+#include "resident_internal.h"
 #include "psx_intrinsics.h"
 
 extern int fixed_mul_q12_trunc(int, int);
@@ -193,7 +194,7 @@ typedef struct {
     unsigned char pad2d[4];
     unsigned char shift_rpm_hi;
     unsigned char max_rpm;
-    unsigned char pad33;
+    unsigned char _unk_0x33[1];
     unsigned char curve_rpm[16];
     unsigned char pad44[18];
     unsigned char curve_points;
@@ -201,7 +202,7 @@ typedef struct {
     unsigned short curve_torque[16];
     unsigned char pad15e[78];
     unsigned char torque_scale_lo;
-    unsigned char pad1ad;
+    unsigned char _unk_0x1ad[1];
     unsigned short torque_mult;
     unsigned short torque_scale_hi;
 } EngineCarSpec;
@@ -269,14 +270,6 @@ void build_engine_curve(void *spec, EngineCurve *eng, void *extra)
     }
 }
 
-typedef struct {
-    unsigned short max_power, power_rpm;
-    unsigned short max_torque, torque_rpm;
-    unsigned short redline;
-    short count;
-    short rpm[16], power[16], torque[16];
-} DynoCurve;
-
 void compute_dyno_curve(EngineCurve *eng, unsigned short *dyno)
 {
     DynoCurve *out = (DynoCurve *)dyno;
@@ -337,7 +330,8 @@ int fixed_mul_q12_low32_trunc(int a, int b)
     int product, bias;
     MIPS_MULT_START(a, b);
     bias = ((a ^ b) >> 31) & ((1 << 12) - 1);
-    MIPS_MFLO_KEEP2(product, a, b);
+    MIPS_MFLO(product);
+    __asm__ volatile ("" : : "r"(a), "r"(b));
     return (product + bias) >> 12;
 }
 
@@ -346,7 +340,8 @@ int fixed_mul_q16_low32_trunc(int a, int b)
     int product, bias;
     MIPS_MULT_START(a, b);
     bias = ((a ^ b) >> 31) & ((1 << 16) - 1);
-    MIPS_MFLO_KEEP2(product, a, b);
+    MIPS_MFLO(product);
+    __asm__ volatile ("" : : "r"(a), "r"(b));
     return (product + bias) >> 16;
 }
 
@@ -355,7 +350,8 @@ int fixed_mul_q8_low32_trunc(int a, int b)
     int product, bias;
     MIPS_MULT_START(a, b);
     bias = ((a ^ b) >> 31) & ((1 << 8) - 1);
-    MIPS_MFLO_KEEP2(product, a, b);
+    MIPS_MFLO(product);
+    __asm__ volatile ("" : : "r"(a), "r"(b));
     return (product + bias) >> 8;
 }
 
@@ -366,7 +362,8 @@ int fixed_mul_q12_low32_trunc_shift(int a, int b, int shift)
     shift += 12;
     mask = (1 << shift) - 1;
     bias = ((a ^ b) >> 31) & mask;
-    MIPS_MFLO_KEEP2(product, a, b);
+    MIPS_MFLO(product);
+    __asm__ volatile ("" : : "r"(a), "r"(b));
     return (product + bias) >> shift;
 }
 
@@ -377,7 +374,8 @@ int fixed_mul_q16_low32_trunc_shift(int a, int b, int shift)
     shift += 16;
     mask = (1 << shift) - 1;
     bias = ((a ^ b) >> 31) & mask;
-    MIPS_MFLO_KEEP2(product, a, b);
+    MIPS_MFLO(product);
+    __asm__ volatile ("" : : "r"(a), "r"(b));
     return (product + bias) >> shift;
 }
 
@@ -388,7 +386,8 @@ int fixed_mul_q8_low32_trunc_shift(int a, int b, int shift)
     shift += 8;
     mask = (1 << shift) - 1;
     bias = ((a ^ b) >> 31) & mask;
-    MIPS_MFLO_KEEP2(product, a, b);
+    MIPS_MFLO(product);
+    __asm__ volatile ("" : : "r"(a), "r"(b));
     return (product + bias) >> shift;
 }
 
@@ -587,7 +586,6 @@ short calculate_tire_dimensions_q12(unsigned char *spec, int rear, short *radius
 }
 
 extern unsigned char g_race_course_id;
-extern unsigned short *get_course_entry(int arg1);
 
 int resolve_drivetrain_settings(unsigned char *spec, unsigned char *mode, unsigned char *use_rear_tire, short *amount, short *limit)
 {

@@ -1,18 +1,32 @@
 #ifndef RACE_CAR_DIMENSIONS_H
 #define RACE_CAR_DIMENSIONS_H
 
-struct RaceCarVoiceState;
+#include "race_car_data.h"
+#include "race_prim.h"
 
-void race_init_car_dimensions(void *arg0, void *arg1);
-void race_setup_car_wheels(void *arg0);
+void race_init_car_dimensions(struct RaceSimulationCarEntry *car, struct RaceCarSpec *slot);
+void race_setup_car_wheels(struct RaceSimulationCarEntry *car);
 void race_play_stereo_sound_pair(int index);
-unsigned int race_draw_sky(void *ordering_table, void *view, void *sky_mesh, int skip_polygons);
+unsigned int race_draw_sky(unsigned int *ordering_table, RaceSkyView *view, RaceSkyMeshHeader *sky_mesh, int skip_polygons);
 
-
-struct RaceCarVoiceState;
-
-unsigned int race_init_car_voice(unsigned char *voice, int *banks, int mode);
+unsigned int race_init_car_voice(struct RaceCarVoiceState *voice, int *banks, int mode);
 void race_update_car_voice(struct RaceCarVoiceState *p);
 void race_stop_car_voice(struct RaceCarVoiceState *p);
 void race_play_car_sound_effect(struct RaceCarVoiceState *voice, int effect_index, int pan, int level);
+
+extern short race_wheel_offsets_by_car_flags[];
+extern unsigned char race_car_effect_sample_ids[6];
+extern int race_shared_effect_sound_bank;
+extern int race_car_voice_volume_scale;
+extern int sound_buffer_state;
+extern unsigned short race_first_car_sound_bank_id;
+extern unsigned char race_stereo_sample_pairs[4];
+extern unsigned char race_row_reveal_block_flags[];
+extern int race_sky_primitive_buffer_index;
+extern void draw_task_remove(unsigned int task);
+extern void get_default_wheel_geometry_params(struct CarModelView *model, short *front, short *rear);
+extern void build_front_and_rear_wheel_geometry(unsigned char *wheel_geom, short *front, short *rear);
+extern unsigned long *gpu_alloc_flat_quad(unsigned long *ot, unsigned long color);
+extern short *gpu_alloc_flat_triangle(unsigned int *ot, long color);
+
 #endif

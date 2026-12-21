@@ -8,6 +8,7 @@
 #include "title_common_glyphs.h"
 #include "title_text_draw.h"
 #include "title_fade.h"
+#include "title_menu_controls.h"
 
 const char g_title_empty_message = 0;
 
@@ -113,8 +114,6 @@ static int title_count_saves_with_selection(void)
     return n + title_count_selected_saves();
 }
 
-int countUsedSectors(char *p);
-
 static int title_remaining_save_space(void)
 {
     TitleState *s = g_title_state;
@@ -179,15 +178,6 @@ void title_snapshot_save_capacity_and_usage(void)
     p[1] = countUsedSectors(s->destination_sector_usage);
 }
 
-extern TitleVec3 g_title_small_font_style;
-extern char g_title_selected_save_count_format[], g_title_save_count_and_capacity_formats[];
-void initKeyText(TitleLabelText *, int);
-void applyFontStyle(TitleVec3 *, TitleVec3 *);
-int measureTextWithFixedWidthDigits(TitleLabelText *, char *, int, int);
-void drawTextWithFixedWidthDigits(TitleLabelText *, char *, int, int, int, int, int);
-int crt_sprintf_gtos_alias(char *, const char *, ...);
-void menu_draw_range_bar(short *range, int ot, int x, int y, int fade, int start, int span);
-
 void title_draw_save_capacity_summary(int ot, int mode)
 {
     TitleState *state = g_title_state;
@@ -206,13 +196,13 @@ void title_draw_save_capacity_summary(int ot, int mode)
     p->color = 0x024a4136;
     if (mode) {
         int width;
-        char *slot = (char *)state + 1164;
+        TitleCardSlotHeader *slot = (TitleCardSlotHeader *)state->card_slot_a;
         short *bar;
         int free_blocks;
-        crt_sprintf_gtos_alias(buf, g_title_save_count_and_capacity_formats, slot[512]);
+        crt_sprintf_gtos_alias(buf, g_title_save_count_and_capacity_formats, slot->count);
         width = measureTextWithFixedWidthDigits(p, buf, style, 0);
         drawTextWithFixedWidthDigits(p, buf, 320 - width, 138, style, -2, 0);
-        free_blocks = *(short *)(514 + slot);
+        free_blocks = slot->sector_capacity;
         free_blocks -= countUsedSectors(state->destination_sector_usage);
         crt_sprintf_gtos_alias(buf, g_title_save_count_and_capacity_formats + 25, free_blocks, title_get_save_capacity());
         width = measureTextWithFixedWidthDigits(p, buf, style, 0);
@@ -254,19 +244,10 @@ void title_draw_selected_save_count(int ot)
     drawTextWithFixedWidthDigits(p, buf, 320 - width, 224, style, -2, 0);
 }
 
-extern TitleVec3 g_title_large_font_style;
-extern char g_title_save_selection_label[];
-extern struct TitleLabelStyle g_title_save_entry_label_style;
-extern unsigned int menu_interpolate_color(unsigned char *, unsigned char *, int, int);
-extern void drawSemiTransparentGradientRect(unsigned long *, void *);
-extern unsigned long *gpu_alloc_draw_mode(unsigned long *ot, int mode);
-extern void drawEventPanel(void *, unsigned long *, TitleLabelText *, void *, int, int, int, int);
-
-unsigned int title_save_entry_list_callback(int phase, struct InputStream *arg2, unsigned int arg3, unsigned int unused_callback_arg)
+unsigned int title_save_entry_list_callback(int phase, struct InputStream *stream_args, unsigned int entry_index, unsigned int unused_callback_arg)
 {
-    struct TitleDrawArgs { short *menu; char *draw; int field8; short x, y, width; };
-    struct TitleDrawArgs *args = (struct TitleDrawArgs *)arg2;
-    int index = (int)arg3;
+    TitleDrawArgs *args = (TitleDrawArgs *)stream_args;
+    int index = (int)entry_index;
     TitleState *state = g_title_state;
     int flag = 1;
     int x;
@@ -292,8 +273,8 @@ unsigned int title_save_entry_list_callback(int phase, struct InputStream *arg2,
     case 4: {
         int active;
         {
-            int off = index * 6 + 922;
-            flag = *(short *)(off + (char *)state) == 1;
+            short *ok_field = (short *)(index * sizeof(TitleSlotItem) + (char *)&state->slot_items[0].ok);
+            flag = *ok_field == 1;
         }
         active = menu[19] >= 0;
         active |= menu[19] < -1;
@@ -311,7 +292,7 @@ unsigned int title_save_entry_list_callback(int phase, struct InputStream *arg2,
                 if (state->save_selection_flags[index]) {
                     unsigned int c0 = 0;
                     unsigned int c1 = 0x5a8c32;
-                    struct { short x, y, w, h; unsigned long left, right; } grad;
+                    struct MenuGradientRect grad;
                     int text_x = x + offset;
                     int text_w;
                     applyFontStyle(&style->font, &g_title_large_font_style);
@@ -324,19 +305,19 @@ unsigned int title_save_entry_list_callback(int phase, struct InputStream *arg2,
                     grad.y = y - 4;
                     grad.h = 34;
                     c1 = menu_interpolate_color((unsigned char *)&c0, (unsigned char *)&c1, scaled, 128);
-                    grad.left = c1;
-                    grad.right = menu_interpolate_color((unsigned char *)&c1, (unsigned char *)&c0, 32, 128);
+                    grad.start_color = c1;
+                    grad.end_color = menu_interpolate_color((unsigned char *)&c1, (unsigned char *)&c0, 32, 128);
                     drawSemiTransparentGradientRect(draw, &grad);
                     gpu_alloc_draw_mode(draw, 544);
                     drawSemiTransparentGradientRect(draw, &grad);
                     gpu_alloc_draw_mode(draw, 576);
                 }
                 {
-                    int off = index * 6 + 920;
-                    mode = *(short *)(off + (char *)state);
+                    short *kind_field = (short *)(index * sizeof(TitleSlotItem) + (char *)&state->slot_items[0].kind);
+                    mode = *kind_field;
                 }
                 if (!mode)
-                    item = (char *)state + index * 92 + 9124;
+                    item = (char *)state + index * (int)sizeof(TitleSaveEntry) + 9124;
                 drawEventPanel(&g_title_save_entry_label_style, draw, style, item, x + offset, y, scaled, mode);
             }
         }
@@ -345,34 +326,26 @@ unsigned int title_save_entry_list_callback(int phase, struct InputStream *arg2,
     case 6:
         break;
     case 8:
-        result = *(short *)(index * 6 + (char *)state + 922) == 1;
+        result = index[state->slot_items].ok == 1;
         break;
     }
     return result;
 }
 
-extern unsigned int card_has_replay_file(unsigned char *unused, int port);
-
-int title_are_replay_transfer_cards_ready(int arg1)
+int title_are_replay_transfer_cards_ready(int check_dest_formatted)
 {
     TitleState *s = g_title_state;
     short *status = s->status;
     int ok = status[0] == 0;
 
-    if (arg1)
+    if (check_dest_formatted)
         ok &= status[1] == 0;
     else
         ok &= (status[1] == 0) | (status[1] == 3);
     if (ok)
-        ok &= card_has_replay_file((char *)s + 6684, 0) != 0;
+        ok &= card_has_replay_file((unsigned char *)&s->card_slot_b, 0) != 0;
     return ok;
 }
-
-struct TitleRecord {
-    char data[3655];
-};
-extern struct TitleRecord g_title_text_table;
-extern char g_title_card2_status2_message, g_title_card2_status3_detail_message, g_title_card1_status4_message, g_title_card2_status4_message, g_title_card1_status1_message, g_title_card2_status1_message, g_title_card1_no_replay_message;
 
 static int title_get_replay_transfer_status_messages(char **line1, char **line2, int detail)
 {
@@ -380,11 +353,11 @@ static int title_get_replay_transfer_status_messages(char **line1, char **line2,
     int result = 0;
     int changed = 0;
 
-    *line1 = &g_title_empty_message;
-    *line2 = &g_title_empty_message;
+    *line1 = (char *)&g_title_empty_message;
+    *line2 = (char *)&g_title_empty_message;
     switch (s->status[0]) {
     case 2:
-        *line1 = g_title_text_table.data;
+        *line1 = (char *)&g_title_text_table;
         changed = 1;
         break;
     case 3:
@@ -396,7 +369,7 @@ static int title_get_replay_transfer_status_messages(char **line1, char **line2,
         changed = 1;
         break;
     case 0:
-        if (card_has_replay_file((char *)s + 6684, 0))
+        if (card_has_replay_file((unsigned char *)&s->card_slot_b, 0))
             break;
         *line1 = &g_title_card1_no_replay_message;
         changed = 1;
@@ -453,12 +426,6 @@ int title_replay_transfer_delay(int phase, int unused_ot)
     return next;
 }
 
-void play_menu_sfx(int index);
-void slot_menu_open(void *arg);
-void slot_menu_begin_close(void *);
-extern char g_title_card2_status3_prompt_line1[], g_title_card2_status3_prompt_line2[];
-extern void drawSpacedTextCentered(TitleLabelText *, char *, int, int, int);
-
 int title_confirm_replay_transfer(int phase, int ot)
 {
     TitleState *state = g_title_state;
@@ -467,12 +434,12 @@ int title_confirm_replay_transfer(int phase, int ot)
 
     switch (phase) {
     case 0: {
-        unsigned char *menu = (unsigned char *)state + 96;
+        struct MenuSlotMenu *menu = (struct MenuSlotMenu *)state->menu0;
         play_menu_sfx(0);
         slot_menu_open(menu);
-        menu[125] = 0;
-        state->message_line1 = &g_title_empty_message;
-        state->message_line2 = &g_title_empty_message;
+        menu->selection = 0;
+        state->message_line1 = (char *)&g_title_empty_message;
+        state->message_line2 = (char *)&g_title_empty_message;
         title_prepare_message_pair_glyphs();
         break;
     }
@@ -499,9 +466,9 @@ int title_confirm_replay_transfer(int phase, int ot)
         p->shadow = 1;
         p->draw = (void *)ot;
         if (!g_game_state.language_id) {
-            title_draw_centered_wtext(ot, *(unsigned char **)((char *)state + 32), 176, 274, 0x02606060);
+            title_draw_centered_wtext(ot, (unsigned char *)state->error_text, 176, 274, 0x02606060);
         } else {
-            drawSpacedTextCentered(p, *(char **)((char *)state + 32), 176, 290, 1);
+            drawSpacedTextCentered(p, state->error_text, 176, 290, 1);
         }
         break;
     }
@@ -509,28 +476,26 @@ int title_confirm_replay_transfer(int phase, int ot)
     return next;
 }
 
-extern char g_title_card_ready_message_pair[];
-
 int title_check_replay_transfer_cards(int phase, int unused_ot)
 {
     TitleState *state = g_title_state;
-    int selection = *(short *)(548 + (char *)state);
+    int selection = state->selection2;
     int next = -1;
 
     switch (phase) {
     case 0: {
-        short *p = (short *)((char *)state + 48);
+        short *p = (short *)&state->toggle_a;
         if (p[12] >= 0) {
             short *q;
             p[12] = ~(unsigned short)p[2];
-            q = (short *)((char *)state + 76);
+            q = (short *)&state->toggle_b;
             q[9] = ~(unsigned short)q[8];
         }
         if (state->status[1] == 3) {
             next = 3;
             break;
         }
-        slot_menu_open((char *)state + 400);
+        slot_menu_open(state->menu2);
     }
     case 1: {
         char *line1;
@@ -546,20 +511,20 @@ int title_check_replay_transfer_cards(int phase, int unused_ot)
         }
         title_prepare_message_pair_glyphs();
         {
-            char *menu = (char *)state + 400;
-            *(unsigned int *)(menu + 140) = 0x0280400c;
-            if (!ok && !menu[125])
-                *(unsigned int *)(menu + 140) = 0x02080830;
+            struct MenuSlotMenu *menu = (struct MenuSlotMenu *)state->menu2;
+            menu->colors[0] = 0x0280400c;
+            if (!ok && !menu->selection)
+                menu->colors[0] = 0x02080830;
         }
         switch (state->status[1]) {
         case 3:
             play_menu_sfx(7);
-            slot_menu_begin_close((char *)state + 400);
+            slot_menu_begin_close(state->menu2);
             next = 3;
             break;
         case 0:
-            if (!card_has_replay_file((char *)state + 1164, 1)) {
-                slot_menu_begin_close((char *)state + 400);
+            if (!card_has_replay_file(state->card_slot_a, 1)) {
+                slot_menu_begin_close(state->menu2);
                 next = 5;
                 break;
             }
@@ -567,16 +532,16 @@ int title_check_replay_transfer_cards(int phase, int unused_ot)
             switch (selection) {
             case -1:
             case 1:
-                slot_menu_begin_close((char *)state + 400);
+                slot_menu_begin_close(state->menu2);
                 next = 22;
                 break;
             case 0:
                 if (title_are_replay_transfer_cards_ready(1)) {
                     play_menu_sfx(1);
-                    slot_menu_begin_close((char *)state + 400);
+                    slot_menu_begin_close(state->menu2);
                     title_clear_save_selection();
                     next = 9;
-                    if (!card_has_replay_file((char *)state + 1164, 1))
+                    if (!card_has_replay_file(state->card_slot_a, 1))
                         next = 5;
                 } else {
                     play_menu_sfx(0);

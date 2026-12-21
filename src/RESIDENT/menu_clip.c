@@ -1,10 +1,10 @@
 #include "menu_draw.h"
 #include "key_rect.h"
 #include "cd_stream_state.h"
+#include "cd_stream.h"
+#include "font_and_prim_render.h"
 #include "psx_intrinsics.h"
 
-struct StreamDriver;
-extern struct StreamDriver g_cd_stream_state;
 extern unsigned int cd_stream_buffer_sector_callback(unsigned int arg1);
 void cd_stream_prepare_buffer_read(int file, int sector, int size, int flags)
 {
@@ -22,8 +22,6 @@ void cd_stream_prepare_buffer_read(int file, int sector, int size, int flags)
     req->status = 0;
     req->size = size;
 }
-
-extern unsigned long *g_prim_buf_ptr;
 
 void *menu_alloc_clip(void *orderingTable, unsigned int rgb)
 {

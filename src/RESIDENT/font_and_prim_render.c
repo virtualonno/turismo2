@@ -16,7 +16,7 @@
 #include "gte_inline.h"
 #include "psx_intrinsics.h"
 #include "font_and_prim_render.h"
-extern unsigned long *g_prim_buf_ptr;
+#include "volume_directory.h"
 
 unsigned long *gpu_alloc_draw_mode(unsigned long *ot, int mode)
 {
@@ -391,8 +391,6 @@ static void resetFontTextureUpload(void)
     fontTextureUpload.rect.y = (page << 4) & 256;
 }
 
-extern unsigned int g_volume_base_lba;
-extern unsigned int volume_file_sector(int id);
 extern unsigned int get_asset_pack_size(int id);
 
 void loadFontTexturePage(unsigned int page)
@@ -443,25 +441,6 @@ void *gpu_alloc_flat_triangle(void *ot, long color)
     return packet + 1;
 }
 
-typedef struct {
-    unsigned int rotation11_12;
-    unsigned int rotation13_21;
-    unsigned int rotation22_23;
-    unsigned int rotation31_32;
-    unsigned int rotation33;
-    unsigned char pad_0x14[24];
-    unsigned int light11_12;
-    unsigned int light13_21;
-    unsigned int light22_23;
-    unsigned int light31_32;
-    unsigned int light33;
-    unsigned int color11_12;
-    unsigned int color13_21;
-    unsigned int color22_23;
-    unsigned int color31_32;
-    unsigned int color33;
-} GteModelMatrices;
-
 unsigned int loadGteModelMatrices(GteModelMatrices *matrices)
 {
     unsigned int evenMatrixWord, oddMatrixWord;
@@ -503,22 +482,13 @@ unsigned int loadGteModelMatrices(GteModelMatrices *matrices)
     return evenMatrixWord;
 }
 
-typedef struct {
-    unsigned char pad_0x0[32];
-    unsigned int translationX;
-    unsigned int translationY;
-    unsigned int translationZ;
-    unsigned char pad_0x2c[54];
-    unsigned short field_0x62;
-    unsigned int orderingTable;
-} ModelLineRenderContext;
 unsigned long *gpu_alloc_flat_line_vertices(unsigned long *ot, unsigned long rgb);
 
 /* Projects a 3D model segment through GTE, clips endpoints against the near
  * plane and viewport bounds, and emits a flat-shaded GPU line primitive. */
 void drawClippedModelLine(ModelLineRenderContext *ctx, Vec3 *src, unsigned long rgb)
 {
-    struct Vector { short x, y, z, pad; };
+    struct Vector { short x, y, z; unsigned char _unk_0x06[2]; };
     struct Vertex {
         struct Vector pos, view;
         union { int word; short xy[2]; } screen;
@@ -600,7 +570,7 @@ planes:
 
         GTE_LOAD_V0_OFF_LLV0_N1(&q->view, 0, 4);
         viewZ = q->view.z;
-        q->dist[0] = viewZ - ctx->field_0x62;
+        q->dist[0] = viewZ - ctx->near_clip_z;
         GTE_GET_IR12(viewX, viewY);
         GTE_LCV0_B();
         q->dist[1] = viewX;
@@ -650,7 +620,7 @@ clip:
         view->y = viewY;
         view->z = viewZ;
         GTE_LOAD_V0_OFF_LLV0_N1(dst, 8, 12);
-        dst->dist[0] = viewZ - ctx->field_0x62;
+        dst->dist[0] = viewZ - ctx->near_clip_z;
         GTE_GET_IR12(viewX, viewY);
         GTE_LCV0_B();
         dst->dist[1] = viewX;

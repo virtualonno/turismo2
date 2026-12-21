@@ -8,4 +8,6 @@ typedef struct HeapBlock {
     unsigned int flag;
 } HeapBlock;
 
+extern HeapBlock *heapFirstBlock;
+
 #endif

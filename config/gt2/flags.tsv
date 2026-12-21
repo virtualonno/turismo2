@@ -4,6 +4,7 @@
 # module its member list names) or one module of a library, which then departs from its library.
 part	compiler	options	assembler	divide checks	-P	c++ options
 programs	CC1PSX.EXE 2.8.1 SN32 BUILD 4.0.0010	-O2 -G0 -mgas -msplit-addresses -fsigned-char -mhard-float	gnu-as-2.9.1 (unreleased)	no	yes	-O2 -G0 -mgas -msplit-addresses -fsigned-char -mhard-float -frtti -fno-exceptions -fvtable-thunks
+library CRUNTIME	CC1PSX.EXE 2.95.2 19991024 BUILD 4.0.0030	-O2 -G0 -mgas -msplit-addresses -fsigned-char -mhard-float	gnu-as-2.9.1 (unreleased)	no	yes	-
 module LIBAPI:PAD	gcc-2.7.2-sony-lib-4x (unreleased)	-O2 -G0 -fsigned-char -mmips-as	unix-mips-as-reorder (unreleased)	yes	yes	-
 module LIBCARD:INIT	gcc-2.7.2-sony-lib-4x (unreleased)	-O2 -G0 -fsigned-char -mmips-as	unix-mips-as-reorder (unreleased)	yes	yes	-
 module LIBCD:EVENT	gcc-2.7.2-sony-lib-4x (unreleased)	-O2 -G0 -fsigned-char -mmips-as	unix-mips-as-reorder (unreleased)	yes	yes	-

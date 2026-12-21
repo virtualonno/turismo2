@@ -13,18 +13,8 @@ void race_pause_menu_reset(void)
     s_race_pause_highlight_timer = 0;
 }
 
-struct RaceChoiceInput {
-    unsigned int raw;
-    unsigned int buttons;
-};
-
-struct RaceChoicePad {
-    unsigned char pad[104];
-    struct RaceChoiceInput input;
-};
-
 /* Advance the highlight and process Resume or Quit input. Return 0 only for Resume; Quit sets the race quit flag to 2 and returns 1. */
-int race_pause_menu_update(void *view, struct RaceChoicePad *pad)
+int race_pause_menu_update(struct RaceSplitCamView *view, struct RaceChoicePad *pad)
 {
     struct RaceChoiceInput *input = &pad->input;
     unsigned int buttons;
@@ -61,10 +51,6 @@ int race_pause_menu_update(void *view, struct RaceChoicePad *pad)
     return 1;
 }
 
-struct RaceChoicePage { char pad[140]; unsigned long *draw; };
-struct RaceChoiceRect { unsigned int color; short x, y, w, h; };
-extern char race_pause_resume_label[];
-extern char race_pause_quit_label[];
 #if GT2_HAS_EMBEDDED_RACE_LABELS
 char race_replay_label[] = "REPLAY";
 char race_kids_prize_label[] = "GET KIDS PRIZE!";
@@ -79,11 +65,6 @@ char g_race_champion_reward_text[] = "Check your GOODIES";
 char g_race_champion_disc_text[] = "in the ARCADE MODE DISC.";
 #endif
 static char *race_pause_option_labels[2] = { race_pause_resume_label, race_pause_quit_label };
-extern void drawSpacedTextCentered(void *font, char *s, int x, int y, int spacing);
-extern void DrawRoundedEndBox(unsigned long *, struct RaceChoiceRect *, int);
-extern unsigned long *gpu_alloc_draw_mode(unsigned long *ot, int mode);
-
-extern Vec3 race_pause_font_style;
 
 /* Draw the two pause options with an animated selection highlight. A negative highlight timer suppresses the menu. */
 void race_pause_menu_draw(struct RaceChoicePage *page)

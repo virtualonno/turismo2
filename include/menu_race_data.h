@@ -13,20 +13,12 @@ extern "C" void volume_read_file(int, void *);
 extern "C" void get_asset_pack_size(int);
 
 typedef struct {
-    int car_id;
-    signed char entry_flags;
-    unsigned char color_id;
-    unsigned short color_val;
-    unsigned short model;
-} CarPick;
-
-typedef struct {
-    unsigned char pad[90];
+    unsigned char _unk_0x00[90];
     unsigned char count;
-    unsigned char pad_5b;
+    unsigned char _unk_0x5b[1];
     CarPrepEntry entries[6];
-    unsigned char pad_53c[70];
-    short field_582, field_584;
+    unsigned char _unk_0x53c[70];
+    short garage_slot_a, garage_slot_b;
 } CarPrepEntryList;
 
 typedef struct {

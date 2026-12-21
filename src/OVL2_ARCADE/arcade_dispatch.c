@@ -18,58 +18,9 @@
 #include "gradient_quad.h"
 #include "gradient_rect.h"
 #include "rect.h"
-
-extern unsigned char g_arcade_car_load_buffer_2_p1[0x8000];
-
-int get_car_variant_values_and_codes(unsigned int, void *, void *);
-
-typedef struct {
-    unsigned char pad[92];
-    CarPrepEntry entries[1];
-} CarPrepList;
-
-char *get_car_variant_trailing_data(int id);
-void build_packed_car_record(void *src, CarRecord *dst);
-void buildCarSettingsFromRecord(CarRecord *rec, void *data);
-
-typedef struct {
-    int car_id;
-    char entry_flags, color_id;
-    unsigned short color, model;
-} CarPick;
+#include "arcade_internal.h"
 
 static void arcade_load_selected_race_block_record(void);
-extern void *arcade_construct_menu(void *arg1);
-extern void arcade_menu_set_root_page(ArcadeMenuPageSetup *arg1, unsigned int arg2);
-extern int exec__14ScreenViewLoop(void *);
-extern void destroy_arcade_menu(void *, int) __asm__("_._10ArcadeMenu");
-extern void __16ArcadeRacingMenu(void *);
-extern void destroy_arcade_racing_menu(void *, int) __asm__("_._16ArcadeRacingMenu");
-extern void overlay_return(int);
-extern int disp_wait_vsync(int);
-extern unsigned int next_seeded_random(int *);
-extern void overlay_switch_to_entry(int, ...);
-extern void ovl1_title_entry(void);
-extern void movie_entry_ending(int);
-extern void race_session_overlay_entry(int);
-extern int g_arcade_entry_mode_stack_entry[21];
-extern signed char g_arcade_menu_exit_action;
-extern unsigned char g_overlay_transition_state[32];
-extern unsigned char g_race_block_base;
-typedef struct {
-    int seed1, seed2;
-#if GT2_HAS_ROSTER_VARIANT
-    short setting;
-#endif
-    short mode, count;
-    char name[64];
-    struct { int id; short color; } cars[6];
-} ArcadeRoster;
-
-
-
-extern ArcadeRoster g_arcadeRaceRoster;
-extern int g_arcade_race_course_image_ptr, g_arcade_race_uses_garage_car;
 unsigned char g_arcadeRecordDefaultPromptText[] = "";
 static const char arcade_event_ids[][4] = {
     "A0S", "A0A", "A0B", "A0C",
@@ -95,16 +46,6 @@ static const char g_arcadeEmptyCarVariantText[8] = "";
  * runs from chosen player cars, course tables, and difficulty-scaled AI fields. */
 static void arcade_build_race_setup(int seed1, int seed2, ArcadeRaceMenu *menu)
 {
-    extern CarPrepEntry *GTMenuPreparePackedCarEntry(CarPrepList *, int, int, int, int, int, int, void *);
-    extern RaceSetup *GTMenuCreateRaceSetupFromEvent(int, int, RaceDef *, void *, CarPick *, void *, CarPick *);
-    extern RaceOpts g_race_options;
-    extern char *g_license_test_table_directory;
-    char *packed_directory_get_name_entry(void *, int);
-    RaceDef *packed_directory_find_row_by_name(void *, const char *);
-    void copy_string_to_second_16byte_field(RaceSetup *, const char *);
-    void set_session_course_by_key(RaceSetup *, int);
-    void *get_current_course_record(void);
-    unsigned int get_car_variant_value_by_code(unsigned int, unsigned int);
     void *tables = g_license_test_table_directory;
     char *strings = g_license_test_table_directory;
     RaceSetup *setup;
@@ -115,7 +56,6 @@ static void arcade_build_race_setup(int seed1, int seed2, ArcadeRaceMenu *menu)
     ArcadeGarageCar *playerOneGarageCar = 0, *playerTwoGarageCar = 0;
     int i, id, type, pageIndex;
     ArcadeRoster *roster;
-    struct Flags { unsigned int enabled:1, mode:2; };
 
     switch (menu->mode) {
     case 0: {
@@ -139,13 +79,13 @@ static void arcade_build_race_setup(int seed1, int seed2, ArcadeRaceMenu *menu)
         set_session_course_by_key(setup, menu->course);
         strcpy(setup->title, packed_directory_get_name_entry(tables, raceDef->title_id));
         setup->count = 2;
-        setup->field_582 = -1;
-        setup->field_584 = -1;
-        setup->field_586 = 0;
+        setup->garage_slot_a = -1;
+        setup->garage_slot_b = -1;
+        setup->power_limit = 0;
         {
-            struct Flags *flags = (struct Flags *)&setup->flags;
+            struct ArcadeSetupFlags *flags = (struct ArcadeSetupFlags *)&setup->flags;
             int setting = menu->setting;
-            setup->field_580 = 0;
+            setup->is_gtw_event = 0;
             flags->enabled = setting != 1;
             flags->mode = 0;
         }
@@ -195,13 +135,13 @@ static void arcade_build_race_setup(int seed1, int seed2, ArcadeRaceMenu *menu)
         set_session_course_by_key(setup, menu->course);
         strcpy(setup->title, packed_directory_get_name_entry(strings, raceDef->title_id));
         setup->count = 1;
-        setup->field_582 = -1;
-        setup->field_584 = -1;
-        setup->field_586 = 0;
+        setup->garage_slot_a = -1;
+        setup->garage_slot_b = -1;
+        setup->power_limit = 0;
         {
-            struct Flags *flags = (struct Flags *)&setup->flags;
+            struct ArcadeSetupFlags *flags = (struct ArcadeSetupFlags *)&setup->flags;
             int setting = menu->setting;
-            setup->field_580 = 0;
+            setup->is_gtw_event = 0;
             flags->enabled = setting != 1;
             flags->mode = 0;
         }
@@ -263,11 +203,11 @@ static void arcade_build_race_setup(int seed1, int seed2, ArcadeRaceMenu *menu)
         set_session_course_by_key(setup, menu->course);
         {
             int value = menu->option;
-            setup->pad_57e[0] = value;
+            setup->arcade_course_options[0] = value;
         }
         {
             int value = g_arcadeRaceOptionByRow[(int)menu->row];
-            setup->pad_57e[1] = value;
+            setup->arcade_course_options[1] = value;
         }
         break;
     }
@@ -283,8 +223,8 @@ static void arcade_build_race_setup(int seed1, int seed2, ArcadeRaceMenu *menu)
 #endif
     {
         short mode = menu->mode;
-        g_arcadeRaceRoster.seed1 = seed1;
-        g_arcadeRaceRoster.seed2 = seed2;
+        g_arcadeRaceRoster.primary_seed = seed1;
+        g_arcadeRaceRoster.secondary_seed = seed2;
         roster = &g_arcadeRaceRoster;
         roster->mode = mode;
     }
@@ -387,9 +327,6 @@ void arcade_run_menu_and_dispatch(void)
     }
 }
 
-extern unsigned char g_race_block_base;
-extern void load_overlay_with_callback(const char *src, char *dest);
-
 #if GT2_HAS_COMPACT_MENU_TEXT
 #define ARCADE_TEXT_SRC g_arcadeEarlyJpPackedTextRecords
 #define ARCADE_TEXT_DST g_arcade_early_jp_text_record_buffer
@@ -403,8 +340,6 @@ extern void load_overlay_with_callback(const char *src, char *dest);
 #define ARCADE_TEXT_DST g_arcade_text_record_buffer
 #define ARCADE_TEXT_INDEX g_race_block_base
 #endif
-extern const char ARCADE_TEXT_SRC[];
-extern unsigned char ARCADE_TEXT_DST[], ARCADE_TEXT_INDEX;
 
 static void arcade_load_selected_race_block_record(void)
 {
@@ -414,7 +349,6 @@ static void arcade_load_selected_race_block_record(void)
     *(struct ArcadeTextRecord *)ARCADE_TEXT_DST = records[ARCADE_TEXT_INDEX];
 }
 
-extern unsigned long *allocGradientQuad(unsigned long *ot);
 void arcade_draw_band(void *orderingTable, void *bandRect)
 {
     struct GradientRect *rect = bandRect;
@@ -463,16 +397,9 @@ void arcade_format_power_text(char *dst, int remainingValue)
     dst[1] = '\0';
 }
 
-extern struct PairQuad { unsigned color; short x0,y0; unsigned char u0,v0; unsigned short clut; short x1,y1; unsigned char u1,v1; unsigned short tpage; short x2,y2; unsigned char u2,v2; unsigned short pad1; short x3,y3; unsigned char u3,v3; unsigned short pad2; } *allocSpritePrim(void *, unsigned);
-
 void arcade_draw_scaled_image(void *draw, void *image, int x, int y, int shade, int scale)
 {
-    struct {
-        unsigned char u, v;
-        unsigned short clut;
-        short width, height;
-        unsigned short page;
-    } *src = image;
+    struct ArcadeScaledImage *src = image;
     int scaledWidth = src->width * scale;
     int scaledHeight = src->height * scale;
     struct PairQuad *quad = allocSpritePrim(draw, shade | (shade << 8) | (shade << 16));
@@ -491,12 +418,7 @@ void arcade_draw_scaled_image(void *draw, void *image, int x, int y, int shade, 
 
 void arcade_draw_image_xy_scaled(void *draw, void *image, int x, int y, int shade, int scale, int blend)
 {
-    struct {
-        unsigned char u, v;
-        unsigned short clut;
-        short width, height;
-        unsigned short page;
-    } *src = image;
+    struct ArcadeScaledImage *src = image;
     int scaledWidth = src->width * scale;
     int scaledHeight = src->height * scale;
     struct PairQuad *quad = allocSpritePrim(draw, shade | (shade << 8) | (shade << 16) | 0x02000000);
@@ -513,38 +435,19 @@ void arcade_draw_image_xy_scaled(void *draw, void *image, int x, int y, int shad
     quad->tpage = src->page | blend;
 }
 
-typedef struct {
-    unsigned short frame;
-    unsigned char pad_0x2[4];
-    unsigned short width;
-    unsigned short height;
-    unsigned short duration;
-    unsigned short flags;
-    unsigned char pad_0xe[2];
-    unsigned int leftColor;
-    unsigned int rightColor;
-    unsigned int fadeColor;
-} ArcadeLayerElement;
-typedef struct {
-    unsigned short width;
-    unsigned short height;
-    unsigned int leftColor;
-    unsigned int rightColor;
-    unsigned int fadeColor;
-    unsigned short duration;
-    unsigned short flags;
-} ArcadeLayerElementConfig;
-
-void arcade_init_layer_element(ArcadeLayerElement *dst, ArcadeLayerElementConfig *src)
+void arcade_init_layer_element(void *dst_ptr, void *src_ptr)
 {
-    dst->width = src->width;
-    dst->height = src->height;
+    ArcadeLayerElement *dst = dst_ptr;
+    ArcadeLayerElementConfig *src = src_ptr;
+
+    dst->w = src->width;
+    dst->h = src->height;
     dst->leftColor = src->leftColor;
     dst->rightColor = src->rightColor;
     dst->fadeColor = src->fadeColor;
     dst->flags = src->flags;
-    dst->duration = src->duration;
-    *(short *)&dst->frame = -1;
+    dst->count = src->duration;
+    dst->step = -1;
 }
 
 void arcade_start_layer_element(unsigned int element)
@@ -552,18 +455,13 @@ void arcade_start_layer_element(unsigned int element)
     *(unsigned short *)(void *)element = 0;
 }
 
-typedef struct {
-    unsigned short frame;
-    unsigned char pad_0x2[8];
-    unsigned short duration;
-} ArcadeLayerAnimationState;
-
-void arcade_begin_layer_element_exit(ArcadeLayerAnimationState *element)
+void arcade_begin_layer_element_exit(void *element_ptr)
 {
+    ArcadeLayerElement *element = element_ptr;
     unsigned short exitStartFrame;
 
-    exitStartFrame = ~element->duration;
-    element->frame = exitStartFrame;
+    exitStartFrame = ~(unsigned short)element->count;
+    element->step = exitStartFrame;
 }
 
 void arcade_update_layer_element(unsigned int element)
@@ -595,18 +493,11 @@ void arcade_update_layer_element(unsigned int element)
     }
 }
 
-void arcade_draw_layer_element(fade, orderingTable, x, y)
-    struct GradientFade {
-        short step, pad2, pad4, w, h, count;
-        unsigned short flags, pad_e;
-        unsigned char from0[4], from1[4], to[4];
-    } *fade;
-    void *orderingTable;
-    int x, y;
+void arcade_draw_layer_element(void *fade, void *orderingTable, int x, int y)
 {
     struct GradientQuad *v;
-    int w = fade->w, h = fade->h, count = fade->count;
-    int step = fade->step;
+    int w = ((struct ArcadeGradientFade *)fade)->w, h = ((struct ArcadeGradientFade *)fade)->h, count = ((struct ArcadeGradientFade *)fade)->count;
+    int step = ((struct ArcadeGradientFade *)fade)->step;
     int left, right, dw, k;
     int r0, g0, b0, r1, g1, b1, code;
 
@@ -616,7 +507,7 @@ void arcade_draw_layer_element(fade, orderingTable, x, y)
         k = count + (step + 1);
     else
         k = count - step;
-    if (fade->flags & 1) {
+    if (((struct ArcadeGradientFade *)fade)->flags & 1) {
         left = x - w;
         right = x;
     } else {
@@ -624,15 +515,15 @@ void arcade_draw_layer_element(fade, orderingTable, x, y)
         right = x + w;
     }
     dw = w * k / count;
-    r0 = fade->from0[0] + (fade->to[0] - fade->from0[0]) * k / count;
-    g0 = fade->from0[1] + (fade->to[1] - fade->from0[1]) * k / count;
-    b0 = fade->from0[2] + (fade->to[2] - fade->from0[2]) * k / count;
-    r1 = fade->from1[0] + (fade->to[0] - fade->from1[0]) * k / count;
-    g1 = fade->from1[1] + (fade->to[1] - fade->from1[1]) * k / count;
-    b1 = fade->from1[2] + (fade->to[2] - fade->from1[2]) * k / count;
+    r0 = ((struct ArcadeGradientFade *)fade)->from0[0] + (((struct ArcadeGradientFade *)fade)->to[0] - ((struct ArcadeGradientFade *)fade)->from0[0]) * k / count;
+    g0 = ((struct ArcadeGradientFade *)fade)->from0[1] + (((struct ArcadeGradientFade *)fade)->to[1] - ((struct ArcadeGradientFade *)fade)->from0[1]) * k / count;
+    b0 = ((struct ArcadeGradientFade *)fade)->from0[2] + (((struct ArcadeGradientFade *)fade)->to[2] - ((struct ArcadeGradientFade *)fade)->from0[2]) * k / count;
+    r1 = ((struct ArcadeGradientFade *)fade)->from1[0] + (((struct ArcadeGradientFade *)fade)->to[0] - ((struct ArcadeGradientFade *)fade)->from1[0]) * k / count;
+    g1 = ((struct ArcadeGradientFade *)fade)->from1[1] + (((struct ArcadeGradientFade *)fade)->to[1] - ((struct ArcadeGradientFade *)fade)->from1[1]) * k / count;
+    b1 = ((struct ArcadeGradientFade *)fade)->from1[2] + (((struct ArcadeGradientFade *)fade)->to[2] - ((struct ArcadeGradientFade *)fade)->from1[2]) * k / count;
     left -= dw;
     right += dw;
-    code = fade->from0[3];
+    code = ((struct ArcadeGradientFade *)fade)->from0[3];
     v = (struct GradientQuad *)allocGradientQuad((unsigned long *)orderingTable);
     v->color0 = v->color2 = ((code | 0x38) << 24) | (r0 | (g0 << 8) | (b0 << 16));
     v->color1 = v->color3 = r1 | (g1 << 8) | (b1 << 16);
@@ -642,68 +533,9 @@ void arcade_draw_layer_element(fade, orderingTable, x, y)
     v->y2 = v->y3 = y + h;
 }
 
-typedef struct {
-    unsigned char textMode;
-    unsigned char revealDuration;
-    unsigned char pad_0x2[4];
-    unsigned short width;
-    unsigned short height;
-    unsigned char labelGap;
-    unsigned char characterSpacing;
-    unsigned char labelSize;
-    unsigned char pad_0xd[3];
-    unsigned int font;
-    unsigned int powerColor;
-    unsigned int torqueColor;
-    unsigned int rpmColor;
-    unsigned short rpmLimit;
-    unsigned short field_0x22;
-    unsigned short field_0x24;
-    unsigned char pad_0x26[10];
-    unsigned short frame;
-    unsigned char pad_0x32[16];
-    unsigned short loopEndFrame;
-} ArcadeGraphPanelItem;
-typedef struct {
-    unsigned short width;
-    unsigned short height;
-    unsigned char labelGap;
-    unsigned char characterSpacing;
-    unsigned char labelSize;
-    unsigned char pad_0x7;
-    unsigned short rpmLimit;
-    unsigned short field_0xa;
-    unsigned short field_0xc;
-    unsigned char pad_0xe[2];
-    unsigned int powerColor;
-    unsigned int torqueColor;
-    unsigned int rpmColor;
-    unsigned int font;
-} ArcadeGraphPanelItemConfig;
-
 void arcade_init_graph_panel_item(void *item, const void *params)
 {
-    struct ArcadeGraphInitParams {
-        short x, y;
-        signed char bytes[3];
-        short shorts[3];
-        int values[3];
-        int font;
-    };
-    struct ArcadeEntry {
-        signed char state, delay;
-        char pad[4];
-        short x, y;
-        signed char bytes[3];
-        char pad_d[3];
-        int font;
-        int values[3];
-        short shorts[3];
-        char pad_26[10];
-        short frame;
-        char pad_32[16];
-        short loopEndFrame;
-    } *dst = item;
+    struct ArcadeGraphInitEntry *dst = item;
     const struct ArcadeGraphInitParams *src = params;
     int value;
 
@@ -735,61 +567,14 @@ void arcade_init_graph_panel_item(void *item, const void *params)
     dst->loopEndFrame = dst->delay + GT2_GRAPH_PANEL_HOLD_FRAMES;
 }
 
-typedef struct {
-    unsigned char textMode;
-    signed char revealDuration;
-    unsigned char pad_0x2[46];
-    unsigned short frame;
-    unsigned char pad_0x32[16];
-    unsigned short loopEndFrame;
-} ArcadeGraphPanelItemState;
 static void arcade_compute_graph_axis_scales(short *graph);
 
-typedef struct {
-    unsigned char textMode;
-    unsigned char revealDuration;
-    unsigned char pad_0x2[4];
-    unsigned short width;
-    unsigned short height;
-    unsigned char labelGap;
-    unsigned char characterSpacing;
-    unsigned char labelSize;
-    unsigned char pad_0xd[3];
-    unsigned int font;
-    unsigned int powerColor;
-    unsigned int torqueColor;
-    unsigned int rpmColor;
-    unsigned short rpmLimit;
-    unsigned short field_0x22;
-    unsigned short field_0x24;
-    unsigned char pad_0x26[10];
-    unsigned short frame;
-    unsigned char pad_0x32[16];
-    unsigned short loopEndFrame;
-} ArcadeGraphPanelItemLayout;
-typedef struct {
-    unsigned short width;
-    unsigned short height;
-    unsigned char labelGap;
-    unsigned char characterSpacing;
-    unsigned char labelSize;
-    unsigned char pad_0x7;
-    unsigned short rpmLimit;
-    unsigned short field_0xa;
-    unsigned short field_0xc;
-    unsigned char pad_0xe[2];
-    unsigned int powerColor;
-    unsigned int torqueColor;
-    unsigned int rpmColor;
-    unsigned int font;
-} ArcadeGraphPanelItemParams;
-
-void arcade_start_graph_panel_item(ArcadeGraphPanelItemState *item)
+void arcade_start_graph_panel_item(struct ArcadeGraph *item)
 {
     char revealDuration;
 
     arcade_compute_graph_axis_scales((short *)item);
-    revealDuration = item->revealDuration;
+    revealDuration = item->duration;
     item->frame = 0;
     item->loopEndFrame = (int)revealDuration + GT2_GRAPH_PANEL_HOLD_FRAMES;
 }
@@ -844,57 +629,43 @@ static void arcade_compute_graph_axis_scales(short *graph)
 
 static void arcade_draw_graph_vertical_axis(unsigned int graph, unsigned int ot, unsigned int text, unsigned int rightSide)
 {
-    extern char g_arcade_power_unit_text[], g_arcade_torque_unit_text[];
-    extern void applyFontStyle(void *, void *);
-    extern int measureSpacedText(void *, char *, int);
-    extern int measureTextWithFixedWidthDigits(void *, char *, int, int);
-    extern void drawTextWithFixedWidthDigits(void *, char *, int, int, int, int, int);
-    struct Graph {
-        char mode, duration;
-        short x, y, w, h;
-        char gap, spacing, size, pad[3];
-        void *font;
-        unsigned char left[4], right[4], unused[20];
-        short frame, maxLeft, countLeft, stepLeft, maxRight, countRight, stepRight;
-    };
-    struct MenuSliderTextContext { int pad[3]; unsigned int unused:21, mode:2, rest:9; void *ot; int color; };
     struct Rect *rect;
     char buf[256];
     int tickStep, tickCount, axisMaximum, graphHeight, r, g, b, x, color, dimColor, tickHeight, bottom, top, i;
     char *unit;
     enum { delay = GT2_QUARTER_SECOND_FRAMES };
-    graphHeight = ((struct Graph *)graph)->h;
+    graphHeight = ((struct ArcadeGraph *)graph)->h;
     if (rightSide) {
         unit = g_arcade_torque_unit_text;
-        r = ((struct Graph *)graph)->right[0];
-        g = ((struct Graph *)graph)->right[1];
-        b = ((struct Graph *)graph)->right[2];
-        tickCount = ((struct Graph *)graph)->countRight;
-        tickStep = ((struct Graph *)graph)->stepRight;
-        axisMaximum = ((struct Graph *)graph)->maxRight;
-        x = ((struct Graph *)graph)->x + ((struct Graph *)graph)->w - 2;
+        r = ((struct ArcadeGraph *)graph)->right[0];
+        g = ((struct ArcadeGraph *)graph)->right[1];
+        b = ((struct ArcadeGraph *)graph)->right[2];
+        tickCount = ((struct ArcadeGraph *)graph)->countRight;
+        tickStep = ((struct ArcadeGraph *)graph)->stepRight;
+        axisMaximum = ((struct ArcadeGraph *)graph)->maxRight;
+        x = ((struct ArcadeGraph *)graph)->x + ((struct ArcadeGraph *)graph)->w - 2;
     } else {
         unit = g_arcade_power_unit_text;
-        r = ((struct Graph *)graph)->left[0];
-        g = ((struct Graph *)graph)->left[1];
-        b = ((struct Graph *)graph)->left[2];
-        tickCount = ((struct Graph *)graph)->countLeft;
-        tickStep = ((struct Graph *)graph)->stepLeft;
-        axisMaximum = ((struct Graph *)graph)->maxLeft;
-        x = ((struct Graph *)graph)->x;
+        r = ((struct ArcadeGraph *)graph)->left[0];
+        g = ((struct ArcadeGraph *)graph)->left[1];
+        b = ((struct ArcadeGraph *)graph)->left[2];
+        tickCount = ((struct ArcadeGraph *)graph)->countLeft;
+        tickStep = ((struct ArcadeGraph *)graph)->stepLeft;
+        axisMaximum = ((struct ArcadeGraph *)graph)->maxLeft;
+        x = ((struct ArcadeGraph *)graph)->x;
     }
-    top = ((struct Graph *)graph)->y + (((struct Graph *)graph)->size >> 1);
-    ((struct MenuSliderTextContext *)text)->ot = (void *)ot;
-    applyFontStyle((void *)text, ((struct Graph *)graph)->font);
-    ((struct MenuSliderTextContext *)text)->mode = ((struct Graph *)graph)->mode;
+    top = ((struct ArcadeGraph *)graph)->y + (((struct ArcadeGraph *)graph)->size >> 1);
+    ((RaceBitfieldKeyText *)text)->orderingTable = (void *)ot;
+    applyFontStyle((void *)text, ((struct ArcadeGraph *)graph)->font);
+    ((RaceBitfieldKeyText *)text)->mode = ((struct ArcadeGraph *)graph)->mode;
     tickHeight = graphHeight / tickCount - 2;
     if (tickHeight < 1) tickHeight = 1;
-    bottom = ((struct Graph *)graph)->y + graphHeight;
+    bottom = ((struct ArcadeGraph *)graph)->y + graphHeight;
     for (i = 1; ; i++) {
         int startOrY, ageOrX, scale, redOrTickX, green, blue, y, offset, value;
         if (i > tickCount) break;
-        startOrY = ((struct Graph *)graph)->duration * i / tickCount;
-        ageOrX = ((struct Graph *)graph)->frame - startOrY;
+        startOrY = ((struct ArcadeGraph *)graph)->duration * i / tickCount;
+        ageOrX = ((struct ArcadeGraph *)graph)->frame - startOrY;
         if (ageOrX < 0) break;
         scale = delay - ageOrX;
         if (scale < 0) scale = 0;
@@ -905,13 +676,13 @@ static void arcade_draw_graph_vertical_axis(unsigned int graph, unsigned int ot,
         blue = b + (255 - b) * scale / delay;
         color = redOrTickX | (green << 8) | (blue << 16) | 0x2000000;
         dimColor = (redOrTickX >> 1) | ((green >> 1) << 8) | ((blue >> 1) << 16) | 0x2000000;
-        y = ((struct Graph *)graph)->y + graphHeight - offset;
+        y = ((struct ArcadeGraph *)graph)->y + graphHeight - offset;
         rect = menu_alloc_clip((void *)ot, color);
         rect->x = x;
         rect->y = y;
         rect->w = 2;
         rect->h = tickHeight;
-        scale = ((struct Graph *)graph)->size;
+        scale = ((struct ArcadeGraph *)graph)->size;
         startOrY = y + (scale >> 1);
         if ((startOrY < bottom) & (startOrY > top + scale + (scale >> 2))) {
             arcade_format_power_text(buf, value);
@@ -923,14 +694,14 @@ static void arcade_draw_graph_vertical_axis(unsigned int graph, unsigned int ot,
                 ageOrX = x - width;
                 redOrTickX = x - 2;
             }
-            ((struct MenuSliderTextContext *)text)->color = dimColor;
-            drawTextWithFixedWidthDigits((void *)text, buf, ageOrX, startOrY, 1, ((struct Graph *)graph)->spacing, 0);
+            ((RaceBitfieldKeyText *)text)->color = dimColor;
+            drawTextWithFixedWidthDigits((void *)text, buf, ageOrX, startOrY, 1, ((struct ArcadeGraph *)graph)->spacing, 0);
             rect = menu_alloc_clip((void *)ot, color);
             rect->x = redOrTickX;
             rect->y = y;
             rect->w = 2;
             rect->h = 1;
-            bottom = startOrY - scale - ((struct Graph *)graph)->gap;
+            bottom = startOrY - scale - ((struct ArcadeGraph *)graph)->label_margin;
         }
         if (i == tickCount) {
             if (rightSide) ageOrX = x + 3;
@@ -938,7 +709,7 @@ static void arcade_draw_graph_vertical_axis(unsigned int graph, unsigned int ot,
                 int width = measureSpacedText((void *)text, unit, 1) + 2;
                 ageOrX = x - width;
             }
-            ((struct MenuSliderTextContext *)text)->color = dimColor;
+            ((RaceBitfieldKeyText *)text)->color = dimColor;
             drawSpacedText((void *)text, unit, ageOrX, top, 1);
         }
     }
@@ -946,28 +717,16 @@ static void arcade_draw_graph_vertical_axis(unsigned int graph, unsigned int ot,
 
 static void arcade_draw_graph_rpm_axis(void *graph, void *ot, void *text)
 {
-    extern char g_arcadeRpmAxisUnitText[];
-    extern void applyFontStyle(void *, void *);
-    extern int measureSpacedText(void *, char *, int);
-    extern void *gpu_alloc_flat_line_vertices(void *, unsigned int);
-    struct Graph {
-        char mode, duration;
-        short x, y, w, h;
-        char gap, spacing, size, pad[3];
-        void *font;
-        unsigned char left[4], right[4], bottom[4], unused[16];
-        short frame, maxLeft, countLeft, stepLeft, maxRight, countRight, stepRight, count;
-    } *g = graph;
-    struct MenuSliderTextContext { int pad[3]; unsigned int unused:21, mode:2, rest:9; void *ot; int color; };
+    struct ArcadeGraph *g = graph;
     struct Rect *rect;
-    struct Line { short x0,y0,x1,y1; } *line;
+    struct ArcadeLineSegment *line;
     char buf[256];
     int divisionCount, r, green, b, labelColor, gridColor, tickWidth, y, lastLabelRight, i, offset, age, scaledStartFrame, axisY;
     enum { delay = GT2_QUARTER_SECOND_FRAMES };
     divisionCount = g->count;
-    ((struct MenuSliderTextContext *)text)->ot = ot;
+    ((RaceBitfieldKeyText *)text)->orderingTable = ot;
     applyFontStyle(text, g->font);
-    ((struct MenuSliderTextContext *)text)->mode = g->mode;
+    ((RaceBitfieldKeyText *)text)->mode = g->mode;
     tickWidth = g->w / divisionCount - 1;
     r = g->bottom[0];
     green = g->bottom[1];
@@ -1001,7 +760,7 @@ static void arcade_draw_graph_rpm_axis(void *graph, void *ot, void *text)
         labelWidth = measureSpacedText(text, buf, g->spacing);
         start = x - (labelWidth >> 1) - 1;
         if (lastLabelRight < start) {
-            ((struct MenuSliderTextContext *)text)->color = labelColor;
+            ((RaceBitfieldKeyText *)text)->color = labelColor;
             drawSpacedText(text, buf, start, y, g->spacing);
             lastLabelRight = start + labelWidth + 1;
             age = delay - age;
@@ -1013,7 +772,7 @@ static void arcade_draw_graph_rpm_axis(void *graph, void *ot, void *text)
         }
         if (i == divisionCount - 1) {
             int label_x;
-            ((struct MenuSliderTextContext *)text)->color = labelColor;
+            ((RaceBitfieldKeyText *)text)->color = labelColor;
             age = measureSpacedText(text, g_arcadeRpmAxisUnitText, 1);
             age = g->x + g->w - age - 5;
             label_x = age;
@@ -1023,21 +782,9 @@ static void arcade_draw_graph_rpm_axis(void *graph, void *ot, void *text)
     }
 }
 
-struct ArcadeGraph {
-    char mode, duration;
-    short x, y, w, h;
-    char pad[10];
-    unsigned char left[4], right[4], bottom[4];
-    short limit, unused[3];
-    short *leftData, *rightData;
-    short frame, maxLeft, countLeft, stepLeft, maxRight, countRight, stepRight, count, samples;
-};
-
 static void arcade_draw_graph_curve(struct ArcadeGraph *g, void *ot, void *text, int useRightAxis)
 {
-    extern void *gpu_alloc_flat_line_vertices(void *, unsigned int);
-
-    struct Line { short x0, y0, x1, y1; } *line;
+    struct ArcadeLineSegment *line;
     int x, y, sampleValid, i, r, green, b, axisMaximum, height;
     short *curveSamples;
     enum { delay = GT2_QUARTER_SECOND_FRAMES };
@@ -1091,29 +838,7 @@ static void arcade_draw_graph_curve(struct ArcadeGraph *g, void *ot, void *text,
 
 void arcade_draw_graph_panel_item(void *item, void *orderingTable, void *textContext)
 {
-    extern unsigned long *gpu_alloc_draw_mode(unsigned long *, int);
-    struct ArcadeGraphPanelBounds {
-        signed char drawMode;
-        signed char revealDuration;
-        short x;
-        short y;
-        short w;
-        short h;
-        signed char gap;
-        signed char textSpacing;
-        signed char textSize;
-        signed char pad0d[35];
-        short frame;
-    };
-    struct ArcadeFadeBandRect {
-        short x;
-        short y;
-        short w;
-        short h;
-        int leftIntensity;
-        int rightIntensity;
-    };
-    struct ArcadeGraphPanelBounds *box = (struct ArcadeGraphPanelBounds *)item;
+    struct ArcadeGraph *box = (struct ArcadeGraph *)item;
     int t = box->frame;
     enum { delay = GT2_QUARTER_SECOND_FRAMES };
 
@@ -1121,12 +846,12 @@ void arcade_draw_graph_panel_item(void *item, void *orderingTable, void *textCon
         return;
     }
     if (t < -1) {
-        struct ArcadeFadeBandRect rect;
+        struct GradientRect rect;
         int exitFramesRemaining = -1 - t;
         int dx, half_h, dy, bandIntensity;
 
         dx = box->w * (delay - exitFramesRemaining) / delay;
-        half_h = (box->h + box->textSize) >> 1;
+        half_h = (box->h + box->size) >> 1;
         dy = half_h * exitFramesRemaining / delay;
         bandIntensity = exitFramesRemaining * 192 / delay;
 
@@ -1134,13 +859,13 @@ void arcade_draw_graph_panel_item(void *item, void *orderingTable, void *textCon
         rect.w = box->w + dx - (dx >> 1);
         rect.y = box->y + half_h - dy;
         rect.h = dy * 2;
-        rect.leftIntensity = 0;
-        rect.rightIntensity = bandIntensity;
+        rect.left = 0;
+        rect.right = bandIntensity;
         arcade_draw_band(orderingTable, &rect);
 
         rect.x = box->x - dx;
-        rect.leftIntensity = bandIntensity;
-        rect.rightIntensity = 0;
+        rect.left = bandIntensity;
+        rect.right = 0;
         arcade_draw_band(orderingTable, &rect);
 
         gpu_alloc_draw_mode((unsigned long *)orderingTable, 32);
@@ -1150,25 +875,18 @@ void arcade_draw_graph_panel_item(void *item, void *orderingTable, void *textCon
         arcade_draw_graph_rpm_axis(box, orderingTable, textContext);
         ((void (*)(void *, void *, void *, int))arcade_draw_graph_curve)(box, orderingTable, textContext, 0);
         ((void (*)(void *, void *, void *, int))arcade_draw_graph_curve)(box, orderingTable, textContext, 1);
-        gpu_alloc_draw_mode((unsigned long *)orderingTable, box->drawMode);
+        gpu_alloc_draw_mode((unsigned long *)orderingTable, box->mode);
     }
 }
 
-extern int crt_strcmp(const char *, const char *);
-
 void arcade_build_garage_name_order(void *garagePage, short *order)
 {
-    struct List {
-        short count;
-        char pad[2];
-        unsigned char cars[100][164];
-    };
     int sortedCount = 0, carIndex, offset, lo, hi, insertionIndex, j;
 
     for (offset = carIndex = 0; ; offset += 164, carIndex++) {
         char *name;
 
-        if (carIndex >= ((struct List *)garagePage)->count)
+        if (carIndex >= ((struct ArcadeGarageRawPage *)garagePage)->count)
             break;
         name = get_car_variant_trailing_data(*(int *)(144 + (char *)(offset + (unsigned)garagePage)));
         lo = 0;
@@ -1176,7 +894,7 @@ void arcade_build_garage_name_order(void *garagePage, short *order)
         if (sortedCount > 0) {
             for (;;) {
                 insertionIndex = (hi + lo) >> 1;
-                if (crt_strcmp(name, get_car_variant_trailing_data(*(int *)(((struct List *)garagePage)->cars[order[insertionIndex]] + 140))) < 0) {
+                if ((int)crt_strcmp(name, get_car_variant_trailing_data(*(int *)(((struct ArcadeGarageRawPage *)garagePage)->cars[order[insertionIndex]] + 140))) < 0) {
                     hi = insertionIndex;
                     if (lo == insertionIndex)
                         break;
@@ -1203,37 +921,24 @@ unsigned int arcade_get_work_buffer(void)
 
 static void arcade_init_garage_car_record(unsigned int dst, unsigned int carId, unsigned int variantCode, unsigned int src)
 {
-    struct Data { unsigned int words[33]; };
-    struct Record { unsigned int first, second; struct Data data; };
-    struct Record *record = (struct Record *)dst;
+    struct ArcadeGarageRawRecord *record = (struct ArcadeGarageRawRecord *)dst;
 
     record->first = carId;
     record->second = variantCode;
-    record->data = *(struct Data *)src;
+    record->data = *(ArcadeGarageCarModel *)src;
 }
 
 static int arcade_append_garage_car(void *garagePage, unsigned int carId, unsigned int variantCode, unsigned int src)
 {
-    struct ArcadeGarageAppendPage {
-        short count;
-        short pad;
-        unsigned char entries[100][164];
-    };
-    struct ArcadeGarageAppendPage *list = garagePage;
+    struct ArcadeGarageRawPage *list = garagePage;
 
     if (list->count >= 100)
         return 0;
 
-    arcade_init_garage_car_record((unsigned int)list->entries[list->count], carId, variantCode, src);
+    arcade_init_garage_car_record((unsigned int)list->cars[list->count], carId, variantCode, src);
     list->count++;
     return 1;
 }
-
-extern int table_directory_mode;
-extern char *override_table_directory;
-extern char *g_license_test_table_directory;
-extern char *stride_table_get_row(void *, int);
-extern void *resolve_packed_event_row(int);
 
 void arcade_populate_empty_garage(void)
 {

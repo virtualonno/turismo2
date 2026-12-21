@@ -240,10 +240,7 @@ void title_draw_menu_controls(void *p)
 {
     TitleState *s = g_title_state;
     TitleLabelText text, *t;
-    struct {
-        short x, y, w, h;
-        unsigned int top, bottom;
-    } rect;
+    struct MenuGradientRect rect;
     unsigned int black = 0x02000000;
     unsigned int color = 0x0242362a;
     unsigned int top, bottom;
@@ -292,8 +289,8 @@ void title_draw_menu_controls(void *p)
         }
         rect.x = 0;
         rect.h = 88;
-        rect.top = menu_interpolate_color(&black, &top, shade, 128);
-        rect.bottom = menu_interpolate_color(&black, &bottom, shade, 128);
+        rect.start_color = menu_interpolate_color(&black, &top, shade, 128);
+        rect.end_color = menu_interpolate_color(&black, &bottom, shade, 128);
         drawSemiTransparentGradientRect(layer, &rect);
         gpu_alloc_draw_mode(layer, 512);
     }
@@ -330,32 +327,13 @@ void title_load_active_record(void)
     title_load_selected_global_text();
 }
 
-typedef struct {
-    unsigned char field_0x0;
-    unsigned char pad_0x1;
-    short field_0x2;
-    unsigned char pad_0x4[4];
-    unsigned char field_0x8;
-    unsigned char pad_0x9[7];
-    short field_0x10;
-    short field_0x12;
-} TitleRowInitView;
-
-struct TitleRowStyle {
-    unsigned char field_0x0, field_0x1;
-    signed int field_0x2 : 16;
-};
-
-void title_init_row_from_style(void *row, void *style)
+void title_init_row_from_style(struct TitleRowState *row, struct TitleRowStyle *style)
 {
-    TitleRowInitView *dest = row;
-    struct TitleRowStyle *src = style;
-
-    dest->field_0x0 = src->field_0x0;
-    dest->field_0x2 = src->field_0x2;
-    dest->field_0x8 = src->field_0x1;
-    dest->field_0x10 = -1;
-    dest->field_0x12 = 128;
+    row->flags = style->flags;
+    row->slide_offset = style->slide_offset;
+    row->brightness = style->brightness;
+    row->timer = -1;
+    row->brightness_scale = 128;
 }
 
 void title_advance_row_animation(struct TitleRowState *row)
@@ -370,11 +348,10 @@ void title_advance_row_animation(struct TitleRowState *row)
 
 void title_draw_animated_row(struct TitleRowState *row, void *draw, int arg)
 {
-    struct GradientRect { short x, y, w, h; unsigned long left, right; };
-    extern void drawSemiTransparentGrayscaleGradientRect(unsigned long *, struct GradientRect *);
+    extern void drawSemiTransparentGrayscaleGradientRect(unsigned long *, struct MenuGradientRect *);
     struct Sprite { unsigned int uv; short w, h; unsigned short page; };
     struct Sprite *sprite = (struct Sprite *)row->entry;
-    struct GradientRect rect;
+    struct MenuGradientRect rect;
     int x, y, half, level;
     int offset = 1, split = 0, fade = 0;
     int t;
@@ -408,12 +385,12 @@ void title_draw_animated_row(struct TitleRowState *row, void *draw, int arg)
             rect.y = y - height;
             rect.h = height << 1;
             rect.x = x - half + offset;
-            rect.left = 0;
-            rect.right = level;
+            rect.start_color = 0;
+            rect.end_color = level;
             drawSemiTransparentGrayscaleGradientRect(draw, &rect);
             rect.x = x - half - shift;
-            rect.left = level;
-            rect.right = 0;
+            rect.start_color = level;
+            rect.end_color = 0;
             drawSemiTransparentGrayscaleGradientRect(draw, &rect);
             gpu_alloc_draw_mode(draw, 32);
         }
@@ -819,18 +796,12 @@ void title_language_draw(void **layer)
 struct TitleListContext {
     short *list;
     void *draw;
-    int unk8;
+    unsigned int *input;
     short x, y;
 };
 
-struct TitleSprite {
-    unsigned int uv_clut;
-    unsigned short w, h;
-    unsigned short page;
-};
-
 short g_title_language_fade_timer[2] = { 0, 0 };
-struct TitleSprite g_title_language_sprites[5] = {
+TitleSpriteDef g_title_language_sprites[5] = {
     { 0x4cb00000, 0x0000002c, 0x00000032, 0x0000001c },
     { 0x4cb1002c, 0x0000002c, 0x00000032, 0x0000001c },
     { 0x4cb20058, 0x0000002c, 0x00000032, 0x0000001c },
@@ -847,7 +818,7 @@ int title_language_sprite_item_event(int event, struct TitleListContext *ctx, in
     int y = ctx->y;
     int result = 0;
     int level;
-    struct TitleSprite *sprite;
+    TitleSpriteDef *sprite;
     TitleSpritePrim *prim;
 
     switch (event) {
@@ -865,7 +836,7 @@ int title_language_sprite_item_event(int event, struct TitleListContext *ctx, in
         prim->xy = (x - ((short)sprite->w >> 1)) + ((y - ((short)sprite->h >> 1)) << 16);
         prim->uv_clut = sprite->uv_clut;
         prim->wh = *(unsigned int *)&sprite->w;
-        gpu_alloc_draw_mode(draw, sprite->page);
+        gpu_alloc_draw_mode(draw, sprite->tpage);
         break;
     case 5:
     case 6:
@@ -889,7 +860,7 @@ int g_title_language_menu_list[13] = { 786437, 5, 3276844, 168165391, 5505242, G
 #if GT2_HAS_LANGUAGE_SPRITES
 void title_language_sprite_start(void);
 unsigned int title_language_sprite_tick(unsigned int active, unsigned int unused);
-unsigned int title_language_sprite_draw(unsigned int layer);
+unsigned int title_language_sprite_draw(unsigned int *layer);
 #endif
 
 struct TitlePageData g_title_load_and_language_pages[2] = {
@@ -1041,107 +1012,62 @@ unsigned int title_language_sprite_tick(unsigned int active, unsigned int unused
     return result;
 }
 
-typedef struct {
-    unsigned short field_0x0;
-    unsigned char pad_0x2[6];
-    unsigned short field_0x8;
-    unsigned short field_0xa;
-    unsigned char field_0xc;
-    unsigned char field_0xd;
-    unsigned short field_0xe;
-    unsigned short field_0x10;
-    unsigned short field_0x12;
-} TitleDelayedBackgroundSprite;
-typedef struct {
-    unsigned short field_0x0;
-    unsigned char pad_0x2[6];
-    unsigned short field_0x8;
-    unsigned short field_0xa;
-    unsigned char field_0xc;
-    unsigned char field_0xd;
-    unsigned short field_0xe;
-    unsigned short field_0x10;
-    unsigned short field_0x12;
-} TitleLanguageSpriteA;
-typedef struct {
-    unsigned short field_0x0;
-    unsigned char pad_0x2[6];
-    unsigned short field_0x8;
-    unsigned short field_0xa;
-    unsigned char field_0xc;
-    unsigned char field_0xd;
-    unsigned short field_0xe;
-    unsigned short field_0x10;
-    unsigned short field_0x12;
-} TitleLanguageSpriteB;
-typedef struct {
-    unsigned short field_0x0;
-    unsigned char pad_0x2[6];
-    unsigned short field_0x8;
-    unsigned short field_0xa;
-    unsigned char field_0xc;
-    unsigned char field_0xd;
-    unsigned short field_0xe;
-    unsigned short field_0x10;
-    unsigned short field_0x12;
-} TitleLanguageSpriteC;
-
-unsigned int title_language_sprite_draw(unsigned int layer)
+unsigned int title_language_sprite_draw(unsigned int *layer)
 {
-    unsigned int ot;
+    unsigned int *ot;
     unsigned char fading;
     int scaled;
     unsigned int gray;
     unsigned int color;
-    TitleDelayedBackgroundSprite *sprite;
+    struct TexturedSpritePrim *sprite;
     unsigned int result;
 
-    ot = *(unsigned int *)(void *)(layer + 8);
+    ot = (unsigned int *)layer[2];
     fading = (int)g_title_language_fade_timer[0] < TITLE_FPS / 3;
     if (fading) {
         result = fading;
     } else {
-        draw_ui_list(&g_title_language_menu_list[0], ot);
+        draw_ui_list(&g_title_language_menu_list[0], (unsigned long *)ot);
         scaled = (int)g_title_language_fade_timer[0] << 7;
         gray = scaled / (TITLE_FPS / 3);
         color = gray | gray << 8 | gray << 16;
-        sprite = (TitleDelayedBackgroundSprite *)menu_alloc_textured_sprite(ot, color);
-        sprite->field_0x0 = 134;
-        sprite->field_0x8 = 0;
-        sprite->field_0xa = 0;
-        sprite->field_0xc = 0;
-        sprite->field_0xd = 0;
-        sprite->field_0x10 = 256;
-        sprite->field_0x12 = 256;
-        sprite->field_0xe = 0x7fd8;
-        sprite = (TitleDelayedBackgroundSprite *)menu_alloc_textured_sprite(ot, color);
-        sprite->field_0x0 = 150;
-        sprite->field_0x8 = 0;
-        sprite->field_0xa = 256;
-        sprite->field_0xc = 0;
-        sprite->field_0xd = 0;
-        sprite->field_0x10 = 256;
-        sprite->field_0x12 = 224;
-        sprite->field_0xe = 0x7fd8;
-        sprite = (TitleDelayedBackgroundSprite *)menu_alloc_textured_sprite(ot, color);
-        sprite->field_0x0 = 136;
-        sprite->field_0x8 = 256;
-        sprite->field_0xa = 0;
-        sprite->field_0xc = 0;
-        sprite->field_0xd = 0;
-        sprite->field_0x10 = 96;
-        sprite->field_0x12 = 256;
-        sprite->field_0xe = 0x7fd8;
-        sprite = (TitleDelayedBackgroundSprite *)menu_alloc_textured_sprite(ot, color);
-        sprite->field_0x0 = 152;
-        sprite->field_0x8 = 256;
-        sprite->field_0xa = 256;
-        sprite->field_0xc = 0;
-        sprite->field_0xd = 0;
-        sprite->field_0x10 = 96;
-        sprite->field_0x12 = 224;
-        sprite->field_0xe = 0x7fd8;
-        result = gpu_alloc_draw_mode(ot, 640);
+        sprite = (struct TexturedSpritePrim *)menu_alloc_textured_sprite(ot, color);
+        sprite->tpage = 134;
+        sprite->x = 0;
+        sprite->y = 0;
+        sprite->u = 0;
+        sprite->v = 0;
+        sprite->w = 256;
+        sprite->h = 256;
+        sprite->clut = 0x7fd8;
+        sprite = (struct TexturedSpritePrim *)menu_alloc_textured_sprite(ot, color);
+        sprite->tpage = 150;
+        sprite->x = 0;
+        sprite->y = 256;
+        sprite->u = 0;
+        sprite->v = 0;
+        sprite->w = 256;
+        sprite->h = 224;
+        sprite->clut = 0x7fd8;
+        sprite = (struct TexturedSpritePrim *)menu_alloc_textured_sprite(ot, color);
+        sprite->tpage = 136;
+        sprite->x = 256;
+        sprite->y = 0;
+        sprite->u = 0;
+        sprite->v = 0;
+        sprite->w = 96;
+        sprite->h = 256;
+        sprite->clut = 0x7fd8;
+        sprite = (struct TexturedSpritePrim *)menu_alloc_textured_sprite(ot, color);
+        sprite->tpage = 152;
+        sprite->x = 256;
+        sprite->y = 256;
+        sprite->u = 0;
+        sprite->v = 0;
+        sprite->w = 96;
+        sprite->h = 224;
+        sprite->clut = 0x7fd8;
+        result = (unsigned int)gpu_alloc_draw_mode((unsigned long *)ot, 640);
     }
     return result;
 }
@@ -1192,16 +1118,18 @@ short g_title_menu_row_list[26] = {
 };
 #if GT2_HAS_LOCALIZED_TITLE_FILES
 char (*g_title_menu_row_sprites_by_mode[7])[12] = {
-    (void *)&g_title_menu_row_sprites_mode_0, (void *)&g_title_menu_row_sprites_mode_1, (void *)&g_title_menu_row_sprites_mode_2, (void *)&g_title_menu_row_sprites_mode_3,
-    (void *)&g_title_menu_row_sprites_mode_4, (void *)&g_title_menu_row_sprites_mode_5, (void *)&g_title_menu_row_sprites_mode_6,
+    (char (*)[12])g_title_menu_row_sprites_mode_0, (char (*)[12])g_title_menu_row_sprites_mode_1,
+    (char (*)[12])g_title_menu_row_sprites_mode_2, (char (*)[12])g_title_menu_row_sprites_mode_3,
+    (char (*)[12])g_title_menu_row_sprites_mode_4, (char (*)[12])g_title_menu_row_sprites_mode_5,
+    (char (*)[12])g_title_menu_row_sprites_mode_6,
 };
 #endif
 void title_main_menu_start(void);
 unsigned int title_main_menu_tick(unsigned int active);
-unsigned int title_main_menu_draw(unsigned int layer);
+unsigned int title_main_menu_draw(unsigned int *layer);
 struct TitlePageData g_title_menu_list_page = { title_main_menu_start, title_main_menu_tick, title_main_menu_draw };
 
-struct TitleRowItem { short *list; void *draw; int pad; short x, y, scale; };
+struct TitleRowItem { short *list; void *draw; unsigned int *input; short x, y, scale; };
 int title_main_menu_row_event(int event, struct TitleRowItem *item, int index)
 {
     struct TitleRowState *row = &g_title_main_menu_row_states[index];
@@ -1340,253 +1268,164 @@ unsigned int title_main_menu_tick(unsigned int active)
     return result;
 }
 
-typedef struct {
-    unsigned short field_0x0;
-    unsigned char pad_0x2[6];
-    unsigned short field_0x8;
-    unsigned short field_0xa;
-    unsigned char field_0xc;
-    unsigned char field_0xd;
-    unsigned short field_0xe;
-    unsigned short field_0x10;
-    unsigned short field_0x12;
-} TitleFadeBackgroundSprite;
-typedef struct {
-    unsigned short field_0x0;
-    unsigned char pad_0x2[6];
-    unsigned short field_0x8;
-    unsigned short field_0xa;
-    unsigned char field_0xc;
-    unsigned char field_0xd;
-    unsigned short field_0xe;
-    unsigned short field_0x10;
-    unsigned short field_0x12;
-} TitleMainMenuSpriteA;
-typedef struct {
-    unsigned short field_0x0;
-    unsigned char pad_0x2[6];
-    unsigned short field_0x8;
-    unsigned short field_0xa;
-    unsigned char field_0xc;
-    unsigned char field_0xd;
-    unsigned short field_0xe;
-    unsigned short field_0x10;
-    unsigned short field_0x12;
-} TitleMainMenuSpriteB;
-typedef struct {
-    unsigned short field_0x0;
-    unsigned char pad_0x2[6];
-    unsigned short field_0x8;
-    unsigned short field_0xa;
-    unsigned char field_0xc;
-    unsigned char field_0xd;
-    unsigned short field_0xe;
-    unsigned short field_0x10;
-    unsigned short field_0x12;
-} TitleMainMenuSpriteC;
-
-unsigned int title_main_menu_draw(unsigned int layer)
+unsigned int title_main_menu_draw(unsigned int *layer)
 {
-    unsigned int ot;
+    unsigned int *ot;
     int scaled;
     unsigned int gray;
     unsigned int color;
-    TitleFadeBackgroundSprite *sprite;
+    struct TexturedSpritePrim *sprite;
     unsigned int result;
 
-    ot = *(unsigned int *)(void *)(layer + 8);
-    draw_ui_list(&g_title_menu_row_list, ot);
+    ot = (unsigned int *)layer[2];
+    draw_ui_list(&g_title_menu_row_list, (unsigned long *)ot);
     scaled = (int)g_title_menu_background_fade_frame << 7;
     gray = scaled / (TITLE_FPS / 5);
     color = gray | gray << 8 | gray << 16;
-    sprite = (TitleFadeBackgroundSprite *)menu_alloc_textured_sprite(ot, color);
-    sprite->field_0x0 = 134;
-    sprite->field_0x8 = 0;
-    sprite->field_0xa = 0;
-    sprite->field_0xc = 0;
-    sprite->field_0xd = 0;
-    sprite->field_0x10 = 256;
-    sprite->field_0x12 = 256;
-    sprite->field_0xe = 0x7fd8;
-    sprite = (TitleFadeBackgroundSprite *)menu_alloc_textured_sprite(ot, color);
-    sprite->field_0x0 = 150;
-    sprite->field_0x8 = 0;
-    sprite->field_0xa = 256;
-    sprite->field_0xc = 0;
-    sprite->field_0xd = 0;
-    sprite->field_0x10 = 256;
-    sprite->field_0x12 = 224;
-    sprite->field_0xe = 0x7fd8;
-    sprite = (TitleFadeBackgroundSprite *)menu_alloc_textured_sprite(ot, color);
-    sprite->field_0x0 = 136;
-    sprite->field_0x8 = 256;
-    sprite->field_0xa = 0;
-    sprite->field_0xc = 0;
-    sprite->field_0xd = 0;
-    sprite->field_0x10 = 96;
-    sprite->field_0x12 = 256;
-    sprite->field_0xe = 0x7fd8;
-    sprite = (TitleFadeBackgroundSprite *)menu_alloc_textured_sprite(ot, color);
-    sprite->field_0x0 = 152;
-    sprite->field_0x8 = 256;
-    sprite->field_0xa = 256;
-    sprite->field_0xc = 0;
-    sprite->field_0xd = 0;
-    sprite->field_0x10 = 96;
-    sprite->field_0x12 = 224;
-    sprite->field_0xe = 0x7fd8;
-    result = gpu_alloc_draw_mode(ot, 640);
+    sprite = (struct TexturedSpritePrim *)menu_alloc_textured_sprite(ot, color);
+    sprite->tpage = 134;
+    sprite->x = 0;
+    sprite->y = 0;
+    sprite->u = 0;
+    sprite->v = 0;
+    sprite->w = 256;
+    sprite->h = 256;
+    sprite->clut = 0x7fd8;
+    sprite = (struct TexturedSpritePrim *)menu_alloc_textured_sprite(ot, color);
+    sprite->tpage = 150;
+    sprite->x = 0;
+    sprite->y = 256;
+    sprite->u = 0;
+    sprite->v = 0;
+    sprite->w = 256;
+    sprite->h = 224;
+    sprite->clut = 0x7fd8;
+    sprite = (struct TexturedSpritePrim *)menu_alloc_textured_sprite(ot, color);
+    sprite->tpage = 136;
+    sprite->x = 256;
+    sprite->y = 0;
+    sprite->u = 0;
+    sprite->v = 0;
+    sprite->w = 96;
+    sprite->h = 256;
+    sprite->clut = 0x7fd8;
+    sprite = (struct TexturedSpritePrim *)menu_alloc_textured_sprite(ot, color);
+    sprite->tpage = 152;
+    sprite->x = 256;
+    sprite->y = 256;
+    sprite->u = 0;
+    sprite->v = 0;
+    sprite->w = 96;
+    sprite->h = 224;
+    sprite->clut = 0x7fd8;
+    result = (unsigned int)gpu_alloc_draw_mode((unsigned long *)ot, 640);
     return result;
 }
 
-struct TitleGameOptionReadView {
-    unsigned char pad_00[2];
-    unsigned char field_02;
-    unsigned char field_03;
-    unsigned char field_04;
-    unsigned char field_05;
-    unsigned char field_06;
-    signed char field_07;
-    signed char field_08;
-    unsigned char pad_09[45];
-    unsigned char field_36;
-    unsigned char pad_37[119];
-    unsigned char field_ae;
-    unsigned char field_af;
-    unsigned char field_b0;
-    unsigned char field_b1;
-    unsigned char field_b2;
-    unsigned char field_b3;
-    unsigned char field_b4;
-};
-
 int title_get_option_value(signed char *key)
 {
-    struct TitleGameOptionReadView *base = (struct TitleGameOptionReadView *)((unsigned char *)&g_game_state);
+    struct RaceGameState *state = &g_game_state;
     int value = 0;
 
     switch (*key) {
     case 0:
-        value = base->field_02;
+        value = state->seed.arcade_single_car_damage;
         break;
     case 1:
-        value = base->field_03;
+        value = state->seed.arcade_single_laps;
         break;
     case 2:
-        value = base->field_04;
+        value = state->seed.battle_tire_damage;
         break;
     case 3:
-        value = base->field_05;
+        value = state->seed.battle_car_damage;
         break;
     case 4:
-        value = base->field_06;
+        value = state->seed.battle_laps;
         break;
     case 5:
-        value = base->field_07;
+        value = state->seed.battle_handicap_start;
         break;
     case 6:
-        value = base->field_08;
+        value = state->seed.battle_slow_car_boost;
         break;
     case 7:
-        value = base->field_ae;
+        value = state->replay_info_level;
         break;
     case 8:
-        value = base->field_af;
+        value = state->camera_position;
         break;
     case 9:
-        value = base->field_b0;
+        value = state->chase_view_type;
         break;
     case 10:
-        value = base->field_b1;
+        value = state->show_course_map;
         break;
     case 11:
-        value = base->field_b2;
+        value = state->view_angle;
         break;
     case 12:
-        value = base->field_b3;
+        value = state->music_volume;
         break;
     case 13:
-        value = base->field_b4;
+        value = state->sfx_volume;
         break;
     case 14:
-        value = base->field_36 == 0;
+        value = state->player_controllers[0].vibration_disabled == 0;
         break;
     }
     return value;
 }
 
-struct TitleGameOptionWriteView {
-    unsigned char pad_00[2];
-    unsigned char field_02;
-    unsigned char field_03;
-    unsigned char field_04;
-    unsigned char field_05;
-    unsigned char field_06;
-    unsigned char field_07;
-    unsigned char field_08;
-    unsigned char pad_09[45];
-    unsigned char field_36;
-    unsigned char pad_37[81];
-    unsigned char field_88;
-    unsigned char pad_89[37];
-    unsigned char field_ae;
-    unsigned char field_af;
-    unsigned char field_b0;
-    unsigned char field_b1;
-    unsigned char field_b2;
-    unsigned char field_b3;
-    unsigned char field_b4;
-};
-
 void title_set_option_value(signed char *key, int value)
 {
-    struct TitleGameOptionWriteView *base = (struct TitleGameOptionWriteView *)((unsigned char *)&g_game_state);
+    struct RaceGameState *state = &g_game_state;
 
     switch (*key) {
     case 0:
-        base->field_02 = value != 0;
+        state->seed.arcade_single_car_damage = value != 0;
         break;
     case 1:
-        base->field_03 = value;
+        state->seed.arcade_single_laps = value;
         break;
     case 2:
-        base->field_04 = value;
+        state->seed.battle_tire_damage = value;
         break;
     case 3:
-        base->field_05 = value != 0;
+        state->seed.battle_car_damage = value != 0;
         break;
     case 4:
-        base->field_06 = value;
+        state->seed.battle_laps = value;
         break;
     case 5:
-        base->field_07 = value;
+        state->seed.battle_handicap_start = value;
         break;
     case 6:
-        base->field_08 = value;
+        state->seed.battle_slow_car_boost = value;
         break;
     case 7:
-        base->field_ae = value;
+        state->replay_info_level = value;
         break;
     case 8:
-        base->field_af = value;
+        state->camera_position = value;
         break;
     case 9:
-        base->field_b0 = value;
+        state->chase_view_type = value;
         break;
     case 10:
-        base->field_b1 = value;
+        state->show_course_map = value;
         break;
     case 11:
-        base->field_b2 = value;
+        state->view_angle = value;
         break;
     case 12:
-        base->field_b3 = value;
+        state->music_volume = value;
         break;
     case 13:
-        base->field_b4 = value;
+        state->sfx_volume = value;
         break;
     case 14:
-        base->field_88 = base->field_36 = value != 1;
+        state->player_controllers[1].vibration_disabled = state->player_controllers[0].vibration_disabled = value != 1;
         break;
     }
 }
@@ -1650,22 +1489,40 @@ struct TitleListTable {
     short y[1];
 };
 struct TitleList {
-    char pad0[6];
+    short count;
+    unsigned short wrap_flags;
+    short page_step;
     short cur;
-    char pad8[36];
+    short width;
+    short height;
+    short gap;
+    signed char arrow_w;
+    signed char arrow_h;
+    short x;
+    short y;
+    short fade_frames;
+    unsigned short flags;
+    short scroll_work[3];
+    signed char active;
+    signed char state_flags;
+    short step;
+    short blink;
+    short fade;
+    short focus;
+    int (*callback)(int, void *, int);
     struct TitleListEntry *entries;
     struct TitleListTable *table;
 };
 struct TitlePad {
     int press;
     int hold;
-    int pad8;
+    int release;
     int repeat;
 };
 struct TitleListItem {
     struct TitleList *list;
     int arg;
-    struct TitlePad *pad;
+    struct TitlePad *input;
     short x;
     short y;
     short scale;
@@ -1800,7 +1657,7 @@ int title_option_row_event(int event, struct TitleListItem *item, int index)
     y = item->y;
     arg = item->arg;
     x = item->x;
-    pad = item->pad;
+    pad = item->input;
     cur = list->cur;
     shade = item->scale * table_scale >> 7;
 

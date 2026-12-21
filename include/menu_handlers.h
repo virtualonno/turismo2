@@ -18,10 +18,12 @@ struct McDialogDesc {
 };
 
 struct MenuGridBox {
-    short x, y, cur, count, total, pad0a;
+    short x, y, cur, count, total;
+    unsigned char _unk_0x0a[2];
     unsigned int color;
     void *font;
-    short f14, f16, f18, f1a, state, f1e;
+    short height, spacing, style, changeSoundMode, state;
+    unsigned char _unk_0x1e[2];
 };
 
 extern const unsigned char g_empty_menu_text[8];
@@ -34,14 +36,14 @@ int handle_replay_discard_changes_prompt(int phase);
 
 typedef struct ReplayMenuRow { char slot, mode, enabled, spaceError; } ReplayMenuRow;
 
-typedef struct ReplayMatchContext { char pad[64]; int id; } ReplayMatchContext;
+typedef struct ReplayMatchContext { unsigned char _unk_0x00[64]; int id; } ReplayMatchContext;
 
-typedef struct ReplayMatchRecord { char pad[66]; unsigned char type, pad2; int id; char tail[20]; } ReplayMatchRecord;
+typedef struct ReplayMatchRecord { unsigned char _unk_0x00[66]; unsigned char type; unsigned char _unk_0x43[1]; int id; char tail[20]; } ReplayMatchRecord;
 
-typedef struct ReplaySelectionDirectory { char pad[512]; char count; char rest[1927]; struct ReplayMatchRecord records[40]; } ReplaySelectionDirectory;
+typedef struct ReplaySelectionDirectory { unsigned char _unk_0x00[512]; char count; char rest[1927]; struct ReplayMatchRecord records[40]; } ReplaySelectionDirectory;
 
-typedef struct ReplayCurrentIdentifier { char pad[64]; int id; } ReplayCurrentIdentifier;
+typedef struct ReplayCurrentIdentifier { unsigned char _unk_0x00[64]; int id; } ReplayCurrentIdentifier;
 
-typedef struct ReplaySelectionRecord { char pad[66]; unsigned char type, pad2; int id; char tail[20]; } ReplaySelectionRecord;
+typedef struct ReplaySelectionRecord { unsigned char _unk_0x00[66]; unsigned char type; unsigned char _unk_0x43[1]; int id; char tail[20]; } ReplaySelectionRecord;
 
 #endif

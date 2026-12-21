@@ -83,6 +83,8 @@ struct SpuRegs {
     unsigned short stat;
     unsigned short cd_vol_l;
     unsigned short cd_vol_r;
+    unsigned short ext_vol_l;
+    unsigned short ext_vol_r;
 };
 
 struct Sample {
@@ -93,7 +95,7 @@ struct Sample {
     unsigned char prio;
     unsigned char pan;
     unsigned char rev;
-    unsigned char pad;
+    unsigned char _unk_0x0b[1];
     unsigned char min_note;
     unsigned char max_note;
     unsigned char bend_down;
@@ -183,7 +185,7 @@ struct SpuVoiceState {
 
 struct SeqHdr {
     unsigned short vol;
-    unsigned short pad;
+    unsigned char _unk_0x02[2];
     int tempo;
     unsigned int tracks[16];
 };
@@ -210,7 +212,7 @@ struct GtosSeqTrack {
     unsigned short vol;
     unsigned short cur_vol;
     short pitch;
-    short pad;
+    unsigned char _unk_0x0e[2];
     unsigned char pan;
     unsigned char prog;
     signed char sp;
@@ -250,7 +252,7 @@ struct GtosSequencer {
     unsigned short rate;
     unsigned short vol;
     unsigned char next_slot;
-    unsigned char pad[3];
+    unsigned char _unk_0x09[3];
     struct GtosSeqFade fade;
     struct GtosSeqSlot slots[25];
 };

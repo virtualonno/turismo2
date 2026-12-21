@@ -11,7 +11,7 @@ struct RacePreviewView;
 
 typedef struct {
     unsigned short rank;
-    unsigned char pad_0x2[2];
+    unsigned char _unk_0x02[2];
     unsigned int entry;
     unsigned int colors;
     unsigned int colorSlot1;
@@ -31,31 +31,31 @@ typedef struct {
 } RaceSplitRowColors;
 
 typedef struct {
-    unsigned int field_0x0;
-    unsigned char pad_0x4[156];
+    unsigned int active_flags;
+    unsigned char _unk_0x04[156];
     unsigned int positionX;
     unsigned int positionY;
     unsigned int positionZ;
-    unsigned short rotationX;
+    short rotationX;
     unsigned short rotationY;
-    unsigned short rotationZ;
-    unsigned char pad_0xb2[2];
-    unsigned int field_0xb4;
-    unsigned int field_0xb8;
-    unsigned int field_0xbc;
-    unsigned short field_0xc0;
-    unsigned short field_0xc2;
+    short rotationZ;
+    unsigned char _unk_0xb2[2];
+    unsigned int offsetX;
+    unsigned int offsetY;
+    unsigned int offsetZ;
+    unsigned short screenOffsetX;
+    unsigned short screenOffsetY;
     unsigned short screenWidth;
     unsigned short screenHeight;
-    unsigned short clipLeft;
-    unsigned short clipRight;
-    unsigned short clipMaxY;
-    unsigned short clipMinY;
+    short clipLeft;
+    short clipRight;
+    short clipMaxY;
+    short clipMinY;
     unsigned short clipNear;
     unsigned short clipFar;
     unsigned char ringEnabled;
     unsigned char ringMode;
-    unsigned char pad_0xd6[2];
+    unsigned char _unk_0xd6[2];
     unsigned int tint;
 } RacePreviewViewState;
 
@@ -80,8 +80,8 @@ void race_draw_license_title_glyphs(unsigned int arg1, unsigned int arg2, unsign
 void race_draw_license_title_text(void *draw, int x, int y, int shade);
 void race_draw_license_instruction_glyphs(void *draw, int left, int y, int shade);
 void race_draw_license_instruction_text(void *draw, int x, int y, int shade);
-struct RaceLicenseChoiceArgs;
-int race_license_choice_handler(int action, struct RaceLicenseChoiceArgs *itemArgs, int index);
+struct RaceMenuListEvent;
+int race_license_choice_handler(int action, struct RaceMenuListEvent *itemArgs, int index);
 unsigned int race_draw_license_car_and_targets(unsigned int draw, void *data, int x, int fade, int group, int index);
 void race_draw_license_rank_strip(unsigned int draw, int x, int y, unsigned int step, int page, int selected);
 

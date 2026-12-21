@@ -1,89 +1,126 @@
 #ifndef CAR_UPDATE_TIME_STEP_H
 #define CAR_UPDATE_TIME_STEP_H
 
-struct CarStep;
-struct RaceCurve {
-    unsigned short count;
-    short *x;
-    short *y;
+#include "race_car_data.h"
+
+struct RaceCarInputSample {
+    unsigned short flags;
+    short steer;
+    short brake;
+    short throttle;
+    unsigned char shift;
+    signed char launch;
+    signed char handbrake;
 };
 
-typedef struct {
-    unsigned char pad_0x0[1786];
-    unsigned char timing_flags;
-    unsigned char pad_0x6fb[91];
-    unsigned char test_result_code;
-    unsigned char pad_0x757[5];
-    unsigned int test_finish_time;
-} CarSectorTimingView;
+struct RaceCarWheelRecord {
+    int ground_y;
+    int ground_y_hi;
+    int contact_load;
+    short steer_angle;
+    unsigned char _unk_0x0e[2];
+    short suspension_travel;
+    short compression_vel;
+    unsigned char surface_type;
+    unsigned char surface_detail;
+    short angular_velocity;
+    int speed;
+};
 
-typedef struct {
-    unsigned char pad_0x0[1786];
-    unsigned char timing_flags;
-    unsigned char pad_0x6fb[91];
-    unsigned char test_result_code;
-    unsigned char pad_0x757[5];
-    unsigned int test_finish_time;
-} CarLapTimingView;
+struct RaceCarBodyRecord {
+    int words[17];
+    short pitch;
+    short roll;
+    short yaw;
+    short lateral_load;
+    int yaw_velocity;
+    short pitch_velocity;
+    short roll_velocity;
+    short wall_normal[2];
+    unsigned int dust_accumulator;
+    int pos[3];
+};
 
-void car_record_sector_time(CarSectorTimingView *car, unsigned int index, int lap, unsigned int sector, unsigned int time);
-void car_record_lap_time(CarLapTimingView *car, unsigned int index, int lap, unsigned int time, unsigned int elapsed, unsigned short lap_count);
+struct RaceCarMotionRecord {
+    struct RaceCarBodyRecord body;
+    struct RaceCarWheelRecord wheels[4];
+};
+
+struct RaceCarPlaybackData {
+    short recorded_start_fraction;
+    unsigned char time_offset;
+    signed char time_remainder;
+    unsigned int best_lap_time;
+    struct RaceCarMotionRecord motion_record;
+};
+
+struct RaceCarDynamicRecord {
+    unsigned short data[414];
+};
+
+struct RaceCarRecordSlot {
+    unsigned char mode;
+    unsigned char status;
+    unsigned short index;
+    unsigned char _unk_0x04[2];
+    struct RaceCarDynamicRecord record;
+};
+
+struct RaceMotionSnapshot {
+    struct RaceCarTransform body_pose;
+    struct RaceCarTransform ground_pose;
+    int track_dist;
+    unsigned char _unk_0x4c[4];
+    short angles[3];
+    unsigned char _unk_0x56[2];
+    short ground_pitch;
+    short ground_roll;
+};
+
+struct RaceSnapshotPair {
+    struct RaceMotionSnapshot samples[2];
+    short active;
+    short pending_start;
+    short pending_value;
+    short weight;
+    int time_adjustment;
+};
+
+struct RaceCollisionCornerState {
+    unsigned char code[2];
+    int x[2];
+    int z[2];
+};
+
+void car_record_sector_time(struct RaceCarMotion *car, unsigned int index, int lap, unsigned int sector, unsigned int time);
+void car_record_lap_time(struct RaceCarMotion *car, unsigned int index, int lap, unsigned int time, unsigned int elapsed, unsigned short lap_count);
 int race_decode_record_time_ms(unsigned char *record, int index);
 int race_interpolate_curve(struct RaceCurve *curve, short value);
 int race_interpolate_curve_pair(struct RaceCurve *curve, struct RaceCurve *other, short value, short *out, short *other_out);
-void car_update_ground_pose_from_wheels(unsigned char *car);
-unsigned int race_try_load_recorded_car(unsigned char *car);
-void race_begin_car_recording(char *car, int arg1, int arg2);
+void car_update_ground_pose_from_wheels(struct RaceCarMotion *car);
+unsigned int race_try_load_recorded_car(struct RaceCarMotion *car);
+void race_begin_car_recording(struct RaceCarMotion *car, int sample_fraction, int sample_time_offset);
 void race_begin_car_recording_zero_phase(struct RaceCarMotion *car_motion);
-void race_start_recorded_car_playback(char *car, int value, int arg2);
-void race_update_car_record_snapshots(unsigned int arg1);
-struct RaceCarRecordSlotHeader;
-void race_clear_car_record_slot(struct RaceCarRecordSlotHeader *record_slot);
-struct RaceCarPlaybackData;
+void race_start_recorded_car_playback(struct RaceCarMotion *car, int value, int start_fraction);
+void race_update_car_record_snapshots(struct RaceCarMotion *car);
+void race_clear_car_record_slot(struct RaceCarRecordSlot *record_slot);
 void race_reset_car_record_header(struct RaceCarPlaybackData *state);
-struct RaceSnapshotPair;
 void race_reset_motion_snapshot_pair(struct RaceSnapshotPair *snapshot_pair);
 void race_init_car_collision_cache(void);
 void race_invalidate_car_collision_corners(int car, int count);
-struct RaceSimulationCarEntry;
-void race_update_car_collision_corners(struct RaceSimulationCarEntry *cars_arg, int count);
-void race_detect_car_pair_collisions(unsigned int cars, int count);
-struct RaceSimulationCarEntry;
+void race_update_car_collision_corners(struct RaceSimulationCarEntry *cars, int count);
+void race_detect_car_pair_collisions(struct RaceSimulationCarEntry *cars, int count);
 void race_resolve_car_collision_impulses(struct RaceSimulationCarEntry *cars, int count);
-struct RaceSimulationCarEntry;
 void race_refresh_impacted_car_corners(struct RaceSimulationCarEntry *cars, int count);
-void race_compute_car_overlap_corrections(unsigned int cars, int count);
-unsigned int car_get_mode_rule_class(void *motion);
-int car_is_eligible_for_mode_3_or_6(void *motion);
+void race_compute_car_overlap_corrections(struct RaceSimulationCarEntry *cars, int count);
+unsigned int race_get_mode_rule_class(void);
+unsigned int car_get_mode_rule_class(struct RaceCarMotion *motion);
+int car_is_eligible_for_mode_3_or_6(struct RaceCarMotion *motion);
 int race_is_outside_modes_3_and_6(void);
-void car_compute_world_corners(unsigned char *car);
-void car_copy_current_corners_to_previous(unsigned char *car);
-int car_probe_corner_wall_hits(unsigned char *car, int *out_t, int *out_idx);
+void car_compute_world_corners(struct RaceCarMotion *car);
+void car_copy_current_corners_to_previous(struct RaceCarMotion *car);
+int car_probe_corner_wall_hits(struct RaceCarMotion *car, int *out_hit_time, int *out_hit_corner);
 void race_configure_gap_time_scaling(int enable);
-void car_update_time_step(struct CarStep *car);
-
-typedef struct RaceSimulationCarEntry { char reserved_before_motion[44]; unsigned char motion[2836]; } RaceSimulationCarEntry;
-
-typedef struct RaceMotionTransformBlock { int words[9]; } RaceMotionTransformBlock;
-
-typedef struct RaceCarTableHeader { char data[392]; } RaceCarTableHeader;
-
-typedef struct RaceCarInputHistoryRecord { unsigned short data[414]; } RaceCarInputHistoryRecord;
-
-typedef struct RaceCarInputHistorySlot { unsigned char active, status; unsigned short index, reserved_before_record; struct RaceCarInputHistoryRecord record; } RaceCarInputHistorySlot;
-
-typedef struct RacePoseTransformBlock { int words[9]; } RacePoseTransformBlock;
-
-typedef struct RaceContextEntryHeader { char data[392]; } RaceContextEntryHeader;
-
-typedef struct RaceCarStateRecord { unsigned short data[414]; } RaceCarStateRecord;
-
-typedef struct RaceCarStateRecordSlot { unsigned char active, status; unsigned short index, reserved_before_record; struct RaceCarStateRecord record; } RaceCarStateRecordSlot;
-
-typedef struct RaceContextCarListHeader { char data[392]; } RaceContextCarListHeader;
-
-typedef struct RaceContextCarArrayHeader { char data[392]; } RaceContextCarArrayHeader;
-
-typedef struct RaceCarInputRecordSlot { unsigned char active, status; unsigned short index, reserved_before_record; struct RaceCarInputHistoryRecord record; } RaceCarInputRecordSlot;
+void car_update_time_step(struct RaceCarMotion *car);
 
 #endif

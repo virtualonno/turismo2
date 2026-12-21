@@ -8,7 +8,7 @@ struct TextureState;
 void texture_loader_rasterize_glyph_codes(struct TextureState *state, const unsigned char *entries);
 void transition_reset_glyph_cache(void)
 {
-    struct TextureState *texture = (struct TextureState *)g_screen_transition_state->field_0x8;
+    struct TextureState *texture = (struct TextureState *)g_screen_transition_state->textureState;
     if (!g_race_block_base[0]) {
         resetTextureGlyphCache(texture);
         texture_loader_rasterize_glyph_codes(texture, g_global_text_table.memory_card_1);
@@ -18,7 +18,7 @@ void transition_reset_glyph_cache(void)
 
 void transition_cache_glyph_codes(unsigned int glyphCodesAddress)
 {
-    struct TextureState *texture = (struct TextureState *)g_screen_transition_state->field_0x8;
+    struct TextureState *texture = (struct TextureState *)g_screen_transition_state->textureState;
     if (!g_race_block_base[0])
         texture_loader_rasterize_glyph_codes(texture, (const unsigned char *)glyphCodesAddress);
 }
@@ -30,7 +30,7 @@ unsigned long *enqueueTextureGlyphQuad(struct SpriteTile *tile, unsigned long *o
 unsigned long *gpu_alloc_draw_mode(unsigned long *ot, int mode);
 void drawTransitionText(unsigned long *ot, const unsigned char *text, int x, int y, int center, unsigned long rgb)
 {
-    struct TextureState *texture = (struct TextureState *)g_screen_transition_state->field_0x8;
+    struct TextureState *texture = (struct TextureState *)g_screen_transition_state->textureState;
     const unsigned char *p;
     int width = 0;
     if (g_race_block_base[0]) return;

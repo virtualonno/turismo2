@@ -35,7 +35,7 @@ typedef short MatrixRow[3];
 
 struct ViewSettings {
     short rotation[3][3];
-    short pad;
+    unsigned char _unk_0x12[2];
     RECT view;
     short distance;
 };
@@ -401,7 +401,7 @@ int processTextureRect(RECT *rect, u_short *data, int read)
 {
     int words;
     int busy = 1;
-    unsigned char *flags = &g_display_vsync_state.unk36;
+    unsigned char *flags = &g_display_vsync_state.transfer_active;
     flags[0] = busy;
     gpu_dma_sync();
     flags[1] = busy;
@@ -455,7 +455,7 @@ int processTextureRect(RECT *rect, u_short *data, int read)
             g_display_vsync_state.busy = 0;
         }
     }
-    g_display_vsync_state.unk36 = 0;
+    g_display_vsync_state.transfer_active = 0;
     return words;
 }
 

@@ -6,18 +6,18 @@ typedef int (*CardHandler)(int status, int *arg0, int *arg1);
 struct CardSlotState {
     CardHandler handler;
     int count;
-    int unk8;
+    unsigned char _unk_0x08[4];
     unsigned char entries[15][32];
     int words[20];
     unsigned char block_state[15];
     unsigned char free_blocks[15];
     unsigned char free_block_count;
     unsigned char chan;
-    unsigned char unk604;
+    unsigned char hold_port;
     unsigned char type;
-    unsigned char unk606;
-    unsigned char unk607;
-    unsigned char unk608;
+    unsigned char formatted;
+    unsigned char directory_loaded;
+    unsigned char op_locked;
     unsigned char state;
     unsigned char status;
     unsigned char retry;
@@ -33,12 +33,12 @@ struct CardVsyncHook {
 };
 
 struct CardManagerState {
-    int unk0;
+    unsigned char _unk_0x00[4];
     long events[9];
     struct CardVsyncHook hook;
-    unsigned short pad;
+    unsigned short busy_flag;
     unsigned char port;
-    unsigned char pad59;
+    unsigned char _unk_0x3b[1];
     int arg0;
     int arg1;
     struct CardSlotState slots[2];

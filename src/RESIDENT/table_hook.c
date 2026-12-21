@@ -14,37 +14,37 @@ struct TableValues {
 
 struct TableInput {
     unsigned char *rows[30];
-    unsigned char reserved_78[2];
+    unsigned char _unk_0x78[2];
     unsigned short override;
-    unsigned char reserved_7c[22];
+    unsigned char _unk_0x7c[22];
     unsigned char pair[2];
-    unsigned char reserved_94[34];
+    unsigned char _unk_0x94[34];
     struct TableValues values;
 };
 
 struct TableOutput {
     unsigned char reserved[68];
-    unsigned char field_44;
-    unsigned char reserved_45[18];
-    unsigned char field_57;
-    unsigned char reserved_58[2];
-    short field_5a;
-    unsigned char reserved_5c[20];
+    unsigned char defaultSlotCount;
+    unsigned char _unk_0x45[18];
+    unsigned char scaledChassisSetting;
+    unsigned char _unk_0x58[2];
+    short carWeight;
+    unsigned char _unk_0x5c[20];
     unsigned char settings[2][12];
     unsigned char pair[2];
-    unsigned char reserved_8a[4];
+    unsigned char _unk_0x8a[4];
     unsigned char blocks17[2][17];
     unsigned char blocks19[4][19];
-    unsigned char reserved_fc[28];
-    unsigned char field_118;
-    unsigned char reserved_119;
+    unsigned char _unk_0xfc[28];
+    unsigned char defaultTireSetting;
+    unsigned char _unk_0x119[1];
     unsigned char blocks9[4][9];
-    unsigned char reserved_13e[108];
-    unsigned char field_1aa;
-    unsigned char reserved_1ab[3];
+    unsigned char _unk_0x13e[108];
+    unsigned char overrideClearSetting;
+    unsigned char _unk_0x1ab[3];
     unsigned short scaledOverrideSetting;
     unsigned short scale;
-    unsigned char reserved_1b2[14];
+    unsigned char _unk_0x1b2[14];
 };
 
 struct TableRecord {
@@ -60,12 +60,10 @@ void copyTableValuesToRecord(struct TableRecord *record, const struct TableInput
     record->values.flags = in->values.flags;
 }
 
-extern int buildCarSettingsTable(struct TableInput *in, struct TableOutput *out);
-
 /* Expand the packed record, build its car settings and write the derived values back to the record. */
 int buildCarSettingsFromRecord(struct TableRecord *record, struct TableOutput *out)
 {
-    struct {
+    struct TableBuildWork {
         struct TableInput in;
         unsigned char reserved[12];
     } work;
@@ -138,12 +136,12 @@ int buildCarSettingsTable(struct TableInput *in, struct TableOutput *out)
         scale = scale * bonus / 100;
     }
     {
-        int value = out->field_57;
+        int value = out->scaledChassisSetting;
         int factor = *(unsigned short *)(in->rows[15] + 8);
-        out->field_57 = value * factor / 1000;
-        value = out->field_5a;
+        out->scaledChassisSetting = value * factor / 1000;
+        value = out->carWeight;
         factor = in->rows[16][12];
-        out->field_5a = value * factor / 100;
+        out->carWeight = value * factor / 100;
     }
     row = in->rows[10];
     applyPackedTableOperations(gTableRow10CopyMap, (int)row, (int)out);
@@ -175,7 +173,7 @@ int buildCarSettingsTable(struct TableInput *in, struct TableOutput *out)
     out->scale = scale;
     out->scaledOverrideSetting *= 10;
     if (in->values.flags & 128)
-        out->field_1aa = 0;
+        out->overrideClearSetting = 0;
     out->blocks9[2][1] = 0;
     out->blocks9[2][2] = 130;
     out->blocks9[2][3] = 164;
@@ -201,7 +199,7 @@ int buildCarSettingsTable(struct TableInput *in, struct TableOutput *out)
     out->settings[1][4] = 70;
     out->settings[1][6] = 30;
     out->settings[1][8] = 70;
-    out->field_44 = 6;
+    out->defaultSlotCount = 6;
     out->blocks17[0][0] = 8;
     out->blocks17[1][0] = 8;
     out->blocks19[0][0] = 6;
@@ -212,7 +210,7 @@ int buildCarSettingsTable(struct TableInput *in, struct TableOutput *out)
     out->blocks9[1][0] = 4;
     out->blocks9[2][0] = 4;
     out->blocks9[3][0] = 4;
-    out->field_118 = 9;
+    out->defaultTireSetting = 9;
     return 1;
 }
 
@@ -337,12 +335,12 @@ typedef struct PairedSettingsOutput {
     unsigned char firstSetting;
     unsigned char secondSetting;
 } PairedSettingsOutputView;
-typedef struct {
+typedef struct PairedSettingsRangeRow {
     unsigned char pad_0x0[9];
     unsigned char firstStepCount;
     unsigned char firstRangeStart;
     unsigned char firstRangeEnd;
-    unsigned char pad_0xc;
+    unsigned char _unk_0x0c[1];
     unsigned char secondStepCount;
     unsigned char secondRangeStart;
     unsigned char secondRangeEnd;
@@ -456,40 +454,40 @@ typedef struct GroupedSettingsOutput {
     unsigned char pad_0x84;
     unsigned char group3SecondSetting;
 } GroupedSettingsOutputView;
-typedef struct {
+typedef struct GroupedSettingsRangeRow {
     unsigned char pad_0x0[39];
     unsigned char group0StepCount;
     unsigned char group0FirstStart;
     unsigned char group0FirstEnd;
-    unsigned char pad_0x2a;
+    unsigned char _unk_0x2a[1];
     unsigned char group0SecondStart;
     unsigned char group0SecondEnd;
-    unsigned char pad_0x2d;
+    unsigned char _unk_0x2d[1];
     unsigned char group1StepCount;
     unsigned char group1FirstStart;
     unsigned char group1FirstEnd;
-    unsigned char pad_0x31;
+    unsigned char _unk_0x31[1];
     unsigned char group1SecondStart;
     unsigned char group1SecondEnd;
-    unsigned char pad_0x34;
+    unsigned char _unk_0x34[1];
     unsigned char group2StepCount;
     unsigned char group2FirstStart;
     unsigned char group2FirstEnd;
-    unsigned char pad_0x38;
+    unsigned char _unk_0x38[1];
     unsigned char group2SecondStart;
     unsigned char group2SecondEnd;
-    unsigned char pad_0x3b;
+    unsigned char _unk_0x3b[1];
     unsigned char group3StepCount;
     unsigned char group3FirstStart;
     unsigned char group3FirstEnd;
-    unsigned char pad_0x3f;
+    unsigned char _unk_0x3f[1];
     unsigned char group3SecondStart;
     unsigned char group3SecondEnd;
-    unsigned char pad_0x42;
+    unsigned char _unk_0x42[1];
     unsigned char firstExtraStepCount;
     unsigned char firstExtraStart;
     unsigned char firstExtraEnd;
-    unsigned char pad_0x46;
+    unsigned char _unk_0x46[1];
     unsigned char secondExtraStepCount;
     unsigned char secondExtraStart;
     unsigned char secondExtraEnd;

@@ -18,12 +18,11 @@
 #include "card_manager.h"
 #include <strings.h>
 #include "transition_triple.h"
-void play_menu_sfx(int index);
+#define RESIDENT_MENU_HANDLERS_BSS_OWNER
+#include "resident_internal.h"
 void slot_menu_open(void *arg);
 int card_start_replay_directory_write(unsigned char *directory_buffer, int port);
 int card_poll_operation_status(void);
-void level_meter_update(void *, int);
-void level_meter_draw(void *, unsigned int *);
 #define MENU_TEXT_OFFSET GT2_MENU_TEXT_OFFSET
 struct SlotSet;
 void slot_menu_begin_close(struct SlotSet *);
@@ -55,7 +54,7 @@ struct McDialogDesc g_mc_dialog_desc_3 = {
     0x020000c0U, 0x02c8c8c8U, 0x020000c0U, 0x02a08c78U, 0x0001000cU, 0x00000010U, &g_screen_transition_second_triple, 6,
 };
 struct MenuGridBox g_menu_grid_box = {
-    176, 280, 0, 2, 15, 0, 0x0078a0beU, &g_screen_transition_third_vec, 24, 2, -4, 6, 0, 0,
+    176, 280, 0, 2, 15, { 0 }, 0x0078a0beU, &g_screen_transition_third_vec, 24, 2, -4, 6, 0, { 0 },
 };
 void InitializeReplayDirectory(void *arg1, int arg2);
 struct MenuDrawArgs { short *menu; char *draw; int field8; short x, y, width; };
@@ -180,7 +179,6 @@ int handle_replay_block_count_selection(int phase)
 
 extern unsigned int card_start_replay_directory_read(unsigned int arg1, int arg2);
 extern unsigned int ValidateReplayDirectory(void *);
-extern void menu_reset_meter_slots(void *);
 /* Read and validate the card directory, then dispatch by mode: 0 save, 1 race playback, 2 edit, 3 single-car playback. */
 unsigned int handle_replay_directory_read(int phase, unsigned int *ot)
 {
@@ -193,9 +191,9 @@ unsigned int handle_replay_directory_read(int phase, unsigned int *ot)
             apply_single_screen_transition();
             next = 1;
         } else {
-            char *meter = (char *)state + 2136;
-            *(int *)(16 + meter) = 5388;
-            *(int *)(12 + meter) = 0x90500c;
+            ScreenProgressMeter *meter = &state->meter;
+            meter->total = 5388;
+            meter->color_mode = 0x90500c;
             menu_reset_meter_slots(meter);
             state->messageLine1 = (unsigned)g_global_text_table.checking_replay_file;
             state->messageLine2 = (unsigned)g_empty_menu_text;
@@ -208,7 +206,7 @@ unsigned int handle_replay_directory_read(int phase, unsigned int *ot)
             level_meter_update((char *)state + 2136, g_card_op_state.count);
             break;
         case 0:
-            *(short *)(2188 + (char *)state) = -1;
+            state->meter.state = -1;
             switch (state->mode) {
             case 0:
                 *(short *)state->replayMenuTimer = 1;
@@ -216,9 +214,9 @@ unsigned int handle_replay_directory_read(int phase, unsigned int *ot)
                 break;
             case 2:
                 *(short *)state->replayMenuTimer = 1;
-                *(short *)((char *)state + 2354) = 0;
+                state->replayListDirty = 0;
                 next = 23;
-                if (!((char *)state)[2872]) {
+                if (!state->replayDir.entry_count) {
                     state->messageLine1 = (unsigned)g_global_text_table.no_replay_data_in_file;
                     state->messageLine2 = (unsigned)g_empty_menu_text;
                     apply_paired_screen_transition();
@@ -252,7 +250,7 @@ unsigned int handle_replay_directory_read(int phase, unsigned int *ot)
             }
             break;
         default:
-            *(short *)((char *)state + 2188) = -1;
+            state->meter.state = -1;
             state->singleMessage = (unsigned)g_global_text_table.loading_data_failed;
             apply_single_screen_transition();
             next = 1;
@@ -317,11 +315,8 @@ int handle_replay_discard_changes_prompt(int phase)
 }
 
 extern unsigned countUsedSectors(unsigned);
-extern void startMenuListOpen(void *);
 extern void startMenuListClose(short *);
-extern int measureSpacedText(void *font, char *s, int spacing);
 extern void menu_draw_range_bar(void *, unsigned long *, int, int, int, int, int);
-extern int crt_sprintf_gtos_alias(char *, const char *, ...);
 
 /* Drives the resident memory-card replay save/overwrite/delete list workflow
  * across open, pad input, free-sector checks, and confirmation draw phases. */
@@ -333,19 +328,20 @@ unsigned int handle_replay_save_and_edit_list(int phase, unsigned long *ot)
         disabled_offset = GT2_REPLAY_DISABLED_OFFSET,
         format_shift = GT2_REPLAY_FORMAT_SHIFT
     };
-    struct Entry { char slot, mode, enabled, error; };
-    struct Directory { char pad[512]; char count, reserved; short total; char table[1924]; struct { char pad[82]; short blocks; char rest[8]; } files[32]; };
-    struct State {
-        short mode; char pad[10]; short *table; short slot, timer;
+    struct SaveListEntry { char slot, mode, enabled, error; };
+    struct SaveDirFileEntry { unsigned char _unk_0x00[82]; short blocks; char rest[8]; };
+    struct SaveDirectory { unsigned char _unk_0x00[512]; char count, reserved; short total; char table[1924]; struct SaveDirFileEntry files[32]; };
+    struct SaveEditState {
+        short mode; unsigned char _unk_0x02[10]; short *table; short slot, timer;
         char pad20[12]; char flag; char pad33[7]; void *line0, *line1; short style;
-        char pad50[2082]; short choice; char pad2134[58]; struct Entry entries[40];
-        short index, saved, range[2]; struct Directory dir;
+        char pad50[2082]; short choice; char pad2134[58]; struct SaveListEntry entries[40];
+        short index, saved, range[2]; struct SaveDirectory dir;
         char pad7744[34916]; unsigned size;
-    } *state = (struct State *)g_screen_transition_state;
-    auto short *selected(struct State *);
-    inline short *selected(struct State *s) { return s->table + s->slot; }
-    auto struct Directory *directory(struct State *);
-    inline struct Directory *directory(struct State *s) { return &s->dir; }
+    } *state = (struct SaveEditState *)g_screen_transition_state;
+    auto short *selected(struct SaveEditState *);
+    inline short *selected(struct SaveEditState *s) { return s->table + s->slot; }
+    auto struct SaveDirectory *directory(struct SaveEditState *);
+    inline struct SaveDirectory *directory(struct SaveEditState *s) { return &s->dir; }
 
     int choice = state->choice, count = directory(state)->count;
     int next = -1, i, error, index;
@@ -359,12 +355,12 @@ unsigned int handle_replay_save_and_edit_list(int phase, unsigned long *ot)
     inline int get(char *field) { return *field; }
     auto int getShort(short *);
     inline int getShort(short *field) { return *field; }
-    auto int enabled(struct Entry *);
-    inline int enabled(struct Entry *entry) { return entry->enabled == 1; }
+    auto int enabled(struct SaveListEntry *);
+    inline int enabled(struct SaveListEntry *entry) { return entry->enabled == 1; }
     auto int right(int);
     inline int right(int w) { return 328 - w; }
-    auto int total(struct Directory *);
-    inline int total(struct Directory *d) { return d->total; }
+    auto int total(struct SaveDirectory *);
+    inline int total(struct SaveDirectory *d) { return d->total; }
     switch (phase) {
     case 0: {
         short *range;
@@ -555,12 +551,11 @@ done:
 extern void openTextEntryKeyboard(void *);
 extern void closeTextEntryKeyboard(void *);
 extern unsigned int WriteReplayDirectoryEntry(void *, int, void *, void *, unsigned int, void *);
-extern unsigned int card_has_replay_file(unsigned char *unused, int port);
 
 /* Edit the selected replay title, either renaming an existing entry or preparing and validating a new directory update. */
 unsigned int handle_replay_title_entry(int phase, unsigned int draw)
 {
-    struct Entry {
+    struct TitleEntryWidget {
         char rowMode[28];
         short length;
         char pad30[6];
@@ -569,9 +564,9 @@ unsigned int handle_replay_title_entry(int phase, unsigned int draw)
         short choice;
         char name[1];
     };
-    struct State {
+    struct TitleEntryState {
         short mode;
-        char pad[10];
+        unsigned char _unk_0x02[10];
         short *table;
         short slot, timer;
         char pad20[16];
@@ -579,7 +574,7 @@ unsigned int handle_replay_title_entry(int phase, unsigned int draw)
         char pad40[8];
         short style;
         char pad50[1702];
-        struct Entry entry;
+        struct TitleEntryWidget entry;
         char pad1876[476];
         short index;
         char pad2354[6];
@@ -588,7 +583,7 @@ unsigned int handle_replay_title_entry(int phase, unsigned int draw)
         char work[1924];
         char data[32768];
         unsigned int size;
-    } *state = (struct State *)g_screen_transition_state;
+    } *state = (struct TitleEntryState *)g_screen_transition_state;
     int index = state->index;
     int next = -1;
     int success;
@@ -600,7 +595,7 @@ unsigned int handle_replay_title_entry(int phase, unsigned int draw)
         break;
     case 1:
         if (state->timer > 0 && --state->timer == 0) {
-            struct Entry *entry;
+            struct TitleEntryWidget *entry;
             state->entry.name[0] = 0;
             if (index >= 0)
                 strcpy(state->entry.name, (char *)state + index * 92 + 4800);
@@ -722,9 +717,9 @@ int handle_replay_entry_write(int phase, unsigned int *ot)
                 next = 15;
             }
             {
-                char *meter = (char *)state + 2136;
-                *(int *)(meter + 16) = state->replayDataSize + 5388;
-                *(int *)(meter + 12) = 0xc5090;
+                ScreenProgressMeter *meter = &state->meter;
+                meter->total = state->replayDataSize + 5388;
+                meter->color_mode = 0xc5090;
                 menu_reset_meter_slots(meter);
             }
             state->messageLine1 = (unsigned long)g_global_text_table.saving;
@@ -732,11 +727,11 @@ int handle_replay_entry_write(int phase, unsigned int *ot)
             apply_paired_screen_transition();
             break;
         case 2:
-            UpdateReplayDirectoryChecksum((unsigned int)state + 2360);
+            UpdateReplayDirectoryChecksum((unsigned int)&state->replayDir);
             {
-                char *meter = (char *)state + 2136;
-                *(int *)(meter + 16) = 5388;
-                *(int *)(meter + 12) = 0xc5090;
+                ScreenProgressMeter *meter = &state->meter;
+                meter->total = 5388;
+                meter->color_mode = 0xc5090;
                 menu_reset_meter_slots(meter);
             }
             state->messageLine1 = (unsigned long)g_global_text_table.saving;
@@ -755,7 +750,7 @@ int handle_replay_entry_write(int phase, unsigned int *ot)
             next = 14;
             break;
         default:
-            *(short *)((char *)state + 2188) = -1;
+            state->meter.state = -1;
             state->singleMessage = (unsigned long)g_global_text_table.saving_data_failed;
             apply_single_screen_transition();
             next = 15;
@@ -926,21 +921,24 @@ static inline int get_entry_byte(char *field)
     return *field;
 }
 
+struct ReplayListEntry {
+    char index, rowMode, value, enabled;
+};
+
 /* Enable non-type-1 replays for playback. Choice -2 waits, -1 cancels, and -3 or -4 produces feedback without selecting a row. */
 int handle_race_replay_selection(int phase, unsigned long *ot)
 {
-    struct Entry { char index, rowMode, value, enabled; };
-    struct MenuState {
-        unsigned char pad[2192];
-        struct Entry entries[40];
+    struct RaceReplayMenuState {
+        unsigned char _unk_0x00[2192];
+        struct ReplayListEntry entries[40];
         short selected;
-        unsigned char pad2[6];
+        unsigned char _unk_0x932[6];
         unsigned char data[512];
         char count;
     };
     ScreenTransitionState *state = g_screen_transition_state;
     int choice = state->replayListChoice;
-    int count = ((struct MenuState *)state)->count;
+    int count = ((struct RaceReplayMenuState *)state)->count;
     int next = -1;
     short *slots;
 
@@ -959,11 +957,11 @@ int handle_race_replay_selection(int phase, unsigned long *ot)
             int value;
             if (i >= count)
                 break;
-            value = ReplayEntryTypeIsNotOne((unsigned int)((struct MenuState *)state)->data, i);
-            set_entry_byte(&((struct MenuState *)state)->entries[i].index, i);
-            set_entry_byte(&((struct MenuState *)state)->entries[i].rowMode, 0);
-            set_entry_byte(&((struct MenuState *)state)->entries[i].value, value);
-            set_entry_byte(&((struct MenuState *)state)->entries[i].enabled, value);
+            value = ReplayEntryTypeIsNotOne((unsigned int)((struct RaceReplayMenuState *)state)->data, i);
+            set_entry_byte(&((struct RaceReplayMenuState *)state)->entries[i].index, i);
+            set_entry_byte(&((struct RaceReplayMenuState *)state)->entries[i].rowMode, 0);
+            set_entry_byte(&((struct RaceReplayMenuState *)state)->entries[i].value, value);
+            set_entry_byte(&((struct RaceReplayMenuState *)state)->entries[i].enabled, value);
             i++;
         }
         break;
@@ -987,7 +985,7 @@ int handle_race_replay_selection(int phase, unsigned long *ot)
         case -4: play_menu_sfx(0); break;
         default:
             play_menu_sfx(1);
-            ((struct MenuState *)state)->selected = choice;
+            ((struct RaceReplayMenuState *)state)->selected = choice;
             startMenuListClose(g_mc_menu_list);
             next = 19;
             break;
@@ -995,7 +993,7 @@ int handle_race_replay_selection(int phase, unsigned long *ot)
         break;
     case 2: {
         unsigned char *text = g_global_text_table.play;
-        if (!get_entry_byte(&((struct MenuState *)state)->entries[g_mc_menu_list[3]].enabled))
+        if (!get_entry_byte(&((struct RaceReplayMenuState *)state)->entries[g_mc_menu_list[3]].enabled))
             text += 13;
         drawTransitionText(ot, text, 176, 420, 1, 0x808080);
         break;
@@ -1011,21 +1009,21 @@ extern void unpack_race_replay(unsigned int src, int player);
 unsigned int handle_race_replay_load(int phase, unsigned int *ot)
 {
     ScreenTransitionState *state = g_screen_transition_state;
-    int index = *(short *)(2352 + (char *)state);
+    int index = state->selectedReplayIndex;
     int next = -1;
-    unsigned char *data;
+    ScreenReplayDirectory *dir;
     switch (phase) {
     case 0:
-        data = (unsigned char *)state + 2360;
-        if (card_start_replay_entry_read(data, state->cardSlotIndex, index, state->work, (unsigned short *)(7968 + (char *)state))) {
+        dir = &state->replayDir;
+        if (card_start_replay_entry_read((unsigned char *)dir, state->cardSlotIndex, index, state->work, state->replayBlockMap)) {
             state->singleMessage = (unsigned)g_global_text_table.loading_data_failed;
             apply_single_screen_transition();
             next = 1;
         } else {
-            char *meter = (char *)state + 2136;
-            int size = *(int *)(2524 + data + index * 92);
-            *(int *)(meter + 12) = 0x50782c;
-            *(int *)(meter + 16) = (size + 127) & -128;
+            ScreenProgressMeter *meter = &state->meter;
+            int size = index[dir->entries].data_size;
+            meter->color_mode = 0x50782c;
+            meter->total = (size + 127) & -128;
             menu_reset_meter_slots(meter);
             state->messageLine1 = (unsigned)g_global_text_table.loading;
             state->messageLine2 = (unsigned)g_global_text_table.please_do_not_remove_memory_card;
@@ -1035,13 +1033,13 @@ unsigned int handle_race_replay_load(int phase, unsigned int *ot)
     case 1:
         switch (card_poll_operation_status()) {
         case 1:
-            level_meter_update((char *)state + 2136, g_card_op_state.count);
+            level_meter_update(&state->meter, g_card_op_state.count);
             break;
         case 0: {
             ScreenCursor *cursor = &state->cursor;
-            *(short *)((char *)state + 2188) = -1;
-            cursor->field_0x18 = ~cursor->field_0x4;
-            if (ReadReplayDirectoryEntryData((unsigned)state + 2360, index, (unsigned)state->work)) {
+            state->meter.state = -1;
+            cursor->timer = ~cursor->duration;
+            if (ReadReplayDirectoryEntryData((unsigned)&state->replayDir, index, (unsigned)state->work)) {
                 unpack_race_replay((unsigned)state->work, 0);
                 next = 40;
             } else {
@@ -1052,14 +1050,14 @@ unsigned int handle_race_replay_load(int phase, unsigned int *ot)
             break;
         }
         default:
-            *(short *)((char *)state + 2188) = -1;
+            state->meter.state = -1;
             state->singleMessage = (unsigned)g_global_text_table.loading_data_failed;
             apply_single_screen_transition();
             next = 1;
         }
         break;
     case 2:
-        level_meter_draw((char *)state + 2136, ot);
+        level_meter_draw(&state->meter, ot);
         break;
     }
     return next;
@@ -1078,21 +1076,20 @@ static inline int get_menu_byte(char *field)
 /* Filter type-1 replays by current identifier and map confirmed rows back to directory indices. Choice -2 waits, -1 cancels, and -3 or -4 only plays feedback. */
 unsigned int handle_single_car_replay_selection(int phase)
 {
-    struct Record { char pad[66]; unsigned char type, pad2; int id; char tail[20]; };
-    struct Data { char pad[512]; char count; char rest[1927]; struct Record records[40]; };
-    struct Entry { char index, rowMode, value, enabled; };
-    struct MenuState {
-        unsigned char pad[2192];
-        struct Entry entries[40];
+    struct Record { unsigned char _unk_0x00[66]; unsigned char type; unsigned char _unk_0x43[1]; int id; char tail[20]; };
+    struct Data { unsigned char _unk_0x00[512]; char count; char rest[1927]; struct Record records[40]; };
+    struct SingleCarReplayMenuState {
+        unsigned char _unk_0x00[2192];
+        struct ReplayListEntry entries[40];
         short selected;
-        unsigned char pad2[6];
+        unsigned char _unk_0x932[6];
         struct Data data;
     };
     ScreenTransitionState *state = g_screen_transition_state;
     int choice = state->replayListChoice;
-    struct Data *data = &((struct MenuState *)state)->data;
+    struct Data *data = &((struct SingleCarReplayMenuState *)state)->data;
     int count = data->count;
-    struct Current { char pad[64]; int id; };
+    struct Current { unsigned char _unk_0x00[64]; int id; };
     unsigned char *base = g_race_block_base;
     int offset = 0xbf7c;
     struct Current *current = (struct Current *)(base + offset);
@@ -1117,9 +1114,9 @@ unsigned int handle_single_car_replay_selection(int phase)
                 break;
             r = (struct Record *)((char *)source + pos);
             if ((r->type == 1) & (r->id == id)) {
-                set_menu_byte(&((struct MenuState *)state)->entries[n].index, i);
-                set_menu_byte(&((struct MenuState *)state)->entries[n].rowMode, 0);
-                set_menu_byte(&((struct MenuState *)state)->entries[n].value, enabled);
+                set_menu_byte(&((struct SingleCarReplayMenuState *)state)->entries[n].index, i);
+                set_menu_byte(&((struct SingleCarReplayMenuState *)state)->entries[n].rowMode, 0);
+                set_menu_byte(&((struct SingleCarReplayMenuState *)state)->entries[n].value, enabled);
                 n++;
             }
             pos += sizeof(*r);
@@ -1157,8 +1154,8 @@ unsigned int handle_single_car_replay_selection(int phase)
         case -4: play_menu_sfx(0); break;
         default:
             play_menu_sfx(1);
-            selected = get_menu_byte(&((struct MenuState *)state)->entries[choice].index);
-            ((struct MenuState *)state)->selected = selected;
+            selected = get_menu_byte(&((struct SingleCarReplayMenuState *)state)->entries[choice].index);
+            ((struct SingleCarReplayMenuState *)state)->selected = selected;
             startMenuListClose(g_mc_menu_list);
             next = 27;
             break;
@@ -1173,21 +1170,21 @@ unsigned int handle_single_car_replay_selection(int phase)
 unsigned int handle_single_car_replay_load(int phase, unsigned int *ot)
 {
     ScreenTransitionState *state = g_screen_transition_state;
-    int index = *(short *)(2352 + (char *)state);
+    int index = state->selectedReplayIndex;
     int next = -1;
-    unsigned char *data;
+    ScreenReplayDirectory *dir;
     switch (phase) {
     case 0:
-        data = (unsigned char *)state + 2360;
-        if (card_start_replay_entry_read(data, state->cardSlotIndex, index, state->work, (unsigned short *)(7968 + (char *)state))) {
+        dir = &state->replayDir;
+        if (card_start_replay_entry_read((unsigned char *)dir, state->cardSlotIndex, index, state->work, state->replayBlockMap)) {
             state->singleMessage = (unsigned)g_global_text_table.loading_data_failed;
             apply_single_screen_transition();
             next = 15;
         } else {
-            char *meter = (char *)state + 2136;
-            int size = *(int *)(2524 + data + index * 92);
-            *(int *)(meter + 12) = 0x50782c;
-            *(int *)(meter + 16) = (size + 127) & -128;
+            ScreenProgressMeter *meter = &state->meter;
+            int size = index[dir->entries].data_size;
+            meter->color_mode = 0x50782c;
+            meter->total = (size + 127) & -128;
             menu_reset_meter_slots(meter);
             state->messageLine1 = (unsigned)g_global_text_table.loading;
             state->messageLine2 = (unsigned)g_global_text_table.please_do_not_remove_memory_card;
@@ -1197,13 +1194,13 @@ unsigned int handle_single_car_replay_load(int phase, unsigned int *ot)
     case 1:
         switch (card_poll_operation_status()) {
         case 1:
-            level_meter_update((char *)state + 2136, g_card_op_state.count);
+            level_meter_update(&state->meter, g_card_op_state.count);
             break;
         case 0: {
             ScreenCursor *cursor = &state->cursor;
-            *(short *)((char *)state + 2188) = -1;
-            cursor->field_0x18 = ~cursor->field_0x4;
-            if (ReadReplayDirectoryEntryData((unsigned)state + 2360, index, (unsigned)state->work)) {
+            state->meter.state = -1;
+            cursor->timer = ~cursor->duration;
+            if (ReadReplayDirectoryEntryData((unsigned)&state->replayDir, index, (unsigned)state->work)) {
                 unpack_single_car_replay((unsigned)state->work);
                 g_single_car_replay_loaded = 1;
                 next = 28;
@@ -1215,14 +1212,14 @@ unsigned int handle_single_car_replay_load(int phase, unsigned int *ot)
             break;
         }
         default:
-            *(short *)((char *)state + 2188) = -1;
+            state->meter.state = -1;
             state->singleMessage = (unsigned)g_global_text_table.loading_data_failed;
             apply_single_screen_transition();
             next = 1;
         }
         break;
     case 2:
-        level_meter_draw((char *)state + 2136, ot);
+        level_meter_draw(&state->meter, ot);
         break;
     }
     return next;

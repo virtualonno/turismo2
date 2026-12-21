@@ -5,6 +5,8 @@
 #include "title_bytes.h"
 #include "title_selection_types.h"
 #include "title_page_data.h"
+#include "title_internal.h"
+#include "title_bss_externs.h"
 
 static int title_decode_binding_key(int bindingCode)
 {
@@ -13,15 +15,6 @@ static int title_decode_binding_key(int bindingCode)
     if (bindingCode == 131) return 4;
     return bindingCode;
 }
-
-struct TitleRecord {
-    unsigned char data[12];
-};
-typedef struct {
-    unsigned int uv;
-    union { unsigned int size; struct { unsigned short w, h; } parts; } extent;
-    unsigned short page, pad;
-} Sprite;
 
 static unsigned int g_title_binding_fade_color = 0x02000000;
 static unsigned int g_title_binding_label_color = 0x02606060;
@@ -51,46 +44,46 @@ static unsigned char g_title_paired_binding_presets[9][4] = {
     { 0xc0, 0x00, 0xa0, 0x00 },
     { 0xa0, 0x00, 0xc0, 0x00 },
 };
-static Sprite g_title_binding_button_sprites[12] = {
-    { 0x5e340000, { 0x00180020 }, 29, 0 },
-    { 0x5e350020, { 0x00180020 }, 29, 0 },
-    { 0x5e360040, { 0x00180020 }, 29, 0 },
-    { 0x5e370060, { 0x00180020 }, 29, 0 },
-    { 0x5e740080, { 0x00180020 }, 29, 0 },
-    { 0x5e7500a0, { 0x00180020 }, 29, 0 },
-    { 0x5e7600c0, { 0x00180020 }, 29, 0 },
-    { 0x5e7700e0, { 0x00180020 }, 29, 0 },
-    { 0x5eb41800, { 0x00180020 }, 29, 0 },
-    { 0x5eb51820, { 0x00180020 }, 29, 0 },
-    { 0x5eb61840, { 0x00180020 }, 29, 0 },
-    { 0x5eb71860, { 0x00180020 }, 29, 0 },
+static TitleBindingSprite g_title_binding_button_sprites[12] = {
+    { 0x5e340000, { 0x00180020 }, 29, { 0, 0 } },
+    { 0x5e350020, { 0x00180020 }, 29, { 0, 0 } },
+    { 0x5e360040, { 0x00180020 }, 29, { 0, 0 } },
+    { 0x5e370060, { 0x00180020 }, 29, { 0, 0 } },
+    { 0x5e740080, { 0x00180020 }, 29, { 0, 0 } },
+    { 0x5e7500a0, { 0x00180020 }, 29, { 0, 0 } },
+    { 0x5e7600c0, { 0x00180020 }, 29, { 0, 0 } },
+    { 0x5e7700e0, { 0x00180020 }, 29, { 0, 0 } },
+    { 0x5eb41800, { 0x00180020 }, 29, { 0, 0 } },
+    { 0x5eb51820, { 0x00180020 }, 29, { 0, 0 } },
+    { 0x5eb61840, { 0x00180020 }, 29, { 0, 0 } },
+    { 0x5eb71860, { 0x00180020 }, 29, { 0, 0 } },
 };
-static struct TitleRecord title_binding_icons[10] = {
-    { { 0x80, 0x18, 0xf4, 0x5e, 0x20, 0x00, 0x18, 0x00, 0x1d, 0x00, 0x00, 0x00 } },
-    { { 0xa0, 0x18, 0xf5, 0x5e, 0x20, 0x00, 0x18, 0x00, 0x1d, 0x00, 0x00, 0x00 } },
-    { { 0xc0, 0x18, 0xf6, 0x5e, 0x20, 0x00, 0x18, 0x00, 0x1d, 0x00, 0x00, 0x00 } },
-    { { 0xe0, 0x18, 0xf7, 0x5e, 0x20, 0x00, 0x18, 0x00, 0x1d, 0x00, 0x00, 0x00 } },
-    { { 0x00, 0x30, 0x34, 0x5f, 0x20, 0x00, 0x18, 0x00, 0x1d, 0x00, 0x00, 0x00 } },
-    { { 0x20, 0x30, 0x35, 0x5f, 0x20, 0x00, 0x18, 0x00, 0x1d, 0x00, 0x00, 0x00 } },
-    { { 0x40, 0x30, 0x36, 0x5f, 0x20, 0x00, 0x18, 0x00, 0x1d, 0x00, 0x00, 0x00 } },
-    { { 0x60, 0x30, 0x37, 0x5f, 0x20, 0x00, 0x18, 0x00, 0x1d, 0x00, 0x00, 0x00 } },
-    { { 0x80, 0x30, 0x74, 0x5f, 0x20, 0x00, 0x18, 0x00, 0x1d, 0x00, 0x00, 0x00 } },
-    { { 0xa0, 0x30, 0x75, 0x5f, 0x20, 0x00, 0x18, 0x00, 0x1d, 0x00, 0x00, 0x00 } },
+static struct TitleBindingIcon title_binding_icons[10] = {
+    { 0x5ef41880, 0x20, 0x18, 29, { 0, 0 } },
+    { 0x5ef518a0, 0x20, 0x18, 29, { 0, 0 } },
+    { 0x5ef618c0, 0x20, 0x18, 29, { 0, 0 } },
+    { 0x5ef718e0, 0x20, 0x18, 29, { 0, 0 } },
+    { 0x5f343000, 0x20, 0x18, 29, { 0, 0 } },
+    { 0x5f353020, 0x20, 0x18, 29, { 0, 0 } },
+    { 0x5f363040, 0x20, 0x18, 29, { 0, 0 } },
+    { 0x5f373060, 0x20, 0x18, 29, { 0, 0 } },
+    { 0x5f743080, 0x20, 0x18, 29, { 0, 0 } },
+    { 0x5f7530a0, 0x20, 0x18, 29, { 0, 0 } },
 };
-static Sprite g_title_binding_extended_code_sprites[8] = {
-    { 0x5f7630c0, { 0x00180020 }, 29, 0 },
-    { 0x5f7730e0, { 0x00180020 }, 29, 0 },
-    { 0x5fb44800, { 0x00180020 }, 29, 0 },
-    { 0x5fb54820, { 0x00180020 }, 29, 0 },
-    { 0x5fb64840, { 0x00180020 }, 29, 0 },
-    { 0x5fb74860, { 0x00180020 }, 29, 0 },
-    { 0x5ff44880, { 0x00180020 }, 29, 0 },
-    { 0x5ff548a0, { 0x00180020 }, 29, 0 },
+static TitleBindingSprite g_title_binding_extended_code_sprites[8] = {
+    { 0x5f7630c0, { 0x00180020 }, 29, { 0, 0 } },
+    { 0x5f7730e0, { 0x00180020 }, 29, { 0, 0 } },
+    { 0x5fb44800, { 0x00180020 }, 29, { 0, 0 } },
+    { 0x5fb54820, { 0x00180020 }, 29, { 0, 0 } },
+    { 0x5fb64840, { 0x00180020 }, 29, { 0, 0 } },
+    { 0x5fb74860, { 0x00180020 }, 29, { 0, 0 } },
+    { 0x5ff44880, { 0x00180020 }, 29, { 0, 0 } },
+    { 0x5ff548a0, { 0x00180020 }, 29, { 0, 0 } },
 };
-static Sprite g_title_binding_default_row_zero_sprite = { 0x5ff648c0, { 0x00180020 }, 29, 0 };
-static Sprite g_title_binding_kind1_code0_sprite = { 0x5ff748e0, { 0x00180020 }, 29, 0 };
-static Sprite g_title_binding_kind1_code1_sprite = { 0x60346000, { 0x00180020 }, 29, 0 };
-static Sprite g_title_binding_kind2_code0_sprite = { 0x60356020, { 0x00180020 }, 29, 0 };
+static TitleBindingSprite g_title_binding_default_row_zero_sprite = { 0x5ff648c0, { 0x00180020 }, 29, { 0, 0 } };
+static TitleBindingSprite g_title_binding_kind1_code0_sprite = { 0x5ff748e0, { 0x00180020 }, 29, { 0, 0 } };
+static TitleBindingSprite g_title_binding_kind1_code1_sprite = { 0x60346000, { 0x00180020 }, 29, { 0, 0 } };
+static TitleBindingSprite g_title_binding_kind2_code0_sprite = { 0x60356020, { 0x00180020 }, 29, { 0, 0 } };
 short g_title_binding_button_sprite_indices[16] = { 8, 9, 10, 11, 4, 5, -1, -1, 0, 3, 2, 1, 6, 7, -1, -1 };
 static short g_title_binding_kind2_icon_indices[16] = { 6, 7, 8, 9, 4, -1, -1, -1, 3, 0, 1, 2, 5, -1, -1, -1 };
 
@@ -105,7 +98,7 @@ static unsigned int title_binding_code_to_index(unsigned int id)
     return (id == 0xc0) ? 5 : (id == 0xa0) << 2;
 }
 
-struct TitleRecord *title_lookup_binding_icon(int id)
+struct TitleBindingIcon *title_lookup_binding_icon(int id)
 {
     int valid;
     id = title_decode_binding_key(id);
@@ -114,14 +107,6 @@ struct TitleRecord *title_lookup_binding_icon(int id)
         return &title_binding_icons[g_title_binding_kind2_icon_indices[id]];
     return 0;
 }
-
-struct TitleInput { short first;
-#if !GT2_PAD_TRACKS_CONNECTION
-    short state;
-#else
-    unsigned char state;
-#endif
-};
 
 void title_mark_selection_inactive(struct TitleSelection *selection)
 {
@@ -301,12 +286,7 @@ static void title_assign_button_binding(struct TitleSelection *sel, int slot, in
     }
 }
 
-extern void play_menu_sfx(int index);
-
-static int title_update_binding_mode(struct Menu {
-    int mode;
-    unsigned char index, pad[3], code, value;
-} *menu, unsigned int *input)
+static int title_update_binding_mode(TitleBindingMode *menu, unsigned int *input)
 {
     unsigned int flags = input[0];
     unsigned int keys = input[1];
@@ -422,10 +402,6 @@ static int title_update_paired_binding_preset(struct TitleSelection *sel, TitleS
     return result;
 }
 
-extern struct TitleBytes g_title_default_bindings_kind0;
-extern struct TitleBytes g_title_default_bindings_kind1;
-extern struct TitleBytes g_title_default_bindings_kind2;
-
 static void title_restore_default_bindings(struct TitleSelection *sel)
 {
     int kind;
@@ -499,36 +475,20 @@ int title_handle_selection_buttons(struct TitleSelection *sel, TitleSlotButtons 
     return result;
 }
 
-extern void initKeyText(void *, int);
-extern void applyFontStyle(void *, void *);
-extern unsigned int menu_interpolate_color(void *, void *, int, int);
-extern void drawSpacedTextCentered(void *font, char *s, int x, int y, int spacing);
-extern unsigned long *gpu_alloc_draw_mode(unsigned long *ot, int mode);
-extern void menu_draw_fading_horizontal_arrow(void *unused, void *ot, int x, int y, int w, int h, int t);
-extern char g_title_font_3[];
-extern char g_title_binding_exit_label[], g_title_binding_defaults_label[];
-extern short g_title_binding_button_sprite_indices[16];
-/* Dim unselected rows to 48/128 brightness. A negative cursor keeps rows at full brightness and suppresses the two action labels. */
-typedef struct { long vx, vy, vz; } Vec3;
-extern Vec3 g_title_font_2;
-
 /* Renders one controller button-binding row with decoded key icons, centered
- * action label, cursor highlight tint, and left/right option arrows. */
+ * action label, cursor highlight tint, and left/right option arrows.
+ * Unselected rows dim to 48/128; negative cursor keeps full brightness. */
 static void title_draw_binding_row(struct TitleSelection *sel, unsigned long *ot, int x, int y, int alpha, int row, int cursor, int arrow)
 {
-    extern Sprite g_title_binding_default_row_zero_sprite, g_title_binding_kind1_code0_sprite, g_title_binding_kind1_code1_sprite, g_title_binding_kind2_code0_sprite;
-    extern Sprite g_title_binding_button_sprites[], g_title_binding_extended_code_sprites[];
-    struct { int font[3], flags; unsigned long *ot; unsigned int color; int pad[2]; } text, *style;
+    TitleText text, *style;
     int button;
-    Sprite *s;
-    typedef struct { unsigned int xy, uv_clut, wh; } TitleSpritePrim;
-    extern TitleSpritePrim *ot_alloc_sprite(void *, unsigned int);
+    TitleBindingSprite *s;
     TitleSpritePrim *p;
     int level, id, align, kind, mode;
 
     initKeyText(&text, 30);
     style = &text;
-    style->ot = ot;
+    style->draw = ot;
     style->flags = (style->flags & ~0x600000) | 0x200000;
     applyFontStyle(style, &g_title_font_2);
     s = &g_title_binding_default_row_zero_sprite;
@@ -623,7 +583,7 @@ static void title_draw_binding_row(struct TitleSelection *sel, unsigned long *ot
         case 2:
             {
                 short *map = g_title_binding_kind2_icon_indices;
-                s = (Sprite *)&title_binding_icons[map[title_decode_binding_key(id)]];
+                s = (TitleBindingSprite *)&title_binding_icons[map[title_decode_binding_key(id)]];
             }
             break;
         }
@@ -638,14 +598,12 @@ static void title_draw_binding_row(struct TitleSelection *sel, unsigned long *ot
 
 void title_draw_control_bindings(unsigned long *ot, int x0, int y, int alpha, int cursor0, int cursor1, int arrow)
 {
-    struct { int font[3], flags; unsigned long *ot; unsigned int color; int pad[2]; } text, *style, *footer, *row;
-    extern char g_title_binding_header_text[];
-    extern struct TitleSelection g_title_player1_selection, g_title_player2_selection;
+    TitleText text, *style, *footer, *row;
     int i, rowY = y, x = x0;
 
     initKeyText(&text, 30);
     style = &text;
-    style->ot = ot;
+    style->draw = ot;
     style->flags = (style->flags & ~0x600000) | 0x200000;
     applyFontStyle(style, &g_title_font_2);
     for (i = 0;; i++) {

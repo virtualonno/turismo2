@@ -10,14 +10,15 @@
 #include "engine_curve.h"
 #include "packed_table.h"
 #include "race_block.h"
+#include "table_hook.h"
 #include "save_records_and_garage.h"
 
 int g_race_tick_offset;
 
-struct Entry { unsigned char flag; char reserved_entry[35]; };
+struct Entry { unsigned char flag; unsigned char _unk_0x01[35]; };
 struct State { char head[4664]; struct Entry entries[1]; };
-struct NibbleTable { char reserved_header[96]; unsigned char nibbles[1]; };
-struct SlotSet { int id; union { int slots[4]; struct { int reserved_slots[3]; short count; } tail; } u; };
+struct NibbleTable { unsigned char _unk_0x00[96]; unsigned char nibbles[1]; };
+struct SlotSet { int id; union { int slots[4]; struct SlotSetTail { unsigned char _unk_0x00[12]; short count; } tail; } u; };
 /* Read an event record from the low nibble for even indices or the high nibble for odd indices. */
 int get_packed_record_nibble(struct NibbleTable *table, int index)
 {
@@ -189,7 +190,7 @@ static __inline__ unsigned slot_id(const struct SlotSet *set)
 /* Return the first empty or slower slot in the five-entry ranking, or -1 if the candidate is invalid or does not qualify. */
 int find_rank_table_insert_index(unsigned int table_addr, unsigned int set_addr)
 {
-    struct {
+    struct SlotSetTable {
         unsigned char head[4];
         struct SlotSet sets[5];
     } *table = (void *)table_addr;
@@ -235,7 +236,7 @@ void insert_named_rank_entry(struct RankTable *table, struct SlotSet *set, char 
 
 struct NameSlots {
     int head;
-    struct {
+    struct NameSlotEntry {
         int value;
         int id;
         char name[12];
@@ -464,7 +465,7 @@ unsigned int clear_adjusted_values_record(unsigned int record_addr)
     return result;
 }
 
-struct AdjustedValues { unsigned char padding[136]; signed char values[6]; signed char adjustments[6]; };
+struct AdjustedValues { unsigned char _unk_0x00[136]; signed char values[6]; signed char adjustments[6]; };
 /* Add each of the six signed adjustments to its corresponding record value in place. */
 void apply_record_value_adjustments(unsigned int record)
 {
@@ -564,7 +565,7 @@ unsigned int append_ranking_table(unsigned int listAddress, unsigned int tableAd
     return 1;
 }
 
-struct BitSet { char reserved_header[154]; unsigned char bits[1]; };
+struct BitSet { unsigned char _unk_0x00[154]; unsigned char bits[1]; };
 /* Return whether the ownership bitmap contains the specified car part bit. */
 unsigned int GetCarPartOwnershipStatus(struct BitSet *bitset, int part_bit)
 {
@@ -572,7 +573,7 @@ unsigned int GetCarPartOwnershipStatus(struct BitSet *bitset, int part_bit)
     return (bitset->bits[part_bit >> 3] & mask) != 0;
 }
 
-struct BitRecord { char reserved_header[144]; int total; char reserved_after_total[6]; unsigned char bits[1]; };
+struct BitRecord { unsigned char _unk_0x00[144]; int total; unsigned char _unk_0x94[6]; unsigned char bits[1]; };
 
 /* Set the indexed bit and add the amount to the running total even if the bit was already set. */
 int set_record_bit_and_add_to_total(struct BitRecord *rec, int index, int amount)
@@ -598,18 +599,18 @@ unsigned int set_bitmap_bit_and_get_byte(int bitIndex, unsigned int bitmap)
     return result;
 }
 
-typedef struct { int w[1]; } TireParameterRecord;
-typedef struct { int w[2]; } TirePairRecord;
-typedef struct { int w[3]; } CarPartRecord12;
-typedef struct { int w[4]; } CarPartRecord16;
-typedef struct { int w[5]; } CarPartRecord20;
-typedef struct { int w[6]; } CarBodyRecord;
-typedef struct { int w[7]; } RacingModificationRecord;
-typedef struct { int w[8]; } LimitedSlipDifferentialRecord;
-typedef struct { int w[9]; } TransmissionPartRecord;
-typedef struct { int w[16]; } TireCurveRecord;
-typedef struct { int w[19]; } CarPartRecord76;
-typedef struct {
+typedef struct TireParameterRecord { int w[1]; } TireParameterRecord;
+typedef struct TirePairRecord { int w[2]; } TirePairRecord;
+typedef struct CarPartRecord12 { int w[3]; } CarPartRecord12;
+typedef struct CarPartRecord16 { int w[4]; } CarPartRecord16;
+typedef struct CarPartRecord20 { int w[5]; } CarPartRecord20;
+typedef struct CarBodyRecord { int w[6]; } CarBodyRecord;
+typedef struct RacingModificationRecord { int w[7]; } RacingModificationRecord;
+typedef struct LimitedSlipDifferentialRecord { int w[8]; } LimitedSlipDifferentialRecord;
+typedef struct TransmissionPartRecord { int w[9]; } TransmissionPartRecord;
+typedef struct TireCurveRecord { int w[16]; } TireCurveRecord;
+typedef struct CarPartRecord76 { int w[19]; } CarPartRecord76;
+typedef struct PartData {
     char head[2440];
     CarPartRecord76 suspension[4];
     char suspension_ids[16];
@@ -662,15 +663,12 @@ typedef struct {
     char drivetrain_id[4];
     short index[27];
 } PartData;
-typedef struct {
+typedef struct PartRefs {
     void *head;
     void *slot[29];
 } PartRefs;
 
 void build_selected_car_part_refs(PartData *parts, PartRefs *refs);
-struct TableInput;
-struct TableOutput;
-extern int buildCarSettingsTable(struct TableInput *in, struct TableOutput *out);
 
 void calculate_selected_car_gear_ratios(void *state, unsigned short *ratios)
 {
@@ -684,7 +682,7 @@ void calculate_selected_car_gear_ratios(void *state, unsigned short *ratios)
 }
 
 struct GearRatioBoundsState {
-    unsigned char reserved_header[123];
+    unsigned char _unk_0x00[123];
     unsigned char auto_setup_level;
     unsigned short final_drive_ratio;
     unsigned short front_tire_index;

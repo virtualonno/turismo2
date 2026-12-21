@@ -1,5 +1,8 @@
 #include "gt2_config.h"
 #include "gt2_hud_layout.h"
+#include "race_block.h"
+#include "race_car_data.h"
+#include "race_context.h"
 #include "race_session.h"
 #include <string.h>
 #include "race_entries.h"
@@ -10,27 +13,23 @@
 #include "race_car_dimensions.h"
 #include "race_track_nodes.h"
 #include "race_car_simulation.h"
-#include "race_hooks.h"
 #include "race_input_control.h"
 #include "gte_inline.h"
 #include "camera_presets.h"
 
 static int g_camera_event_frac_q12;
 
-extern unsigned char g_race_block_base;
-extern unsigned char g_split_recording_disabled;
-
 struct CameraControl {
-    char pad[108];
+    unsigned char _unk_0x00[108];
     int buttons;
-    char pad_70[28];
+    unsigned char _unk_0x70[28];
     int held;
     int pressed;
 };
 
 struct CameraView {
     short rect[4];
-    char pad_8[148];
+    unsigned char _unk_0x08[148];
     struct CameraControl *control;
     int distance;
     struct CameraMatrix matrix;
@@ -42,9 +41,9 @@ struct CameraView {
     short axis_x[4];
     int length;
     unsigned short event_type;
-    char pad_102;
+    unsigned char _unk_0x102[1];
     unsigned char half;
-    unsigned char pad_104;
+    unsigned char _unk_0x104[1];
     unsigned char replay_mode;
     unsigned char cam_mode;
     unsigned char cam_submode;
@@ -53,7 +52,7 @@ struct CameraView {
     unsigned char settled;
     unsigned char moving;
     unsigned char car;
-    char pad_10d;
+    unsigned char _unk_0x10d[1];
     unsigned char option;
     unsigned char flip;
 };
@@ -69,51 +68,22 @@ void camera_init_viewport(struct CameraView *view, int car_index)
     view->option = settings->option;
     view->cam_submode = 1;
     if (g_split_recording_disabled) {
-        if (settings[settings_index].state == 3)
+        if (settings[settings_index].state == RACE_TYPE_LICENSE_TEST)
             view->cam_submode = 2;
         else
             view->cam_submode = settings->mode;
     }
 }
 
-struct CarZoomSpec {
-    char pad[76];
-    unsigned short shift;
-    unsigned short denom;
-};
-
-struct CarModelView {
-    char pad[2160];
-    struct CarZoomSpec *zoom;
-};
-
-struct CameraSetup {
-    char pad[20];
-    int distance;
-    char pad_18[1584 - 24];
-    int track_pos;
-    short sector;
-    char pad_636[1894 - 1590];
-    short yaw;
-    short pitch;
-    char pad_76a[1916 - 1898];
-    signed char rank;
-    char pad_77d[2076 - 1917];
-    struct CameraMatrix matrix;
-    char pad_83c[2168 - 2108];
-    struct CarModelView *model;
-    int zoom_offset;
-};
-
 extern unsigned short g_race_start_countdown_frames;
-int normalize_scaled_vector(void *, void *, ...);
-void matrix_to_rot(void *, void *);
+int normalize_scaled_vector(char *, Vec3i *, Vec3i *, Vec3i *);
+void matrix_to_rot(short *, struct CameraMatrix *);
 static void camera_update_driving_view(struct CameraView *view);
 static void camera_apply_driving_view_mode(struct CameraView *view, int mode);
 static void camera_update_timed_car_sequence(struct CameraView *view);
 static void camera_update_replay_controls(struct CameraView *view);
 
-void projection_set_bounds(void *, int, int, int, int, int, ...);
+void projection_set_bounds(struct CameraView *, int, int, int, int, int, int);
 
 /* Set projection bounds for a 320-pixel viewport, halving vertical dimensions and the vertical center offset for split views. */
 static void camera_set_viewport_projection(struct CameraView *view, int projection_distance, int center_x, int center_y)
@@ -170,35 +140,23 @@ void camera_update_viewport(struct CameraView *view)
     set_axis(view->axis_x, view->matrix.m[0][0], view->matrix.m[1][0], view->matrix.m[2][0]);
 }
 
-struct RaceSimCar {
-    char pad[2880];
-};
-struct RaceSimView {
-    char pad[388];
-    struct RaceSimCar cars[6];
-};
-struct RaceHudResultsContext {
-    int hdr;
-    struct RaceSimView sim;
-};
-
-static __inline__ struct RaceSimView *camera_get_race_simulation(struct RaceHudResultsContext *ctx)
+static __inline__ struct RaceContextPayload *camera_get_race_simulation(struct RaceContext *ctx)
 {
-    return &ctx->sim;
+    return &ctx->payload;
 }
 
-static __inline__ struct CameraSetup *camera_get_car_setup(struct RaceHudResultsContext *ctx, int car_index)
+static __inline__ struct RaceSimulationCarEntry *camera_get_car_setup(struct RaceContext *ctx, int car_index)
 {
-    return (struct CameraSetup *)&camera_get_race_simulation(ctx)->cars[car_index];
+    return &camera_get_race_simulation(ctx)->cars[car_index];
 }
 
 /* Seed the camera transform and track distance from the selected simulation car. */
 static void camera_prepare_car_pose(struct CameraView *view)
 {
-    struct CameraSetup *setup = camera_get_car_setup((struct RaceHudResultsContext *)&g_race_context, view->car);
+    struct RaceSimulationCarEntry *setup = camera_get_car_setup((struct RaceContext *)&g_race_context, view->car);
 
-    view->distance = setup->distance;
-    view->matrix = setup->matrix;
+    view->distance = setup->track_node_copy;
+    view->matrix = *(struct CameraMatrix *)&setup->motion.render_matrix[0];
     matrix_to_rot(view->rot, &view->matrix);
 }
 
@@ -236,12 +194,12 @@ static void camera_apply_driving_view_at_distance(struct CameraView *view, int p
     camera_apply_driving_view_mode(view, view->option);
 }
 
-void matrix_rotate_local_euler(void *, int, int, int);
+void matrix_rotate_local_euler(struct CameraMatrix *, int, int, int);
 
 /* Mode zero follows the car transform directly; modes one and two use chase offsets chosen for the viewport height. */
 static void camera_apply_driving_view_mode(struct CameraView *view, int mode)
 {
-    struct CameraSetup *setup = camera_get_car_setup((struct RaceHudResultsContext *)&g_race_context, view->car);
+    struct RaceSimulationCarEntry *setup = camera_get_car_setup((struct RaceContext *)&g_race_context, view->car);
     Vec3i translation;
     int x, y, z;
     int yaw, pitch;
@@ -264,8 +222,8 @@ static void camera_apply_driving_view_mode(struct CameraView *view, int mode)
         x = view->matrix.pos.x;
         y = view->matrix.pos.y;
         z = view->matrix.pos.z;
-        yaw = view->rot[0] - setup->yaw;
-        pitch = view->rot[1] + setup->pitch;
+        yaw = view->rot[0] - (short)setup->motion.yaw_error;
+        pitch = view->rot[1] + (short)setup->motion.pitch_error;
         if (view->flip) {
             yaw += 2048;
             pitch = -pitch;
@@ -524,8 +482,8 @@ static void camera_update_replay_controls(struct CameraView *view)
         break;
     default:
     {
-        struct CameraSetup *setup = camera_get_car_setup((struct RaceHudResultsContext *)&g_race_context, view->car);
-        int rank = setup->rank;
+        struct RaceSimulationCarEntry *setup = camera_get_car_setup((struct RaceContext *)&g_race_context, view->car);
+        int rank = (signed char)setup->motion.position;
         switch (buttons & 3) {
         case 1:
             if (--rank == 0) {
@@ -575,23 +533,23 @@ static void camera_update_replay_controls(struct CameraView *view)
         /* fall through */
     case 0:
     {
-        struct RaceHudResultsContext *ctx = (struct RaceHudResultsContext *)&g_race_context;
+        struct RaceContext *ctx = (struct RaceContext *)&g_race_context;
         CourseState *course = (CourseState *)((char *)ctx + 0xb534);
-        struct CameraSetup *setup;
+        struct RaceSimulationCarEntry *setup;
         CameraEvent *ev;
         int pos, start, end, track_len;
         unsigned short type;
 
-        setup = (struct CameraSetup *)&camera_get_race_simulation(ctx)->cars[view->car];
+        setup = &camera_get_race_simulation(ctx)->cars[view->car];
         ev = camera_find_event_by_lap_and_position(
             course->events,
-            setup->sector,
-            setup->track_pos);
+            setup->motion.current_lap,
+            setup->motion.track_dist);
         if (!ev) {
             camera_update_driving_view(view);
             break;
         }
-        pos = setup->track_pos;
+        pos = setup->motion.track_dist;
         end = ev->end;
         start = ev->start;
         track_len = course->track_nodes->length;
@@ -762,29 +720,27 @@ static unsigned int camera_apply_tracking_path_event(unsigned int view_ptr, unsi
         CameraEvent base;
         unsigned short fov0;
         unsigned short fov1;
-        unsigned short pad_14[2];
+        unsigned char _unk_0x14[4];
         CameraPath path;
     };
     struct CameraView *view = (struct CameraView *)view_ptr;
     struct CameraPathEvent *ev = (struct CameraPathEvent *)ev_ptr;
     CameraPath *path = &ev->path;
     Vec3i *cam_pos = &view->matrix.pos;
-    struct RaceHudResultsContext *ctx = (struct RaceHudResultsContext *)&g_race_context;
+    struct RaceContext *ctx = (struct RaceContext *)&g_race_context;
     CourseState *course = (CourseState *)((char *)ctx + 0xb534);
-    struct CameraSetup *setup = camera_get_car_setup(ctx, view->car);
+    struct RaceSimulationCarEntry *setup = camera_get_car_setup(ctx, view->car);
     Vec3i target_direction;
     int start_fov;
 
     camera_sample_path(path, cam_pos);
     view->distance = resolve_track_sector(course->track_nodes, ev->base.sector, cam_pos);
-    camera_vec3_sub(&target_direction, &setup->matrix.pos, cam_pos);
+    camera_vec3_sub(&target_direction, (Vec3i *)setup->motion.render_matrix[0].t, cam_pos);
     target_direction.y += 0xcccc;
     camera_set_rotation_from_direction(&view->matrix, &target_direction);
     start_fov = ev->fov0;
     camera_set_viewport_projection(view, (((ev->fov1 - start_fov) * g_camera_event_frac_q12) >> 12) + start_fov, 0, 0);
 }
-
-extern short *BuildRotationMatrixXYZ(short *m, int y, int x, int z);
 
 /* Event type one applies the authored position, rotation and projection distance in camera coordinates. */
 static unsigned int camera_apply_fixed_event(unsigned int view_ptr, unsigned int ev_ptr)
@@ -825,7 +781,7 @@ static unsigned int camera_apply_preset_event(unsigned int view_ptr, struct Inpu
 /* Apply preset rotations and translation around the selected car, adjusting lateral presets for the car model. */
 static void camera_apply_car_preset(struct CameraView *view, int mode)
 {
-    struct CameraSetup *setup = camera_get_car_setup((struct RaceHudResultsContext *)&g_race_context, view->car);
+    struct RaceSimulationCarEntry *setup = camera_get_car_setup((struct RaceContext *)&g_race_context, view->car);
     struct CameraPreset *preset = &g_camera_car_presets[mode];
     struct CameraMatrix *camera_matrix;
     Vec3i translation;
@@ -844,7 +800,7 @@ static void camera_apply_car_preset(struct CameraView *view, int mode)
         break;
     }
 
-    lateral_offset = setup->zoom_offset + 0x4ccc;
+    lateral_offset = setup->motion.zoom_offset + 0x4ccc;
     g_camera_car_presets[8].pos.x = -lateral_offset;
     g_camera_car_presets[9].pos.x = lateral_offset;
     g_camera_car_presets[10].pos.x = -lateral_offset;
@@ -892,17 +848,17 @@ static unsigned int camera_apply_auto_zoom_path_event(unsigned int view_ptr, uns
         unsigned short fov_max;
         unsigned short fov_min;
         unsigned short scale;
-        unsigned short pad_16[3];
+        unsigned char _unk_0x16[6];
         CameraPath path;
     };
     struct CameraView *view = (struct CameraView *)view_ptr;
     struct CameraZoomEvent *ev = (struct CameraZoomEvent *)ev_ptr;
     CameraPath *path = &ev->path;
     Vec3i *cam_pos = &view->matrix.pos;
-    struct RaceHudResultsContext *ctx = (struct RaceHudResultsContext *)&g_race_context;
+    struct RaceContext *ctx = (struct RaceContext *)&g_race_context;
     CourseState *course = (CourseState *)((char *)ctx + 0xb534);
-    struct CameraSetup *setup = camera_get_car_setup(ctx, view->car);
-    struct CarZoomSpec *zoom_spec = setup->model->zoom;
+    struct RaceSimulationCarEntry *setup = camera_get_car_setup(ctx, view->car);
+    struct CarZoomSpec *zoom_spec = setup->motion.car_model->zoom;
     Vec3i target_direction;
     int zoom_shift;
     int fov;
@@ -910,7 +866,7 @@ static unsigned int camera_apply_auto_zoom_path_event(unsigned int view_ptr, uns
 
     camera_sample_path(path, cam_pos);
     view->distance = resolve_track_sector(course->track_nodes, ev->base.sector, cam_pos);
-    camera_vec3_sub(&target_direction, &setup->matrix.pos, cam_pos);
+    camera_vec3_sub(&target_direction, (Vec3i *)setup->motion.render_matrix[0].t, cam_pos);
     target_direction.y += 0xcccc;
     camera_set_rotation_from_direction(&view->matrix, &target_direction);
     fov = camera_distance(&target_direction);

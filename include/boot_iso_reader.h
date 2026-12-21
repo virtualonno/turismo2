@@ -3,7 +3,8 @@
 
 /* The six BSS layouts place the next common after an eight-byte-rounded reader. */
 struct IsoReader {
-    unsigned char pad[360];
+    unsigned char _unk_0x00[180];
+    unsigned char _unk_0xb4[180];
     unsigned int sector;
     char buf[2048];
 } __attribute__((aligned(8)));

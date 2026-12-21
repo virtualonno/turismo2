@@ -4,11 +4,11 @@
 #include "title_vec.h"
 
 struct TitleFade {
-    short pad[2];
+    short pos[2];
     short current_value, minimum_value, maximum_value, reserved;
     int color;
     TitleVec3 *font;
-    short size, style, x, y, field_1c;
+    short size, style, x, y, timer;
 };
 
 struct TitleLabelStyle {
@@ -27,13 +27,14 @@ typedef struct {
 } TitleSpriteDef;
 
 struct TitleRowState;
+struct TitleRowStyle;
 
 struct TitleSetup;
 unsigned int title_setup_menu_controls(struct TitleSetup *config);
 void title_start_menu_controls(void);
 unsigned int title_update_menu_controls(unsigned int *input);
 void title_draw_menu_controls(void *p);
-void title_init_row_from_style(void *row, void *style);
+void title_init_row_from_style(struct TitleRowState *row, struct TitleRowStyle *style);
 void title_advance_row_animation(struct TitleRowState *row);
 void title_draw_animated_row(struct TitleRowState *row, void *draw, int arg);
 

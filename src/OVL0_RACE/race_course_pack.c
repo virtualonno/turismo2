@@ -6,15 +6,7 @@
 #include "race_car_simulation.h"
 #include "race_state_hooks.h"
 
-u_long *upload_tim_to_vram(void *tim, RECT *clut, RECT *image);
-
-struct OffsetTable {
-    unsigned short count;
-    short pad;
-    int offsets[1];
-};
-
-static void relocate_course_offset_table(struct OffsetTable *offsetTable, int base)
+static void relocate_course_offset_table(struct CourseOffsetTable *offsetTable, int base)
 {
     int offsetIndex = 0;
 
@@ -29,17 +21,6 @@ static void relocate_course_offset_table(struct OffsetTable *offsetTable, int ba
         offsetIndex++;
     }
 }
-
-struct CoursePack {
-    unsigned int header[4];
-    unsigned int courseNodeTableAddress;
-    unsigned int squareTableDirectoryAddress;
-    unsigned int courseOffsetDirectoryAddress;
-    unsigned int offsetTableAddress;
-    unsigned int sect20;
-    unsigned char pad24[244];
-    unsigned int table[33];
-};
 
 static __inline__ void reloc_u32(unsigned int *p, unsigned int base)
 {
@@ -68,7 +49,7 @@ void race_relocate_course_pack(struct CoursePack *pack)
     for (sectionIndex = 0; sectionIndex < 33; sectionIndex++) {
         race_course_section_relocation_noop(pack->table[sectionIndex], base);
     }
-    relocate_course_offset_table((struct OffsetTable *)pack->offsetTableAddress, base);
+    relocate_course_offset_table((struct CourseOffsetTable *)pack->offsetTableAddress, base);
     race_setup_course_section20(pack->sect20);
 }
 
@@ -77,6 +58,6 @@ int *race_load_tim_pack(int *pack)
     int remainingImages = *pack++;
     for (;;) {
         if (!remainingImages--) return pack;
-        pack = (int *)(((u_long)upload_tim_to_vram(pack, 0, 0) + 3) & ~3);
+        pack = (int *)(((u_long)upload_tim_to_vram((unsigned char *)pack, 0, 0) + 3) & ~3);
     }
 }

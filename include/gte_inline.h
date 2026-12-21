@@ -1,31 +1,18 @@
 /* PlayStation GTE (COP2) register-allocated inline primitives.
- *
- * Operands stay under compiler register allocation ("r", "=r", "m", "o")
- * without fixed $t4-$t6 scratch-register clobbers, and commands emit direct
- * `c2 0x<imm25>` encodings.
- *
- * GTE command word layout (25-bit immediate inside COP2 instruction):
- *   bit  19    : sf  - fraction shift (0: none, 1: arithmetic right shift by 12)
- *   bits 18..17: mx  - MVMVA matrix (0: RT, 1: LLM, 2: LCM)
- *   bits 16..15: v   - MVMVA source vector (0: V0, 1: V1, 2: V2, 3: IR)
- *   bits 14..13: cv  - MVMVA translation (0: TR, 1: BK, 2: FC, 3: none)
- *   bit  10    : lm  - clamp IR1..IR3 (0: [-0x8000, 0x7fff], 1: [0, 0x7fff])
- *   bits 5..0  : cmd - 6-bit GTE operation code
- *
- * Leading hazard-padding suffix convention:
- *   GTE_<OP>()    - two leading `nop`s inside the same asm statement
- *   GTE_<OP>_N1() - one leading `nop`
- *   GTE_<OP>_B()  - bare instruction (caller supplies COP2 hazard spacing)
- *
- * Suffix `_NR` wraps the template in `.set noreorder` to suppress hazard-delay
- * insertion; `_MEM` adds a `"memory"` clobber; `_NV` omits `volatile`. */
+ * Operands stay under compiler register allocation without fixed $t4-$t6
+ * clobbers, emitting direct `c2 0x<imm25>` encodings. */
 #ifndef GTE_INLINE_H
 #define GTE_INLINE_H
 
 #define GTE_STR_(x)         #x
 #define GTE_XSTR_(x)        GTE_STR_(x)
 
-/* COP2 command opcodes (`c2 0x<imm25>`). */
+/* COP2 command opcodes (`c2 0x<imm25>`):
+ *   bit 19: sf (shift >>12); bits 18..17: mx (0=RT,1=LLM,2=LCM);
+ *   bits 16..15: v (0=V0,1=V1,2=V2,3=IR); bits 14..13: cv (0=TR,1=BK,2=FC,3=none);
+ *   bit 10: lm (clamp IR1..IR3); bits 5..0: cmd.
+ * Suffixes: unsuffixed = 2 leading nops, _N1 = 1 nop, _B = bare,
+ *   _NR = .set noreorder, _MEM = memory clobber, _NV = non-volatile. */
 
 /* Perspective, clipping, interpolation, squaring, and general interpolation. */
 #define GTE_OP_RTPS         "c2 0x180001"   /* cmd=0x01 sf=1 lm=0: single-vertex perspective */

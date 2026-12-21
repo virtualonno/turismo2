@@ -9,7 +9,7 @@ struct TitleSelectList {
 struct TitleSelectEntry {
     short fields[12];
     short index;
-    short pad;
+    unsigned char _unk_0x1a[2];
 };
 
 

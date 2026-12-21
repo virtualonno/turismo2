@@ -6,14 +6,12 @@
 #include "load_gtzip_tim.h"
 #include "runtime_hooks.h"
 #include "sector_read.h"
+#include "cd_stream.h"
+#include "resident_internal.h"
 
 struct SectorWindow;
-extern void cd_stream_reset_ring(void);
-extern unsigned char *cd_stream_wait_for_sector(void);
 extern void cd_stream_poll_completion(void);
 extern void cd_stream_wait_idle(void);
-struct StreamDriver;
-extern struct StreamDriver g_cd_stream_state;
 
 #define WINDOW_SECTORS GT2_GTZIP_WINDOW_SECTORS
 

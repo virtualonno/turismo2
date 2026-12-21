@@ -3,7 +3,6 @@
 
 #include "camera_path.h"
 
-struct Vec3;
-extern int race_resolve_track_sector(RaceState *race, int index, struct Vec3 *pos);
+extern int race_resolve_track_sector(RaceState *race, int index, Vec3i *pos);
 
 #endif

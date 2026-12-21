@@ -12,28 +12,25 @@
 #include "title_page_data.h"
 #include "title_key_helpers.h"
 #include "title_selection.h"
+#include "title_internal.h"
+#include "title_bss_externs.h"
 struct TitleSelectOption {
     short id, value, count, x, y, reserved;
     char *label;
     char **choices;
 };
 static short s_title_choice_menu_record[14];
-struct TitleRecord;
 static struct TitleSelectOption s_title_select_list_a_options[8], s_title_select_list_b_options[7];
-extern char g_title_slot_cursor_state[], g_title_choice_menu_p1[], g_title_choice_menu_p2[];
 struct TitleListItem;
 int title_option_row_event(int event, struct TitleListItem *item, int index);
-void initMenuList(short *, int (*)(), int);
-void startMenuListOpen(short *);
-void set_mode_flag__8BaseMenu(void *);
 
 static void title_selection_page_init(void)
 {
     int none;
     short *selected;
-    title_record_set_callback((struct TitleRecord *)s_title_choice_menu_record, title_handle_choice_menu_event, 0);
-    title_record_start_fade_in((struct TitleRecord *)s_title_choice_menu_record);
-    initMenuList(g_title_select_list_a.fields, title_option_row_event, (int)s_title_select_list_a_options);
+    title_record_set_callback((TitleRecord *)s_title_choice_menu_record, title_handle_choice_menu_event, 0);
+    title_record_start_fade_in((TitleRecord *)s_title_choice_menu_record);
+    initMenuList(g_title_select_list_a.fields, (MenuListCallback)title_option_row_event, (int)s_title_select_list_a_options);
     g_title_select_list_a.layout = g_title_select_list_a_data;
     startMenuListOpen(g_title_select_list_a.fields);
     none = -1;
@@ -44,7 +41,7 @@ static void title_selection_page_init(void)
     g_title_select_list_a_entry_0.index = 0;
     g_title_select_list_a_entry_1.index = 0;
     g_title_select_list_a_entry_2.index = 0;
-    initMenuList(g_title_select_list_b.fields, title_option_row_event, (int)s_title_select_list_b_options);
+    initMenuList(g_title_select_list_b.fields, (MenuListCallback)title_option_row_event, (int)s_title_select_list_b_options);
     g_title_select_list_b.layout = g_title_select_list_b_data;
     startMenuListOpen(g_title_select_list_b.fields);
     selected = &g_title_select_list_b.fields[3];
@@ -56,8 +53,6 @@ static void title_selection_page_init(void)
     title_choice_menu_init(g_title_choice_menu_p2, 1);
     set_mode_flag__8BaseMenu((void *)6);
 }
-
-void play_menu_sfx(int index);
 
 static int title_selection_page_handle_input(void)
 {
@@ -96,7 +91,6 @@ static void title_selection_transition_init(int param)
 }
 
 static struct TitlePageData s_title_selection_page;
-extern void push_page__8BaseMenuP12BaseMenuPage(void *menu, void *page);
 
 static int title_selection_transition_update(void)
 {
@@ -118,8 +112,6 @@ static int title_selection_transition_update(void)
 static void title_selection_transition_noop(void)
 {
 }
-
-void base_menu_stop_cd_stream(int param);
 
 static void title_selection_sound_transition_init(int param)
 {
@@ -181,17 +173,17 @@ char g_title_select_list_a_data[36] = {
 struct TitleSelectEntry g_title_select_list_a_entry_0 = {
     { 128, 28, GT2_REFRESH_HZ * 2 / 15, 0, -21824, 512, 2580, 0, -27500, 148, 0, 0 },
     0,
-    0,
+    { 0 },
 };
 struct TitleSelectEntry g_title_select_list_a_entry_1 = {
     { 128, 28, GT2_REFRESH_HZ * 2 / 15, 0, -16354, 577, 2580, 0, -27500, 148, 0, 0 },
     0,
-    0,
+    { 0 },
 };
 struct TitleSelectEntry g_title_select_list_a_entry_2 = {
     { 128, 28, GT2_REFRESH_HZ * 2 / 15, 0, -29681, 722, 2580, 0, -27500, 148, 0, 0 },
     0,
-    0,
+    { 0 },
 };
 static struct TitleSelectOption s_title_select_list_b_options[7] = {
     { 769, 1, 100, -124, -16, 0, TITLE_LABEL(0x5f4, 0x5fe, 0x602), s_title_option_choice_labels + 17 },
@@ -211,10 +203,10 @@ char g_title_select_list_b_data[36] = {
     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
 };
 struct TitleSelectEntry g_title_select_list_b_entry_0 = {
-    { 128, 28, GT2_REFRESH_HZ * 2 / 15, 0, 0x0ec2, 0x0200, 2580, 0, -27500, 148, 0, 0 }, 0, 0
+    { 128, 28, GT2_REFRESH_HZ * 2 / 15, 0, 0x0ec2, 0x0200, 2580, 0, -27500, 148, 0, 0 }, 0, { 0 }
 };
 struct TitleSelectEntry g_title_select_list_b_entry_1 = {
-    { 128, 28, GT2_REFRESH_HZ * 2 / 15, 0, 0x5ec2, 0x020a, 2580, 0, -27500, 148, 0, 0 }, 0, 0
+    { 128, 28, GT2_REFRESH_HZ * 2 / 15, 0, 0x5ec2, 0x020a, 2580, 0, -27500, 148, 0, 0 }, 0, { 0 }
 };
 char *g_title_choice_headings[5] = {
     TITLE_LABEL(0x460, 0x461, 0x45f),

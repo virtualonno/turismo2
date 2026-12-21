@@ -39,7 +39,7 @@ extern "C" int race_license_action_transition_update(void)
                 char *buf = text;
                 crt_sprintf_gtos_alias(buf, g_license_test_key_formats[maker], result->value);
                 race_configure_license_test_session(buf);
-                config->car.field_8f = ((unsigned char *)game)[0x7c8e];
+                config->car.init_option = ((unsigned char *)game)[0x7c8e];
             }
         }
         action = 4;

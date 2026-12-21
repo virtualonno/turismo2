@@ -19,14 +19,14 @@ extern "C" void ot_pool_init(PacketPool *pool, void *buffer, unsigned int size)
     ot_pool_reset(pool);
 }
 
-extern "C" void ot_pool_add_layer(PacketPool *pool, void *arg2)
+extern "C" void ot_pool_add_layer(PacketPool *pool, void *layer_node)
 {
     struct Node {
         unsigned short key;
         unsigned short count;
         Node *next;
     };
-    Node *node = (Node *)arg2;
+    Node *node = (Node *)layer_node;
     Node *prev = 0;
     Node *next = (Node *)pool->head;
     int key = node->key;

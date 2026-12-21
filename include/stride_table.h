@@ -6,9 +6,9 @@ struct TableInput;
 
 typedef struct {
     unsigned char pad_0x0[116];
-    unsigned int field_0x74;
+    unsigned int entry;
     unsigned char pad_0x78[61];
-    unsigned char field_0xb5;
+    unsigned char selector;
 } TableByte418Input;
 
 void table_hook_write_selected_byte_422(struct TableInput *input, unsigned char *out);

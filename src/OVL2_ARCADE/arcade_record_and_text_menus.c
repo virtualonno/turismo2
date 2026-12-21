@@ -12,14 +12,8 @@ unsigned int arcade_is_fourth_level_available(void)
 
 int arcade_is_course_group_available(int kind)
 {
-    struct entry {
-        signed char data[164];
-    };
-    struct {
-        unsigned char pad[5144];
-        struct entry groups[1][10];
-    } *save;
-    struct entry *p;
+    struct ArcadeCourseGroupSaveData *save;
+    struct ArcadeGroupSaveEntry *p;
     int ret = 1;
     int i;
 
@@ -40,30 +34,16 @@ int arcade_is_course_group_available(int kind)
     return ret;
 }
 
-extern int g_arcade_course_rank_flags;
-
 static unsigned int arcade_all_courses_meet_rank_requirement(void)
 {
-    struct FlagBits {
-        unsigned char b0 : 1;
-        unsigned char b1 : 1;
-        unsigned char b2 : 1;
-    };
-    struct {
-        void *ptr;
-        int pad[2];
-        int idx;
-    } *p = (void *)gArcadeCourseRecords;
-    struct {
-        unsigned char pad[184];
-        struct FlagBits flags[1];
-    } *save = (void *)&g_race_block_base;
-    struct FlagBits *flags = save->flags;
+    struct ArcadeCourseRecordMeta *p = (void *)gArcadeCourseRecords;
+    struct ArcadeRankFlagsSave *save = (void *)&g_race_block_base;
+    struct ArcadeRankFlagBits *flags = save->flags;
 
 next:
     if (p->ptr != 0) {
         if (p->idx >= 0) {
-            struct FlagBits f = flags[p->idx];
+            struct ArcadeRankFlagBits f = flags[p->idx];
             if ((f.b2 | f.b1) == 0)
                 return 0;
         }
@@ -73,123 +53,79 @@ next:
     return 1;
 }
 
-extern int g_arcade_second_record_option_enabled;
-
 static unsigned int arcade_is_second_record_option_enabled(void)
 {
-    unsigned int var1;
+    unsigned int enabled;
 
-    var1 = *(unsigned char *)&g_arcade_second_record_option_enabled != 0;
-    return var1;
+    enabled = *(unsigned char *)&g_arcade_second_record_option_enabled != 0;
+    return enabled;
 }
-
-extern int gArcadeCourseRecordList[];
-extern int g_arcade_course_record_dialog_config[];
-extern unsigned char g_arcade_course_record_dialog[60];
-extern short g_arcade_course_record_list_count;
-int initMenuDialog(void *, void *);
-
-extern void drawOpaqueGradientRect(void *, void *);
-extern unsigned int g_arcade_record_indexed_row_sprite[];
-extern unsigned int g_arcade_record_indexed_row_alternate_sprite[];
-extern unsigned int gArcadeRecordUnindexedRowSprite[];
-extern unsigned int gArcadeRecordUnindexedAlternateRowSprite[];
-extern unsigned int gArcadeRecordRankSprites[];
-extern unsigned int gArcadeRecordAlternateBadgeSprite[];
-extern unsigned int gArcadeRecordRowMarkerSprite[];
-extern unsigned char gArcadeRecordTextAndBoxFadeBase[];
-extern unsigned char gArcadeRecordSpriteFadeBase[];
-extern unsigned char gArcadeRecordRowLabelColor[];
-extern unsigned char gArcadeRecordRowBackgroundColor[];
-extern unsigned char gArcadeRecordRowHighlightColor[];
-extern unsigned char gArcadeRecordMarkerDefaultColor[];
-extern unsigned char gArcadeRecordMarkerUpperRankColor[];
-extern unsigned int gArcadeRecordRowBoxColors[];
 
 /* Draws one course completion row on the arcade records screen with difficulty
  * trophy sprites, gradient bar fill, and brightness-interpolated track name. */
 static void arcade_draw_course_record_row(const unsigned int entry, unsigned int menu, unsigned int draw, int px, int py, int brightness)
 {
-    typedef struct { long vx, vy, vz; } Vec3;
-    extern struct ArcadeFontTable g_arcade_ui_font_table;
-    struct MenuSliderTextContext {
-        Vec3 font;
-        unsigned int flags;
-        void *draw;
-        unsigned int color;
-    };
-    struct Row {
-        char *label;
-        char alternate, highlight, marker;
-        int color;
-        int index;
-    };
-    struct FlagBits {
-        unsigned char b0 : 1;
-        unsigned char b1 : 1;
-        unsigned char b2 : 1;
-    };
-    struct { short x, y, w, h; int dark, light; } box;
+    struct GradientRect box;
     unsigned int color;
-    struct Row *row = (struct Row *)entry;
+    struct ArcadeCourseRecordRow *row = (struct ArcadeCourseRecordRow *)entry;
     int rank = -1;
     int x = px;
     int alternate, raw;
     int level;
-    struct MenuSliderTextContext *text;
+    struct ArcadeMenuTextStyle *text;
     int y;
     int index;
     char *label;
     int marker, left, show;
-    struct FlagBits *flags;
+    struct ArcadeRankFlagBits *flags;
     unsigned int *sprite, *icon;
 
     do { raw = row->alternate; } while (0);
     level = brightness;
-    text = *(struct MenuSliderTextContext **)(menu + 452);
+    text = *(struct ArcadeMenuTextStyle **)(menu + 452);
     y = py;
     index = row->index;
     do { alternate = raw != 0; } while (0);
     alternate &= 1;
     applyFontStyle(&text->font, &g_arcade_ui_font_table);
-    flags = (struct FlagBits *)&g_arcade_course_rank_flags;
+    flags = (struct ArcadeRankFlagBits *)&g_arcade_course_rank_flags;
     text->flags = (text->flags & ~0x600000) | 0x200000;
     text->draw = (void *)draw;
     text->color = menu_interpolate_color(gArcadeRecordTextAndBoxFadeBase, gArcadeRecordRowLabelColor, level, 128);
-    label = ((struct Row *)entry)->label;
+    label = ((struct ArcadeCourseRecordRow *)entry)->label;
     drawSpacedText(text, label, x - 72, y + 8, 1);
     color = gArcadeRecordRowBoxColors[6];
-    if (((struct Row *)entry)->color >= 0)
-        color = gArcadeRecordRowBoxColors[((struct Row *)entry)->color];
+    if (((struct ArcadeCourseRecordRow *)entry)->color >= 0)
+        color = gArcadeRecordRowBoxColors[((struct ArcadeCourseRecordRow *)entry)->color];
     box.x = x - 154;
     box.y = y - 12;
     box.w = 26;
     box.h = 24;
-    box.dark = menu_interpolate_color(gArcadeRecordTextAndBoxFadeBase, (unsigned char *)&color, level, 512);
-    box.light = menu_interpolate_color(gArcadeRecordTextAndBoxFadeBase, (unsigned char *)&color, level, 128);
-    drawOpaqueGradientRect((void *)draw, &box);
-    gpu_alloc_draw_mode(draw, 544);
+    box.left = menu_interpolate_color(gArcadeRecordTextAndBoxFadeBase, (unsigned char *)&color, level, 512);
+    box.right = menu_interpolate_color(gArcadeRecordTextAndBoxFadeBase, (unsigned char *)&color, level, 128);
+    drawOpaqueGradientRect((unsigned long *)draw, &box);
+    gpu_alloc_draw_mode((unsigned long *)draw, 544);
 
-    marker = ((struct Row *)entry)->marker != 0;
+    marker = ((struct ArcadeCourseRecordRow *)entry)->marker != 0;
     show = 0;
     if (index >= 0)
         show = marker & 1;
     if (show) {
-        struct FlagBits f;
+        struct ArcadeRankFlagBits f;
         color = menu_interpolate_color(gArcadeRecordSpriteFadeBase, gArcadeRecordMarkerDefaultColor, level, 128);
         f = flags[index];
         if (f.b1 | f.b2)
             color = menu_interpolate_color(gArcadeRecordSpriteFadeBase, gArcadeRecordMarkerUpperRankColor, level, 128);
         icon = gArcadeRecordRowMarkerSprite;
-        sprite = (unsigned int *)ot_alloc_sprite(draw, color);
+        sprite = (unsigned int *)ot_alloc_sprite((void *)draw, color);
         left = ((short)((unsigned short *)icon)[2] >> 1) - 144;
         sprite[0] = (x - left) + ((y - ((short)((unsigned short *)icon)[3] >> 1)) << 16);
         sprite[1] = gArcadeRecordRowMarkerSprite[0];
         sprite[2] = icon[1];
-        gpu_alloc_draw_mode(draw, ((unsigned short *)icon)[4]);
+        gpu_alloc_draw_mode((unsigned long *)draw, ((unsigned short *)icon)[4]);
     }
     if (index >= 0) {
-        struct FlagBits f = flags[index];
+        struct ArcadeRankFlagBits f = flags[index];
         if (f.b2 & 1)
             rank = 2;
         else if (f.b1 & 1)
@@ -198,23 +134,23 @@ static void arcade_draw_course_record_row(const unsigned int entry, unsigned int
             rank = 0;
         if (rank >= 0) {
             icon = gArcadeRecordRankSprites + rank * 3;
-            sprite = (unsigned int *)ot_alloc_sprite(draw, level | level << 8 | level << 16);
+            sprite = (unsigned int *)ot_alloc_sprite((void *)draw, level | level << 8 | level << 16);
             left = ((short)((unsigned short *)icon)[2] >> 1) + 108;
             sprite[0] = (x - left) + ((y - ((short)((unsigned short *)icon)[3] >> 1)) << 16);
             sprite[1] = icon[0];
             sprite[2] = icon[1];
-            gpu_alloc_draw_mode(draw, ((unsigned short *)icon)[4]);
+            gpu_alloc_draw_mode((unsigned long *)draw, ((unsigned short *)icon)[4]);
         }
         icon = g_arcade_record_indexed_row_sprite;
         if (alternate) {
             if (rank == 2) {
                 icon = gArcadeRecordAlternateBadgeSprite;
-                sprite = (unsigned int *)ot_alloc_sprite(draw, level | level << 8 | level << 16);
+                sprite = (unsigned int *)ot_alloc_sprite((void *)draw, level | level << 8 | level << 16);
                 left = ((short)((unsigned short *)icon)[2] >> 1) + 93;
                 sprite[0] = (x - left) + ((y - ((short)((unsigned short *)icon)[3] >> 1)) << 16);
                 sprite[1] = gArcadeRecordAlternateBadgeSprite[0];
                 sprite[2] = icon[1];
-                gpu_alloc_draw_mode(draw, ((unsigned short *)icon)[4]);
+                gpu_alloc_draw_mode((unsigned long *)draw, ((unsigned short *)icon)[4]);
             }
             icon = g_arcade_record_indexed_row_alternate_sprite;
         }
@@ -222,12 +158,12 @@ static void arcade_draw_course_record_row(const unsigned int entry, unsigned int
         icon = gArcadeRecordUnindexedRowSprite;
         if (alternate) {
             icon = gArcadeRecordAlternateBadgeSprite;
-            sprite = (unsigned int *)ot_alloc_sprite(draw, level | level << 8 | level << 16);
+            sprite = (unsigned int *)ot_alloc_sprite((void *)draw, level | level << 8 | level << 16);
             left = ((short)((unsigned short *)icon)[2] >> 1) + 93;
             sprite[0] = (x - left) + ((y - ((short)((unsigned short *)icon)[3] >> 1)) << 16);
             sprite[1] = gArcadeRecordAlternateBadgeSprite[0];
             sprite[2] = icon[1];
-            gpu_alloc_draw_mode(draw, ((unsigned short *)icon)[4]);
+            gpu_alloc_draw_mode((unsigned long *)draw, ((unsigned short *)icon)[4]);
             icon = gArcadeRecordUnindexedAlternateRowSprite;
         }
     }
@@ -236,47 +172,30 @@ static void arcade_draw_course_record_row(const unsigned int entry, unsigned int
 #else
     color = menu_interpolate_color(gArcadeRecordSpriteFadeBase, gArcadeRecordRowBackgroundColor, level, 128);
 #endif
-    if (((struct Row *)entry)->highlight)
+    if (((struct ArcadeCourseRecordRow *)entry)->highlight)
         color = menu_interpolate_color(gArcadeRecordSpriteFadeBase, gArcadeRecordRowHighlightColor, level, 128);
-    sprite = (unsigned int *)ot_alloc_sprite(draw, color);
+    sprite = (unsigned int *)ot_alloc_sprite((void *)draw, color);
     left = ((short)((unsigned short *)icon)[2] >> 1);
     sprite[0] = (x - left) + ((y - ((short)((unsigned short *)icon)[3] >> 1)) << 16);
     sprite[1] = icon[0];
     sprite[2] = icon[1];
-    gpu_alloc_draw_mode(draw, ((unsigned short *)icon)[4]);
+    gpu_alloc_draw_mode((unsigned long *)draw, ((unsigned short *)icon)[4]);
 #if GT2_HAS_RECORD_LIST_CAPTION
-    gpu_alloc_draw_mode(draw, 32);
+    gpu_alloc_draw_mode((unsigned long *)draw, 32);
 #endif
 }
 
-static int arcade_course_record_list_callback(int arg1, unsigned int arg2, unsigned int arg3)
+static int arcade_course_record_list_callback(int event, unsigned int ctx_addr, unsigned int row_index)
 {
-    struct Inner {
-        char pad0[20];
-        short f14;
-        char pad1[14];
-        short f24;
-        short f26;
-        char pad2[4];
-        unsigned int f2c;
-    };
-    struct Outer {
-        struct Inner *f0;
-        unsigned int f4;
-        int pad;
-        short f0c;
-        short f0e;
-        short f10;
-    };
-    int action = arg1;
-    struct Outer *o = (struct Outer *)arg2;
-    struct Inner *in = o->f0;
-    unsigned int p4 = o->f4 + 4;
-    int x = o->f0c;
-    int y = o->f0e;
-    unsigned int f2c = in->f2c;
+    int action = event;
+    struct ArcadeCourseRecordListItemCtx *o = (struct ArcadeCourseRecordListItemCtx *)ctx_addr;
+    struct ArcadeCourseRecordListState *in = o->list;
+    unsigned int p4 = o->ot + 4;
+    int x = o->x;
+    int y = o->y;
+    unsigned int owner = in->owner;
 
-    arg1 = 0;
+    event = 0;
     switch (action) {
     case 0:
     case 1:
@@ -287,34 +206,30 @@ static int arcade_course_record_list_callback(int arg1, unsigned int arg2, unsig
     case 7:
         break;
     case 4: {
-        int v = (((in->f24 << 7) / in->f14) * o->f10) >> 7;
+        int v = (((in->fade_timer << 7) / in->fade_duration) * o->level) >> 7;
         if (v > 0) {
-            int f26 = in->f26;
-            int normal = f26 >= 0;
-            int special = f26 < -1;
+            int fade_state = in->fade_state;
+            int normal = fade_state >= 0;
+            int special = fade_state < -1;
             if (normal | special) {
-                arcade_draw_course_record_row((unsigned int)(gArcadeCourseRecords + arg3), f2c, p4, x, y, v);
+                arcade_draw_course_record_row((unsigned int)(gArcadeCourseRecords + row_index), owner, p4, x, y, v);
             }
         }
         break;
     }
     case 8:
-        arg1 = 1;
+        event = 1;
         break;
     }
-    return arg1;
+    return event;
 }
 
-static void arcade_init_course_record_menu(void *menu)
+static void arcade_init_course_record_menu(struct ArcadeStack *menu)
 {
-    struct {
-        void *ptr;
-        int pad;
-        int kind, idx;
-    } *p = (void *)gArcadeCourseRecords;
+    struct ArcadeCourseRecordMeta *p = (void *)gArcadeCourseRecords;
     int count;
 
-    (*(int **)((char *)menu + 456))[5] = GT2_MENU_DELAY_FRAMES;
+    menu->countdown->timer = GT2_MENU_DELAY_FRAMES;
     initMenuDialog(&g_arcade_course_record_dialog, &g_arcade_course_record_dialog_config);
     count = 0;
     for (;;) {
@@ -328,29 +243,14 @@ static void arcade_init_course_record_menu(void *menu)
         count++;
     }
     *(short *)&gArcadeCourseRecordList = count;
-    initMenuList(&gArcadeCourseRecordList, arcade_course_record_list_callback, menu);
+    initMenuList(&gArcadeCourseRecordList, (MenuListCallback)arcade_course_record_list_callback, (int)menu);
     g_arcade_course_record_list_count = count;
 }
 
-struct RecordChoice {
-    unsigned char flags, mode;
-    short value;
-    void *state;
-    unsigned int *style, *image;
-    int index;
-};
-extern struct RecordChoice g_arcade_record_option_choices[];
-extern int g_arcade_record_options_list[];
-
-extern void openMenuDialog(void *);
-extern void menu_clamp_selection(void *, int, int);
-extern int updateMenuDialog(void *, void *);
-extern void startMenuDialogClose(void *);
-
 static int arcade_update_course_record_menu(struct ArcadeStack *menu, int active)
 {
-    struct ArcadeCountdown *p = *(struct ArcadeCountdown **)((char *)menu + 456);
-    void *input = (char *)menu + 420;
+    struct ArcadeCountdown *p = menu->countdown;
+    void *input = menu->input;
     int result = 0;
     int action;
 
@@ -395,24 +295,10 @@ static int arcade_update_course_record_menu(struct ArcadeStack *menu, int active
     return result;
 }
 
-extern void initKeyText(void *, int);
-extern void slot_button_draw(void *, void *, void *);
-extern unsigned int gArcadeRecordListPanelSprites[];
-extern unsigned char gArcadeRecordListCaptionColor[];
-extern char g_arcade_course_record_list_caption[];
-
 static void arcade_draw_course_record_menu(unsigned char *menu, unsigned char *context)
 {
-    typedef struct { long vx, vy, vz; } Vec3;
-    extern struct ArcadeFontTable g_arcade_ui_font_table;
-    struct KeyText {
-        Vec3 font;
-        unsigned int flags;
-        void *orderingTable;
-        unsigned int color;
-    };
     unsigned char *state = *(unsigned char **)(8 + context);
-    struct KeyText *text = *(struct KeyText **)(menu + 452);
+    struct ArcadeMenuTextStyle *text = *(struct ArcadeMenuTextStyle **)(menu + 452);
     short *panel;
     unsigned short *data;
     unsigned int *sprite;
@@ -420,13 +306,13 @@ static void arcade_draw_course_record_menu(unsigned char *menu, unsigned char *c
 
 #if GT2_HAS_RECORD_LIST_CAPTION
     initKeyText(text, 30);
-    text->orderingTable = state;
+    text->draw = state;
     applyFontStyle(&text->font, &g_arcade_ui_font_table);
     text->flags = (text->flags & ~0x600000) | 0x200000;
 #endif
     slot_button_draw(&g_arcade_course_record_dialog, state, text);
     panel = (short *)&gArcadeCourseRecordList;
-    draw_ui_list(panel, state + 8);
+    draw_ui_list(panel, (unsigned long *)(state + 8));
     phase = panel[19];
     visible = phase >= 0;
     visible |= phase < -1;
@@ -438,13 +324,13 @@ static void arcade_draw_course_record_menu(unsigned char *menu, unsigned char *c
         sprite[0] = ((102 - ((short)data[3] >> 1)) << 16) + (96 - ((short)data[2] >> 1));
         sprite[1] = gArcadeRecordListPanelSprites[0];
         sprite[2] = gArcadeRecordListPanelSprites[1];
-        gpu_alloc_draw_mode(state, data[4]);
+        gpu_alloc_draw_mode((unsigned long *)state, data[4]);
         data += 6;
         sprite = (unsigned int *)ot_alloc_sprite(state, color);
         sprite[0] = ((102 - ((short)data[3] >> 1)) << 16) + (250 - ((short)data[2] >> 1));
         sprite[1] = ((unsigned int *)data)[0];
         sprite[2] = ((unsigned int *)data)[1];
-        gpu_alloc_draw_mode(state, data[4]);
+        gpu_alloc_draw_mode((unsigned long *)state, data[4]);
 #if GT2_HAS_RECORD_LIST_CAPTION
         text->color = menu_interpolate_color(gArcadeRecordTextAndBoxFadeBase, gArcadeRecordListCaptionColor, level, 128);
         drawSpacedTextCentered(text, g_arcade_course_record_list_caption, 176, 138, 1);
@@ -452,9 +338,9 @@ static void arcade_draw_course_record_menu(unsigned char *menu, unsigned char *c
     }
 }
 
-static void arcade_init_record_options_menu(unsigned int arg1)
+static void arcade_init_record_options_menu(struct ArcadeStack *menu)
 {
-    struct ArcadeCountdown *q = *(struct ArcadeCountdown **)((char *)arg1 + 456);
+    struct ArcadeCountdown *q = menu->countdown;
     struct ArcadeCountdown *p = q;
 
     q->timer = GT2_MENU_DELAY_FRAMES;
@@ -471,12 +357,10 @@ static void arcade_init_record_options_menu(unsigned int arg1)
     p->mode = 1;
 }
 
-extern short g_arcade_selected_record_option;
-
 static int arcade_update_record_options_menu(struct ArcadeStack *menu, int active)
 {
-    struct ArcadeCountdown *p = *(struct ArcadeCountdown **)(456 + (char *)menu);
-    void *input = (char *)menu + 420;
+    struct ArcadeCountdown *p = menu->countdown;
+    void *input = menu->input;
     int result = 0;
     int mode;
     int action;
@@ -526,8 +410,6 @@ static int arcade_update_record_options_menu(struct ArcadeStack *menu, int activ
     return result;
 }
 
-extern unsigned int g_arcade_record_menu_center_sprite[];
-
 static void arcade_draw_record_options_menu(unsigned char *menu, unsigned char *context)
 {
     void *state = *(void **)(context + 8);
@@ -553,15 +435,15 @@ static void arcade_draw_record_options_menu(unsigned char *menu, unsigned char *
     gpu_alloc_draw_mode(state, data[4]);
 }
 
-static unsigned int arcade_init_record_option_countdown(unsigned int arg1)
+static unsigned int arcade_init_record_option_countdown(struct ArcadeStack *menu)
 {
-    struct ArcadeCountdown *p = *(struct ArcadeCountdown **)(arg1 + 456);
+    struct ArcadeCountdown *p = menu->countdown;
     return p->timer = GT2_RECORD_MENU_TIMER;
 }
 
 static int arcade_update_record_option_countdown(struct ArcadeStack *s)
 {
-    struct ArcadeCountdown *p = *(struct ArcadeCountdown **)(456 + (char *)s);
+    struct ArcadeCountdown *p = s->countdown;
     int result = 0;
 
     if (p->timer > 0 && --p->timer == 0) {
@@ -575,12 +457,6 @@ static int arcade_update_record_option_countdown(struct ArcadeStack *s)
 static void arcade_draw_record_option_countdown_noop(void)
 {
 }
-
-extern struct RecordView *g_record_view;
-extern void texture_loader_rasterize_glyph_codes(void *, const unsigned char *);
-
-extern char g_arcade_record_gauge_label_0[];
-void resetTextureGlyphCache(void *);
 
 void transition_reset_glyph_cache(void)
 {
@@ -603,27 +479,6 @@ void transition_cache_glyph_codes(unsigned int arg)
         texture_loader_rasterize_glyph_codes(state, entries);
 }
 
-struct TextureState;
-struct GlyphQuad {
-    unsigned int color;
-    short x0, y0;
-    unsigned char u0, v0;
-    unsigned short clut;
-    short x1, y1;
-    unsigned char u1, v1;
-    unsigned short tpage;
-    short x2, y2;
-    unsigned char u2, v2;
-    unsigned short pad2;
-    short x3, y3;
-    unsigned char u3, v3;
-    unsigned short pad3;
-};
-
-struct SpriteTile;
-struct SpriteTile *findOrAllocateTextureGlyph(struct TextureState *state, int code);
-unsigned long *enqueueTextureGlyphQuad(struct SpriteTile *glyph, unsigned long *ot, unsigned long color);
-
 void ArcadeDrawAlignedText(unsigned long *ot, const unsigned char *text, int x, int y,
                    int centered, unsigned long color)
 {
@@ -645,7 +500,7 @@ void ArcadeDrawAlignedText(unsigned long *ot, const unsigned char *text, int x, 
             break;
         glyph = findOrAllocateTextureGlyph(state, (p[0] << 8) | p[1]);
         if (glyph) {
-            struct GlyphQuad *quad = (struct GlyphQuad *)enqueueTextureGlyphQuad(glyph, ot, color | 0x02000000);
+            struct ArcadeGlyphQuad *quad = (struct ArcadeGlyphQuad *)enqueueTextureGlyphQuad(glyph, ot, color | 0x02000000);
             quad->x0 = x;
             quad->y0 = y;
             quad->x1 = x + 15;
@@ -659,13 +514,6 @@ void ArcadeDrawAlignedText(unsigned long *ot, const unsigned char *text, int x, 
         x += 12;
     }
 }
-
-extern char g_arcade_course_record_dialog_label[];
-extern char g_arcade_record_choice_0_icon[];
-extern char g_arcade_record_choice_1_icon[];
-extern char g_arcade_course_record_heading[];
-
-/* Each page supplies enter, update and draw callbacks, then its heading
 
 /* Texture, dimensions and page for the record selection sprites. */
 unsigned int g_arcade_record_menu_center_sprite[] = { 0x7db00000, 0x003400d4, 28 };

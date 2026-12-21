@@ -23,10 +23,10 @@ void GranTurismoRaceLoop::save_config()
     RaceSessionConfig *cfg = g_game_state.get_config();
     int i;
 
-    m_saved_0f = cfg->field_0f;
+    m_saved_0f = cfg->lap_count;
     m_saved_car_count = cfg->car_count;
     m_saved_countdown = cfg->has_countdown;
-    cfg->field_0f = 100;
+    cfg->lap_count = 100;
     cfg->has_countdown = 0;
     cfg->car_count = 1;
     for (i = 1; i < m_saved_car_count; i++) {
@@ -43,7 +43,7 @@ void GranTurismoRaceLoop::restore_config(int type, int race_type)
     cfg->race_type = race_type;
     cfg->set_countdown(m_saved_countdown);
     cfg->set_car_count(m_saved_car_count);
-    cfg->set_field_0f(m_saved_0f);
+    cfg->set_lap_count(m_saved_0f);
     for (i = 0; i < m_saved_car_count; i++) {
         cfg->get_car(i)->active = 1;
     }
@@ -297,7 +297,7 @@ int GranTurismoRaceLoop::step_setup_normal()
     int b = cfg->garage_slot_b;
     if ((a >= 0) & (b >= 0)) {
         RaceGarageEntry *e = gs->pages[a].entries;
-        *(unsigned short *)&cfg->car_name[20] = e[b + 1].field_02;
+        cfg->initial_dirt_q12 = e[b + 1].dirt_q12;
     }
     m_flag_5d1 = 1;
     return 9;
@@ -313,7 +313,7 @@ int GranTurismoRaceLoop::step_finish_normal()
 
     if ((a >= 0) & (b >= 0)) {
         RaceGarageEntry *e = gs->pages[a].entries;
-        e[b + 1].field_02 = v;
+        e[b + 1].dirt_q12 = v;
     }
     if (g_race_quit_flag >= 2) {
         if (cfg->race_type == 2 || cfg->race_type == 11) {
@@ -359,8 +359,8 @@ int GranTurismoRaceLoop::step_post_race()
                     int field;
                     cfg->race_type = type;
                     set_session_course_by_key(cfg, grid->course[grid->index]);
-                    field = grid->field_1c[grid->index];
-                    cfg->field_0f = field;
+                    field = grid->laps[grid->index];
+                    cfg->lap_count = field;
                     copy_string_to_second_16byte_field(cfg, grid->names[grid->index]);
                     g_race_context.raw_bytes()[0x11d700] = 0;
                     loadFontTexturePage(6);
@@ -377,7 +377,7 @@ int GranTurismoRaceLoop::step_post_race()
                     RaceGameState *careerState = &g_game_state;
                     unsigned char *career = careerState->career;
                     RaceSessionConfig *careerCfg = &careerState->config;
-                    update_best_record_nibble(career, careerCfg->field_57c, rank + 1);
+                    update_best_record_nibble(career, careerCfg->event_index, rank + 1);
                     if (!rank) {
                         m_quick_menu.set_menu(&g_gt_post_race_prize_entry_page);
                         for (;;) {
@@ -388,7 +388,7 @@ int GranTurismoRaceLoop::step_post_race()
                     }
                     RaceGameState *rewardState = &g_game_state;
                     RaceSessionConfig *rewardCfg = &rewardState->config;
-                    flag = rewardCfg->field_580 != 0;
+                    flag = rewardCfg->is_gtw_event != 0;
                     show = 0;
                     if (!rank)
                         show = flag & 1;

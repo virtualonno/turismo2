@@ -1,8 +1,8 @@
 #include "gradient_rect.h"
 #include "key_box.h"
 #include "gradient_quad.h"
+#include "font_and_prim_render.h"
 unsigned int *g_prim_buf_end;
-extern unsigned long *allocGradientQuad(unsigned long *ot);
 
 unsigned int menu_interpolate_color(const unsigned char *start, const unsigned char *end, int step, int total)
 {
@@ -52,7 +52,6 @@ void drawOpaqueGradientRect(unsigned long *ot, struct GradientRect *rect)
     quad->y2 = quad->y3 = rect->y + rect->h;
 }
 
-extern unsigned long *gpu_alloc_draw_mode(unsigned long *ot, int mode);
 void drawAnimatedKeyBoxHighlight(void *ot, KeyBox *src, int time)
 {
     struct GradientRect gradient;

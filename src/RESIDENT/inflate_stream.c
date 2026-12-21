@@ -2,10 +2,6 @@
 #include "inflate.h"
 #include "inflate_tables.h"
 
-struct InflateInput {
-    char pad[36];
-    unsigned char *start, *end;
-};
 struct InflateState *g_inflate_stream_state __attribute__((section(".bss")));
 static unsigned inflate_output_size __attribute__((section(".bss")));
 jmp_buf g_inflate_worker_jmpbuf __attribute__((section(".bss")));
@@ -24,16 +20,16 @@ static struct InflateState *inflate_suspend(struct InflateState *state)
     return state;
 }
 
-static struct InflateInput *inflate_suspend_on_flush(struct InflateInput *input)
+static struct InflateState *inflate_suspend_on_flush(struct InflateState *state)
 {
     if (!setjmp(g_inflate_worker_jmpbuf)) longjmp(g_inflate_caller_jmpbuf, 1);
-    input->end = input->start + inflate_output_size;
-    return input;
+    state->output_end = state->output + inflate_output_size;
+    return state;
 }
 
 struct InflateWorkspace {
     struct InflateState state;
-    unsigned int pad;
+    unsigned char _unk_0x44[4];
     struct InflateEntry pool[1536];
     unsigned int stack[1004];
 };
@@ -75,7 +71,7 @@ int inflate_stream_start(unsigned char *in, unsigned char *out, unsigned int out
         out_size,
         inflate_suspend,
         0,
-        (struct InflateState *(*)(struct InflateState *))inflate_suspend_on_flush,
+        inflate_suspend_on_flush,
         workspace->pool,
         sizeof(workspace->pool));
     switch (setjmp(g_inflate_caller_jmpbuf)) {

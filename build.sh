@@ -1672,6 +1672,7 @@ Environment variables (one per PsyQ kit release):
   GNU_LD_2_9_1_ECOFF_ALIGN4 Root directory of the matching PsyQ kit
   PSYQ_4_6         Root directory of the matching PsyQ kit
   PSYQ_ROOTS       Optional space-separated extra kit directories to search
+  PSYQ_ROOTS_LINES Optional extra kit paths, one per line; overrides PSYQ_ROOTS
   GNU_AS           GNU MIPS assembler executable (default: mipsel-unknown-elf-as)
 
 Retail executables (for data arrays / stated sections):
@@ -1785,11 +1786,16 @@ run_win32() {
 }
 
 run_dos() {
-    if [ -n "${DOS_RUNNER:-}" ]; then
+    _dos_prog="$(host_path "$1")" || return
+    shift
+    if [ -n "${DOS_RUNNER_BIN:-}" ]; then
         # shellcheck disable=SC2086
-        $DOS_RUNNER "$@"
+        "$DOS_RUNNER_BIN" ${DOS_RUNNER_ARGS:-} "$_dos_prog" "$@"
+    elif [ -n "${DOS_RUNNER:-}" ]; then
+        # shellcheck disable=SC2086
+        $DOS_RUNNER "$_dos_prog" "$@"
     else
-        echo "error: DOS tool requires DOS_RUNNER (interface: \$DOS_RUNNER <exe> [args...] in cwd)" >&2
+        echo "error: DOS tool requires DOS_RUNNER or DOS_RUNNER_BIN" >&2
         exit 1
     fi
 }
@@ -1846,17 +1852,36 @@ mkdir -p "$BUILD_DIR/tmp" "$BUILD_DIR/gen" "$BUILD_DIR/work" "$BUILD_DIR/out" "$
 BUILD_DIR="$(resolve_physical_dir "$BUILD_DIR")"
 export TMPDIR="$(host_path "$BUILD_DIR/tmp")"
 
-if [ "$NEEDS_DOS" = "1" ] && [ -z "${DOS_RUNNER:-}" ]; then
-    echo "error: this target uses DOS period tools and requires DOS_RUNNER (interface: \$DOS_RUNNER <exe> [args...] in cwd)" >&2
+if [ "$NEEDS_DOS" = "1" ] && [ -z "${DOS_RUNNER_BIN:-}" ] && [ -z "${DOS_RUNNER:-}" ]; then
+    echo "error: this target uses DOS period tools and requires DOS_RUNNER or DOS_RUNNER_BIN" >&2
     exit 1
 fi
+
+# Preserve quoted primary paths and the proof's exact alternate roots. The
+# public PSYQ_ROOTS compatibility variable remains a space-separated list.
+kit_root_lines() {
+    _last="$1"; shift
+    if [ "$#" -gt 0 ]; then
+        printf '%s\n' "$@"
+    fi
+    if [ -n "${PSYQ_ROOTS_LINES:-}" ]; then
+        printf '%s\n' "$PSYQ_ROOTS_LINES"
+    else
+        for _extra in ${PSYQ_ROOTS:-}; do
+            printf '%s\n' "$_extra"
+        done
+    fi
+    if [ -n "$_last" ]; then
+        printf '%s\n' "$_last"
+    fi
+}
 
 # Locate a tool by filename and SHA-256 across the given kit directories.
 find_tool() {
     _fname="$1" _want="$2" _kvar="$3"; shift 3
     _listf="$BUILD_DIR/tmp/find_tool.list"
     _wrong=""
-    for _dir in "$@"; do
+    while IFS= read -r _dir; do
         [ -n "$_dir" ] && [ -d "$_dir" ] || continue
         _dir=$(resolve_physical_dir "$_dir" 2>/dev/null) || continue
         find "$_dir" -type f -iname "$_fname" 2>/dev/null > "$_listf" || true
@@ -1869,27 +1894,31 @@ find_tool() {
             fi
             _wrong="$_wrong $_cand($_got)"
         done < "$_listf"
-    done
+    done <<KIT_ROOT_LINES
+$(kit_root_lines "" "$@")
+KIT_ROOT_LINES
     if [ -n "$_wrong" ]; then
         echo "error: $_fname expected sha256 $_want (set $_kvar), found mismatched:$_wrong" >&2
     else
-        echo "error: $_fname (sha256 $_want) not found (set $_kvar or PSYQ_ROOTS)" >&2
+        echo "error: $_fname (sha256 $_want) not found (set $_kvar, PSYQ_ROOTS_LINES or PSYQ_ROOTS)" >&2
     fi
     return 1
 }
 
 # Verify every required period tool by SHA-256
 TOOL_ERR=0
-TOOL_CPP_0=$(find_tool 'CPPPSX.EXE' 'ba19129fc31a1ea8f2c4dba9301b87dc76ee27650ed246dcf5037205e700643f' PSYQ_4_4 "${PSYQ_4_4:-}" ${PSYQ_ROOTS:-}) || TOOL_ERR=1
+TOOL_CPP_0=$(find_tool 'CPPPSX.EXE' 'ba19129fc31a1ea8f2c4dba9301b87dc76ee27650ed246dcf5037205e700643f' PSYQ_4_4 "${PSYQ_4_4:-}") || TOOL_ERR=1
 TOOLOS_CPP_0=win32
-TOOL_ASMPSX_1=$(find_tool 'ASMPSX.EXE' 'c4d686bd6ec9035b3b2295429e765f90b3d997a7f2666790008676ce4d0e85fa' PSYQ_4_4 "${PSYQ_4_4:-}" ${PSYQ_ROOTS:-}) || TOOL_ERR=1
+TOOL_ASMPSX_1=$(find_tool 'ASMPSX.EXE' 'c4d686bd6ec9035b3b2295429e765f90b3d997a7f2666790008676ce4d0e85fa' PSYQ_4_4 "${PSYQ_4_4:-}") || TOOL_ERR=1
 TOOLOS_ASMPSX_1=win32
-TOOL_LINK_2=$(find_tool 'ld.exe' 'dde2f1c1c93dae8282eb875c12e8c634e737c0d3f61210656b696969115ab9aa' GNU_LD_2_9_1_ECOFF_ALIGN4 "${GNU_LD_2_9_1_ECOFF_ALIGN4:-}" ${PSYQ_ROOTS:-}) || TOOL_ERR=1
+TOOL_LINK_2=$(find_tool 'ld.exe' 'dde2f1c1c93dae8282eb875c12e8c634e737c0d3f61210656b696969115ab9aa' GNU_LD_2_9_1_ECOFF_ALIGN4 "${GNU_LD_2_9_1_ECOFF_ALIGN4:-}") || TOOL_ERR=1
 TOOLOS_LINK_2=win32
-TOOL_CC1_3=$(find_tool 'CC1PSX.EXE' '26eb8259fa3e077d1980eb1e0c942006752135953dd03173200bf99ef6f5b6c9' PSYQ_4_4 "${PSYQ_4_4:-}" ${PSYQ_ROOTS:-}) || TOOL_ERR=1
+TOOL_CC1_3=$(find_tool 'CC1PSX.EXE' '26eb8259fa3e077d1980eb1e0c942006752135953dd03173200bf99ef6f5b6c9' PSYQ_4_4 "${PSYQ_4_4:-}") || TOOL_ERR=1
 TOOLOS_CC1_3=win32
-TOOL_CC1_4=$(find_tool 'CC1PSX.EXE' '0755e509f148b6018e97e89e798493af37c290a44fc97ecd1ec661182ed56e65' PSYQ_4_6 "${PSYQ_4_6:-}" ${PSYQ_ROOTS:-}) || TOOL_ERR=1
-TOOLOS_CC1_4=win32
+TOOL_CC1PLUS_4=$(find_tool 'CC1PLPSX.EXE' '70319c94de27924f5720af361afd2aa7e6de051a7718e0c1a7f07b57fa92109c' PSYQ_4_4 "${PSYQ_4_4:-}") || TOOL_ERR=1
+TOOLOS_CC1PLUS_4=win32
+TOOL_CC1_5=$(find_tool 'CC1PSX.EXE' '0755e509f148b6018e97e89e798493af37c290a44fc97ecd1ec661182ed56e65' PSYQ_4_6 "${PSYQ_4_6:-}") || TOOL_ERR=1
+TOOLOS_CC1_5=win32
 [ "$TOOL_ERR" = "0" ] || { echo "error: one or more required period tools are missing or mismatched" >&2; exit 1; }
 
 T_CPP="$TOOL_CPP_0"
@@ -1899,9 +1928,9 @@ T_LINK="$TOOL_LINK_2"
 T_LINK_OS="$TOOLOS_LINK_2"
 
 eval "PRIMARY_KIT=\${PSYQ_4_4:-}"
-eval "INCLUDE_KIT=\${PSYQ_4_6:-}"
+INCLUDE_KIT="${PSYQ_4_6:-}"
 SDK_INC=""
-for _root in "$INCLUDE_KIT" "$PRIMARY_KIT" ${PSYQ_ROOTS:-}; do
+while IFS= read -r _root; do
     [ -n "$_root" ] && [ -d "$_root" ] || continue
     _root=$(resolve_physical_dir "$_root" 2>/dev/null) || continue
     for _sub in "PSX/INCLUDE" "psx/include" "INCLUDE" "include"; do
@@ -1912,8 +1941,10 @@ for _root in "$INCLUDE_KIT" "$PRIMARY_KIT" ${PSYQ_ROOTS:-}; do
             fi
         fi
     done
-done
-[ -n "$SDK_INC" ] || { echo "error: PSX/INCLUDE not found under PSYQ_4_6 or $PRIMARY_KIT_VAR" >&2; exit 1; }
+done <<KIT_ROOT_LINES
+$(kit_root_lines "" "$INCLUDE_KIT" "$PRIMARY_KIT")
+KIT_ROOT_LINES
+[ -n "$SDK_INC" ] || { echo "error: PSX/INCLUDE not found in configured SDK roots ($PRIMARY_KIT_VAR)" >&2; exit 1; }
 
 HDR_ERR=0
 while read -r _hsha _hrel; do
@@ -1937,7 +1968,7 @@ done < "$CONFIG_DIR/headers.sha256"
 echo "Verified tools and SDK headers."
 
 SDK_LIB=""
-for _root in "$PRIMARY_KIT" ${PSYQ_ROOTS:-}; do
+while IFS= read -r _root; do
     [ -n "$_root" ] && [ -d "$_root" ] || continue
     _root=$(resolve_physical_dir "$_root" 2>/dev/null) || continue
     for _sub in "PSX/LIB" "psx/lib" "LIB" "lib"; do
@@ -1948,7 +1979,9 @@ for _root in "$PRIMARY_KIT" ${PSYQ_ROOTS:-}; do
             fi
         fi
     done
-done
+done <<KIT_ROOT_LINES
+$(kit_root_lines "" "$PRIMARY_KIT")
+KIT_ROOT_LINES
 [ -n "$SDK_LIB" ] || { echo "error: PSX/LIB not found under $PRIMARY_KIT_VAR" >&2; exit 1; }
 
 find_kit_lib() {
@@ -2420,11 +2453,17 @@ compile_c() {
     _src="$1" _out="$2" _cc1="$3" _cc1os="$4" _cflags="$5" _as="$6" _asos="$7" _div="$8" _pflag="$9"
     shift 9
     _def="$1" _hinc="$2"
+    _lang="-lang-c" _input="in.i"
+    _pp="-D__GNUC__=2 -Dmips -D__mips__ -D__mips -Dpsx -D__psx__ -D__psx -D_PSYQ -D__EXTENSIONS__ -D_MIPSEL -D__CHAR_UNSIGNED__ -D_LANGUAGE_C -DLANGUAGE_C"
+    if [ "${3:-c}" = "cxx" ]; then
+        _lang="-lang-c++" _input="unit.ii" _pp="$R_CXX_PP"
+    fi
     _w="$BUILD_DIR/work"
     _sdir="$(host_path "$(dirname "$_src")")"
     _gflag=$(printf '%s\n' "$_cflags" | awk '{for(i=1;i<=NF;i++) if($i~/^-G[0-9]+$/) print $i}')
     _opt_def=""
     case " $_cflags " in *" -O0 "*) ;; *) _opt_def="-D__OPTIMIZE__" ;; esac
+    [ "${3:-c}" != "cxx" ] || _opt_def=""
     _dflag=""
     [ "$_def" = "-" ] || for _d in $_def; do _dflag="$_dflag -D$_d"; done
     _divflag=""
@@ -2450,20 +2489,18 @@ compile_c() {
                 ;;
         esac
         # shellcheck disable=SC2086
-        run_win32 "$T_CPP" -undef -lang-c \
-            -D__GNUC__=2 -Dmips -D__mips__ -D__mips -Dpsx -D__psx__ -D__psx \
-            -D_PSYQ -D__EXTENSIONS__ -D_MIPSEL -D__CHAR_UNSIGNED__ -D_LANGUAGE_C -DLANGUAGE_C \
-            $_opt_def $_dflag \
+        run_win32 "$T_CPP" -undef "$_lang" \
+            $_pp $_opt_def $_dflag \
             "-I${_sdir}/" "-I${_hinc}/" "-I${H_GEN}/" "-I${H_SDK}/" \
-            "$(host_path "$_src")" "in.i"
+            "$(host_path "$_src")" "$_input"
         case "$_cc1os" in
             external:*)
                 # shellcheck disable=SC2086
-                run_external_tool "$_cc1" "${_cc1os#external:}" -quiet $_cflags "in.i" -o "in.s"
+                run_external_tool "$_cc1" "${_cc1os#external:}" -quiet $_cflags "$_input" -o "in.s"
                 ;;
             *)
                 # shellcheck disable=SC2086
-                run_tool "$_cc1os" "$_cc1" -quiet $_cflags "in.i" -o "in.s"
+                run_tool "$_cc1os" "$_cc1" -quiet $_cflags "$_input" -o "in.s"
                 ;;
         esac
         case "$_asos" in
@@ -2574,6 +2611,7 @@ select_program_recipe() {
     case "$1" in
         *)
             R_CC1="$TOOL_CC1_3"; R_CC1OS="$TOOLOS_CC1_3"; R_CFLAGS='-O2 -G0 -mgas -msplit-addresses -fsigned-char -mhard-float'; R_AS='gnu-as-2.9.1'; R_ASOS=gnu-as; R_DIV=no; R_PFLAG=yes; R_ASFLAGS=''
+            R_CXX="$TOOL_CC1PLUS_4"; R_CXXOS="$TOOLOS_CC1PLUS_4"; R_CXX_FLAGS='-O2 -G0 -mgas -msplit-addresses -fsigned-char -mhard-float -frtti -fno-exceptions -fvtable-thunks'; R_CXX_PP='-D__GNUC__=2 -D__GNUG__=2 -D__cplusplus -Dmips -D__mips__ -D__mips -Dpsx -D__psx__ -D__psx -D_PSYQ -D__EXTENSIONS__ -D_MIPSEL -D_LANGUAGE_C_PLUS_PLUS -DLANGUAGE_C_PLUS_PLUS -D__OPTIMIZE__'
             ;;
     esac
 }
@@ -2582,95 +2620,118 @@ select_unit_recipe() {
     _uprog="$1" _upath="$2"
     case "$_upath" in
         'src/RESIDENT/crt_init.c')
-            R_CC1="$TOOL_CC1_4"; R_CC1OS="$TOOLOS_CC1_4"; R_CFLAGS='-O2 -G0 -mgas -msplit-addresses -fsigned-char -mhard-float'; R_AS='gnu-as-2.9.1'; R_ASOS=gnu-as; R_DIV=no; R_PFLAG=yes; R_ASFLAGS=''
+            R_CC1="$TOOL_CC1_5"; R_CC1OS="$TOOLOS_CC1_5"; R_CFLAGS='-O2 -G0 -mgas -msplit-addresses -fsigned-char -mhard-float'; R_AS='gnu-as-2.9.1'; R_ASOS=gnu-as; R_DIV=no; R_PFLAG=yes; R_ASFLAGS=''
+            R_CXX="$TOOL_CC1PLUS_4"; R_CXXOS="$TOOLOS_CC1PLUS_4"; R_CXX_FLAGS='-O2 -G0 -mgas -msplit-addresses -fsigned-char -mhard-float'; R_CXX_PP='-D__GNUC__=2 -D__GNUG__=2 -D__cplusplus -Dmips -D__mips__ -D__mips -Dpsx -D__psx__ -D__psx -D_PSYQ -D__EXTENSIONS__ -D_MIPSEL -D_LANGUAGE_C_PLUS_PLUS -DLANGUAGE_C_PLUS_PLUS -D__OPTIMIZE__'
             return 0
             ;;
         'src/RESIDENT/crt_cmp.c')
-            R_CC1="$TOOL_CC1_4"; R_CC1OS="$TOOLOS_CC1_4"; R_CFLAGS='-O2 -G0 -mgas -msplit-addresses -fsigned-char -mhard-float'; R_AS='gnu-as-2.9.1'; R_ASOS=gnu-as; R_DIV=no; R_PFLAG=yes; R_ASFLAGS=''
+            R_CC1="$TOOL_CC1_5"; R_CC1OS="$TOOLOS_CC1_5"; R_CFLAGS='-O2 -G0 -mgas -msplit-addresses -fsigned-char -mhard-float'; R_AS='gnu-as-2.9.1'; R_ASOS=gnu-as; R_DIV=no; R_PFLAG=yes; R_ASFLAGS=''
+            R_CXX="$TOOL_CC1PLUS_4"; R_CXXOS="$TOOLOS_CC1PLUS_4"; R_CXX_FLAGS='-O2 -G0 -mgas -msplit-addresses -fsigned-char -mhard-float'; R_CXX_PP='-D__GNUC__=2 -D__GNUG__=2 -D__cplusplus -Dmips -D__mips__ -D__mips -Dpsx -D__psx__ -D__psx -D_PSYQ -D__EXTENSIONS__ -D_MIPSEL -D_LANGUAGE_C_PLUS_PLUS -DLANGUAGE_C_PLUS_PLUS -D__OPTIMIZE__'
             return 0
             ;;
         'src/RESIDENT/crt_sprt.c')
-            R_CC1="$TOOL_CC1_4"; R_CC1OS="$TOOLOS_CC1_4"; R_CFLAGS='-O2 -G0 -mgas -msplit-addresses -fsigned-char -mhard-float'; R_AS='gnu-as-2.9.1'; R_ASOS=gnu-as; R_DIV=no; R_PFLAG=yes; R_ASFLAGS=''
+            R_CC1="$TOOL_CC1_5"; R_CC1OS="$TOOLOS_CC1_5"; R_CFLAGS='-O2 -G0 -mgas -msplit-addresses -fsigned-char -mhard-float'; R_AS='gnu-as-2.9.1'; R_ASOS=gnu-as; R_DIV=no; R_PFLAG=yes; R_ASFLAGS=''
+            R_CXX="$TOOL_CC1PLUS_4"; R_CXXOS="$TOOLOS_CC1PLUS_4"; R_CXX_FLAGS='-O2 -G0 -mgas -msplit-addresses -fsigned-char -mhard-float'; R_CXX_PP='-D__GNUC__=2 -D__GNUG__=2 -D__cplusplus -Dmips -D__mips__ -D__mips -Dpsx -D__psx__ -D__psx -D_PSYQ -D__EXTENSIONS__ -D_MIPSEL -D_LANGUAGE_C_PLUS_PLUS -DLANGUAGE_C_PLUS_PLUS -D__OPTIMIZE__'
             return 0
             ;;
         'src/RESIDENT/crt_ncpy.c')
-            R_CC1="$TOOL_CC1_4"; R_CC1OS="$TOOLOS_CC1_4"; R_CFLAGS='-O2 -G0 -mgas -msplit-addresses -fsigned-char -mhard-float'; R_AS='gnu-as-2.9.1'; R_ASOS=gnu-as; R_DIV=no; R_PFLAG=yes; R_ASFLAGS=''
+            R_CC1="$TOOL_CC1_5"; R_CC1OS="$TOOLOS_CC1_5"; R_CFLAGS='-O2 -G0 -mgas -msplit-addresses -fsigned-char -mhard-float'; R_AS='gnu-as-2.9.1'; R_ASOS=gnu-as; R_DIV=no; R_PFLAG=yes; R_ASFLAGS=''
+            R_CXX="$TOOL_CC1PLUS_4"; R_CXXOS="$TOOLOS_CC1PLUS_4"; R_CXX_FLAGS='-O2 -G0 -mgas -msplit-addresses -fsigned-char -mhard-float'; R_CXX_PP='-D__GNUC__=2 -D__GNUG__=2 -D__cplusplus -Dmips -D__mips__ -D__mips -Dpsx -D__psx__ -D__psx -D_PSYQ -D__EXTENSIONS__ -D_MIPSEL -D_LANGUAGE_C_PLUS_PLUS -DLANGUAGE_C_PLUS_PLUS -D__OPTIMIZE__'
             return 0
             ;;
         'src/RESIDENT/crt_len.c')
-            R_CC1="$TOOL_CC1_4"; R_CC1OS="$TOOLOS_CC1_4"; R_CFLAGS='-O2 -G0 -mgas -msplit-addresses -fsigned-char -mhard-float'; R_AS='gnu-as-2.9.1'; R_ASOS=gnu-as; R_DIV=no; R_PFLAG=yes; R_ASFLAGS=''
+            R_CC1="$TOOL_CC1_5"; R_CC1OS="$TOOLOS_CC1_5"; R_CFLAGS='-O2 -G0 -mgas -msplit-addresses -fsigned-char -mhard-float'; R_AS='gnu-as-2.9.1'; R_ASOS=gnu-as; R_DIV=no; R_PFLAG=yes; R_ASFLAGS=''
+            R_CXX="$TOOL_CC1PLUS_4"; R_CXXOS="$TOOLOS_CC1PLUS_4"; R_CXX_FLAGS='-O2 -G0 -mgas -msplit-addresses -fsigned-char -mhard-float'; R_CXX_PP='-D__GNUC__=2 -D__GNUG__=2 -D__cplusplus -Dmips -D__mips__ -D__mips -Dpsx -D__psx__ -D__psx -D_PSYQ -D__EXTENSIONS__ -D_MIPSEL -D_LANGUAGE_C_PLUS_PLUS -DLANGUAGE_C_PLUS_PLUS -D__OPTIMIZE__'
             return 0
             ;;
         'src/RESIDENT/crt_mcpy.c')
-            R_CC1="$TOOL_CC1_4"; R_CC1OS="$TOOLOS_CC1_4"; R_CFLAGS='-O2 -G0 -mgas -msplit-addresses -fsigned-char -mhard-float'; R_AS='gnu-as-2.9.1'; R_ASOS=gnu-as; R_DIV=no; R_PFLAG=yes; R_ASFLAGS=''
+            R_CC1="$TOOL_CC1_5"; R_CC1OS="$TOOLOS_CC1_5"; R_CFLAGS='-O2 -G0 -mgas -msplit-addresses -fsigned-char -mhard-float'; R_AS='gnu-as-2.9.1'; R_ASOS=gnu-as; R_DIV=no; R_PFLAG=yes; R_ASFLAGS=''
+            R_CXX="$TOOL_CC1PLUS_4"; R_CXXOS="$TOOLOS_CC1PLUS_4"; R_CXX_FLAGS='-O2 -G0 -mgas -msplit-addresses -fsigned-char -mhard-float'; R_CXX_PP='-D__GNUC__=2 -D__GNUG__=2 -D__cplusplus -Dmips -D__mips__ -D__mips -Dpsx -D__psx__ -D__psx -D_PSYQ -D__EXTENSIONS__ -D_MIPSEL -D_LANGUAGE_C_PLUS_PLUS -DLANGUAGE_C_PLUS_PLUS -D__OPTIMIZE__'
             return 0
             ;;
         'src/RESIDENT/crt_cat.c')
-            R_CC1="$TOOL_CC1_4"; R_CC1OS="$TOOLOS_CC1_4"; R_CFLAGS='-O2 -G0 -mgas -msplit-addresses -fsigned-char -mhard-float'; R_AS='gnu-as-2.9.1'; R_ASOS=gnu-as; R_DIV=no; R_PFLAG=yes; R_ASFLAGS=''
+            R_CC1="$TOOL_CC1_5"; R_CC1OS="$TOOLOS_CC1_5"; R_CFLAGS='-O2 -G0 -mgas -msplit-addresses -fsigned-char -mhard-float'; R_AS='gnu-as-2.9.1'; R_ASOS=gnu-as; R_DIV=no; R_PFLAG=yes; R_ASFLAGS=''
+            R_CXX="$TOOL_CC1PLUS_4"; R_CXXOS="$TOOLOS_CC1PLUS_4"; R_CXX_FLAGS='-O2 -G0 -mgas -msplit-addresses -fsigned-char -mhard-float'; R_CXX_PP='-D__GNUC__=2 -D__GNUG__=2 -D__cplusplus -Dmips -D__mips__ -D__mips -Dpsx -D__psx__ -D__psx -D_PSYQ -D__EXTENSIONS__ -D_MIPSEL -D_LANGUAGE_C_PLUS_PLUS -DLANGUAGE_C_PLUS_PLUS -D__OPTIMIZE__'
             return 0
             ;;
         'src/RESIDENT/crt_ncmp.c')
-            R_CC1="$TOOL_CC1_4"; R_CC1OS="$TOOLOS_CC1_4"; R_CFLAGS='-O2 -G0 -mgas -msplit-addresses -fsigned-char -mhard-float'; R_AS='gnu-as-2.9.1'; R_ASOS=gnu-as; R_DIV=no; R_PFLAG=yes; R_ASFLAGS=''
+            R_CC1="$TOOL_CC1_5"; R_CC1OS="$TOOLOS_CC1_5"; R_CFLAGS='-O2 -G0 -mgas -msplit-addresses -fsigned-char -mhard-float'; R_AS='gnu-as-2.9.1'; R_ASOS=gnu-as; R_DIV=no; R_PFLAG=yes; R_ASFLAGS=''
+            R_CXX="$TOOL_CC1PLUS_4"; R_CXXOS="$TOOLOS_CC1PLUS_4"; R_CXX_FLAGS='-O2 -G0 -mgas -msplit-addresses -fsigned-char -mhard-float'; R_CXX_PP='-D__GNUC__=2 -D__GNUG__=2 -D__cplusplus -Dmips -D__mips__ -D__mips -Dpsx -D__psx__ -D__psx -D_PSYQ -D__EXTENSIONS__ -D_MIPSEL -D_LANGUAGE_C_PLUS_PLUS -DLANGUAGE_C_PLUS_PLUS -D__OPTIMIZE__'
             return 0
             ;;
         'src/RESIDENT/hp_alloc.c')
-            R_CC1="$TOOL_CC1_4"; R_CC1OS="$TOOLOS_CC1_4"; R_CFLAGS='-O2 -G0 -mgas -msplit-addresses -fsigned-char -mhard-float'; R_AS='gnu-as-2.9.1'; R_ASOS=gnu-as; R_DIV=no; R_PFLAG=yes; R_ASFLAGS=''
+            R_CC1="$TOOL_CC1_5"; R_CC1OS="$TOOLOS_CC1_5"; R_CFLAGS='-O2 -G0 -mgas -msplit-addresses -fsigned-char -mhard-float'; R_AS='gnu-as-2.9.1'; R_ASOS=gnu-as; R_DIV=no; R_PFLAG=yes; R_ASFLAGS=''
+            R_CXX="$TOOL_CC1PLUS_4"; R_CXXOS="$TOOLOS_CC1PLUS_4"; R_CXX_FLAGS='-O2 -G0 -mgas -msplit-addresses -fsigned-char -mhard-float'; R_CXX_PP='-D__GNUC__=2 -D__GNUG__=2 -D__cplusplus -Dmips -D__mips__ -D__mips -Dpsx -D__psx__ -D__psx -D_PSYQ -D__EXTENSIONS__ -D_MIPSEL -D_LANGUAGE_C_PLUS_PLUS -DLANGUAGE_C_PLUS_PLUS -D__OPTIMIZE__'
             return 0
             ;;
         'src/RESIDENT/crt_abs.c')
-            R_CC1="$TOOL_CC1_4"; R_CC1OS="$TOOLOS_CC1_4"; R_CFLAGS='-O2 -G0 -mgas -msplit-addresses -fsigned-char -mhard-float'; R_AS='gnu-as-2.9.1'; R_ASOS=gnu-as; R_DIV=no; R_PFLAG=yes; R_ASFLAGS=''
+            R_CC1="$TOOL_CC1_5"; R_CC1OS="$TOOLOS_CC1_5"; R_CFLAGS='-O2 -G0 -mgas -msplit-addresses -fsigned-char -mhard-float'; R_AS='gnu-as-2.9.1'; R_ASOS=gnu-as; R_DIV=no; R_PFLAG=yes; R_ASFLAGS=''
+            R_CXX="$TOOL_CC1PLUS_4"; R_CXXOS="$TOOLOS_CC1PLUS_4"; R_CXX_FLAGS='-O2 -G0 -mgas -msplit-addresses -fsigned-char -mhard-float'; R_CXX_PP='-D__GNUC__=2 -D__GNUG__=2 -D__cplusplus -Dmips -D__mips__ -D__mips -Dpsx -D__psx__ -D__psx -D_PSYQ -D__EXTENSIONS__ -D_MIPSEL -D_LANGUAGE_C_PLUS_PLUS -DLANGUAGE_C_PLUS_PLUS -D__OPTIMIZE__'
             return 0
             ;;
         'src/RESIDENT/crt_mcmp.c')
-            R_CC1="$TOOL_CC1_4"; R_CC1OS="$TOOLOS_CC1_4"; R_CFLAGS='-O2 -G0 -mgas -msplit-addresses -fsigned-char -mhard-float'; R_AS='gnu-as-2.9.1'; R_ASOS=gnu-as; R_DIV=no; R_PFLAG=yes; R_ASFLAGS=''
+            R_CC1="$TOOL_CC1_5"; R_CC1OS="$TOOLOS_CC1_5"; R_CFLAGS='-O2 -G0 -mgas -msplit-addresses -fsigned-char -mhard-float'; R_AS='gnu-as-2.9.1'; R_ASOS=gnu-as; R_DIV=no; R_PFLAG=yes; R_ASFLAGS=''
+            R_CXX="$TOOL_CC1PLUS_4"; R_CXXOS="$TOOLOS_CC1PLUS_4"; R_CXX_FLAGS='-O2 -G0 -mgas -msplit-addresses -fsigned-char -mhard-float'; R_CXX_PP='-D__GNUC__=2 -D__GNUG__=2 -D__cplusplus -Dmips -D__mips__ -D__mips -Dpsx -D__psx__ -D__psx -D_PSYQ -D__EXTENSIONS__ -D_MIPSEL -D_LANGUAGE_C_PLUS_PLUS -DLANGUAGE_C_PLUS_PLUS -D__OPTIMIZE__'
             return 0
             ;;
         'src/RESIDENT/crt_fmt.c')
-            R_CC1="$TOOL_CC1_4"; R_CC1OS="$TOOLOS_CC1_4"; R_CFLAGS='-O2 -G0 -mgas -msplit-addresses -fsigned-char -mhard-float'; R_AS='gnu-as-2.9.1'; R_ASOS=gnu-as; R_DIV=no; R_PFLAG=yes; R_ASFLAGS=''
+            R_CC1="$TOOL_CC1_5"; R_CC1OS="$TOOLOS_CC1_5"; R_CFLAGS='-O2 -G0 -mgas -msplit-addresses -fsigned-char -mhard-float'; R_AS='gnu-as-2.9.1'; R_ASOS=gnu-as; R_DIV=no; R_PFLAG=yes; R_ASFLAGS=''
+            R_CXX="$TOOL_CC1PLUS_4"; R_CXXOS="$TOOLOS_CC1PLUS_4"; R_CXX_FLAGS='-O2 -G0 -mgas -msplit-addresses -fsigned-char -mhard-float'; R_CXX_PP='-D__GNUC__=2 -D__GNUG__=2 -D__cplusplus -Dmips -D__mips__ -D__mips -Dpsx -D__psx__ -D__psx -D_PSYQ -D__EXTENSIONS__ -D_MIPSEL -D_LANGUAGE_C_PLUS_PLUS -DLANGUAGE_C_PLUS_PLUS -D__OPTIMIZE__'
             return 0
             ;;
         'src/RESIDENT/hp_init.c')
-            R_CC1="$TOOL_CC1_4"; R_CC1OS="$TOOLOS_CC1_4"; R_CFLAGS='-O2 -G0 -mgas -msplit-addresses -fsigned-char -mhard-float'; R_AS='gnu-as-2.9.1'; R_ASOS=gnu-as; R_DIV=no; R_PFLAG=yes; R_ASFLAGS=''
+            R_CC1="$TOOL_CC1_5"; R_CC1OS="$TOOLOS_CC1_5"; R_CFLAGS='-O2 -G0 -mgas -msplit-addresses -fsigned-char -mhard-float'; R_AS='gnu-as-2.9.1'; R_ASOS=gnu-as; R_DIV=no; R_PFLAG=yes; R_ASFLAGS=''
+            R_CXX="$TOOL_CC1PLUS_4"; R_CXXOS="$TOOLOS_CC1PLUS_4"; R_CXX_FLAGS='-O2 -G0 -mgas -msplit-addresses -fsigned-char -mhard-float'; R_CXX_PP='-D__GNUC__=2 -D__GNUG__=2 -D__cplusplus -Dmips -D__mips__ -D__mips -Dpsx -D__psx__ -D__psx -D_PSYQ -D__EXTENSIONS__ -D_MIPSEL -D_LANGUAGE_C_PLUS_PLUS -DLANGUAGE_C_PLUS_PLUS -D__OPTIMIZE__'
             return 0
             ;;
         'src/RESIDENT/hp_free.c')
-            R_CC1="$TOOL_CC1_4"; R_CC1OS="$TOOLOS_CC1_4"; R_CFLAGS='-O2 -G0 -mgas -msplit-addresses -fsigned-char -mhard-float'; R_AS='gnu-as-2.9.1'; R_ASOS=gnu-as; R_DIV=no; R_PFLAG=yes; R_ASFLAGS=''
+            R_CC1="$TOOL_CC1_5"; R_CC1OS="$TOOLOS_CC1_5"; R_CFLAGS='-O2 -G0 -mgas -msplit-addresses -fsigned-char -mhard-float'; R_AS='gnu-as-2.9.1'; R_ASOS=gnu-as; R_DIV=no; R_PFLAG=yes; R_ASFLAGS=''
+            R_CXX="$TOOL_CC1PLUS_4"; R_CXXOS="$TOOLOS_CC1PLUS_4"; R_CXX_FLAGS='-O2 -G0 -mgas -msplit-addresses -fsigned-char -mhard-float'; R_CXX_PP='-D__GNUC__=2 -D__GNUG__=2 -D__cplusplus -Dmips -D__mips__ -D__mips -Dpsx -D__psx__ -D__psx -D_PSYQ -D__EXTENSIONS__ -D_MIPSEL -D_LANGUAGE_C_PLUS_PLUS -DLANGUAGE_C_PLUS_PLUS -D__OPTIMIZE__'
             return 0
             ;;
         'src/RESIDENT/crt_vspr.c')
-            R_CC1="$TOOL_CC1_4"; R_CC1OS="$TOOLOS_CC1_4"; R_CFLAGS='-O2 -G0 -mgas -msplit-addresses -fsigned-char -mhard-float'; R_AS='gnu-as-2.9.1'; R_ASOS=gnu-as; R_DIV=no; R_PFLAG=yes; R_ASFLAGS=''
+            R_CC1="$TOOL_CC1_5"; R_CC1OS="$TOOLOS_CC1_5"; R_CFLAGS='-O2 -G0 -mgas -msplit-addresses -fsigned-char -mhard-float'; R_AS='gnu-as-2.9.1'; R_ASOS=gnu-as; R_DIV=no; R_PFLAG=yes; R_ASFLAGS=''
+            R_CXX="$TOOL_CC1PLUS_4"; R_CXXOS="$TOOLOS_CC1PLUS_4"; R_CXX_FLAGS='-O2 -G0 -mgas -msplit-addresses -fsigned-char -mhard-float'; R_CXX_PP='-D__GNUC__=2 -D__GNUG__=2 -D__cplusplus -Dmips -D__mips__ -D__mips -Dpsx -D__psx__ -D__psx -D_PSYQ -D__EXTENSIONS__ -D_MIPSEL -D_LANGUAGE_C_PLUS_PLUS -DLANGUAGE_C_PLUS_PLUS -D__OPTIMIZE__'
             return 0
             ;;
         'src/RESIDENT/hp_split.c')
-            R_CC1="$TOOL_CC1_4"; R_CC1OS="$TOOLOS_CC1_4"; R_CFLAGS='-O2 -G0 -mgas -msplit-addresses -fsigned-char -mhard-float'; R_AS='gnu-as-2.9.1'; R_ASOS=gnu-as; R_DIV=no; R_PFLAG=yes; R_ASFLAGS=''
+            R_CC1="$TOOL_CC1_5"; R_CC1OS="$TOOLOS_CC1_5"; R_CFLAGS='-O2 -G0 -mgas -msplit-addresses -fsigned-char -mhard-float'; R_AS='gnu-as-2.9.1'; R_ASOS=gnu-as; R_DIV=no; R_PFLAG=yes; R_ASFLAGS=''
+            R_CXX="$TOOL_CC1PLUS_4"; R_CXXOS="$TOOLOS_CC1PLUS_4"; R_CXX_FLAGS='-O2 -G0 -mgas -msplit-addresses -fsigned-char -mhard-float'; R_CXX_PP='-D__GNUC__=2 -D__GNUG__=2 -D__cplusplus -Dmips -D__mips__ -D__mips -Dpsx -D__psx__ -D__psx -D_PSYQ -D__EXTENSIONS__ -D_MIPSEL -D_LANGUAGE_C_PLUS_PLUS -DLANGUAGE_C_PLUS_PLUS -D__OPTIMIZE__'
             return 0
             ;;
         'src/RESIDENT/hp_merge.c')
-            R_CC1="$TOOL_CC1_4"; R_CC1OS="$TOOLOS_CC1_4"; R_CFLAGS='-O2 -G0 -mgas -msplit-addresses -fsigned-char -mhard-float'; R_AS='gnu-as-2.9.1'; R_ASOS=gnu-as; R_DIV=no; R_PFLAG=yes; R_ASFLAGS=''
+            R_CC1="$TOOL_CC1_5"; R_CC1OS="$TOOLOS_CC1_5"; R_CFLAGS='-O2 -G0 -mgas -msplit-addresses -fsigned-char -mhard-float'; R_AS='gnu-as-2.9.1'; R_ASOS=gnu-as; R_DIV=no; R_PFLAG=yes; R_ASFLAGS=''
+            R_CXX="$TOOL_CC1PLUS_4"; R_CXXOS="$TOOLOS_CC1PLUS_4"; R_CXX_FLAGS='-O2 -G0 -mgas -msplit-addresses -fsigned-char -mhard-float'; R_CXX_PP='-D__GNUC__=2 -D__GNUG__=2 -D__cplusplus -Dmips -D__mips__ -D__mips -Dpsx -D__psx__ -D__psx -D_PSYQ -D__EXTENSIONS__ -D_MIPSEL -D_LANGUAGE_C_PLUS_PLUS -DLANGUAGE_C_PLUS_PLUS -D__OPTIMIZE__'
             return 0
             ;;
         'src/RESIDENT/runtime_dtors.c')
             R_CC1="$TOOL_CC1_3"; R_CC1OS="$TOOLOS_CC1_3"; R_CFLAGS='-O2 -G0 -mgas -msplit-addresses -fsigned-char -mhard-float -fexceptions'; R_AS='gnu-as-2.9.1'; R_ASOS=gnu-as; R_DIV=yes; R_PFLAG=yes; R_ASFLAGS=''
+            R_CXX="$TOOL_CC1PLUS_4"; R_CXXOS="$TOOLOS_CC1PLUS_4"; R_CXX_FLAGS='-O2 -G0 -mgas -msplit-addresses -fsigned-char -mhard-float -frtti -fexceptions'; R_CXX_PP='-D__GNUC__=2 -D__GNUG__=2 -D__cplusplus -Dmips -D__mips__ -D__mips -Dpsx -D__psx__ -D__psx -D_PSYQ -D__EXTENSIONS__ -D_MIPSEL -D_LANGUAGE_C_PLUS_PLUS -DLANGUAGE_C_PLUS_PLUS -D__OPTIMIZE__'
             return 0
             ;;
         'src/RESIDENT/runtime_ctors.c')
             R_CC1="$TOOL_CC1_3"; R_CC1OS="$TOOLOS_CC1_3"; R_CFLAGS='-O2 -G0 -mgas -msplit-addresses -fsigned-char -mhard-float -fexceptions'; R_AS='gnu-as-2.9.1'; R_ASOS=gnu-as; R_DIV=yes; R_PFLAG=yes; R_ASFLAGS=''
+            R_CXX="$TOOL_CC1PLUS_4"; R_CXXOS="$TOOLOS_CC1PLUS_4"; R_CXX_FLAGS='-O2 -G0 -mgas -msplit-addresses -fsigned-char -mhard-float -frtti -fexceptions'; R_CXX_PP='-D__GNUC__=2 -D__GNUG__=2 -D__cplusplus -Dmips -D__mips__ -D__mips -Dpsx -D__psx__ -D__psx -D_PSYQ -D__EXTENSIONS__ -D_MIPSEL -D_LANGUAGE_C_PLUS_PLUS -DLANGUAGE_C_PLUS_PLUS -D__OPTIMIZE__'
             return 0
             ;;
         'src/RESIDENT/rtti_cast.cpp')
             R_CC1="$TOOL_CC1_3"; R_CC1OS="$TOOLOS_CC1_3"; R_CFLAGS='-O2 -G0 -mgas -msplit-addresses -fsigned-char -mhard-float -fexceptions'; R_AS='gnu-as-2.9.1'; R_ASOS=gnu-as; R_DIV=yes; R_PFLAG=yes; R_ASFLAGS=''
+            R_CXX="$TOOL_CC1PLUS_4"; R_CXXOS="$TOOLOS_CC1PLUS_4"; R_CXX_FLAGS='-O2 -G0 -mgas -msplit-addresses -fsigned-char -mhard-float -frtti -fexceptions'; R_CXX_PP='-D__GNUC__=2 -D__GNUG__=2 -D__cplusplus -Dmips -D__mips__ -D__mips -Dpsx -D__psx__ -D__psx -D_PSYQ -D__EXTENSIONS__ -D_MIPSEL -D_LANGUAGE_C_PLUS_PLUS -DLANGUAGE_C_PLUS_PLUS -D__OPTIMIZE__'
             return 0
             ;;
         'src/RESIDENT/builtin_delete.c')
             R_CC1="$TOOL_CC1_3"; R_CC1OS="$TOOLOS_CC1_3"; R_CFLAGS='-O2 -G0 -mgas -msplit-addresses -fsigned-char -mhard-float -fexceptions'; R_AS='gnu-as-2.9.1'; R_ASOS=gnu-as; R_DIV=yes; R_PFLAG=yes; R_ASFLAGS=''
+            R_CXX="$TOOL_CC1PLUS_4"; R_CXXOS="$TOOLOS_CC1PLUS_4"; R_CXX_FLAGS='-O2 -G0 -mgas -msplit-addresses -fsigned-char -mhard-float -frtti -fexceptions'; R_CXX_PP='-D__GNUC__=2 -D__GNUG__=2 -D__cplusplus -Dmips -D__mips__ -D__mips -Dpsx -D__psx__ -D__psx -D_PSYQ -D__EXTENSIONS__ -D_MIPSEL -D_LANGUAGE_C_PLUS_PLUS -DLANGUAGE_C_PLUS_PLUS -D__OPTIMIZE__'
             return 0
             ;;
         'src/RESIDENT/libgcc_division.c')
             R_CC1="$TOOL_CC1_3"; R_CC1OS="$TOOLOS_CC1_3"; R_CFLAGS='-O2 -G0 -mgas -msplit-addresses -fsigned-char -mhard-float -fexceptions'; R_AS='gnu-as-2.9.1'; R_ASOS=gnu-as; R_DIV=yes; R_PFLAG=yes; R_ASFLAGS=''
+            R_CXX="$TOOL_CC1PLUS_4"; R_CXXOS="$TOOLOS_CC1PLUS_4"; R_CXX_FLAGS='-O2 -G0 -mgas -msplit-addresses -fsigned-char -mhard-float -frtti -fexceptions'; R_CXX_PP='-D__GNUC__=2 -D__GNUG__=2 -D__cplusplus -Dmips -D__mips__ -D__mips -Dpsx -D__psx__ -D__psx -D_PSYQ -D__EXTENSIONS__ -D_MIPSEL -D_LANGUAGE_C_PLUS_PLUS -DLANGUAGE_C_PLUS_PLUS -D__OPTIMIZE__'
             return 0
             ;;
         'src/RESIDENT/libgcc_clz.c')
             R_CC1="$TOOL_CC1_3"; R_CC1OS="$TOOLOS_CC1_3"; R_CFLAGS='-O2 -G0 -mgas -msplit-addresses -fsigned-char -mhard-float -fexceptions'; R_AS='gnu-as-2.9.1'; R_ASOS=gnu-as; R_DIV=yes; R_PFLAG=yes; R_ASFLAGS=''
+            R_CXX="$TOOL_CC1PLUS_4"; R_CXXOS="$TOOLOS_CC1PLUS_4"; R_CXX_FLAGS='-O2 -G0 -mgas -msplit-addresses -fsigned-char -mhard-float -frtti -fexceptions'; R_CXX_PP='-D__GNUC__=2 -D__GNUG__=2 -D__cplusplus -Dmips -D__mips__ -D__mips -Dpsx -D__psx__ -D__psx -D_PSYQ -D__EXTENSIONS__ -D_MIPSEL -D_LANGUAGE_C_PLUS_PLUS -DLANGUAGE_C_PLUS_PLUS -D__OPTIMIZE__'
             return 0
             ;;
     esac
@@ -2680,6 +2741,10 @@ select_unit_recipe() {
 select_library_recipe() {
     _lib="$1" _mod="$2"
     case "$_lib" in
+        'CRUNTIME')
+            R_CC1="$TOOL_CC1_5"; R_CC1OS="$TOOLOS_CC1_5"; R_CFLAGS='-O2 -G0 -mgas -msplit-addresses -fsigned-char -mhard-float'; R_AS='gnu-as-2.9.1'; R_ASOS=gnu-as; R_DIV=no; R_PFLAG=yes; R_ASFLAGS=''
+            R_CXX="$TOOL_CC1PLUS_4"; R_CXXOS="$TOOLOS_CC1PLUS_4"; R_CXX_FLAGS='-O2 -G0 -mgas -msplit-addresses -fsigned-char -mhard-float'; R_CXX_PP='-D__GNUC__=2 -D__GNUG__=2 -D__cplusplus -Dmips -D__mips__ -D__mips -Dpsx -D__psx__ -D__psx -D_PSYQ -D__EXTENSIONS__ -D_MIPSEL -D_LANGUAGE_C_PLUS_PLUS -DLANGUAGE_C_PLUS_PLUS -D__OPTIMIZE__'
+            ;;
         *)
             echo "error: no compiled library recipe for $_lib" >&2
             exit 1
@@ -2813,6 +2878,13 @@ build_program() {
         if [ -f "$ROOT/$_objsin/${_stem}.c" ]; then
             select_unit_recipe "$_prog" "$_objsin/${_stem}.c"
             compile_c "$ROOT/$_objsin/${_stem}.c" "$_dst" "$R_CC1" "$R_CC1OS" "$R_CFLAGS" "$R_AS" "$R_ASOS" "$R_DIV" "$R_PFLAG" "$_udef" "$_hinc"
+        elif [ -f "$ROOT/$_objsin/${_stem}.cpp" ]; then
+            select_unit_recipe "$_prog" "$_objsin/${_stem}.cpp"
+            if [ -z "$R_CXX" ] || [ "$R_ASOS" != "gnu-as" ]; then
+                echo "error: no pinned GNU C++ recipe for $_prog: $_objsin/${_stem}.cpp" >&2
+                exit 1
+            fi
+            compile_c "$ROOT/$_objsin/${_stem}.cpp" "$_dst" "$R_CXX" "$R_CXXOS" "$R_CXX_FLAGS" "$R_AS" "$R_ASOS" "$R_DIV" "$R_PFLAG" "$_udef" "$_hinc" cxx
         elif [ -f "$ROOT/$_objsin/${_stem}.s" ]; then
             select_unit_recipe "$_prog" "$_objsin/${_stem}.s"
             assemble_s "$ROOT/$_objsin/${_stem}.s" "$_dst" "$R_AS" "$R_ASOS" "$R_CFLAGS" "$R_DIV" "$R_PFLAG" "$_udef" "$_hinc"

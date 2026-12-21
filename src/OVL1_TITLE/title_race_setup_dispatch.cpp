@@ -246,7 +246,7 @@ extern struct TitlePageData g_title_selection_transition_pages[];
 extern struct TitlePageData g_title_menu_page_pair[];
 extern struct TitlePageData g_title_hook_menu_entry_page_data;
 
-extern "C" void title_run_main_menu(int arg1)
+extern "C" void title_run_main_menu(int unused_entry_param)
 {
     char task[544];
     int result;

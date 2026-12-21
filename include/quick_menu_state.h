@@ -2,7 +2,7 @@
 #define QUICK_MENU_STATE_H
 
 struct QuickMenuState {
-    unsigned char pad[20];
+    unsigned char _unk_0x00[20];
     short countdown;
 };
 

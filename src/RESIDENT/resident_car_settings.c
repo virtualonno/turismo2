@@ -20,6 +20,8 @@
 #include "resident_hooks.h"
 #include "psx_scratchpad.h"
 #include "gte_inline.h"
+#include "table_hook.h"
+#include "resident_internal.h"
 
 void car_settings_noop(void)
 {
@@ -95,12 +97,18 @@ unsigned int count_available_setting_16_upgrades(unsigned char *car_state)
     return available_count;
 }
 
-typedef struct {
+typedef struct SettingValue {
     short value;
     short min;
     short max;
     short index;
 } SettingValue;
+
+struct GearSettings {
+    unsigned char _unk_0x00[60];
+    unsigned short ratio[8];
+    unsigned short final;
+};
 
 int get_car_setting_values_and_bounds(unsigned char *state, unsigned int setting, SettingValue *values);
 
@@ -151,7 +159,6 @@ int is_suspension_last_byte_zero(unsigned char *base)
 }
 
 extern void build_selected_car_part_refs(void *, void *);
-extern int buildCarSettingsTable(void *, void *);
 extern unsigned short compute_car_max_power(void *spec, unsigned short *dyno);
 
 void compute_car_performance_summary(void *car_state, unsigned char *summary)
@@ -161,7 +168,7 @@ void compute_car_performance_summary(void *car_state, unsigned char *summary)
     unsigned short *dyno = PSX_SCRATCH_AT(unsigned short, 0x1c0);
 
     build_selected_car_part_refs(car_state, car_config);
-    buildCarSettingsTable(car_config, spec);
+    buildCarSettingsTable((struct TableInput *)car_config, (struct TableOutput *)spec);
     compute_car_max_power(spec, (unsigned short *)(spec + 0x1c0));
     *(unsigned short *)(summary + 2) = dyno[0];
     *(unsigned short *)(summary + 4) = dyno[2];
@@ -175,11 +182,6 @@ static int g_differential_setting_offsets[6] = { 110, 111, 112, 113, 114, 115 };
 /* Applies one tuning category to the selected car, linking damper values when necessary and recalculating ratios for an automatic gear setting. */
 void apply_car_setting_values(unsigned char *state, unsigned int setting, SettingValue *values, int count)
 {
-    struct GearSettings {
-        unsigned char pad[60];
-        unsigned short ratio[8];
-        unsigned short final;
-    };
     int i, j, k;
     unsigned short ratios[8];
 
@@ -284,12 +286,6 @@ static short g_differential_setting_indices[6] = { 0, 1, 2, 3, 4, 5 };
  * (springs, ride height, dampers, camber, stabilizers, brakes, LSD, gears, aero). */
 int get_car_setting_values_and_bounds(unsigned char *state, unsigned int setting, SettingValue *values)
 {
-    extern void process_gear_ratio_bounds(void *, unsigned short *, unsigned short *, unsigned short *);
-    struct GearSettings {
-        unsigned char pad[60];
-        unsigned short ratio[8];
-        unsigned short final;
-    };
     int count = -1;
     int i, j;
     unsigned short ratios[8];
@@ -491,17 +487,10 @@ int get_car_setting_values_and_bounds(unsigned char *state, unsigned int setting
     return count;
 }
 
-extern void process_gear_ratio_bounds(void *, unsigned short *, unsigned short *, unsigned short *);
-
 /* Restores stock part-table defaults for one tuning category and recalculates
  * gear-ratio bounds when resetting adjustable transmissions. */
 void reset_car_setting_to_defaults(unsigned char *state, unsigned int setting)
 {
-    struct GearSettings {
-        unsigned char pad[60];
-        unsigned short ratio[8];
-        unsigned short final;
-    };
     int i, j;
     unsigned short ratios[8];
     unsigned short min_ratios[8];
@@ -908,7 +897,6 @@ unsigned int find_sorted_asset_code_index(unsigned int asset_code)
 }
 
 extern int g_car_info_entry_count __attribute__((section(".sbss")));
-extern void volume_read_entry(int index, void *arg);
 
 void load_car_info_by_index(int car_info_index)
 {
@@ -918,14 +906,14 @@ void load_car_info_by_index(int car_info_index)
 
 unsigned short *get_course_entry(int course_index)
 {
-    struct {
-        char pad[6];
+    struct CourseTableView {
+        unsigned char _unk_0x00[6];
         unsigned short count;
-        struct {
+        struct CourseTableEntryView {
             const char *name;
             int id;
             unsigned short flags;
-            char pad[14];
+            unsigned char _unk_0x0a[14];
         } entries[1];
     } *table = (void *)g_course_table;
 
@@ -997,7 +985,6 @@ void car_model_post_relocation_noop(void *data, int mode)
 
 static unsigned char s_model_primitive_sizes[8] = { 0x10, 0x10, 0x18, 0x1c, 0x1c, 0x1c, 0x24, 0x28 };
 static unsigned char s_model_primitive_texture_offsets[8] = { 0x00, 0x00, 0x00, 0x00, 0x10, 0x10, 0x18, 0x1c };
-extern void model_lod_square_distance_thresholds(void *data);
 
 /* Relocates each LOD's geometry streams in place, adjusts textured primitives for the selected VRAM page and squares the LOD distance thresholds. */
 void relocate_car_model_and_set_texture_page(unsigned int model_address, unsigned int page)
@@ -1009,12 +996,12 @@ void relocate_car_model_and_set_texture_page(unsigned int model_address, unsigne
         unsigned char *vectors;
         unsigned char *words;
         unsigned char *prims[8];
-        char pad[20];
+        unsigned char _unk_0x3c[20];
     };
     struct ModelList {
         int count;
-        struct {
-            int pad;
+        struct ModelListEntry {
+            unsigned char _unk_0x00[4];
             struct Model *model;
         } entries[1];
     };
@@ -1023,11 +1010,11 @@ void relocate_car_model_and_set_texture_page(unsigned int model_address, unsigne
         unsigned int uv1:16, page:5, rest:11;
     };
     struct CarModelResource {
-        int pad;
+        unsigned char _unk_0x00[4];
         unsigned char *end;
-        char pad8[56];
+        unsigned char _unk_0x08[56];
         unsigned int texture;
-        char pad44[2084];
+        unsigned char _unk_0x44[2084];
         struct ModelList list;
     } *data = (struct CarModelResource *)model_address;
     struct ModelList *list = &data->list;
@@ -1081,7 +1068,7 @@ void relocate_car_model_and_set_texture_page(unsigned int model_address, unsigne
         p = next;
     }
     data->end = p;
-    model_lod_square_distance_thresholds(list);
+    model_lod_square_distance_thresholds((struct ModelLodThresholdTable *)list);
     car_model_post_relocation_noop(data, 0);
 }
 
@@ -1121,18 +1108,12 @@ static void scale_wheel_geometry_stream(unsigned int destination_address, unsign
     }
 }
 
-typedef struct {
+typedef struct WheelGeometryParams {
     short outer_radius;
     unsigned short width;
     short inner_radius_scale;
     unsigned short width_offset;
-} FrontWheelGeometryParams;
-typedef struct {
-    short outer_radius;
-    unsigned short width;
-    short inner_radius_scale;
-    unsigned short width_offset;
-} RearWheelGeometryParams;
+} WheelGeometryParams;
 static int g_wheel_geometry_16_segments[130] = {
     17, 53350400, 134219776, 53350400, -53342209, 134219776, -53342209, -152040048,
     134219776, -152040048, -227538672, 134219776, -227538672, -268434642, 134219776, -268434642,
@@ -1174,7 +1155,7 @@ static int s_wheel_geometry_6_segments[58] = {
     5308416, 16056483,
 };
 
-void build_front_and_rear_wheel_geometry(unsigned int geometry_base, FrontWheelGeometryParams *front_params, RearWheelGeometryParams *rear_params)
+void build_front_and_rear_wheel_geometry(unsigned int geometry_base, WheelGeometryParams *front_params, WheelGeometryParams *rear_params)
 {
     int front_radius;
     int front_inner_scale;
@@ -1222,24 +1203,24 @@ void build_front_and_rear_wheel_geometry(unsigned int geometry_base, FrontWheelG
 void initialize_four_wheel_transforms(void *wheel_object)
 {
     struct src_item {
-        unsigned short f0;
+        unsigned char _unk_0x00[2];
         unsigned short wheel_y;
         unsigned short wheel_z;
         unsigned short transform_x;
     };
     struct WheelTransformSourceTable {
-        unsigned char pad[32];
+        unsigned char _unk_0x00[32];
         struct src_item items[4];
     };
     struct dst_item {
         unsigned short wheel_x;
         unsigned short wheel_y;
         unsigned short wheel_z;
-        unsigned short f6;
+        unsigned char _unk_0x06[2];
         short side_angle;
-        short fa;
-        short fc;
-        short fe;
+        short pitch_angle;
+        short roll_angle;
+        unsigned char _unk_0x0e[2];
     };
     struct WheelTransformObject {
         unsigned char pad0[12];
@@ -1261,53 +1242,21 @@ void initialize_four_wheel_transforms(void *wheel_object)
         } else {
             dst->items[i].side_angle = 1024;
         }
-        dst->items[i].fa = 0;
-        dst->items[i].fc = 0;
+        dst->items[i].pitch_angle = 0;
+        dst->items[i].roll_angle = 0;
     }
 }
 
-typedef struct {
-    unsigned char pad_0x0[24];
-    unsigned short front_radius;
-    unsigned short front_width;
-    unsigned short rear_radius;
-    unsigned short rear_width;
-} WheelDimensionRecord;
-typedef struct {
-    unsigned short outer_radius;
-    unsigned short width;
-    unsigned short inner_radius_scale;
-    unsigned short width_offset;
-} FrontWheelParameterRecord;
-typedef struct {
-    unsigned short outer_radius;
-    unsigned short width;
-    unsigned short inner_radius_scale;
-    unsigned short width_offset;
-} RearWheelParameterRecord;
-
-typedef struct {
+typedef struct CarModelWheelDimensions {
     unsigned char pad_0x0[24];
     unsigned short front_radius;
     unsigned short front_width;
     unsigned short rear_radius;
     unsigned short rear_width;
 } CarModelWheelDimensions;
-typedef struct {
-    unsigned short outer_radius;
-    unsigned short width;
-    unsigned short inner_radius_scale;
-    unsigned short width_offset;
-} DefaultFrontWheelParams;
-typedef struct {
-    unsigned short outer_radius;
-    unsigned short width;
-    unsigned short inner_radius_scale;
-    unsigned short width_offset;
-} DefaultRearWheelParams;
 
 /* Builds front and rear wheel parameters from model dimensions using a common inner-radius scale and width offset. */
-void get_default_wheel_geometry_params(CarModelWheelDimensions *dimensions, DefaultFrontWheelParams *front_params, DefaultRearWheelParams *rear_params)
+void get_default_wheel_geometry_params(CarModelWheelDimensions *dimensions, WheelGeometryParams *front_params, WheelGeometryParams *rear_params)
 {
     unsigned short front_radius;
     unsigned short front_width;
@@ -1328,7 +1277,7 @@ void get_default_wheel_geometry_params(CarModelWheelDimensions *dimensions, Defa
     rear_params->width = rear_width;
 }
 
-typedef struct {
+typedef struct FrontWheelHeightRecord {
     unsigned char pad_0x0[24];
     short front_radius;
     unsigned char pad_0x1a[8];
@@ -1351,17 +1300,15 @@ unsigned int set_palette_entry_from_rgb555(unsigned int *palette, int index, uns
     return palette[2] = red | (green << 6) | (blue << 9);
 }
 
-extern void volume_read_entry_alt(int index, void *arg);
-
 void load_and_relocate_car_model(unsigned int model_file_index, unsigned int model_buffer, unsigned int texture_page)
 {
-    volume_read_entry_alt(model_file_index, model_buffer);
+    volume_read_entry_alt(model_file_index, (void *)model_buffer);
     relocate_car_model_and_set_texture_page(model_buffer, texture_page);
 }
 
 void load_car_model_companion_file(unsigned int model_file_index, unsigned int destination)
 {
-    volume_read_entry_alt(model_file_index + 1, destination);
+    volume_read_entry_alt(model_file_index + 1, (void *)destination);
 }
 
 
@@ -1417,7 +1364,7 @@ char *decode_five_character_code(unsigned int packed_code)
     return decode_five_character_code_into(packed_code, s_decoded_five_character_code);
 }
 
-typedef struct {
+typedef struct PackedModelVectorSource {
     unsigned char pad_0x0[2];
     unsigned short packed_vector_count;
     unsigned char pad_0x4[20];

@@ -1,7 +1,5 @@
 #include "boot_core.h"
-
-extern int g_five_character_decode_table[16];
-extern unsigned char g_car_code_ascii_lookup[96];
+#include "boot_internal.h"
 
 void boot_build_case_insensitive_char_map(void)
 {

@@ -29,8 +29,8 @@ static void spu_init_hardware_body(void *context)
         spu->transfer_ctrl = 4;
         spu->cd_vol_l = 0;
         spu->cd_vol_r = 0;
-        ((volatile unsigned short *)(spu + 1))[0] = 0;
-        ((volatile unsigned short *)(spu + 1))[1] = 0;
+        spu->ext_vol_l = 0;
+        spu->ext_vol_r = 0;
         for (voice = (struct SpuVoiceReg *)spu->v; voice != (struct SpuVoiceReg *)spu->v + 24; voice++) {
             voice->vol_l = 0;
             voice->vol_r = 0;

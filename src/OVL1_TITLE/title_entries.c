@@ -13,6 +13,7 @@
 #include "title_slot.h"
 #include "title_texture.h"
 #include "pad_ports.h"
+#include "title_internal.h"
 
 
 struct TitleSelection g_title_player1_selection TITLE_BSS8;
@@ -29,12 +30,10 @@ short g_title_second_pair_raw_input TITLE_BSS;
 int g_title_range_first_limit TITLE_BSS;
 int g_title_range_second_limit TITLE_BSS;
 
-struct TitleEntry { unsigned short pad[2], value, gap[9], inverse, tail; };
-static inline void title_invert_entry(struct TitleEntry *entry)
+static inline void title_invert_entry(struct TitleGaugeEntry *entry)
 {
     entry->inverse = ~entry->value;
 }
-extern char g_title_apply_choice_text[], g_title_range_choice_texts[], g_title_first_pair_choice_texts[], g_title_second_pair_choice_texts[];
 
 static inline void title_set_choice(int n, int group, int index, char *text)
 {
@@ -85,25 +84,20 @@ static int title_build_slot_choices(int slot)
 }
 
 struct TitlePairList;
-struct TitleGauge { int words[6]; short inverse, tail; };
-static struct TitleGauge s_title_gauge, s_title_first_pair_gauge, s_title_second_pair_gauge;
+static struct TitleGaugeBlock s_title_gauge, s_title_first_pair_gauge, s_title_second_pair_gauge;
 
-void title_choice_menu_init(void *menuStorage, int arg1)
+void title_choice_menu_init(void *menuStorage, int slot)
 {
-    struct TitleGaugeMenu {
-        short choice, slot, mode, reserved;
-        int range[5], first[2], second[2];
-        struct TitleGauge gauge[3];
-    } *menu = menuStorage;
+    struct TitleGaugeMenu *menu = menuStorage;
     struct TitlePairList *list;
     unsigned char *base = (unsigned char *)&g_game_state;
 
     menu->mode = 3;
-    menu->slot = arg1;
-    list = (struct TitlePairList *)(base + arg1 * 82 + 72);
-    title_read_range(list, menu->range, title_entry_get_slot(arg1));
-    title_read_pair(list, menu->first, title_entry_get_first_slot(arg1));
-    title_read_pair(list, menu->second, title_entry_get_second_slot(arg1));
+    menu->slot = slot;
+    list = (struct TitlePairList *)(base + slot * 82 + 72);
+    title_read_range(list, menu->range, title_entry_get_slot(slot));
+    title_read_pair(list, menu->first, title_entry_get_first_slot(slot));
+    title_read_pair(list, menu->second, title_entry_get_second_slot(slot));
     menu->gauge[0] = s_title_gauge;
     menu->gauge[0].inverse = 0;
     menu->gauge[1] = s_title_first_pair_gauge;
@@ -114,10 +108,10 @@ void title_choice_menu_init(void *menuStorage, int arg1)
 
 void title_choice_menu_reset(TitleEntryGroup *entryGroup)
 {
-    unsigned int var1;
+    unsigned int slot;
 
-    var1 = (unsigned int)(int)entryGroup->slot;
-    title_choice_menu_init(entryGroup, var1);
+    slot = (unsigned int)(int)entryGroup->slot;
+    title_choice_menu_init(entryGroup, slot);
     entryGroup->rangeGaugeInverse = 0;
     entryGroup->firstPairGaugeInverse = 0;
     entryGroup->secondPairGaugeInverse = 0;
@@ -125,22 +119,17 @@ void title_choice_menu_reset(TitleEntryGroup *entryGroup)
 
 void title_choice_menu_invert_gauges(char *p)
 {
-    title_invert_entry((struct TitleEntry *)(p + 44));
-    title_invert_entry((struct TitleEntry *)(p + 72));
-    title_invert_entry((struct TitleEntry *)(p + 100));
+    title_invert_entry((struct TitleGaugeEntry *)(p + 44));
+    title_invert_entry((struct TitleGaugeEntry *)(p + 72));
+    title_invert_entry((struct TitleGaugeEntry *)(p + 100));
 }
 
-struct TitleChoiceMenu {
-    short choice, slot, mode, reserved;
-    int range[5], first[2], second[2];
-};
-extern unsigned char g_title_range_first_limit_prompt[];
 struct TitlePairList;
 inline void title_set_choice(int n, int group, int index, char *text);
 static int title_build_slot_choices(int slot);
-void title_choice_menu_close(unsigned int arg1)
+void title_choice_menu_close(unsigned int menu_addr)
 {
-    *(unsigned short *)(void *)(4 + arg1) = 3;
+    *(unsigned short *)(void *)(4 + menu_addr) = 3;
 }
 
 int title_choice_menu_open(struct TitleChoiceMenu *menu)
@@ -171,25 +160,6 @@ int title_choice_menu_open(struct TitleChoiceMenu *menu)
 }
 
 extern struct PadPorts g_pad_ports_state;
-struct TitlePadState { unsigned int held, pressed, released, repeat; };
-struct TitlePlayer {
-    unsigned char pad[2];
-#if !GT2_PAD_TRACKS_CONNECTION
-    short state;
-    unsigned char rest[96];
-#else
-    unsigned char state;
-    unsigned char rest[97];
-#endif
-};
-struct TitleChoiceContext {
-    char pad[220];
-    struct TitlePlayer players[2];
-    struct TitlePadState pads[2];
-};
-extern unsigned char g_title_second_range_limit_prompt[];
-void menu_advance_gauge_transition(void *);
-void play_menu_sfx(int index);
 
 /* Polls dual-analog deadzone and sensitivity calibration sliders on the title
  * controller setup page, updating live axis ranges and bar transitions. */
@@ -197,7 +167,7 @@ int title_choice_menu_handle_input(struct TitleChoiceMenu *menu, void *inputStat
 {
     struct TitleChoiceContext *ctx = (struct TitleChoiceContext *)g_title_menu_ptr;
     int slot = menu->slot;
-    struct TitlePlayer *player = &ctx->players[slot];
+    struct TitlePlayerPad *player = &ctx->players[slot];
     struct TitlePadState *pad = &ctx->pads[slot];
     struct TitlePadState *other = &ctx->pads[1 - slot];
     struct TitlePadState *peer = other;
@@ -388,17 +358,17 @@ int title_choice_menu_handle_input(struct TitleChoiceMenu *menu, void *inputStat
     }
     return -1;
 }
-static struct TitleGauge s_title_gauge = {
+static struct TitleGaugeBlock s_title_gauge = {
     { 1835136, GT2_REFRESH_HZ * 2 / 15, 36197540, 2580, 9737364, 0 },
     0,
     0,
 };
-static struct TitleGauge s_title_first_pair_gauge = {
+static struct TitleGaugeBlock s_title_first_pair_gauge = {
     { 1835136, GT2_REFRESH_HZ * 2 / 15, 33625814, 20, 9737364, 0 },
     0,
     0,
 };
-static struct TitleGauge s_title_second_pair_gauge = {
+static struct TitleGaugeBlock s_title_second_pair_gauge = {
     { 1835136, GT2_REFRESH_HZ * 2 / 15, 47456270, 1310720, 9737364, 0 },
     0,
     0,

@@ -68,9 +68,9 @@ typedef struct SoundEntry {
     unsigned short base_note;
     unsigned short adsr1;
     unsigned char prio;
-    unsigned char reserved_after_priority;
+    unsigned char _unk_0x09[1];
     unsigned char rev;
-    unsigned char reserved_after_reverb;
+    unsigned char _unk_0x0b[1];
     unsigned char note;
     int adsr;
 } SoundEntry;
@@ -171,13 +171,13 @@ typedef struct {
 int sound_buffer_state = 4112;
 
 /* Record the destination region and snapshot the current sound-buffer state. */
-void init_sequence_buffer(SequenceBufferEntry *entry, unsigned int arg2, unsigned int arg3)
+void init_sequence_buffer(SequenceBufferEntry *entry, unsigned int data_addr, unsigned int remaining_bytes)
 {
     unsigned int saved_state;
 
     saved_state = *(unsigned int *)&sound_buffer_state;
-    entry->data_addr = arg2;
-    entry->remaining_bytes = arg3;
+    entry->data_addr = data_addr;
+    entry->remaining_bytes = remaining_bytes;
     entry->saved_sound_buffer_state = saved_state;
 }
 

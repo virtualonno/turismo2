@@ -9,11 +9,11 @@
 
 struct MenuSequence {
     char *buffer;
-    char pad4[8];
+    unsigned char _unk_0x04[8];
     struct GtosSequence seq;
     struct SeqBank *bank;
     unsigned char playing;
-    char pad_2b9[3];
+    unsigned char _unk_0x2b9[3];
 };
 
 void volume_read_file(int index, void *data);
@@ -27,8 +27,7 @@ unsigned short *GTMenuGetItemCountPtr(unsigned int table, int index);
 extern unsigned int g_gtmenu_car_list_table_buffer[GTMENU_ITEM_BUFFER_WORDS];
 
 struct MenuFile {
-    int unk0;
-    int unk4;
+    unsigned char _unk_0x00[8];
     int offsets[1];
 };
 

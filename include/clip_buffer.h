@@ -5,7 +5,7 @@
 #include "clip_point.h"
 
 struct ClipBuffer {
-    char pad[98];
+    unsigned char _unk_0x00[98];
     unsigned short near_z;
     char pad2[4];
     unsigned int *cursor;

@@ -9,9 +9,9 @@ static char table_hook_mapping[36] = {
 };
 
 struct TableInput {
-    unsigned char pad[112];
+    unsigned char _unk_0x00[112];
     unsigned char *entry;
-    unsigned char pad2[64];
+    unsigned char _unk_0x74[64];
     unsigned char selector;
 };
 
@@ -47,8 +47,8 @@ void table_hook_write_selected_byte_418(TableByte418Input *input, unsigned int o
     unsigned int selectorInput3;
     unsigned int selectedByte;
 
-    entry = (TableHookEntry418 *)input->field_0x74;
-    selector = input->field_0xb5;
+    entry = (TableHookEntry418 *)input->entry;
+    selector = input->selector;
     selectorInput1 = entry->selectorInput1;
     selectorInput2 = entry->selectorInput2;
     selectorInput3 = entry->selectorInput3;

@@ -47,13 +47,13 @@ struct GTMenuInitB {
 };
 
 struct GTGarageEntry {
-    unsigned char pad[162];
+    unsigned char _unk_0x00[162];
     short washDirt;
 };
 
 struct GTGarage {
     short count;
-    short pad2;
+    unsigned char _unk_0x02[2];
     GTGarageEntry entries[100];
     int credits;
     short selected;
@@ -61,7 +61,7 @@ struct GTGarage {
 
 struct GTGameState {
     unsigned char language;
-    unsigned char pad[15475];
+    unsigned char before_garage[15475];
     GTGarage garage;
 };
 
@@ -358,39 +358,39 @@ unsigned int gtmenu_handle_panel_cancel(unsigned char *menu)
 }
 
 typedef struct {
-    unsigned char pad_0x0[416];
+    unsigned char before_preview[416];
     unsigned int paintCarId;
     unsigned int baseCarId;
     unsigned int colorIndex;
     unsigned int garageIndex;
     unsigned char previewMode;
     unsigned char hasModifications;
-    unsigned char pad_0x1b2[2];
+    unsigned char _unk_0x1b2[2];
     unsigned int modificationFlags;
     unsigned int garageCarValue;
 } GTMenuCarPreviewView;
 
-static void gtmenu_queue_car_preview(GTMenuCarPreviewView *arg1, unsigned int arg2, unsigned int arg3, unsigned int arg4, unsigned int arg5, unsigned int arg6, unsigned int arg7, unsigned int a8, unsigned int a9)
+static void gtmenu_queue_car_preview(GTMenuCarPreviewView *view, unsigned int preview_mode, unsigned int paint_car_id, unsigned int base_car_id, unsigned int color_index, unsigned int garage_index, unsigned int has_mods, unsigned int mod_flags, unsigned int car_value)
 {
-    unsigned int var1;
-    unsigned int var2;
-    unsigned int var3;
-    unsigned int var4;
-    unsigned int var5;
+    unsigned int saved_car_value;
+    unsigned int saved_mod_flags;
+    unsigned int saved_has_mods;
+    unsigned int saved_garage_index;
+    unsigned int saved_color_index;
 
-    var1 = a9;
-    var2 = a8;
-    var3 = arg7;
-    var4 = arg6;
-    var5 = arg5;
-    arg1->previewMode = arg2;
-    arg1->paintCarId = arg3;
-    arg1->baseCarId = arg4;
-    arg1->colorIndex = var5;
-    arg1->garageIndex = var4;
-    arg1->hasModifications = var3;
-    arg1->modificationFlags = var2;
-    arg1->garageCarValue = var1;
+    saved_car_value = car_value;
+    saved_mod_flags = mod_flags;
+    saved_has_mods = has_mods;
+    saved_garage_index = garage_index;
+    saved_color_index = color_index;
+    view->previewMode = preview_mode;
+    view->paintCarId = paint_car_id;
+    view->baseCarId = base_car_id;
+    view->colorIndex = saved_color_index;
+    view->garageIndex = saved_garage_index;
+    view->hasModifications = saved_has_mods;
+    view->modificationFlags = saved_mod_flags;
+    view->garageCarValue = saved_car_value;
 }
 
 extern RowGarage g_gtmenu_garage;
@@ -417,12 +417,13 @@ unsigned int gtmenu_handle_panel_action(unsigned char *menu, unsigned int *box, 
     unsigned int message;
     char *name;
     struct Cursor {
-        int field0, id;
-        char pad[1352];
+        unsigned char _unk_0x00[4];
+        int id;
+        unsigned char before_index[1352];
         short index;
     };
     struct SavedCursor {
-        char pad[5];
+        unsigned char _unk_0x00[5];
         unsigned char mode;
         int id;
         short index;

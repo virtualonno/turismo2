@@ -4,5 +4,7 @@
 #include "title_replay_controls.h"
 
 extern TitleState *g_title_state;
+extern TitleVec3 g_title_small_font_style;
+extern TitleVec3 g_title_large_font_style;
 
 #endif

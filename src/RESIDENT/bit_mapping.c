@@ -66,16 +66,16 @@ void *pad_buttons_consume_events(struct PadButtons *pad, void *out)
 }
 
 
-unsigned int pad_source_reset_buttons(unsigned int arg1)
+unsigned int pad_source_reset_buttons(unsigned int pad_source_addr)
 {
     unsigned int saved_irq_state;
     unsigned int buttons_addr;
     unsigned int restore_result;
 
     saved_irq_state = irq_critical_lock(0);
-    buttons_addr = arg1 + 12;
+    buttons_addr = pad_source_addr + 12;
     *(unsigned int *)(void *)buttons_addr = 0;
-    *(unsigned int *)(void *)(arg1 + 16) = 0xffffffff;
+    *(unsigned int *)(void *)(pad_source_addr + 16) = 0xffffffff;
     pad_buttons_clear_events((struct PadButtons *)buttons_addr);
     restore_result = irq_critical_lock(saved_irq_state);
     return restore_result;

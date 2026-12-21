@@ -21,6 +21,7 @@ extern unsigned int gTableType14ScaleMap[2];
 extern unsigned int gTableType16ScaleMap[3];
 
 struct TableRecord;
+extern int buildCarSettingsTable(struct TableInput *in, struct TableOutput *out);
 extern void copyTableValuesToRecord(struct TableRecord *record, const struct TableInput *in);
 
 #endif

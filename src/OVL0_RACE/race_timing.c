@@ -1,14 +1,17 @@
 #include "race_block.h"
 #include "gt2_config.h"
 #include "gt2_timing.h"
+#include "race_car_data.h"
+#include "race_context.h"
 #include "race_hud_display.h"
 #include "race_car_simulation.h"
+#include "race_session.h"
 #include "race_view_setup.h"
 #include "race_entries.h"
 #include "race_timing.h"
 
 struct TimingSlot {
-    char pad[232];
+    unsigned char _unk_0x00[232];
     int split_times[4];
 };
 
@@ -17,52 +20,63 @@ struct TimeTable {
     int split_times[1];
 };
 
-struct RaceTiming {
-    char pad[526];
-    short display_frames, comparison_frames;
-    int display_time, label_address, reference_time, comparison_time;
+struct LapTime {
+    unsigned int time;
+    int split_times[4];
 };
 
-struct TimedCar {
-    char pad[24];
-    short mode;
-    char rest[2176 - 26];
-    struct RaceTiming timing;
+struct LapTableBinding {
+    unsigned char _unk_0x00[32];
+    struct LapTime *best_lap;
 };
 
-extern unsigned char g_race_block_base, g_split_recording_disabled;
-extern struct TimeTable *g_best_lap_split_table;
+struct LapRecords {
+    short finish_place;
+    unsigned char _unk_0x02[2];
+    short lap_count;
+    unsigned char _unk_0x06[2];
+    struct LapTime laps[12];
+    int finish_value;
+};
 
-extern char g_split_time_label_1[];
-extern char g_split_time_label_2[];
-extern char g_split_time_label_3[];
-extern char g_split_time_label_4[];
+struct LapResult {
+    char finish_place;
+    char best_lap_updated;
+    unsigned char _unk_0x02[10];
+    char grid[142];
+    char points_by_car[6];
+};
+
+void race_record_completed_lap(struct LapRecords *, int, int, unsigned short, int);
+void apply_record_value_adjustments(char *);
+int find_course_index(int arg0);
+
 static int s_split_time_labels[4] = { (int)&g_split_time_label_1, (int)&g_split_time_label_2, (int)&g_split_time_label_3, (int)&g_split_time_label_4 };
 
-void race_record_split_time(struct TimedCar *car, int split_index, int split_time)
+void race_record_split_time(struct RaceSimulationCarEntry *car, int split_index, int split_time)
 {
-    struct RaceTiming *timing;
+    struct RaceCarHudState *timing;
     struct RaceBlock *race_settings;
     int label_address, display_frames, settings_offset;
     unsigned char *base = &g_race_block_base;
     unsigned char *split_record_base = base + RACE_LAP_LOG_OFFSET;
 
-    switch (car->mode) {
-    case 3:
+    switch (car->input_mode) {
+    case CAR_INPUT_MODE_SECONDARY_PAD:
         split_record_base = base + 0x10ac0;
-    case 2:
+    case CAR_INPUT_MODE_PRIMARY_PAD:
         if (!g_split_recording_disabled)
             ((struct TimingSlot *)split_record_base)->split_times[split_index] = split_time;
     }
     label_address = s_split_time_labels[split_index];
-    timing = &car->timing;
+    timing = &car->motion.hud;
     display_frames = GT2_TWO_SECOND_FRAMES;
     timing->display_frames = display_frames;
     timing->display_time = split_time;
-    timing->label_address = label_address;
+    timing->label_address = (char *)label_address;
     settings_offset = RACE_SETUP_OFFSET;
     race_settings = (struct RaceBlock *)(&g_race_block_base + settings_offset);
-    if (race_settings->race_type == 6) {
+    if (race_settings->race_type == RACE_TYPE_TIME_TRIAL) {
         struct TimeTable *reference_lap = g_best_lap_split_table;
         timing->reference_time = -1;
         if (~reference_lap->lap_time)
@@ -72,18 +86,6 @@ void race_record_split_time(struct TimedCar *car, int split_index, int split_tim
     }
 }
 
-struct LapTime { unsigned int time; int split_times[4]; };
-struct LapTableBinding { char pad[32]; struct LapTime *best_lap; };
-struct LapRecords { short finish_place, unknown, lap_count, reserved; struct LapTime laps[12]; int finish_value; };
-struct LapCar { char pad[24]; short mode; char gap[10]; int finish_value; int unused; char data[1872]; char place; char rest[2176-1917]; struct RaceTiming timing; };
-struct LapResult { char finish_place, best_lap_updated; char pad[10]; char grid[142]; char points_by_car[6]; };
-extern char g_race_points_by_place[], g_lap_time_label;
-struct RaceViewLoop;
-extern struct RaceViewLoop *g_current_race_view_loop;
-void race_record_completed_lap(void *, int, int, unsigned short, int);
-void apply_record_value_adjustments(void *);
-int find_course_index(int arg0);
-unsigned int *get_course_entry(int);
 static inline void update_race_grid(char *grid, struct RaceBlock *settings)
 {
     int i, place_index;
@@ -95,14 +97,14 @@ static inline void update_race_grid(char *grid, struct RaceBlock *settings)
         (grid + i)[142] = 0;
     }
     for (i = 0; ; i++) {
-        struct LapCar *lap_car;
+        struct RaceSimulationCarEntry *lap_car;
         if (i >= settings->car_count) break;
         {
             char *base = (char *)&g_race_context.entries;
-            int car_offset = i * sizeof(struct RaceEntry) + 388;
-            lap_car = (struct LapCar *)(car_offset + base);
+            int car_offset = i * sizeof(struct RaceSimulationCarEntry) + 388;
+            lap_car = (struct RaceSimulationCarEntry *)(car_offset + base);
         }
-        place_index = lap_car->place - 1;
+        place_index = (signed char)lap_car->motion.position - 1;
         if ((unsigned int)place_index < 6) car_by_place[place_index] = i;
     }
     for (i = 0; ; i++) {
@@ -122,16 +124,17 @@ static inline void record_best_lap(struct LapRecords *records, struct LapTime *b
     struct LapResult *result;
     int result_offset;
     unsigned char *race = &g_race_block_base;
-    if (race_active_block(race)->race_type == 6) {
+    if (race_active_block(race)->race_type == RACE_TYPE_TIME_TRIAL) {
         int latest_lap_offset = (records->lap_count - 1) * sizeof(struct LapTime) + 8;
-        *best_lap_target = *(struct LapTime *)((char *)records + latest_lap_offset);
+        struct LapTime *latest = (struct LapTime *)((char *)records + latest_lap_offset);
+        *best_lap_target = *latest;
         result_offset = RACE_RESULT_OFFSET;
         result = (struct LapResult *)(race + result_offset);
         result->best_lap_updated = 1;
     }
 }
 
-void race_handle_lap_completion(struct LapCar *car, int lap_number, unsigned int lap_time, int finish_value, unsigned short count)
+void race_handle_lap_completion(struct RaceSimulationCarEntry *car, int lap_number, unsigned int lap_time, int finish_value, unsigned short count)
 {
     struct RaceBlock *settings = race_active_block(&g_race_block_base);
     struct LapRecords *records;
@@ -140,7 +143,7 @@ void race_handle_lap_completion(struct LapCar *car, int lap_number, unsigned int
     struct LapTime *best_lap_target;
     struct RaceEntry *entries;
     unsigned char *base;
-    struct RaceTiming *timing;
+    struct RaceCarHudState *timing;
     int race_mode, finished = 0, lap_limit;
     unsigned short *course_entry;
     enum { lap_timer_frames = GT2_TWO_SECOND_FRAMES };
@@ -148,7 +151,9 @@ void race_handle_lap_completion(struct LapCar *car, int lap_number, unsigned int
     race_mode = settings->race_type;
     course_entry = (unsigned short *)get_course_entry(find_course_index(settings->id));
     switch (race_mode) {
-    case 1: case 6: case 10:
+    case RACE_TYPE_FREE_RUN:
+    case RACE_TYPE_TIME_TRIAL:
+    case RACE_TYPE_PRACTICE:
         if (lap_number >= 999) return;
         finished = (course_entry[4] >> 5) & 1;
         break;
@@ -160,8 +165,8 @@ void race_handle_lap_completion(struct LapCar *car, int lap_number, unsigned int
         if (lap_number == lap_limit) finished = 1;
         else if (race_check_finish_condition()) finished = 1;
         if (finished) {
-            race_apply_post_finish_driving_mode(car->data);
-            car->finish_value = finish_value;
+            race_apply_post_finish_driving_mode(&car->motion);
+            car->hidden = finish_value;
         }
         break;
     }
@@ -173,20 +178,20 @@ void race_handle_lap_completion(struct LapCar *car, int lap_number, unsigned int
     best_lap = ((struct LapTableBinding *)entries)->best_lap;
 
     best_lap_target = best_lap;
-    switch (car->mode) {
-    case 3:
+    switch (car->input_mode) {
+    case CAR_INPUT_MODE_SECONDARY_PAD:
         records = (struct LapRecords *)(base + 0x10ac0);
-    case 2:
+    case CAR_INPUT_MODE_PRIMARY_PAD:
         if (!entries->flag) {
-            struct RaceTiming *timing = &car->timing;
-            race_record_completed_lap(records, lap_number, lap_time, count, timing->pad[524] != 0);
-            if (race_active_block(base)->race_type == 6) {
-                timing->reference_time = -1;
-                if (~best_lap->time) timing->reference_time = best_lap->time;
-                timing->comparison_frames = lap_timer_frames;
-                timing->comparison_time = lap_time;
+            struct RaceCarHudState *car_timing = &car->motion.hud;
+            race_record_completed_lap(records, lap_number, lap_time, count, car_timing->warning != 0);
+            if (race_active_block(base)->race_type == RACE_TYPE_TIME_TRIAL) {
+                car_timing->reference_time = -1;
+                if (~best_lap->time) car_timing->reference_time = best_lap->time;
+                car_timing->comparison_frames = lap_timer_frames;
+                car_timing->comparison_time = lap_time;
             }
-            if (!car->timing.pad[524]) {
+            if (!car->motion.hud.warning) {
                 int is_new_best_lap = 1;
                 if (~best_lap_target->time) is_new_best_lap = lap_time < best_lap_target->time;
                 if (is_new_best_lap) {
@@ -197,11 +202,11 @@ void race_handle_lap_completion(struct LapCar *car, int lap_number, unsigned int
                 unsigned char *race = &g_race_block_base;
                 result = (struct LapResult *)(race + RACE_RESULT_OFFSET);
                 {
-                    int place = car->place;
+                    int place = (signed char)car->motion.position;
                     result->finish_place = place;
                 }
                 {
-                    int place = car->place;
+                    int place = (signed char)car->motion.position;
                     records->finish_value = finish_value;
                     records->finish_place = place;
                 }
@@ -209,22 +214,24 @@ void race_handle_lap_completion(struct LapCar *car, int lap_number, unsigned int
                     struct RaceEntries *all = &g_race_context;
                     race_hud_start_finish_display(&all->field);
                 }
-                if (race_mode == 2 || race_mode == 11) {
+                if (race_mode == RACE_TYPE_EVENT_RACE || race_mode == RACE_TYPE_SPECIAL_EVENT) {
                     update_race_grid((char *)(race + 0xc514), settings);
                 }
             }
         } else {
-            struct RaceTiming *timing = &car->timing;
-            timing->reference_time = -1;
-            if (~best_lap->time) timing->reference_time = best_lap->time;
+            struct RaceCarHudState *car_timing = &car->motion.hud;
+            car_timing->reference_time = -1;
+            if (~best_lap->time) car_timing->reference_time = best_lap->time;
         }
     }
-    timing = &car->timing;
+    timing = &car->motion.hud;
     timing->display_frames = lap_timer_frames;
     timing->display_time = lap_time;
-    timing->label_address = (int)&g_lap_time_label;
-    if (finished) switch (car->mode) {
-    case 2: case 3: race_music_request_mode_track(g_current_race_view_loop);
+    timing->label_address = &g_lap_time_label;
+    if (finished) switch (car->input_mode) {
+    case CAR_INPUT_MODE_PRIMARY_PAD:
+    case CAR_INPUT_MODE_SECONDARY_PAD:
+        race_music_request_mode_track(g_current_race_view_loop);
     }
 }
 

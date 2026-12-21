@@ -26,9 +26,7 @@
 #include "psx_scratchpad.h"
 #include "gt2_volume_ids.h"
 #include "crt_ncpy.h"
-
-extern MATRIX *matrix_postmultiply_transform(MATRIX *m, MATRIX *rhs);
-extern void SetupModelClipParameters(unsigned int context, unsigned int scale, unsigned int precision, unsigned int shift);
+#include "resident_internal.h"
 
 struct ClipBuffer;
 
@@ -62,7 +60,7 @@ extern void dma_wait_spu(void);
 static unsigned int process_sound_bank_sector(unsigned int stream_address)
 {
     struct BankHeader {
-        unsigned int pad[4];
+        unsigned char _unk_0x00[16];
         unsigned int sample_size;
         unsigned int header_size;
     };
@@ -205,8 +203,6 @@ static void reset_sound_bank_stream(void)
     stream->remaining = stream->length;
 }
 
-extern unsigned int g_volume_base_lba;
-
 __asm__(
     ".text\n"
     ".align 2\n"
@@ -219,8 +215,8 @@ __asm__(
 int stream_volume_sound_bank(int id, unsigned char *dst, unsigned int length, int mode)
 {
     struct VolumeStream *stream = &s_sound_bank_stream;
-    struct {
-        unsigned char pad[16];
+    struct SectorStreamBuf {
+        unsigned char _unk_0x00[16];
         unsigned int data[512];
     } buffer;
     unsigned int sector;
@@ -244,7 +240,6 @@ int stream_volume_sound_bank(int id, unsigned char *dst, unsigned int length, in
     return stream->result;
 }
 
-extern unsigned long *gpu_alloc_flat_quad(unsigned long *ot, unsigned long rgb);
 static short s_box_end_cap_points[13][2] = {
     { 0, -2048 },
     { 530, -1978 },
@@ -261,8 +256,13 @@ static short s_box_end_cap_points[13][2] = {
     { 0, 2048 },
 };
 
+struct RoundedEndBox {
+    unsigned int color;
+    short x, y, w, h;
+};
+
 /* Draw a centered rectangle with mirrored rounded ends, scaling the horizontal extent of each cap independently of its height. */
-void DrawRoundedEndBox(unsigned long *ot, struct { unsigned int color; short x, y, w, h; } *box, int end_cap_scale)
+void DrawRoundedEndBox(unsigned long *ot, struct RoundedEndBox *box, int end_cap_scale)
 {
     KeyRect *rect;
     short *quad;
@@ -316,13 +316,12 @@ static void update_sound_and_sequences_vsync(void)
 
 unsigned g_overlay_archive_size;
 static char s_sound_vsync_hook[16];
-extern void vsync_list_add(struct VsyncList *list, struct VsyncHook *hook);
 
 /* Register sound and sequence updates with the display VSync list. */
 void install_sound_vsync_hook(void)
 {
-    struct {
-        unsigned int pad_0x0[2];
+    struct SoundVsyncHook {
+        unsigned char _unk_0x00[8];
         void (*callback)(void);
         unsigned int flags;
     } *hook = (void *)s_sound_vsync_hook;
@@ -452,8 +451,6 @@ void format_lap_time_difference(char *out, unsigned int reference_time, unsigned
     *out = 0;
 }
 
-extern int crt_sprintf_gtos_alias(char *, const char *, ...);
-
 /* Clamp the input to 99999 and print its quotient and remainder on division by 100 without zero-padding the remainder. */
 void format_clamped_hundredths(char *out, unsigned int value)
 {
@@ -461,11 +458,6 @@ void format_clamped_hundredths(char *out, unsigned int value)
         value = 99999;
     crt_sprintf_gtos_alias(out, "%d.%d", value / 100, value % 100);
 }
-
-typedef struct {
-    unsigned char field_0x0;
-    signed char field_0x1;
-} DecimalDigitPair;
 
 /* Write decimal digits with comma separators every three digits from the right. */
 void formatUnsignedNumber(char *dst, unsigned int val)
@@ -535,13 +527,15 @@ static void init_replay_sector_table(unsigned short *table, int sector_capacity)
     table[0] = sector_capacity;
 }
 
+struct ReplaySectorTable {
+    short count;
+    short entries[960];
+};
+
 /* Link the listed sectors in order and terminate the last allocation entry with -1. */
 static void link_replay_sector_chain(unsigned int sector_table_address, unsigned int sector_list_address)
 {
-    struct {
-        short count;
-        short entries[960];
-    } *table = (void *)sector_table_address, *blocks = (void *)sector_list_address;
+    struct ReplaySectorTable *table = (void *)sector_table_address, *blocks = (void *)sector_list_address;
     int count = blocks->count;
     int i = 0;
 
@@ -575,10 +569,7 @@ static void free_replay_sector_chain(short *table, int index)
 /* Collect free sectors without modifying the allocation table; clear the output count if the request cannot be met. */
 static unsigned int collect_free_replay_sectors(unsigned int sector_table_address, unsigned int sectors_needed, unsigned int sector_list_address)
 {
-    struct {
-        short count;
-        short entries[960];
-    } *table = (void *)sector_table_address, *blocks = (void *)sector_list_address;
+    struct ReplaySectorTable *table = (void *)sector_table_address, *blocks = (void *)sector_list_address;
     int i = 0;
     int sectors_found = 0;
 
@@ -603,10 +594,7 @@ static unsigned int collect_free_replay_sectors(unsigned int sector_table_addres
 /* Expand a linked allocation chain into a counted sector list, returning zero if the chain reaches a free sector. */
 static int collect_replay_sector_chain(short *sector_table, int index, unsigned short *sector_list)
 {
-    struct {
-        short count;
-        short entries[960];
-    } *table = sector_table, *blocks = sector_list;
+    struct ReplaySectorTable *table = (void *)sector_table, *blocks = (void *)sector_list;
     int count = 1;
     int i = 0;
 
@@ -750,7 +738,7 @@ struct ReplayEntry {
 struct ReplayDirectory {
     unsigned char header[512];
     signed char count;
-    char pad[1];
+    unsigned char _unk_0x201[1];
     short max_blocks;
     short table[961];
     struct ReplayEntry entries[32];
@@ -799,7 +787,7 @@ unsigned int ValidateReplayDirectory(struct ReplayDirectory *dir)
     return ok;
 }
 
-typedef struct {
+typedef struct ReplayDirectoryEntryDataView {
     unsigned char pad_0x0[2524];
     unsigned int data_size;
     unsigned int data_checksum;
@@ -835,21 +823,7 @@ unsigned int ReplayEntryTypeIsNotOne(unsigned int directory_address, unsigned in
 /* Return 1 for a full directory, 2 for insufficient sectors, or 0 if the replay fits, crediting sectors reclaimed by replacement. */
 unsigned int CheckReplayDirectorySpace(unsigned int directory_address, int entry_index, unsigned int data_size)
 {
-    struct {
-        char header[512];
-        signed char count;
-        char pad[1];
-        short max_blocks;
-        short table[961];
-        struct {
-            char header[80];
-            short first;
-            short count;
-            unsigned int size;
-            unsigned int checksum;
-        } entries[32];
-        unsigned int checksum;
-    } *dir = (void *)directory_address;
+    struct ReplayDirectory *dir = (struct ReplayDirectory *)directory_address;
     int free_sectors;
     int required_sectors;
 
@@ -938,15 +912,11 @@ void RemoveReplayDirectoryEntry(struct ReplayDirectory *dir, int index)
     dir->count--;
 }
 
-extern unsigned char *card_find_dir_entry(int port, const char *name);
-
 /* Look up the replay filename on the selected memory card and return the directory entry address or zero. */
-unsigned int card_has_replay_file(unsigned char *unused, int port)
+unsigned int card_has_replay_file(void *unused, int port)
 {
-    return card_find_dir_entry(port, &g_replay_card_filename[0]);
+    return (unsigned int)card_find_dir_entry(port, &g_replay_card_filename[0]);
 }
-
-extern unsigned int card_begin_file_transfer(int command, int port, void *name, void *buffer, int offset, int size, void *arg);
 
 /* Start creating the replay file using the card block count stored in its header. */
 unsigned int card_start_replay_file_creation(unsigned char *header, int port)
@@ -1283,8 +1253,8 @@ void card_init_game_save_header(unsigned char *buffer)
 
     card_init_save_header(buffer);
     card_block_count = ((unsigned int (*)(void *))GetGameSaveBlockCount)(buffer);
-    *(unsigned char *)((char *)buffer + 3) = card_block_count;
-    *(unsigned char *)((char *)buffer + 2) = 19;
+    buffer[3] = card_block_count;
+    buffer[2] = 19;
     card_set_save_title((unsigned int)buffer, (unsigned int)&g_game_save_card_title[0]);
     crt_memcpy((char *)buffer + 96, &s_game_save_card_icon_palette[0], 32);
     crt_memcpy((char *)buffer + 128, s_game_save_card_icon_frames, 128);

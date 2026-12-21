@@ -1,4 +1,5 @@
 #include "pad_buttons.h"
+#include "resident_internal.h"
 
 static int pad_apply_axis_deadzone(int value)
 {
@@ -16,12 +17,11 @@ static int pad_apply_axis_deadzone(int value)
 
 
 struct PadAxes {
-    char pad[12];
+    unsigned char _unk_0x00[12];
     struct PadButtons buttons;
     unsigned short flags;
     short axis[4];
 };
-extern unsigned char pad_analog_button_bit_map[32];
 
 void pad_update_buttons_and_axes(struct PadAxes *pad, unsigned buttons, const unsigned short *rawAxes)
 {

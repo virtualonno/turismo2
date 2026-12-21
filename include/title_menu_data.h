@@ -3,6 +3,12 @@
 
 #include "menu_display.h"
 
+typedef struct {
+    unsigned int words[3];
+} TitleMenuRecord;
+
+typedef int (*TitleMenuHandler)(int, int);
+
 extern struct TitlePageData g_title_menu_page_data_a;
 extern struct TitlePageData g_title_menu_page_data_b;
 extern struct TitlePageData g_title_menu_page_data_c;

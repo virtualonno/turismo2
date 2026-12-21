@@ -66,15 +66,27 @@ typedef struct TrackNodes {
     int length;
 } TrackNodes;
 
+typedef struct CourseSplitMarks {
+    int count;
+    int distance[11];
+} CourseSplitMarks;
+
 typedef struct CourseState {
-    unsigned char pad0[16];
+    unsigned char _unk_0x00[16];
     TrackNodes *track_nodes;
-    unsigned char pad14[8];
+    unsigned char *object_model_table;
+    unsigned char _unk_0x18[4];
     CameraEventList *events;
+    unsigned char _unk_0x20[4];
+    CourseSplitMarks split_marks;
+    int grid_yaw;
+    Vec3i grid_positions[6];
 } CourseState;
 
 typedef struct RaceState {
-    unsigned char pad0[0xb534];
+    unsigned char _unk_0x00[0x5d30];
+    unsigned char course_id;
+    unsigned char _unk_0x5d31[0xb534 - 0x5d31];
     CourseState course;
 } RaceState;
 
@@ -88,24 +100,27 @@ void camera_path_linear(LinePath *path, Vec3i *out);
 void camera_path_spline(SplinePath *path, Vec3i *out);
 
 
-struct CarStreamState;
+struct RaceCarMotion;
+struct RaceCarPlaybackData;
+struct RaceCarRecordSlot;
+struct RaceSimulationCarEntry;
+struct RaceSnapshotPair;
 
-void *race_get_timing_record_pair(void);
-void *call_race_record_group(void);
-void *race_get_session_timing_data(void);
-void *race_get_session_state(void);
-void *race_get_session_progress_header(void);
+struct RaceSnapshotPair *race_get_timing_record_pair(void);
+struct RaceCarPlaybackData *call_race_record_group(void);
+struct RaceCarPlaybackData *race_get_session_timing_data(void);
+struct RaceCarRecordSlot *race_get_session_state(void);
+struct RaceCarRecordSlot *race_get_session_progress_header(void);
 int race_is_recorded_car_enabled(void);
 void race_reset_motion_and_init_session_records(void);
 void race_rewind_recorded_car_input(void);
 void race_step_recorded_car_input(void);
 int race_session_has_ended(void);
-void race_process_car_finish_time(unsigned char *car, unsigned int time_val, int arg2, int arg3, int arg4, int arg5);
-int race_select_replay_slot(struct CarStreamState *state, int index);
-
-struct CarStreamState;
+void race_process_car_finish_time(struct RaceCarMotion *car, unsigned int time_val, int crossing_fraction, int crossing_remainder, int exclude_from_best_lap, int begin_next_lap);
+int race_select_replay_slot(struct RaceSimulationCarEntry *car, int index);
+void race_process_car_finish_state(struct RaceSimulationCarEntry *car);
 
 int race_advance_lap_record_ring(void);
 void race_finalize_lap_records(void);
-void race_init_session_car(char *car, int index, unsigned char *car_slot);
+void race_init_session_car(struct RaceSimulationCarEntry *car, int index, unsigned char *car_slot);
 #endif

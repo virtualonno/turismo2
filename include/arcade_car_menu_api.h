@@ -3,6 +3,7 @@
 
 #include "arcade_car_selection.h"
 #include "arcade_car_info.h"
+#include "arcade_selection.h"
 
 typedef struct { short x, y, w, h; } ArcadeClipRect;
 
@@ -28,6 +29,7 @@ extern char g_arcade_player_choice_labels[];
 extern short g_arcade_left_car_selection_index, g_arcade_right_car_selection_index;
 
 unsigned long *gpu_alloc_draw_mode(unsigned long *ot, int mode);
+void *ot_alloc_sprite(void *ot, unsigned int color);
 unsigned int encode_five_character_code(const char *code);
 unsigned int crt_strcmp(const char *lhs, const char *rhs);
 void menu_draw_centered_transition_rect(void *rect, void *ot);
@@ -37,9 +39,7 @@ void arcade_set_short_timer_preset(void *loader);
 void arcade_draw_layer_element(void *element, void *layer, int x, int y);
 void arcade_hide_car_info(void *);
 void menu_advance_rect_transition(void *);
-void arcade_selection_begin_fade_in(void *);
-int arcade_selection_update(void *, void *);
-int get_car_variant_values_and_codes(int, int *, int *);
+int get_car_variant_values_and_codes(int, void *, void *);
 char *get_car_variant_trailing_data(int);
 int get_car_variant_value_by_code(int, int);
 int measureTextWithFixedWidthDigits(void *, char *, int, int);

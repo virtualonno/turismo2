@@ -11,7 +11,25 @@ struct ArcadeLoader {
 struct ArcadeCallback;
 struct ArcadeCarView;
 struct ArcadeEntryView;
-struct ArcadeStack;
+
+struct ArcadeCountdown {
+    unsigned char _unk_0x00[20];
+    int timer;
+    int mode;
+};
+
+struct ArcadeStack {
+    unsigned char _unk_0x00[210];
+    unsigned char _unk_0xd2[210];
+    unsigned char input[32];
+    void *text;
+    struct ArcadeCountdown *countdown;
+    int previous;
+    int entries[16];
+    char top;
+    unsigned char _unk_0x211[131];
+    unsigned char course_list_storage[4];
+};
 
 typedef struct {
     unsigned char pad_0x0[13];

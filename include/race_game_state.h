@@ -14,7 +14,7 @@ struct RaceEventState {
     unsigned char event_param_a;
     unsigned char event_param_b;
     unsigned char event_param_c;
-    unsigned char pad_8f;
+    unsigned char _unk_0x8f[1];
 
 #ifdef __cplusplus
     void set(int a, int b, int c)
@@ -27,7 +27,14 @@ struct RaceEventState {
 };
 
 struct RaceSessionSeed {
-    unsigned char bytes[8];
+    unsigned char header;
+    unsigned char arcade_single_car_damage;
+    unsigned char arcade_single_laps;
+    unsigned char battle_tire_damage;
+    unsigned char battle_car_damage;
+    unsigned char battle_laps;
+    signed char battle_handicap_start;
+    signed char battle_slow_car_boost;
 };
 
 struct RaceSessionCar {
@@ -37,9 +44,9 @@ struct RaceSessionCar {
     unsigned short wheel;
     unsigned char pad_26[102];
     unsigned char active;
-    unsigned char field_8d;
-    unsigned char field_8e;
-    unsigned char field_8f;
+    unsigned char grid_slot;
+    unsigned char driver_mode;
+    unsigned char init_option;
     unsigned char pad_90[64];
 };
 
@@ -51,22 +58,23 @@ struct RaceSessionConfig {
     unsigned char car_maker;
     unsigned char car_number;
     unsigned char has_countdown;
-    unsigned char field_0e;
-    unsigned char field_0f;
+    unsigned char race_submode;
+    unsigned char lap_count;
     unsigned char pad_10[52];
-    char car_name[22];
+    char car_name[20];
+    unsigned short initial_dirt_q12;
     unsigned char car_count;
-    unsigned char pad_5b;
+    unsigned char _unk_0x5b[1];
     struct RaceSessionCar car;
     struct RaceEventState event;
     unsigned char pad_1bc[960];
-    short field_57c;
-    unsigned char pad_57e[2];
-    signed char field_580;
-    unsigned char pad_581;
+    short event_index;
+    unsigned char arcade_course_options[2];
+    signed char is_gtw_event;
+    unsigned char _unk_0x581[1];
     short garage_slot_a;
     short garage_slot_b;
-    short field_586;
+    short power_limit;
     unsigned int flags;
 
 #ifdef __cplusplus
@@ -74,7 +82,7 @@ struct RaceSessionConfig {
     RaceSessionCar *get_car(int i) { return &car + i; }
     void set_countdown(int v) { has_countdown = v; }
     void set_car_count(int v) { car_count = v; }
-    void set_field_0f(int v) { field_0f = v; }
+    void set_lap_count(int v) { lap_count = v; }
 #endif
 };
 
@@ -82,15 +90,15 @@ struct RaceSeriesGrid {
     short index;
     short count;
     int course[6];
-    short field_1c[6];
+    short laps[6];
     signed char names[6][16];
-    unsigned char field_88[6];
+    unsigned char round_points[6];
     unsigned char points[6];
 };
 
 struct RaceGarageEntry {
     unsigned char pad_00[2];
-    short field_02;
+    short dirt_q12;
     unsigned char pad_04[152];
     unsigned short flags;
     unsigned char pad_9e[6];
@@ -101,10 +109,27 @@ struct RaceGaragePage {
     unsigned char pad_4010[24];
 };
 
+struct RacePlayerControllerOptions {
+    unsigned char bindings[4][11];
+    unsigned char vibration_disabled;
+    unsigned char aux_bindings[17];
+    unsigned char analog_calibration[20];
+};
+
 struct RaceGameState {
     unsigned char language_id;
     struct RaceSessionSeed seed;
-    unsigned char reserved_options_tail[0xaf];
+    unsigned char race_options_tail;
+    struct RacePlayerControllerOptions player_controllers[2];
+    unsigned char replay_info_level;
+    unsigned char camera_position;
+    unsigned char chase_view_type;
+    unsigned char show_course_map;
+    unsigned char view_angle;
+    unsigned char music_volume;
+    unsigned char sfx_volume;
+    unsigned char default_race_type;
+    unsigned char options_align[2];
     unsigned char career[0x3bbc];
     struct RaceGaragePage pages[2];
     unsigned char pad_bcc4[0x2b8];

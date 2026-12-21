@@ -30,8 +30,8 @@ static void card_manager_vsync_update(struct CardManagerState *mc)
     struct CardSlotState *slot;
     int port;
     int busy;
-    int *arg0;
-    int *arg1;
+    int *sector_arg;
+    int *buf_arg;
     unsigned int pad;
     unsigned int state;
     int status;
@@ -46,7 +46,7 @@ static void card_manager_vsync_update(struct CardManagerState *mc)
     busy = 0;
     port = mc->port;
     slot = &mc->slots[port];
-    pad = mc->pad;
+    pad = mc->busy_flag;
     state = slot->state;
     count = slot->count;
     status = 1;
@@ -82,8 +82,8 @@ static void card_manager_vsync_update(struct CardManagerState *mc)
         break;
     }
     handler = slot->handler;
-    arg0 = &mc->arg0;
-    arg1 = &mc->arg1;
+    sector_arg = &mc->arg0;
+    buf_arg = &mc->arg1;
     switch (event) {
     case 0:
         if (state != 0) {
@@ -100,7 +100,7 @@ static void card_manager_vsync_update(struct CardManagerState *mc)
         }
         status = 5;
         if (handler != 0) {
-            state = handler(status, arg0, arg1);
+            state = handler(status, sector_arg, buf_arg);
             if (state != 0) {
             retrying:
                 status = 1;
@@ -115,7 +115,7 @@ static void card_manager_vsync_update(struct CardManagerState *mc)
         }
         status = 4;
         if (handler != 0) {
-            handler(status, arg0, arg1);
+            handler(status, sector_arg, buf_arg);
         }
         goto reset;
     case 3:
@@ -139,7 +139,7 @@ static void card_manager_vsync_update(struct CardManagerState *mc)
             }
         }
         if (handler != 0) {
-            handler(status, arg0, arg1);
+            handler(status, sector_arg, buf_arg);
         }
         state = 2;
         break;
@@ -147,7 +147,7 @@ static void card_manager_vsync_update(struct CardManagerState *mc)
         slot->retry = 0;
         switch (state) {
         case 1:
-            if (slot->unk607 == 0) {
+            if (slot->directory_loaded == 0) {
                 state = 3;
                 break;
             }
@@ -155,17 +155,17 @@ static void card_manager_vsync_update(struct CardManagerState *mc)
         case 7:
         finish:
             if (handler != 0) {
-                state = handler(0, arg0, arg1);
+                state = handler(0, sector_arg, buf_arg);
                 if (state != 0) {
                     break;
                 }
             }
             status = 0;
-            if (slot->unk606 == 0) {
+            if (slot->formatted == 0) {
                 status = 3;
             }
         reset:
-            if (slot->unk604 == 0) {
+            if (slot->hold_port == 0) {
                 port ^= 1;
             }
             pad = 0;
@@ -175,15 +175,15 @@ static void card_manager_vsync_update(struct CardManagerState *mc)
             if (card_sector_checksum(mc->buf) == 0 && *(unsigned short *)mc->buf == 0x434d) {
                 state++;
                 count = 0;
-                slot->unk606 = 1;
-                slot->unk607 = 0;
-                slot->unk608 = 0;
+                slot->formatted = 1;
+                slot->directory_loaded = 0;
+                slot->op_locked = 0;
                 break;
             }
             status = 3;
-            slot->unk606 = 0;
-            slot->unk607 = 1;
-            slot->unk608 = 0;
+            slot->formatted = 0;
+            slot->directory_loaded = 1;
+            slot->op_locked = 0;
             goto reset;
         case 4:
             value = 0;
@@ -209,7 +209,7 @@ static void card_manager_vsync_update(struct CardManagerState *mc)
             if (count != 15) {
                 break;
             }
-            slot->unk607 = 1;
+            slot->directory_loaded = 1;
             card_validate_directory_and_rebuild_free_list(slot);
             goto finish;
         }
@@ -249,19 +249,19 @@ static void card_manager_vsync_update(struct CardManagerState *mc)
             }
             break;
         case 6:
-            if (_card_read(chan, *arg0, (unsigned char *)*arg1) != 0) {
+            if (_card_read(chan, *sector_arg, (unsigned char *)*buf_arg) != 0) {
                 pad = 0;
             }
             break;
         case 7:
-            if (_card_write(chan, *arg0, (unsigned char *)*arg1) != 0) {
+            if (_card_write(chan, *sector_arg, (unsigned char *)*buf_arg) != 0) {
                 pad = 0;
             }
             break;
         }
     }
     mc->port = port;
-    mc->pad = pad;
+    mc->busy_flag = pad;
     slot->state = state;
     slot->status = status;
     slot->count = count;

@@ -1,5 +1,5 @@
 short g_wheel_key_table_count __attribute__((section(".sbss")));
-int g_sbss_unused_word __attribute__((section(".sbss")));
+int g_sbss_unk_word __attribute__((section(".sbss")));
 short g_engine_id_table_count __attribute__((section(".sbss")));
 unsigned char g_boot_default_byte __attribute__((section(".sbss"), aligned(4)));
 int g_car_info_entry_count __attribute__((section(".sbss")));

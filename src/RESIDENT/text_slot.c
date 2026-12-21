@@ -4,24 +4,28 @@
 #include "gt2_timing.h"
 #include "font_measure_ctx.h"
 #include "bitmap_font.h"
+#include "gradient_rect.h"
+#include "resident_internal.h"
 struct SlotStyle {
     unsigned char speed;
-    unsigned char unk1;
+    unsigned char wave_speed;
     unsigned short delay;
-    char pad4[6];
-    signed char field_a;
-    unsigned char field_b;
+    short shadow_spread;
+    short hold;
+    short fade_duration;
+    signed char spacing;
+    unsigned char line_height;
     short size;
-    int field_10;
+    void *font_mode;
     int attrs;
-    int unk18;
+    int end_color;
 };
 
 struct SlotItem {
     struct SlotStyle style;
-    char *text;
+    const char *text;
     unsigned char level;
-    unsigned char pad21;
+    unsigned char _unk_0x21[1];
     short timer;
     short duration;
     short length;
@@ -66,33 +70,8 @@ void startTextSlotFadeOut(void *slotData)
     slot->length = crt_strlen(slot->text);
 }
 
-struct TextSlotStyle {
-    unsigned char speed;
-    unsigned char unk1;
-    unsigned short delay;
-    short unk4;
-    short hold;
-    short unk8;
-    signed char field_a;
-    unsigned char field_b;
-    short size;
-    int field_10;
-    int attrs;
-    int unk18;
-};
-
-struct TextSlotItem {
-    struct TextSlotStyle style;
-    int text;
-    unsigned char level;
-    unsigned char pad21;
-    short timer;
-    short duration;
-    short length;
-};
-
 /* Advance the reveal and repeat its hold interval, or count a closing slot up to the hidden state. */
-void updateTextSlotTimer(struct TextSlotItem *slot)
+void updateTextSlotTimer(struct SlotItem *slot)
 {
     if (slot->timer >= 0) {
         if (++slot->timer >= slot->duration + slot->style.hold) {
@@ -103,55 +82,25 @@ void updateTextSlotTimer(struct TextSlotItem *slot)
     }
 }
 
-struct TextSlotMeasureStyle {
-    unsigned char speed;
-    unsigned char unk1;
-    unsigned short delay;
-    short unk4;
-    short hold;
-    short unk8;
-    signed char spacing;
-    unsigned char field_b;
-    short size;
-    void *font_mode;
-    int attrs;
-    int unk18;
-};
-
-struct TextSlotMeasureItem {
-    struct TextSlotMeasureStyle style;
-    const char *text;
-    unsigned char level;
-    unsigned char pad21;
-    short timer;
-    short duration;
-    short length;
-};
-
-
-extern void applyFontStyle(void *, void *);
-
-extern int measureTextSlotWidth(struct TextSlotMeasureItem *, struct FontMeasureCtx *);
-extern void drawSemiTransparentGradientRect(unsigned long *, void *);
-extern unsigned long *gpu_alloc_draw_mode(unsigned long *ot, int mode);
+extern int measureTextSlotWidth(struct SlotItem *, struct FontMeasureCtx *);
 
 struct DrawFont {
-    char pad[8];
+    unsigned char _unk_0x00[8];
     unsigned char digit_width;
-    char pad9[3];
+    unsigned char _unk_0x09[3];
     unsigned int :21;
     unsigned int mode:2;
     unsigned long *ot;
     int color;
-    int unk;
+    unsigned char _unk_0x18[4];
     unsigned char thick;
 };
 
 /* Draws an animated resident text slot with aligned bounds, wipe-in gradient
  * intro, per-character RGB fade ramp, drop shadow, and optional backdrop clip. */
-void drawTextSlot(struct TextSlotMeasureItem *slot, unsigned long *ot, int x, int y, struct DrawFont *ctx)
+void drawTextSlot(struct SlotItem *slot, unsigned long *ot, int x, int y, struct DrawFont *ctx)
 {
-    struct { short x, y, w, h; int left, right; } grad;
+    struct GradientRect grad;
     int count;
     unsigned int flags;
     const char *s;
@@ -164,7 +113,7 @@ void drawTextSlot(struct TextSlotMeasureItem *slot, unsigned long *ot, int x, in
     flags = (unsigned short)slot->style.size;
 #define DELAY ((short)slot->style.delay)
 #define START(n) (((unsigned char *)&slot->style.attrs)[n])
-#define END(n) (((unsigned char *)&slot->style.unk18)[n])
+#define END(n) (((unsigned char *)&slot->style.end_color)[n])
     applyFontStyle(ctx, slot->style.font_mode);
     switch (flags & 0x180) {
     case 0x100:
@@ -182,8 +131,8 @@ void drawTextSlot(struct TextSlotMeasureItem *slot, unsigned long *ot, int x, in
             width = measureTextSlotWidth(slot, (struct FontMeasureCtx *)ctx);
             shadow = t;
             shadow = width * shadow / DELAY;
-            span = slot->style.unk4 * t / DELAY;
-            height = (signed char)slot->style.field_b >> 1;
+            span = slot->style.shadow_spread * t / DELAY;
+            height = (signed char)slot->style.line_height >> 1;
             u = height - height * t / DELAY;
             t = DELAY - t;
             r = START(0) * t / DELAY;
@@ -217,10 +166,10 @@ void drawTextSlot(struct TextSlotMeasureItem *slot, unsigned long *ot, int x, in
         if (slot->timer >= slot->duration) {
             count = 1;
             t = DELAY;
-            u = slot->style.unk8;
+            u = slot->style.fade_duration;
             shadow = 0;
             if (flags & 8) {
-                t = slot->timer - slot->duration - i / slot->style.unk1;
+                t = slot->timer - slot->duration - i / slot->style.wave_speed;
                 goto setFade;
             }
         } else {
@@ -238,12 +187,12 @@ setFade:
             t = DELAY;
         t = DELAY - t;
         if (slot->timer >= slot->duration) {
-            if (u > slot->style.unk8)
-                u = slot->style.unk8;
+            if (u > slot->style.fade_duration)
+                u = slot->style.fade_duration;
             if (u < 0)
-                u = slot->style.unk8;
-            u = slot->style.unk8 - u;
-            b = slot->style.unk8;
+                u = slot->style.fade_duration;
+            u = slot->style.fade_duration - u;
+            b = slot->style.fade_duration;
         } else {
             u = t;
             b = DELAY;
@@ -280,7 +229,7 @@ setFade:
                 u = r * t / DELAY;
                 sg = g * t / DELAY;
                 sb = b * t / DELAY;
-                shadow = slot->style.unk4 * t / DELAY;
+                shadow = slot->style.shadow_spread * t / DELAY;
                 ctx->ot = ot;
                 ctx->mode = 1;
                 ctx->color = u | (sg << 8) | (sb << 16) | semi;
@@ -306,7 +255,7 @@ setFade:
 }
 
 /* Sum glyph advances and spacing, using the fixed digit width for digits and spaces. */
-int measureTextSlotWidth(struct TextSlotMeasureItem *slot, struct FontMeasureCtx *ctx)
+int measureTextSlotWidth(struct SlotItem *slot, struct FontMeasureCtx *ctx)
 {
     int width = 0;
     const char *s = slot->text;
@@ -334,14 +283,14 @@ struct UiAnimState {
     unsigned short wrap_flags;
     short page_step;
     short cursor;
-    char pad8[12];
+    unsigned char _unk_0x08[12];
     short fade_frames;
     unsigned short flags;
     short next_row;
     short row_timer;
     short row_delay;
     unsigned char active;
-    char pad1f;
+    unsigned char _unk_0x1f[1];
     short step;
     short blink;
     short fade;
@@ -369,8 +318,9 @@ struct UiAnimEvent {
 #define LIST_CLOSE_FRAMES (65 * LIST_FPS / 60)
 
 /* Reset list animation and selection, install the callback and initialize each row unless suppressed. */
-void initMenuList(struct UiAnimState *state, int (*callback)(int, void *, int), int arg)
+void initMenuList(void *state_ptr, int (*callback)(int, void *, int), int arg)
 {
+    struct UiAnimState *state = state_ptr;
     struct UiAnimEvent ev;
     int i;
 
@@ -393,8 +343,9 @@ void initMenuList(struct UiAnimState *state, int (*callback)(int, void *, int), 
 }
 
 /* Restart the staggered row reveal and notify the current row unless opening notifications are disabled. */
-void startMenuListOpen(struct UiAnimState *state)
+void startMenuListOpen(void *state_ptr)
 {
+    struct UiAnimState *state = state_ptr;
     struct UiAnimEvent ev;
 
     ev.state = state;
@@ -431,28 +382,8 @@ unsigned int list;
     }
 }
 
-struct MenuListFadeState {
-    short count;
-    unsigned short wrap_flags;
-    short page_step;
-    short unk6;
-    char pad8[12];
-    short fade_frames;
-    unsigned short flags;
-    short unk18;
-    short unk1a;
-    short unk1c;
-    unsigned char active;
-    char pad1f;
-    short unk20;
-    short unk22;
-    short fade;
-    short focus;
-    int (*callback)(int, void *, int);
-};
-
 /* Return the list brightness on a 0128 scale, deriving the closing fade from the focus countdown. */
-int getMenuListFadeLevel(struct MenuListFadeState *state)
+int getMenuListFadeLevel(struct UiAnimState *state)
 {
     int fadeFrame;
 
@@ -473,7 +404,7 @@ int getMenuListFadeLevel(struct MenuListFadeState *state)
 
 /* Steps menu-list scroll, blink, and reveal timers, dispatches directional
  * wrap-around cursor moves, and returns confirm, cancel, or selection codes. */
-int handleMenuListInput(short *list, unsigned int *input)
+int handleMenuListInput(void *list, unsigned int *input)
 {
     struct UiAnimEvent ev;
     int result = -2;
@@ -482,54 +413,53 @@ int handleMenuListInput(short *list, unsigned int *input)
     int i, sel;
     unsigned int keys;
 
-#define LIST ((struct UiAnimState *)list)
-    ev.state = LIST;
+    ev.state = (struct UiAnimState *)list;
     ev.input = input;
-    LIST->active = 0;
-    if (!(LIST->flags & 8)) {
-        for (i = 0; i < LIST->count; i++) {
-            LIST->callback(3, &ev, i);
+    ((struct UiAnimState *)list)->active = 0;
+    if (!(((struct UiAnimState *)list)->flags & 8)) {
+        for (i = 0; i < ((struct UiAnimState *)list)->count; i++) {
+            ((struct UiAnimState *)list)->callback(3, &ev, i);
         }
     }
 
-    if (LIST->step < 0) {
-        LIST->step++;
+    if (((struct UiAnimState *)list)->step < 0) {
+        ((struct UiAnimState *)list)->step++;
     }
-    if (LIST->step > 0) {
-        LIST->step--;
+    if (((struct UiAnimState *)list)->step > 0) {
+        ((struct UiAnimState *)list)->step--;
     }
-    if (++LIST->blink > LIST_FPS) {
-        LIST->blink = 0;
+    if (++((struct UiAnimState *)list)->blink > LIST_FPS) {
+        ((struct UiAnimState *)list)->blink = 0;
     }
 
-    if (LIST->focus < 0) {
-        if (LIST->focus != -1) {
-            LIST->focus++;
-            if (!(LIST->flags & 4) && LIST->focus == 2 - LIST_FPS) {
-                LIST->callback(2, &ev, LIST->cursor);
+    if (((struct UiAnimState *)list)->focus < 0) {
+        if (((struct UiAnimState *)list)->focus != -1) {
+            ((struct UiAnimState *)list)->focus++;
+            if (!(((struct UiAnimState *)list)->flags & 4) && ((struct UiAnimState *)list)->focus == 2 - LIST_FPS) {
+                ((struct UiAnimState *)list)->callback(2, &ev, ((struct UiAnimState *)list)->cursor);
             }
-            if (--LIST->fade < 0) {
-                LIST->fade = 0;
+            if (--((struct UiAnimState *)list)->fade < 0) {
+                ((struct UiAnimState *)list)->fade = 0;
             }
         }
     } else {
-        if (++LIST->fade > LIST->fade_frames) {
-            LIST->fade = LIST->fade_frames;
+        if (++((struct UiAnimState *)list)->fade > ((struct UiAnimState *)list)->fade_frames) {
+            ((struct UiAnimState *)list)->fade = ((struct UiAnimState *)list)->fade_frames;
         }
-        if (++LIST->focus > LIST_FOCUS_FRAMES) {
-            LIST->focus = 0;
+        if (++((struct UiAnimState *)list)->focus > LIST_FOCUS_FRAMES) {
+            ((struct UiAnimState *)list)->focus = 0;
         }
 
         if (input) {
-            LIST->active = 1;
+            ((struct UiAnimState *)list)->active = 1;
             keys = input[1];
             if (keys & 0x500) {
                 result = -1;
             } else {
-                sel = LIST->cursor;
+                sel = ((struct UiAnimState *)list)->cursor;
                 if (keys & 0xa00) {
                     result = sel;
-                    if (!LIST->callback(8, &ev, result)) {
+                    if (!((struct UiAnimState *)list)->callback(8, &ev, result)) {
                         result = -4;
                     }
                 } else {
@@ -538,102 +468,89 @@ int handleMenuListInput(short *list, unsigned int *input)
                         prev = sel;
                         cmd = 5;
                         if (--sel < 0) {
-                            if (LIST->wrap_flags & 4) {
-                                sel = LIST->count - 1;
+                            if (((struct UiAnimState *)list)->wrap_flags & 4) {
+                                sel = ((struct UiAnimState *)list)->count - 1;
                             } else {
                                 sel = 0;
                             }
                         }
-                        if (sel != LIST->cursor) {
+                        if (sel != ((struct UiAnimState *)list)->cursor) {
                             result = -3;
-                            LIST->step = -LIST_SCROLL_FRAMES;
-                            LIST->blink = 0;
+                            ((struct UiAnimState *)list)->step = -LIST_SCROLL_FRAMES;
+                            ((struct UiAnimState *)list)->blink = 0;
                         }
                     }
                     if (keys & 2) {
                         prev = sel;
                         cmd = 5;
-                        if (++sel >= LIST->count) {
-                            sel = LIST->count - 1;
-                            if (LIST->wrap_flags & 4) {
+                        if (++sel >= ((struct UiAnimState *)list)->count) {
+                            sel = ((struct UiAnimState *)list)->count - 1;
+                            if (((struct UiAnimState *)list)->wrap_flags & 4) {
                                 sel = 0;
                             }
                         }
-                        if (sel != LIST->cursor) {
+                        if (sel != ((struct UiAnimState *)list)->cursor) {
                             result = -3;
-                            LIST->step = LIST_SCROLL_FRAMES;
-                            LIST->blink = 0;
+                            ((struct UiAnimState *)list)->step = LIST_SCROLL_FRAMES;
+                            ((struct UiAnimState *)list)->blink = 0;
                         }
                     }
-                    if (LIST->wrap_flags & 0x10) {
+                    if (((struct UiAnimState *)list)->wrap_flags & 0x10) {
                         if (keys & 4) {
                             cmd = 5;
-                            sel = (prev = sel) - LIST->page_step - 1;
+                            sel = (prev = sel) - ((struct UiAnimState *)list)->page_step - 1;
                             if (sel < 0) {
                                 sel = 0;
                             }
                             result = -3;
-                            LIST->step = -LIST_SCROLL_FRAMES;
-                            LIST->blink = 0;
+                            ((struct UiAnimState *)list)->step = -LIST_SCROLL_FRAMES;
+                            ((struct UiAnimState *)list)->blink = 0;
                         }
                         if (keys & 8) {
                             prev = sel;
                             cmd = 5;
-                            sel = sel + LIST->page_step - 1;
-                            if (sel >= LIST->count) {
-                                sel = LIST->count - 1;
+                            sel = sel + ((struct UiAnimState *)list)->page_step - 1;
+                            if (sel >= ((struct UiAnimState *)list)->count) {
+                                sel = ((struct UiAnimState *)list)->count - 1;
                             }
                             result = -3;
-                            LIST->step = LIST_SCROLL_FRAMES;
-                            LIST->blink = 0;
+                            ((struct UiAnimState *)list)->step = LIST_SCROLL_FRAMES;
+                            ((struct UiAnimState *)list)->blink = 0;
                         }
                     }
                     if (cmd >= 0) {
-                        LIST->callback(cmd, &ev, prev);
-                        LIST->callback(6, &ev, sel);
+                        ((struct UiAnimState *)list)->callback(cmd, &ev, prev);
+                        ((struct UiAnimState *)list)->callback(6, &ev, sel);
                     }
-                    LIST->cursor = sel;
+                    ((struct UiAnimState *)list)->cursor = sel;
                 }
             }
         }
 
-        if (LIST->next_row < LIST->count) {
+        if (((struct UiAnimState *)list)->next_row < ((struct UiAnimState *)list)->count) {
             do {
-                if (--LIST->row_timer <= 0) {
-                    if (!(LIST->flags & 2)) {
-                        LIST->callback(1, &ev, LIST->next_row);
+                if (--((struct UiAnimState *)list)->row_timer <= 0) {
+                    if (!(((struct UiAnimState *)list)->flags & 2)) {
+                        ((struct UiAnimState *)list)->callback(1, &ev, ((struct UiAnimState *)list)->next_row);
                     }
-                    LIST->row_timer = LIST->row_delay;
-                    LIST->next_row++;
+                    ((struct UiAnimState *)list)->row_timer = ((struct UiAnimState *)list)->row_delay;
+                    ((struct UiAnimState *)list)->next_row++;
                 }
-            } while ((LIST->next_row < LIST->count) & (LIST->row_timer < 0));
+            } while ((((struct UiAnimState *)list)->next_row < ((struct UiAnimState *)list)->count) & (((struct UiAnimState *)list)->row_timer < 0));
         }
     }
-#undef LIST
     return result;
 }
 
-struct MenuListCursorState {
-    short count;
-    unsigned short wrap_flags;
-    short page_step;
-    short cursor;
-    char pad8[24];
-    short step;
-    short blink;
-    short unk24;
-    short unk26;
-    void (*callback)();
-};
-
 /* Clamp the requested row, restart blinking and notify the old and new rows when selection changes. */
-void setMenuListCursor(struct MenuListCursorState *state, int index)
+void setMenuListCursor(void *state_ptr, int index)
 {
+    struct UiAnimState *state = state_ptr;
     struct UiAnimEvent ev;
     int cursor = state->cursor;
     int prev = cursor;
 
-    ev.state = (struct UiAnimState *)state;
+    ev.state = state;
     if (index >= state->count) {
         index = state->count - 1;
     }

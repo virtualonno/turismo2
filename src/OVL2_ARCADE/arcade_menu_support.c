@@ -9,17 +9,12 @@
 #include "arcade_menu_support.h"
 #include "gradient_quad.h"
 #include "rect.h"
+#include "arcade_internal.h"
 
 void arcade_clear_state_halfword(unsigned int stateAddress)
 {
     *(unsigned short *)(void *)stateAddress = 0;
 }
-
-extern unsigned char g_arcade_racing_prim_buffer[];
-extern unsigned int g_volume_base_lba;
-struct ArcadeLoader;
-int get_asset_pack_size(int);
-unsigned int volume_file_sector(int);
 
 int arcade_update_menu_asset_pack_read(short *state, char *owner)
 {
@@ -58,34 +53,12 @@ int arcade_update_menu_asset_pack_read(short *state, char *owner)
     return ret;
 }
 
-extern unsigned long *allocGradientQuad(unsigned long *ot);
-
 void arcade_draw_menu_page(const int ownerAddress, int pageAddress, int drawContextAddress, int titleAnimationProgress)
 {
-    extern struct ArcadeFontTable g_arcade_title_font_table;
-    extern void applyFontStyle(void *, void *);
-    extern int measureSpacedText(void *, char *, int);
-    extern unsigned long *gpu_alloc_draw_mode(unsigned long *, int);
-    struct MenuSliderTextContext {
-        int font[4];
-        void *draw;
-        unsigned int color;
-    };
-    struct Page {
-        int pad0[2];
-        void (*callback)(void *, void *);
-        unsigned int color;
-        char *title;
-    };
-    struct Owner {
-        char pad[452];
-        struct MenuSliderTextContext *text;
-        struct Page *page;
-    };
-    struct Owner *const self = (struct Owner *)ownerAddress;
-    struct Page *page = (struct Page *)pageAddress;
+    struct ArcadeMenuPageOwner *const self = (struct ArcadeMenuPageOwner *)ownerAddress;
+    struct ArcadeMenuPageHeader *page = (struct ArcadeMenuPageHeader *)pageAddress;
     char *ot = *(char **)(drawContextAddress + 8);
-    struct MenuSliderTextContext *text = self->text;
+    struct ArcadeMenuTextStyle *text = self->text;
     char *ot_text = ot + 16;
 
     if (page == NULL)
@@ -144,8 +117,6 @@ void arcade_draw_menu_page(const int ownerAddress, int pageAddress, int drawCont
     }
 }
 
-extern struct ArcadeFlags g_arcade_movie_player_state;
-
 void arcade_menu_forward_movie_command(unsigned int movieCommand, int commandParameter)
 {
     ((void (*)(void *, unsigned int, int))arcade_send_movie_command)(&g_arcade_movie_player_state, movieCommand, commandParameter);
@@ -156,13 +127,10 @@ void arcade_menu_request_movie_stop(int arg)
     arcade_request_movie_stop(&g_arcade_movie_player_state, arg);
 }
 
-void arcade_menu_draw_movie_sprite(int unusedReceiver, int arg2, int arg3, int arg4, int arg5)
+void arcade_menu_draw_movie_sprite(int unusedReceiver, int ot, int x, int y, int alpha)
 {
-    ((void (*)(void *, int, int, int, int))arcade_draw_movie_sprite)(&g_arcade_movie_player_state, arg2, arg3, arg4, arg5);
+    ((void (*)(void *, int, int, int, int))arcade_draw_movie_sprite)(&g_arcade_movie_player_state, ot, x, y, alpha);
 }
-
-extern int __vt_10ArcadeMenu;
-int __23psxViewLoopDoubleBuffer(void *);
 
 void *arcade_construct_menu(void *menu)
 {

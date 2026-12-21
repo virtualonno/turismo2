@@ -5,7 +5,7 @@
 
 typedef struct {
     unsigned short key;
-    unsigned short pad[3];
+    unsigned short metrics[3];
 } GtMenuLookupEntry;
 
 #define GTMENU_GLYPH_TABLE_A_COUNT GT2_GLYPH_A_COUNT

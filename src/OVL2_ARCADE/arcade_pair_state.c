@@ -3,7 +3,7 @@
 
 
 #include "arcade_image.h"
-struct PairDirectory { int count; int offsets[1]; };
+#include "arcade_internal.h"
 static void arcade_upload_pair_image(ArcadePairState *pair, int slot, int index)
 {
     int row = slot * 128;
@@ -102,23 +102,6 @@ static void arcade_cancel_pair_image_read(ArcadePairState *pair)
     pair->state = 0;
 }
 
-struct PairSprite { short x, y; unsigned char u, v; unsigned short clut; short w, h; };
-struct PairQuad {
-    unsigned int color;
-    short x0, y0; unsigned char u0, v0; unsigned short clut;
-    short x1, y1; unsigned char u1, v1; unsigned short tpage;
-    short x2, y2; unsigned char u2, v2; unsigned short pad1;
-    short x3, y3; unsigned char u3, v3; unsigned short pad2;
-};
-struct PanelSprite;
-extern struct PanelSprite *ot_alloc_sprite(void *, unsigned);
-extern struct PairQuad *allocSpritePrim(void *, unsigned);
-extern unsigned long *gpu_alloc_draw_mode(unsigned long *ot, int mode);
-
-extern unsigned int g_volume_base_lba;
-extern struct VolumeKey *volume_find_pair_by_key(unsigned int);
-extern unsigned int volume_entry_sector(int index);
-extern unsigned int volume_entry_size(int index);
 void arcade_update_pair_image_read(ArcadePairState *pair, signed char *context)
 {
     signed char *loader = context + 548;

@@ -1,10 +1,6 @@
 #include "boot_sound_bank.h"
 #include "gt2_volume_ids.h"
-
-extern unsigned char g_panned_sound_data[];
-extern unsigned char g_panned_sound_sequence_buffer[];
-extern void init_sequence_buffer(void *, void *, int);
-extern void load_sequence_buffer_file(void *, int, int, int);
+#include "boot_internal.h"
 
 void boot_init_sound_bank(void)
 {

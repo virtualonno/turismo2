@@ -26,6 +26,4 @@ struct RaceResultState {
     short timer;
 };
 
-typedef struct LicenseChoiceItemArgs { int listState; unsigned long *ot; int unused; short x, y, value; } LicenseChoiceItemArgs;
-
 #endif

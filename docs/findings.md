@@ -36,22 +36,25 @@ Proof: `src/OVL0_RACE/race_menu_loop.cpp`, `src/OVL0_RACE/camera_path.c`, `src/O
 
 ## Cut content and unused modes
 
-### Four unlinked manufacturer cups cause the 98.20% completion cap
+### Four unlinked manufacturer cups and the 98.20% completion cap
 
-Community lore often attributes the 98.20% completion cap in early NTSC releases to four cut drag-racing events left in the event table. Auditing all 248 entries of `g_gtmenu_sorted_event_names[248]` (`g_gtmenu_event_code_count = 248`) shows there are zero drag-racing events in the table on any disc.
+Community lore often attributes the 98.20% completion cap in early NTSC releases to four cut drag-racing events left in the event table. Auditing all 248 entries of `g_gtmenu_sorted_event_names[248]` (`g_gtmenu_event_code_count = 248`, `src/OVL4_GTMENU/gtmenu_events_music_and_eligibility.c`) proves there are zero drag-racing codes in the table on any disc. Separating what the executable source proves from what per-disc menu archives govern makes the mechanism exact:
 
-`GTMenuGetCompletionPercentHundredths()` (`src/OVL4_GTMENU/gtmenu_stats_and_battle_loader.c`) counts every entry whose 4-bit completion nibble equals 1 and divides by `248 - GT2_EVENT_COUNT_EXCLUSIONS`: `248 - 25 = 223` on early NTSC Arcade discs (`219 * 10000 / 223 = 9820`, or 98.20%) versus `248 - 29 = 219` on all later discs (`219 * 10000 / 219 = 10000`, or 100.00%). The 25 + 4 = 29 uncompletable rows account for all 248 slots with zero remainder:
+**Proved directly by executable source (`OVL4_GTMENU`, `OVL0_RACE`, `OVL1_TITLE`):**
 
-1. **25 structural entries subtracted on early NTSC:**
-   - 16 championship sub-race codes (`FREECHAMP0502..0505`, `GT30502..0505`, `GT50502..0505`, `GTW0502..0505`): multi-race championships only write one nibble on series completion (`0501`) inside `GranTurismoRaceLoop::step_post_race()`.
-   - 6 license group headers (`LIA00`, `LIB00`, `LIC00`, `LIS00`, `LJA00`, `LJB00`): `GTMenuBuildLicenseTestSessionConfig()` sets `field_57c = -1`.
-   - 3 Machine Test entries (`G400`, `G1000`, `GMAX`): `GTMenuBuildGEventSessionConfig()` sets `field_57c = -1`.
-2. **4 unreachable manufacturer one-make events that turned `- 25` into `- 29`:**
-   - 2 cut Peugeot 206 cups (`FPM0001` and `FPS0001`): present in `g_gtmenu_sorted_event_names[248]` and `gtmode_race.dat.gz` (with full prize tables and car lists), but unlinked from `gtmenudat.dat` on every region and language.
-   - 2 region-swapped Vauxhall / Opel Tigra cups (`BVN0001`/`BVR0001` vs `GON0001`/`GOR0001`): both pairs sit in the 248-entry table, yet any single regional dealership only links one brand, stranding the other pair.
-3. **Why PAL reaches 100.91%:** Neither formula clamps at `10000`. On `europe/sim` (`SCES-12380`), switching between UK English (Vauxhall, `BVN0001`/`BVR0001`) and French/German/Italian/Spanish (Opel, `GON0001`/`GOR0001`) on the same save file lets the player complete 221 events: `221 * 10000 / 219 = 10091` (100.91%).
+- **Unclamped completion arithmetic and per-build denominator (`include/gt2_race_config.h`, `src/OVL4_GTMENU/gtmenu_stats_and_battle_loader.c`):** `GTMenuGetCompletionPercentHundredths()` counts every index `0..247` whose 4-bit completion nibble equals `1` and returns `count * 10000 / (g_gtmenu_event_code_count - GT2_EVENT_COUNT_EXCLUSIONS)` without clamping at `10000`. `GT2_EVENT_COUNT_EXCLUSIONS` is `25` under `GT2_DISC_ARCADE && !GT2_VIDEO_PAL` (early NTSC Arcade builds `SCPS-10116` and `SCUS-94455`, denominator `248 - 25 = 223`) and `29` on the late-December NTSC Simulation and PAL builds (`SCPS-10117` Rev 1, `SCUS-94488` Rev 2, `SCES-02380`, `SCES-12380`, denominator `248 - 29 = 219`). For `count = 219`, the function produces `219 * 10000 / 223 = 9820` (98.20%) under `- 25` and `219 * 10000 / 219 = 10000` (100.00%) under `- 29`; for `count = 221` under `- 29`, it produces `221 * 10000 / 219 = 10091` (100.91%).
+- **25 structural non-recording slots enforced in code:**
+  - 16 championship sub-race codes (`FREECHAMP0502..0505`, `GT30502..0505`, `GT50502..0505`, `GTW0502..0505`): `GranTurismoRaceLoop::step_post_race()` writes only the single series-header completion nibble (`0501`) upon series completion.
+  - 6 license group headers (`LIA00`, `LIB00`, `LIC00`, `LIS00`, `LJA00`, `LJB00`): `GTMenuBuildLicenseTestSessionConfig()` sets `field_57c = -1`.
+  - 3 Machine Test entries (`G400`, `G1000`, `GMAX`): `GTMenuBuildGEventSessionConfig()` sets `field_57c = -1`.
+- **Presence of all four contested manufacturer codes in the 248-slot table:** `g_gtmenu_sorted_event_names[248]` contains `FPM0001` and `FPS0001` (Peugeot 206) alongside both `BVN0001`/`BVR0001` (Vauxhall) and `GON0001`/`GOR0001` (Opel).
 
-Proof: `src/OVL4_GTMENU/gtmenu_events_music_and_eligibility.c` (`g_gtmenu_sorted_event_names`), `src/OVL4_GTMENU/gtmenu_stats_and_battle_loader.c` (`GTMenuGetCompletionPercentHundredths`), `src/OVL0_RACE/gran_turismo_race_loop.cpp` (`step_post_race`), `src/OVL4_GTMENU/menu_name.c` (`GTMenuBuildLicenseTestSessionConfig`), `src/OVL1_TITLE/menu_car_parts.cpp` (`GTMenuBuildGEventSessionConfig`).
+**Established by per-disc menu and race archives inside `GT2.VOL` (not executable C source alone):**
+
+- **Why single-language play tops out at `count = 219` (4 unreachable manufacturer events among the remaining 223 slots):** in the retail disc archives (`gtmenudat.dat` and `gtmode_race.dat.gz`), `FPM0001` and `FPS0001` retain race definitions in `gtmode_race.dat.gz` yet are unlinked from `gtmenudat.dat` across regions, and any single regional or language dealership links only one of Vauxhall (`BVN0001`/`BVR0001`) or Opel (`GON0001`/`GOR0001`), leaving the other pair unreachable under that menu configuration (`223 - 4 = 219` reachable events, matching the `- 25` -> `- 29` patch in `GT2_EVENT_COUNT_EXCLUSIONS`).
+- **Why PAL reaches `count = 221` (`100.91%`):** on `europe/sim` (`SCES-12380`), switching the same save between UK English (`gtmenudat.dat` links Vauxhall `BVN0001`/`BVR0001`) and French/German/Italian/Spanish (`gtmenudat.dat` links Opel `GON0001`/`GOR0001`) exposes both pairs, letting the player complete 221 nibbles (`221 * 10000 / 219 = 10091`).
+
+Proof: `include/gt2_race_config.h` (`GT2_EVENT_COUNT_EXCLUSIONS`), `src/OVL4_GTMENU/gtmenu_events_music_and_eligibility.c` (`g_gtmenu_sorted_event_names`, `g_gtmenu_event_code_count`), `src/OVL4_GTMENU/gtmenu_stats_and_battle_loader.c` (`GTMenuGetCompletionPercentHundredths`), `src/OVL0_RACE/gran_turismo_race_loop.cpp` (`step_post_race`), `src/OVL4_GTMENU/menu_name.c` (`GTMenuBuildLicenseTestSessionConfig`), `src/OVL1_TITLE/menu_car_parts.cpp` (`GTMenuBuildGEventSessionConfig`).
 
 ### `RaceDevelopment` and the unreachable replay cycler
 

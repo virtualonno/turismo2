@@ -1,8 +1,7 @@
 #include "gtmenu_license_car_table.h"
 #include "menu_name.h"
+#include "gtmenu_hooks_internal.h"
 
-struct RaceSessionConfig;
-extern unsigned char g_race_block_base;
 void GTMenuPrepareLEventSession(const char *name)
 {
     unsigned long size = 0x10bd8;

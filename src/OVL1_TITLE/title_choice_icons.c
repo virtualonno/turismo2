@@ -7,27 +7,9 @@
 #include "title_text.h"
 #include "title_texture.h"
 #include "vector_copy.h"
-extern struct TitleChoice g_title_slot_choices[];
-struct TitleChoiceMenu {
-    short choice, slot, mode, reserved;
-    int range[5], first[2], second[2]; char entries[3][28];
-};
-extern short g_title_range_raw_input, g_title_first_pair_raw_input, g_title_second_pair_raw_input;
-extern const unsigned char *g_title_choice_prompt;
-extern int g_title_range_first_limit;
-extern char g_title_binding_exit_label[], g_title_range_label[], g_title_first_pair_label[], g_title_second_pair_label[], g_title_choice_heading[];
-struct TitleRecord { unsigned uv; short w, h; unsigned short page; };
-extern Vec3 g_title_font_2;
-typedef struct { unsigned int xy, uv_clut, wh; } TitleSpritePrim;
-typedef struct { Vec3 font; unsigned flags; void *draw; unsigned color; int pad; unsigned char shadow; } TitleLabelText;
-extern TitleSpritePrim *ot_alloc_sprite(void *, unsigned int);
-void initKeyText(void *, int);
-void drawTextWithFixedWidthDigitsRightAligned(void *font, char *s, int x, int y, int spacing, int style, int mode);
-void applyFontStyle(void *, void *);
-unsigned int menu_interpolate_color(void *, void *, int, int);
-void drawSpacedTextCentered(TitleLabelText *, char *, int, int, int);
-void menu_draw_transition_gauge(void *, void *, int, int);
-unsigned long *gpu_alloc_draw_mode(unsigned long *ot, int mode);
+#include "title_internal.h"
+#include "title_bss_externs.h"
+
 void draw_title_choice_menu(struct TitleChoiceMenu *menu, void *draw, int x, int y, int level)
 {
     int showRange = 1, showFirst = 1, showSecond = 1, showLabel = 0;
@@ -41,7 +23,7 @@ void draw_title_choice_menu(struct TitleChoiceMenu *menu, void *draw, int x, int
     int enabled, *values;
 
     TitleLabelText storage, *text;
-    struct TitleRecord *icon;
+    struct TitleBindingIcon *icon;
 
     initKeyText(&storage, 30);
     text = &storage;

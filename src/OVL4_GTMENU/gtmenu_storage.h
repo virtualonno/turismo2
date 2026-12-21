@@ -13,14 +13,16 @@ struct GTMenuStateBox {
 };
 
 struct BattleCarStats {
-    unsigned short power, field_2;
-    unsigned char field_4;
+    short power, weight;
+    signed char racing_flag;
 };
 
 struct MenuEvent {
     unsigned int value;
     unsigned int prizes[6];
-    unsigned short flags, limit, first;
+    unsigned short flags;
+    short limit;
+    unsigned short first;
     unsigned char count;
 };
 

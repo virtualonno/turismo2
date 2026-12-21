@@ -5,49 +5,7 @@
 #include "cd_stream.h"
 #include "rect.h"
 #include "inflate_resume.h"
-
-struct ArcadeEntryView {
-    char pad0[4];
-    unsigned short volume_entry;
-    char pad6[2];
-    int id;
-    char pad12;
-    char index;
-    char active;
-    char pad15;
-    char loading;
-    char loaded;
-    char reserved_before_wheel_file[2];
-    int wheel_volume_file_index;
-    char reserved_after_wheel_file[6];
-    char unk1E;
-    char unk1F;
-    char wheel_data_available;
-    char changed;
-    char pad34[2];
-    int model_bytes_available;
-    int size0;
-    int texture_bytes_available;
-    int size1;
-    int wheel_bytes_available;
-    int wheel_file_size;
-    char pad60[8];
-    unsigned short *entry;
-};
-
-struct ArcadeStack {
-    char pad[460];
-    int previous;
-    int entries[16];
-    char top;
-};
-
-struct ArcadeCallback {
-    char pad[112];
-    char active;
-    void (*notify)(void *, int, int);
-    void *context;
-};
+#include "arcade_internal.h"
 
 void arcade_notify_and_deactivate_callback(struct ArcadeCallback *cb)
 {
@@ -73,21 +31,11 @@ int arcade_pop_stack_entry(unsigned int state)
     }
 }
 
-typedef struct {
-    unsigned char active;
-    unsigned char pending;
-} ArcadeMenuLoaderState;
-
-void arcade_init_menu_loader(ArcadeMenuLoaderState *arg1)
+void arcade_init_menu_loader(ArcadeMenuLoaderState *loader)
 {
-    arg1->active = 0;
-    arg1->pending = 0;
+    loader->active = 0;
+    loader->pending = 0;
 }
-
-struct ArcadeBufferReadState {
-    char active;
-    char pending;
-};
 
 int arcade_start_buffer_read_if_idle(void *loader, char *buffer, unsigned int offset, unsigned int size)
 {
@@ -101,8 +49,6 @@ int arcade_start_buffer_read_if_idle(void *loader, char *buffer, unsigned int of
         return 1;
     }
 }
-
-extern int cd_stream_poll_completion(void);
 
 int arcade_poll_menu_loader_completion(char *loader)
 {
@@ -129,14 +75,6 @@ int arcade_poll_menu_loader_completion(char *loader)
     }
     return result;
 }
-
-int transfer_texture_page_clut_bank(unsigned int, unsigned int, unsigned int);
-int place_tim_on_texture_page(unsigned int, unsigned int, unsigned int);
-int blend_masked_clut_256(void *, void *, unsigned int, unsigned int);
-
-extern void cd_stream_reset(void);
-extern int cd_stream_get_status(void);
-extern int cd_stream_cmd(int);
 
 int arcade_poll_loader(struct ArcadeLoader *state, int *remaining)
 {
@@ -193,41 +131,18 @@ int arcade_poll_loader(struct ArcadeLoader *state, int *remaining)
 
 unsigned int arcade_car_model_inflate_chunk_size = 0x17d0;
 unsigned int arcade_car_texture_inflate_chunk_size = 0x27d0;
-extern short race_wheel_offsets_by_car_flags[];
-extern void inflate_stream_start(void *, void *, unsigned int, void *);
-extern void relocate_car_model_and_set_texture_page(void *, int);
-extern void get_default_wheel_geometry_params(void *, void *, void *);
-extern void build_front_and_rear_wheel_geometry(void *, void *, void *);
-extern int processTextureRect(void *, void *, int);
-extern unsigned int set_palette_entry_from_rgb555(void *, int, unsigned int);
-struct ArcadeCarPaletteState;
 static int arcade_apply_car_variant_palette(struct ArcadeCarPaletteState *, int);
 
 int arcade_car_loader_callback(void *context, int ready, int mode)
 {
-    struct Buffers {
-        char *palette, *images;
-        void *src0, *src1;
-        unsigned short *work;
-        void *scratch;
-    };
-    struct Load {
-        char pad0[12], page, pad13[4], loaded, pad18[6];
-        char active, pad25, done, stage, pad28[4], available, pad33[3];
-        unsigned int count0, size0, count1, size1;
-        char pad52[8];
-        unsigned int offset;
-        struct Buffers buffers;
-        char pad88[1004];
-        short index;
-    } *s = context;
-    struct Buffers *b = &s->buffers;
+    struct ArcadeCarLoaderCtx *s = context;
+    struct ArcadeCarLoaderBuffers *b = &s->buffers;
     int next;
     int page = s->page;
     unsigned int end, size;
     short front[4], rear[4];
     int offset;
-    struct { short x, y, w, h; } rect;
+    struct Rect rect;
 
     if (!ready) {
         s->active = 0;
@@ -308,18 +223,6 @@ int arcade_car_loader_callback(void *context, int ready, int mode)
     return 1;
 }
 
-struct ArcadeCarPaletteState {
-    unsigned char pad_00[12];
-    char texture_page_index;
-    char variant_index;
-    unsigned char pad_0e[3];
-    char has_custom_wheels;
-    unsigned char pad_12[50];
-    char *texture_buffer;
-    unsigned char pad_48[8];
-    int wheel_tim;
-};
-
 static int arcade_apply_car_variant_palette(struct ArcadeCarPaletteState *state, int index)
 {
     unsigned char work[512];
@@ -336,11 +239,11 @@ static int arcade_apply_car_variant_palette(struct ArcadeCarPaletteState *state,
 
 unsigned int arcade_refresh_car_variant_palette(ArcadeCarVariantSelection *selection)
 {
-    unsigned int var1;
+    unsigned int variant;
     unsigned int palette_result;
 
-    var1 = (unsigned int)(int)selection->variant_index;
-    palette_result = arcade_apply_car_variant_palette(selection, var1);
+    variant = (unsigned int)(int)selection->variant_index;
+    palette_result = arcade_apply_car_variant_palette((struct ArcadeCarPaletteState *)selection, variant);
     selection->changed = 0;
     return palette_result;
 }
@@ -366,75 +269,22 @@ void arcade_step_selection(struct ArcadeEntryView *selection, int delta)
     }
 }
 
-struct ArcadeCarView {
-    struct ArcadeEntryView selection;
-    char pad72[328];
-    char model[132];
-    char display[556];
-    int state;
-    short phase;
-};
-extern int encode_five_character_code(const char *);
 static void arcade_prepare_car_load_by_id(struct ArcadeCarView *, struct ArcadeCallback *, int);
-extern unsigned int get_car_variant_values_and_codes(int, unsigned short **, unsigned char **);
-extern unsigned int initialize_car_record_from_id(unsigned int key, unsigned int dest);
-extern void buildCarSettingsFromRecord(void *, void *);
-extern void matrix_set_identity(void *);
-extern void matrix_rotate_local_y(void *, int);
-extern void matrix_rotate_local_x(void *, int);
-extern void matrix_translate_local(void *, void *);
-extern void projection_set_bounds(void *, int, int, int, int, int, int);
-extern void camera_setup_render_target(void *, void *, void *, int);
-extern int compute_scaled_front_wheel_height_delta(unsigned char *);
-extern void initialize_four_wheel_transforms(void *arg1);
-extern void render_vehicle_model_lod(void *, void *, int);
 
 /* Builds the camera and turntable transforms for an arcade 3D car preview,
  * positions all four wheels, renders LOD body geometry, and draws the floor ring. */
-void arcade_render_car_preview(unsigned int arg1, unsigned int arg2, unsigned int arg3, unsigned int preview_settings)
+void arcade_render_car_preview(unsigned int entry_addr, unsigned int draw_addr, unsigned int mirror_addr, unsigned int preview_settings)
 {
-    struct Matrix {
-        short m[3][3];
-        long t[3];
-    } light, *matrix;
-    struct Vector {
-        long x, y, z;
-    };
-    struct Model {
-        unsigned char active, flag1, flag2, flag3, flag4;
-        unsigned short tpage, clut;
-        unsigned char *data;
-        struct Matrix coord;
-        char work[64];
-        struct Matrix local;
-    };
-    struct Entry {
-        unsigned short tpage, clut;
-        char rowMode[10], active, pad15[49];
-        unsigned char *data;
-        char pad68[20], ring[1];
-    } *entry = (struct Entry *)arg1;
-    struct Draw {
-        int pad[2];
-        char *ot;
-    } *draw = (struct Draw *)arg2, *mirror = (struct Draw *)arg3;
-    struct MenuDialogPartSettings {
-        int pad;
-        struct Rect view;
-        char work[148];
-        struct Vector position;
-        short angle, tilt;
-        char pad176[16];
-        struct Rect rect;
-        short left, right, top, bottom, nearZ, farZ;
-        char ring, blend;
-        unsigned long color;
-    } *s = (struct MenuDialogPartSettings *)preview_settings;
+    struct ArcadePreviewMatrix light, *matrix;
+    struct ArcadePreviewEntry *entry = (struct ArcadePreviewEntry *)entry_addr;
+    struct ArcadePreviewDrawTarget *draw = (struct ArcadePreviewDrawTarget *)draw_addr;
+    struct ArcadePreviewDrawTarget *mirror = (struct ArcadePreviewDrawTarget *)mirror_addr;
+    struct ArcadePreviewSettings *s = (struct ArcadePreviewSettings *)preview_settings;
     struct Rect *view;
-    struct Vector offset;
-    auto void translate(struct Matrix *, struct Vector *);
-    inline void translate(struct Matrix *m, struct Vector *v) { matrix_translate_local(m, v); }
-    struct Model model;
+    struct ArcadePreviewVector offset;
+    auto void translate(struct ArcadePreviewMatrix *, struct ArcadePreviewVector *);
+    inline void translate(struct ArcadePreviewMatrix *m, struct ArcadePreviewVector *v) { matrix_translate_local(m, v); }
+    struct ArcadePreviewModel model;
     int x, y, w, h;
 
     if (!entry->active)
@@ -531,41 +381,27 @@ void arcade_render_car_preview(unsigned int arg1, unsigned int arg2, unsigned in
     }
 }
 
-typedef struct {
-    unsigned int model_buffer;
-    unsigned int texture_buffer;
-    unsigned int compressed_model;
-    unsigned int compressed_textures;
-    unsigned int wheel_tim;
-    unsigned int inflate_scratch;
-} ArcadeCarLoadBuffers;
-extern void initArcadeRingGeometry(void *);
-
-void arcade_init_car_load_state(unsigned int arg1, ArcadeCarLoadBuffers *arg2, int arg3, unsigned short texture_page, unsigned int stack_arg_10)
+void arcade_init_car_load_state(unsigned int state_addr, ArcadeCarLoadBuffers *buffers, int texture_slot, unsigned short texture_page, unsigned int stack_arg_10)
 {
     unsigned int clut_value;
 
     clut_value = stack_arg_10;
-    *(unsigned short *)(void *)arg1 = texture_page;
-    *(unsigned char *)(void *)(12 + arg1) = arg3;
-    *(unsigned short *)(void *)(arg1 + 2) = clut_value;
-    *(ArcadeCarLoadBuffers *)(arg1 + 64) = *arg2;
-    *(unsigned char *)(void *)(arg1 + 14) = 0;
-    *(unsigned char *)(void *)(arg1 + 15) = 0;
-    *(unsigned char *)(void *)(arg1 + 16) = 0;
-    *(unsigned char *)(void *)(arg1 + 24) = 0;
-    *(unsigned char *)(void *)(arg1 + 25) = 0;
-    *(unsigned char *)(void *)(arg1 + 28) = 0;
-    *(unsigned char *)(void *)(arg1 + 29) = 0;
-    *(unsigned short *)(void *)(arg1 + 4) = 0;
-    *(unsigned char *)(void *)(arg1 + 33) = 0;
-    *(unsigned char *)(void *)(arg1 + 13) = 0;
-    ((void (*)(void *, int))initArcadeRingGeometry)((void *)(arg1 + 88), 0xa0000);
+    *(unsigned short *)(void *)state_addr = texture_page;
+    *(unsigned char *)(void *)(12 + state_addr) = texture_slot;
+    *(unsigned short *)(void *)(state_addr + 2) = clut_value;
+    *(ArcadeCarLoadBuffers *)(state_addr + 64) = *buffers;
+    *(unsigned char *)(void *)(state_addr + 14) = 0;
+    *(unsigned char *)(void *)(state_addr + 15) = 0;
+    *(unsigned char *)(void *)(state_addr + 16) = 0;
+    *(unsigned char *)(void *)(state_addr + 24) = 0;
+    *(unsigned char *)(void *)(state_addr + 25) = 0;
+    *(unsigned char *)(void *)(state_addr + 28) = 0;
+    *(unsigned char *)(void *)(state_addr + 29) = 0;
+    *(unsigned short *)(void *)(state_addr + 4) = 0;
+    *(unsigned char *)(void *)(state_addr + 33) = 0;
+    *(unsigned char *)(void *)(state_addr + 13) = 0;
+    ((void (*)(void *, int))initArcadeRingGeometry)((void *)(state_addr + 88), 0xa0000);
 }
-
-extern struct VolumeKey *volume_find_pair_by_key(unsigned int key);
-extern unsigned int volume_entry_size(int index);
-struct ArcadeFlags;
 
 static void arcade_prepare_car_load_by_id(struct ArcadeCarView *view, struct ArcadeCallback *cb, int id)
 {
@@ -574,8 +410,8 @@ static void arcade_prepare_car_load_by_id(struct ArcadeCarView *view, struct Arc
     arcade_cancel_car_load((struct ArcadeFlags *)view, cb);
     view->selection.volume_entry = key->index;
     view->selection.id = id;
-    view->selection.unk1E = 0;
-    view->selection.unk1F = 0;
+    view->selection.model_ready = 0;
+    view->selection.texture_ready = 0;
     view->selection.wheel_data_available = 0;
     view->selection.model_bytes_available = 0;
     view->selection.texture_bytes_available = 0;
@@ -587,23 +423,11 @@ static void arcade_prepare_car_load_by_id(struct ArcadeCarView *view, struct Arc
     view->selection.loaded = 0;
 }
 
-extern unsigned char g_race_block_base;
-extern unsigned int find_wheel_volume_file_index(unsigned int arg1);
-
 void arcade_set_selection_from_group_entry(struct ArcadeCarView *view, struct ArcadeCallback *cb, int group, int index)
 {
-    typedef struct { int words[33]; } Model;
-    typedef struct {
-        int reserved, color;
-        Model model;
-        int id, unused;
-        unsigned short flags, value, code;
-        char pad[10];
-    } Record;
     unsigned char *base = &g_race_block_base;
-    typedef struct { int count; Record records[100]; } List;
-    List *list = (List *)(base + (group * 16424 + 15476));
-    Record *record = &list->records[index];
+    ArcadeGarageCarList *list = (ArcadeGarageCarList *)(base + (group * 16424 + 15476));
+    ArcadeGarageCarRecord *record = &list->records[index];
     int id = record->id;
     int color = record->color;
     unsigned int key = record->model.words[0];
@@ -619,13 +443,13 @@ void arcade_set_selection_from_group_entry(struct ArcadeCarView *view, struct Ar
             view->selection.index = i;
     }
     {
-        Model *dest = (Model *)view->model;
-        Record *src = &list->records[index];
+        ArcadeGarageCarModel *dest = (ArcadeGarageCarModel *)view->model;
+        ArcadeGarageCarRecord *src = &list->records[index];
         *dest = src->model;
     }
     view->phase = 2;
     {
-        Record *details = &list->records[index];
+        ArcadeGarageCarRecord *details = &list->records[index];
         view->display[138] = details->flags >> 13;
         *(short *)(90 + view->display) = details->flags & 0x1fff;
         *(short *)(view->display + 450) = 0;

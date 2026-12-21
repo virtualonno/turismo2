@@ -1,119 +1,24 @@
 #include "psx_scratchpad.h"
-#include "gt2_config.h"
-#include "race_entries.h"
-#include "camera_path.h"
-#include "car_update_time_step.h"
-#include "race_track_nodes.h"
-#include "race_car_simulation.h"
-#include "race_hooks.h"
-#include "race_progress.h"
-struct RaceWheel {
-    int height;
-    int last_height;
-    int load;
-    unsigned short angle;
-    char pad0e[6];
-    unsigned char surface;
-    unsigned char surface_detail;
-    char pad16[6];
-    unsigned char f1c;
-    unsigned char f1d;
-    unsigned char f1e;
-    unsigned char f1f;
-    char pad20[4];
-    short offset[3];
-    char pad2a[2];
-    int f2c;
-    int planar_velocity_y;
-    char pad34[12];
-    short speed_scale_q12;
-    short bump;
-    short slip;
-    char pad46[6];
-    int f4c;
-    short slip_angle;
-    char pad52[6];
-    int drive_feedback_input;
-    int f5c;
-    char pad60[8];
-};
-struct RaceDrive {
-    char pad00[2];
-    unsigned char f02;
-    char pad03[49];
-    int ratio[8];
-};
-struct RaceProgress {
-    char pad[0x370];
-    struct RaceDrive drive;
-    char pad_after_drive[0x45c - 0x370 - sizeof(struct RaceDrive)];
-    unsigned char id;
-    char pad45d;
-    unsigned char f45e;
-    char pad45f;
-    struct RaceWheel wheel[4];
-    int track_node;
-    int distance;
-    short lap;
-    char before_gear[0x618 - 0x60a];
-    unsigned char gear;
-    unsigned char f619;
-    char pad61a[4];
-    short f61e;
-    char pad_before_dust[0x658 - 0x620];
-    unsigned int dust_accumulator;
-    int pos[3];
-    char before_surface_speed[0x6a4 - 0x668];
-    int f6a4;
-    char pad_before_finish[0x6fa - 0x6a8];
-    unsigned char f6fa;
-    unsigned char f6fb;
-    unsigned char finished;
-    char before_road_feedback[0x718 - 0x6fd];
-    unsigned char suppress_road_feedback;
-    char pad_before_impact[0x738 - 0x719];
-    unsigned short held_impact_strength;
-    char pad73a[4];
-    short f73e;
-    short impact_strength;
-    char before_position[0x750 - 0x742];
-    unsigned char position;
-    char pad_before_feedback[0x757 - 0x751];
-    unsigned char engine_feedback_gain;
-    unsigned char engine_feedback_pitch;
-    unsigned char f759;
-    char pad_before_vibration[0x762 - 0x75a];
-    unsigned char vibration_strength;
-    unsigned char impact_vibration_active;
-    char before_flags[0x78d - 0x764];
-    unsigned char flags;
-};
+#include "ovl0_sim_internal.h"
+#include "race_context.h"
+
 /* Return the lap used for ranking, discounting one lap when the adjustment flag is set. */
-static int race_get_adjusted_lap(const struct RaceProgress *car)
+static int race_get_adjusted_lap(const struct RaceCarMotion *car)
 {
-    int lap = car->lap;
-    if (car->flags & 2)
+    int lap = car->current_lap;
+    if (car->flags & CAR_FLAG_PRE_START_LAP)
         --lap;
     return lap;
 }
 
-struct RacePosition {
-    char header[0x2c];
-    struct RaceProgress progress;
-    char tail[0xb40 - 0x2c - sizeof(struct RaceProgress)];
-};
-extern signed char g_race_car_rank_order[];
-
 /* Return car0's lead over car1 as whole laps and residual track distance, correcting for the lap boundary. */
-void get_car_progress_difference(struct CarStep *car0, struct CarStep *car1, int *lap_diff, int *progress_diff)
+void get_car_progress_difference(struct RaceCarMotion *car0, struct RaceCarMotion *car1, int *lap_diff, int *progress_diff)
 {
-    const struct RaceProgress *a = (const struct RaceProgress *)car0;
-    const struct RaceProgress *b = (const struct RaceProgress *)car1;
     int laps;
     int progress;
 
-    laps = race_get_adjusted_lap(a) - race_get_adjusted_lap(b);
-    progress = a->distance - b->distance;
+    laps = race_get_adjusted_lap(car0) - race_get_adjusted_lap(car1);
+    progress = car0->track_dist - car1->track_dist;
     if (laps > 0 && progress < 0) {
         RaceState *race = (RaceState *)&g_race_context;
         CourseState *course = &race->course;
@@ -130,10 +35,10 @@ void get_car_progress_difference(struct CarStep *car0, struct CarStep *car1, int
 }
 
 /* Return a positive value when the first car leads. Treat comparisons involving a finalized finisher as ties. */
-static int race_compare_car_progress(struct RacePosition *cars, int first, int second)
+static int race_compare_car_progress(struct RaceSimulationCarEntry *cars, int first, int second)
 {
-    struct RaceProgress *b = &cars[second].progress;
-    struct RaceProgress *a = &cars[first].progress;
+    struct RaceCarMotion *b = &cars[second].motion;
+    struct RaceCarMotion *a = &cars[first].motion;
     int lap_a, lap_b;
 
     if (b->finished == 2 || a->finished == 2)
@@ -142,13 +47,13 @@ static int race_compare_car_progress(struct RacePosition *cars, int first, int s
     lap_b = race_get_adjusted_lap(b);
     if (lap_a > lap_b) return 1;
     if (lap_a < lap_b) return -1;
-    if (a->distance > b->distance) return 1;
-    if (a->distance < b->distance) return -1;
+    if (a->track_dist > b->track_dist) return 1;
+    if (a->track_dist < b->track_dist) return -1;
     return 0;
 }
 
 /* Stably rank cars by adjusted lap and distance, then finalize newly finished cars at their assigned positions. */
-void race_update_car_positions(struct RacePosition *cars, int count)
+void race_update_car_positions(struct RaceSimulationCarEntry *cars, int count)
 {
     int i, j;
 
@@ -165,10 +70,10 @@ void race_update_car_positions(struct RacePosition *cars, int count)
         g_race_car_rank_order[j + 1] = key;
     }
     for (i = 0; ; i++) {
-        struct RaceProgress *car;
+        struct RaceCarMotion *car;
         if (i >= count)
             break;
-        car = &cars[g_race_car_rank_order[i]].progress;
+        car = &cars[g_race_car_rank_order[i]].motion;
         car->position = i + 1;
         if (car->finished == 1)
             car->finished = 2;
@@ -176,7 +81,7 @@ void race_update_car_positions(struct RacePosition *cars, int count)
 }
 
 /* Clear the six rank slots and assign active cars their initial one-based positions in entry order. */
-void race_init_car_positions(struct RacePosition *cars, int count)
+void race_init_car_positions(struct RaceSimulationCarEntry *cars, int count)
 {
     int empty = -1;
     int i;
@@ -184,62 +89,55 @@ void race_init_car_positions(struct RacePosition *cars, int count)
     for (i = 5, p = &g_race_car_rank_order[i]; i >= 0; --i, --p)
         *p = empty;
     for (i = 0; ; ++i) {
-        struct RacePosition *car;
+        struct RaceSimulationCarEntry *car;
         if (i >= count) return;
         car = cars;
         car += i;
-        car->progress.position = i + 1;
+        car->motion.position = i + 1;
         g_race_car_rank_order[i] = i;
     }
 }
 
-extern int race_simulation_fps;
-extern unsigned char g_race_type_selection;
-extern short gt_sin_tbl[];
-extern int fixed_mul_q12_trunc(int a, int b);
-extern int fixed_mul_q12_floor64(int, int);
-extern unsigned int *get_course_entry(int);
-
 /* Combines wheel slip, damper velocity, surface roughness, and impact impulses
  * in Q12 fixed point to drive controller vibration and tire dust intensity. */
-void race_update_car_feedback(struct RaceProgress *car)
+void race_update_car_feedback(struct RaceCarMotion *car)
 {
     int i;
     unsigned int dust;
     int base_vib, damper_vib, surface_vib, hit_vib;
     int resist, drive, vib;
-    struct RaceEntries *ctx = &g_race_context;
-    struct RaceEntry *entry;
+    struct RaceContext *ctx = (struct RaceContext *)&g_race_context;
+    struct RaceContextPayload *entry;
 
-    entry = ctx->entries;
+    entry = &ctx->payload;
     dust = 0;
     damper_vib = 0;
     surface_vib = 0;
     hit_vib = 0;
-    drive = fixed_mul_q12_floor64(car->wheel[0].drive_feedback_input + car->wheel[1].drive_feedback_input,
-                          ((car->wheel[0].slip * car->wheel[0].slip >> 12) +
-                           (car->wheel[1].slip * car->wheel[1].slip >> 12)) / 2 + 409);
+    drive = fixed_mul_q12_floor64(car->wheels[0].drive_force + car->wheels[1].drive_force,
+                          ((car->wheels[0].slip_ratio * car->wheels[0].slip_ratio >> 12) +
+                           (car->wheels[1].slip_ratio * car->wheels[1].slip_ratio >> 12)) / 2 + 409);
     if (drive < 0)
         drive = -drive;
     drive = drive * 2 / 3;
     if (drive > 1365)
         drive = 1365;
-    resist = car->wheel[0].f5c + car->wheel[1].f5c;
+    resist = car->wheels[0].brake_force + car->wheels[1].brake_force;
     resist /= 12;
     resist = fixed_mul_q12_floor64(resist, resist);
     if (resist > 1365)
         resist = 1365;
     base_vib = drive + resist;
-    if (car->f73e == race_simulation_fps || car->held_impact_strength < car->impact_strength)
+    if (car->impact_timer == race_simulation_fps || (unsigned short)car->held_impact_strength < car->impact_strength)
         car->held_impact_strength = car->impact_strength;
-    else if (car->f73e < race_simulation_fps * 3 / 5)
+    else if (car->impact_timer < race_simulation_fps * 3 / 5)
         car->held_impact_strength = 0;
-    if (car->held_impact_strength != 0)
-        hit_vib = (car->held_impact_strength << 3) + 1024;
+    if ((unsigned short)car->held_impact_strength != 0)
+        hit_vib = ((unsigned short)car->held_impact_strength << 3) + 1024;
 
     for (i = 0; ; i++) {
-        struct RaceWheel *w;
-        struct RaceWheel *sample;
+        struct RaceCarWheel *w;
+        struct RaceCarWheel *sample;
         int surface, offroad;
         short slip;
         int level;
@@ -247,16 +145,16 @@ void race_update_car_feedback(struct RaceProgress *car)
 
         if (i >= 4)
             break;
-        w = &car->wheel[i];
-        if (!car->suppress_road_feedback) {
-            if (w->f4c > 0) {
-                int v = w->f4c / 12;
+        w = &car->wheels[i];
+        if (!car->countdown_active) {
+            if (w->damper_force > 0) {
+                int v = w->damper_force / 12;
                 if (v > 4096)
                     v = 4096;
                 damper_vib += v;
             }
-            if (i < 2 && w->surface == 1) {
-                int v = fixed_mul_q12_trunc(w->load / 8, car->f6a4 / 64);
+            if (i < 2 && w->surface_type == 1) {
+                int v = fixed_mul_q12_trunc(w->contact_load / 8, car->longitudinal_velocity / 64);
                 if (v < 0)
                     v = -v;
                 if (v > 1024)
@@ -265,18 +163,18 @@ void race_update_car_feedback(struct RaceProgress *car)
             }
         }
         offroad = 0;
-        if (w->load == 0) {
-            w->f1d = 0;
-            w->f1c = 0;
-            w->f1f = 0;
-            w->f1e = 255;
+        if (w->contact_load == 0) {
+            w->feedback_pan = 0;
+            w->feedback_level = 0;
+            w->surface_feedback = 0;
+            w->surface_phase = 255;
             continue;
         }
-        surface = w->surface;
-        sample = &car->wheel[i];
+        surface = w->surface_type;
+        sample = &car->wheels[i];
         if (surface <= 5)
             offroad = surface >= 2;
-        slip = w->slip;
+        slip = w->slip_ratio;
         if (slip >= 0) {
             slip = slip >> 5;
             if (slip > 127)
@@ -286,16 +184,16 @@ void race_update_car_feedback(struct RaceProgress *car)
             if (slip < -128)
                 slip = -128;
         }
-        level = fixed_mul_q12_trunc((gt_sin_tbl + 1024)[sample->angle & 0xfff], sample->planar_velocity_y) +
-                fixed_mul_q12_trunc(gt_sin_tbl[sample->angle & 0xfff], sample->f2c);
-        if (w->surface != 1) {
+        level = fixed_mul_q12_trunc((gt_sin_tbl + 1024)[(unsigned short)sample->steer_angle & 0xfff], sample->velocity_z) +
+                fixed_mul_q12_trunc(gt_sin_tbl[(unsigned short)sample->steer_angle & 0xfff], sample->velocity_x);
+        if (w->surface_type != 1) {
             level = g_race_feedback_table.skid_velocity_scale * level >> 12;
             level = level * level >> 12;
             if (level > g_race_feedback_table.skid_velocity_cap)
                 level = g_race_feedback_table.skid_velocity_cap;
             add = 0;
             if (slip > 0) {
-                if (sample->f2c < -2276 || sample->f2c > 2276) {
+                if (sample->velocity_x < -2276 || sample->velocity_x > 2276) {
                     if (slip == 127) {
                         add = g_race_feedback_table.skid_slip_cap;
                     } else {
@@ -316,22 +214,22 @@ void race_update_car_feedback(struct RaceProgress *car)
                 level = g_race_feedback_table.skid_total_cap;
             else if (level < g_race_feedback_table.skid_total_threshold)
                 level = 0;
-            w->f1d = level;
-            w->f1f = 0;
+            w->feedback_pan = level;
+            w->surface_feedback = 0;
             if (offroad) {
                 int v = (w->speed_scale_q12 >> 5) + 64;
                 if (v > 255)
                     v = 255;
-                w->f1f = v;
+                w->surface_feedback = v;
             }
         } else {
-            int v = (w->load >> 5) - 64;
+            int v = (w->contact_load >> 5) - 64;
             if (v < 0)
                 v = 0;
             if (v > 255)
                 v = 255;
-            w->f1d = v;
-            v = w->f2c;
+            w->feedback_pan = v;
+            v = w->velocity_x;
             if (v < 0)
                 v = -v;
             v = (v >> 10) - 32;
@@ -339,7 +237,7 @@ void race_update_car_feedback(struct RaceProgress *car)
                 v = 0;
             else if (v > 255)
                 v = 255;
-            w->f1f = v;
+            w->surface_feedback = v;
         }
 
         level = w->slip_angle;
@@ -377,23 +275,23 @@ void race_update_car_feedback(struct RaceProgress *car)
             if (level > 255)
                 level = 255;
             dust = level;
-            if (*(unsigned short *)(get_course_entry(((unsigned char *)entry)[0x5d2c]) + 2) & 4)
+            if (get_course_entry(entry->id)[4] & COURSE_FLAG_DIRT)
                 dust >>= 1;
         }
         if (level < g_race_feedback_table.dust_total_threshold[offroad])
             level = 0;
         if (level != 0) {
-            int t = w->f1e + (DRIVE_SCRATCH->dt * w->speed_scale_q12 >> 16);
+            int t = w->surface_phase + (DRIVE_SCRATCH->dt * w->speed_scale_q12 >> 16);
             if (t >= g_race_feedback_table.dust_emission_interval[offroad]) {
-                w->f1e = 0;
+                w->surface_phase = 0;
             } else {
                 level = 0;
-                w->f1e = t;
+                w->surface_phase = t;
             }
         } else {
-            w->f1e = 255;
+            w->surface_phase = 255;
         }
-        w->f1c = level;
+        w->feedback_level = level;
     }
 
     car->dust_accumulator += (unsigned int)(DRIVE_SCRATCH->dt * dust) >> 16;
@@ -409,11 +307,11 @@ void race_update_car_feedback(struct RaceProgress *car)
         vib = 255;
     car->vibration_strength = vib;
     car->impact_vibration_active = 0;
-    if (car->f73e > race_simulation_fps * 4 / 5)
+    if (car->impact_timer > race_simulation_fps * 4 / 5)
         car->impact_vibration_active = 1;
 
-    if (car->drive.f02 != 1) {
-        int rpm = car->f61e;
+    if (car->data.gears.count != 1) {
+        int rpm = car->boost_gain;
         int pitch, scale, gain;
         if (rpm > 4096)
             rpm = 4096;
@@ -422,11 +320,11 @@ void race_update_car_feedback(struct RaceProgress *car)
         if (scale < 0)
             scale = -scale;
         scale += 1536;
-        if (car->f619 != 1) {
+        if (car->drive_active != CAR_DRIVE_STATE_ENGAGED) {
             gain = 2048;
         } else {
-            struct RaceDrive *d = &car->drive;
-            gain = (int)(((long long)d->ratio[car->gear] << 12) / d->ratio[1]);
+            struct RaceCarTransmission *d = &car->data.gears;
+            gain = (int)(((long long)d->gear_ratios[car->gear] << 12) / d->gear_ratios[1]);
             gain = gain * 7 / 8 + 512;
             if (gain > 4096)
                 gain = 4096;
@@ -438,32 +336,31 @@ void race_update_car_feedback(struct RaceProgress *car)
 #if GT2_MUTE_GHOST_CAR
     {
         int quiet = 0;
-        if (car->f45e == 2) {
+        if (car->data.car_role == CAR_SLOT_RECORDED) {
 #if GT2_LOCALE_JP
-            extern unsigned char g_split_recording_disabled;
             if (!g_race_type_selection && !g_split_recording_disabled)
                 quiet = 1;
 #else
             struct RaceEntries *state = &g_race_context;
-            struct RaceEntry *player = state->entries;
-            
-            if (!player->flag && (!g_race_type_selection || !((unsigned char *)player)[0x5d2e]))
+            unsigned char *player = (unsigned char *)state + 4;
+
+            if (!player[24] && (!g_race_type_selection || !player[0x5d2e]))
                 quiet = 1;
 #endif
         }
         if (quiet) {
             int j;
             for (j = 0; ; j++) {
-                struct RaceWheel *wheel;
+                struct RaceCarWheel *wheel;
                 if (j >= 4)
                     break;
-                wheel = &car->wheel[j];
-                wheel->f1d = 0;
-                wheel->f1c = 0;
-                wheel->f1f = 0;
+                wheel = &car->wheels[j];
+                wheel->feedback_pan = 0;
+                wheel->feedback_level = 0;
+                wheel->surface_feedback = 0;
             }
             car->engine_feedback_pitch = 0;
-            car->f759 = 0;
+            car->boost_level = 0;
             car->engine_feedback_gain = 0;
         }
     }
@@ -497,110 +394,99 @@ void race_value_to_rgb(char v, int *r, int *g, int *b)
     }
 }
 
-extern int fixed_mul_q12_low32_trunc(int a, int b);
 /* Project axle and lateral wheel dimensions onto the vertical axis for all four wheels. */
-void race_compute_wheel_vertical_offsets(short *p)
+void race_compute_wheel_vertical_offsets(struct RaceCarMotion *car)
 {
     int a, b, c, d;
-    a = fixed_mul_q12_low32_trunc(p[822], p[6]);
-    b = fixed_mul_q12_low32_trunc(p[822], p[7]);
-    c = fixed_mul_q12_low32_trunc(p[826], p[12]);
-    d = fixed_mul_q12_low32_trunc(p[826], p[13]);
-    p[580] = a - c;
-    p[632] = c + a;
-    p[684] = -d - b;
-    p[736] = d - b;
+    a = fixed_mul_q12_low32_trunc(car->body_pose.axes[0][2], car->data.front_axle_distance);
+    b = fixed_mul_q12_low32_trunc(car->body_pose.axes[0][2], car->data.rear_axle_distance);
+    c = fixed_mul_q12_low32_trunc(car->body_pose.axes[1][2], car->data.front_half_track);
+    d = fixed_mul_q12_low32_trunc(car->body_pose.axes[1][2], car->data.rear_half_track);
+    car->wheels[0].offset_y = a - c;
+    car->wheels[1].offset_y = c + a;
+    car->wheels[2].offset_y = -d - b;
+    car->wheels[3].offset_y = d - b;
 }
 
-static void race_compute_wheel_planar_offsets(short *);
-/* Project axle and lateral wheel dimensions onto both planar axes for all four wheels. */
-static void race_compute_wheel_planar_offsets(short *p)
+static void race_compute_wheel_planar_offsets(struct RaceCarMotion *car)
 {
     int a, b, c, d, e, f, g, h;
-    a = fixed_mul_q12_low32_trunc(p[820], p[6]);
-    b = fixed_mul_q12_low32_trunc(p[821], p[6]);
-    c = fixed_mul_q12_low32_trunc(p[820], p[7]);
-    d = fixed_mul_q12_low32_trunc(p[821], p[7]);
-    e = fixed_mul_q12_low32_trunc(p[824], p[12]);
-    f = fixed_mul_q12_low32_trunc(p[825], p[12]);
-    g = fixed_mul_q12_low32_trunc(p[824], p[13]);
-    h = fixed_mul_q12_low32_trunc(p[825], p[13]);
-    p[578] = a - e;
-    p[579] = b - f;
-    p[630] = e + a;
-    p[631] = f + b;
-    p[682] = -g - c;
-    p[683] = -h - d;
-    p[734] = g - c;
-    p[735] = h - d;
+    a = fixed_mul_q12_low32_trunc(car->body_pose.axes[0][0], car->data.front_axle_distance);
+    b = fixed_mul_q12_low32_trunc(car->body_pose.axes[0][1], car->data.front_axle_distance);
+    c = fixed_mul_q12_low32_trunc(car->body_pose.axes[0][0], car->data.rear_axle_distance);
+    d = fixed_mul_q12_low32_trunc(car->body_pose.axes[0][1], car->data.rear_axle_distance);
+    e = fixed_mul_q12_low32_trunc(car->body_pose.axes[1][0], car->data.front_half_track);
+    f = fixed_mul_q12_low32_trunc(car->body_pose.axes[1][1], car->data.front_half_track);
+    g = fixed_mul_q12_low32_trunc(car->body_pose.axes[1][0], car->data.rear_half_track);
+    h = fixed_mul_q12_low32_trunc(car->body_pose.axes[1][1], car->data.rear_half_track);
+    car->wheels[0].offset_x = a - e;
+    car->wheels[0].offset_z = b - f;
+    car->wheels[1].offset_x = e + a;
+    car->wheels[1].offset_z = f + b;
+    car->wheels[2].offset_x = -g - c;
+    car->wheels[2].offset_z = -h - d;
+    car->wheels[3].offset_x = g - c;
+    car->wheels[3].offset_z = h - d;
 }
 
 /* Refresh all three components of each wheel's offset from the car position. */
-void race_compute_wheel_offsets(short *p)
+void race_compute_wheel_offsets(struct RaceCarMotion *car)
 {
-    race_compute_wheel_vertical_offsets(p);
-    race_compute_wheel_planar_offsets(p);
+    race_compute_wheel_vertical_offsets(car);
+    race_compute_wheel_planar_offsets(car);
 }
 
-struct WheelContact {
-    int f00;
-    int surface_result_word;
-    unsigned short track_node;
-    char pad0a[2];
-    int pos[3];
-};
-
 /* Refresh planar wheel offsets and stage four contact positions and track-node hints per car in scratchpad memory. */
-void race_prepare_wheel_surface_queries(struct RacePosition *cars, int count)
+void race_prepare_wheel_surface_queries(struct RaceSimulationCarEntry *cars, int count)
 {
     int i, j;
     unsigned long scratch = PSX_SCRATCHPAD_BASE;
 
     for (i = 0; ; i++) {
-        struct RaceProgress *car;
+        struct RaceCarMotion *car;
         if (i >= count)
             break;
-        car = &cars[i].progress;
-        race_compute_wheel_planar_offsets((short *)car);
+        car = &cars[i].motion;
+        race_compute_wheel_planar_offsets(car);
     }
     for (i = 0; ; i++) {
-        struct RaceProgress *car;
+        struct RaceCarMotion *car;
         if (i >= count)
             break;
-        car = &cars[i].progress;
+        car = &cars[i].motion;
         for (j = 0; ; j++) {
-            struct RaceWheel *w;
-            struct WheelContact *contact;
+            struct RaceCarWheel *w;
+            struct WheelSurfaceScratch *contact;
             int off;
             int v;
             if (j >= 4)
                 break;
-            w = &car->wheel[j];
-            v = fixed_mul_q12_floor64(race_compute_planar_magnitude(w->f2c, w->planar_velocity_y), 82);
+            w = &car->wheels[j];
+            v = fixed_mul_q12_floor64(race_compute_planar_magnitude(w->velocity_x, w->velocity_z), 82);
             if (v > 4096)
                 v = 4096;
             off = i * 96 + j * 24;
-            contact = (struct WheelContact *)(off + scratch);
+            contact = (struct WheelSurfaceScratch *)(off + scratch);
             w->speed_scale_q12 = v;
-            contact->pos[0] = (car->pos[0] + w->offset[0]) << 4;
-            contact->pos[1] = (car->pos[2] + w->offset[2]) << 4;
-            contact->pos[2] = (car->pos[1] + w->offset[1]) << 4;
-            contact->track_node = car->track_node;
+            contact->queries[0][0].pos[0] = (car->body_pose.pos[0] + w->offset_x) << 4;
+            contact->queries[0][0].pos[1] = (car->body_pose.pos[2] + w->offset_y) << 4;
+            contact->queries[0][0].pos[2] = (car->body_pose.pos[1] + w->offset_z) << 4;
+            contact->queries[0][0].track_node = car->sector;
         }
     }
 }
 
 /* Query the current course for each staged wheel contact, storing results in the scratchpad records. */
-void race_query_wheel_surfaces(void *state, int count)
+void race_query_wheel_surfaces(struct RaceSimulationCarEntry *cars, int count)
 {
     int i, j;
     for (i = 0; ; ++i) {
-        struct WheelContact *wheel;
+        struct WheelSurfaceQuery *wheel;
         int row;
         if (i >= count)
             break;
         row = i * 96 + 4;
-        for (j = 0, wheel = (struct WheelContact *)(row + PSX_SCRATCHPAD_BASE); ; ++j) {
+        for (j = 0, wheel = (struct WheelSurfaceQuery *)(row + PSX_SCRATCHPAD_BASE); ; ++j) {
             if (j < 4) {
                 race_query_track_surface(&g_race_context, wheel);
                 ++wheel;
@@ -611,68 +497,54 @@ void race_query_wheel_surfaces(void *state, int count)
     }
 }
 
-extern unsigned char g_race_block_base;
-
-struct SurfaceHit {
-    int header;
-    unsigned char surface, detail, flags, pad;
-    unsigned short node;
-    short pad6;
-    int x, y, z, height;
-};
-struct SurfaceSettings {
-    char pad[10];
-    unsigned char mode;
-};
-
 /* Smooth sampled wheel heights, synthesize surface bumps and evaluate four-wheel conditions for timed car states. */
-void race_apply_wheel_surface_results(struct RacePosition *cars, int count)
+void race_apply_wheel_surface_results(struct RaceSimulationCarEntry *cars, int count)
 {
     int i, j;
     unsigned long scratch = PSX_SCRATCHPAD_BASE;
     for (i = 0; ; ++i) {
-        struct RaceProgress *car;
+        struct RaceCarMotion *car;
         int missing, rough, flagged;
-        struct SurfaceHit *row;
+        struct WheelSurfaceScratch *row;
         if (i >= count) break;
         missing = 0;
         rough = 0;
         flagged = 0;
-        car = &cars[i].progress;
-        row = (struct SurfaceHit *)(i * 96 + scratch);
-        car->track_node = row->node;
+        car = &cars[i].motion;
+        row = (struct WheelSurfaceScratch *)(i * 96 + scratch);
+        car->sector = row->queries[0][0].track_node;
         for (j = 0; ; ++j) {
-            struct SurfaceHit *hit;
-            struct RaceWheel *w;
+            struct WheelSurfaceScratch *hit;
+            struct RaceCarWheel *w;
             int height, amp, freq, x, z, a, b, wave;
             if (j >= 4) break;
-            w = &car->wheel[j];
-            hit = (struct SurfaceHit *)((i * 96 + j * 24) + scratch);
-            height = hit->height;
+            w = &car->wheels[j];
+            hit = (struct WheelSurfaceScratch *)((i * 96 + j * 24) + scratch);
+            height = hit->queries[0][0].height;
             if (height != 0x7fffffff) {
 #if GT2_VIDEO_PAL
-                w->height = ((height >> 4) + w->height) >> 1;
+                w->ground_y = ((height >> 4) + w->ground_y) >> 1;
 #else
-                w->height = (height + w->last_height) >> 5;
+                w->ground_y = (height + w->ground_y_hi) >> 5;
 #endif
-                w->last_height = height;
-                w->surface = hit->surface;
-                w->surface_detail = hit->detail;
-                if (hit->flags & 2) ++flagged;
-                if (w->surface >= 2) ++rough;
-                if (w->surface == 6) {
-                    w->surface = 5;
+                w->ground_y_hi = height;
+                w->surface_type = hit->queries[0][0].surface;
+                w->surface_detail = hit->queries[0][0].detail;
+                if (hit->queries[0][0].flags & 2) ++flagged;
+                if (w->surface_type >= 2) ++rough;
+                if (w->surface_type == 6) {
+                    w->surface_type = 5;
                     ++missing;
                 }
-                amp = race_surface_wave_amplitude[w->surface];
+                amp = race_surface_wave_amplitude[w->surface_type];
                 if (amp) {
-                    freq = race_surface_wave_frequency[w->surface];
-                    x = hit->x;
-                    z = hit->z;
+                    freq = race_surface_wave_frequency[w->surface_type];
+                    x = hit->queries[0][0].pos[0];
+                    z = hit->queries[0][0].pos[2];
                     a = fixed_mul_q12_floor64(freq, x);
                     b = fixed_mul_q12_floor64(freq, z);
                     wave = gt_sin_tbl[a & 4095] + (gt_sin_tbl + 1024)[b & 4095];
-                    if (race_surface_wave_scale_flags[w->surface]) wave = fixed_mul_q12_low32_trunc(wave, w->speed_scale_q12);
+                    if (race_surface_wave_scale_flags[w->surface_type]) wave = fixed_mul_q12_low32_trunc(wave, w->speed_scale_q12);
                     w->bump = (wave * amp) >> 12;
                 } else w->bump = 0;
             } else {
@@ -680,34 +552,34 @@ void race_apply_wheel_surface_results(struct RacePosition *cars, int count)
                 w->bump = 0;
             }
         }
-        if (flagged && race_is_outside_modes_3_and_6()) car->flags |= 16;
-        else car->flags &= ~16;
-        if (car_is_eligible_for_mode_3_or_6(car) == 1 && !car->f6fa) {
+        if (flagged && race_is_outside_modes_3_and_6()) car->flags |= CAR_FLAG_OFF_TRACK_SURFACE;
+        else car->flags &= ~CAR_FLAG_OFF_TRACK_SURFACE;
+        if (car_is_eligible_for_mode_3_or_6(car) == 1 && !car->penalty_flags) {
             int trigger = 0;
 
             if (missing == 4) {
-                car->f6fb = 255;
+                car->offroad_frames = 255;
                 trigger = 1;
-            } else if (flagged == 4 && race_is_distance_in_pit_lane(car->distance, 0)) {
-                ++car->f6fb;
+            } else if (flagged == 4 && race_is_distance_in_pit_lane(car->track_dist, 0)) {
+                ++car->offroad_frames;
                 trigger = 1;
             } else {
                 unsigned char *base = &g_race_block_base;
-                struct SurfaceSettings *settings = (struct SurfaceSettings *)(base + 0xbf7c);
-                if (settings->mode == 3 && rough == 4) {
-                    ++car->f6fb;
+                struct RaceBlock *settings = (struct RaceBlock *)(base + RACE_SETUP_OFFSET);
+                if (settings->race_type == RACE_TYPE_LICENSE_TEST && rough == 4) {
+                    ++car->offroad_frames;
                     trigger = 1;
                 }
             }
-            if (!trigger) car->f6fb = 0;
-            else if (car->f6fb) {
-                race_set_timed_car_state(car->id, 2);
-                car->f6fa = 2;
+            if (!trigger) car->offroad_frames = 0;
+            else if (car->offroad_frames) {
+                race_set_timed_car_state(car->data.car_index, 2);
+                car->penalty_flags = CAR_PENALTY_OFF_COURSE;
             }
         }
     }
 }
+
 short race_surface_wave_amplitude[8] = { 0, 0, 253, 512, 40, 20, 0, 0 };
 short race_surface_wave_frequency[8] = { 512, 512, 2048, 2048, 2048, 2048, 1024, 512 };
 unsigned char race_surface_wave_scale_flags[8] = { 0, 0, 1, 1, 1, 1, 1, 1 };
-

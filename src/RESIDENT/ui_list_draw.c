@@ -10,19 +10,19 @@ struct UiList {
     short cursor;
     short width;
     short height;
-    short gap;
+    short row_spacing;
     signed char arrow_w;
     signed char arrow_h;
     short x;
     short y;
-    char pad14[2];
+    unsigned char _unk_0x14[2];
     unsigned short flags;
-    char pad18[6];
+    unsigned char _unk_0x18[6];
     signed char active;
-    char pad1f;
+    unsigned char _unk_0x1f[1];
     short step;
     short blink;
-    short unk24;
+    unsigned char _unk_0x24[2];
     short focus;
     int (*callback)(int, void *, int);
 };
@@ -30,7 +30,7 @@ struct UiList {
 struct UiListEvent {
     struct UiList *list;
     unsigned long *ot;
-    int unk8;
+    unsigned char _unk_0x08[4];
     short x;
     short y;
     short bright;
@@ -57,14 +57,14 @@ void draw_ui_list(struct UiList *list, unsigned long *ot)
 
     cursor = list->cursor;
     visible_rows = list->page_step;
-    row_pitch = list->gap + list->height;
+    row_pitch = list->row_spacing + list->height;
     row_event.list = list;
     row_event.ot = ot;
     row_event.row = 0;
     row_limit = visible_rows;
     entering_row_index = -1;
     leaving_row_index = -1;
-    y = list->y + list->step * (list->height + list->gap) / LIST_STEPS;
+    y = list->y + list->step * (list->height + list->row_spacing) / LIST_STEPS;
     rows_above_cursor = visible_rows >> 1;
     rows_from_cursor = visible_rows - rows_above_cursor;
     fade_out = (list->step << 7) / LIST_STEPS;
@@ -175,7 +175,7 @@ void draw_ui_list(struct UiList *list, unsigned long *ot)
         }
         x = list->x;
         if (first_row_index > 0) {
-            menu_draw_fading_vertical_arrow(&arrow, ot, x, list->y - list->gap, list->arrow_w, -list->arrow_h, arrow_focus);
+            menu_draw_fading_vertical_arrow(&arrow, ot, x, list->y - list->row_spacing, list->arrow_w, -list->arrow_h, arrow_focus);
         }
         if (row_limit < list->count) {
             menu_draw_fading_vertical_arrow(&arrow, ot, x, list->y + row_pitch * visible_rows, list->arrow_w, list->arrow_h, arrow_focus);

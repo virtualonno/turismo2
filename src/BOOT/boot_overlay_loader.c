@@ -2,10 +2,7 @@
 #include "boot_overlay_loader.h"
 #include "psx_intrinsics.h"
 #include "hp_alloc.h"
-
-extern unsigned g_volume_base_lba, g_overlay_archive_sector, g_overlay_archive_size;
-extern void cd_stream_seek_sector(char *, unsigned, unsigned);
-extern unsigned int crt_memcpy(void *dst, const void *src, unsigned int size);
+#include "boot_internal.h"
 
 struct FilePos {
     unsigned sector;
@@ -56,9 +53,6 @@ void boot_load_gt2_overlay(struct Overlay *overlay)
     if (overlay->data)
         crt_memcpy(overlay->header, overlay->data, 48);
 }
-
-struct OverlayArchive;
-extern struct OverlayArchive g_overlay_archive_table;
 
 void boot_load_global_overlay(void)
 {

@@ -4,6 +4,7 @@
 #include "title_bar_style.h"
 #include "vector_copy.h"
 #include "title_text.h"
+#include "title_internal.h"
 
 static void title_clamp_range(int *range);
 
@@ -62,12 +63,6 @@ void title_set_range_limits(int *range, int high, int low)
     title_clamp_range(range);
 }
 
-extern Vec3 g_title_font_1, g_title_font_2;
-extern char g_title_selection_text[];
-extern void initKeyText(TitleText *, int);
-extern void applyFontStyle(Vec3 *d, Vec3 *s);
-extern unsigned int menu_interpolate_color(unsigned char *, unsigned char *, int, int);
-extern void drawSpacedTextRightAligned(TitleText *, char *, int, int, int);
 void title_draw_labeled_selection(void *context, void *draw, int x, int y, int alpha, char *label, int selection)
 {
     TitleText storage;
@@ -90,9 +85,6 @@ void title_draw_labeled_selection(void *context, void *draw, int x, int y, int a
 /* Display the center relative to 128 and both radii as stored. A negative selection gives all three rows the same scale. */
 static void title_draw_range_value_rows(int *values, void *draw, int x, int y, int alpha, int selection, char *label)
 {
-    extern char g_title_range_row_labels[];
-    extern int crt_sprintf_gtos_alias(char *, const char *, ...);
-    extern void drawTextWithFixedWidthDigitsRightAligned(TitleText *, char *, int, int, int, int, int);
     TitleText storage;
     TitleText *text;
     int labelX;
@@ -138,11 +130,6 @@ static void title_draw_range_value_rows(int *values, void *draw, int x, int y, i
 
 void title_draw_marked_value_bar(int *values, void *draw, char *label, int x, int y, int alpha, int cursor, int selection, int mode, int mark1, int mark2)
 {
-    typedef struct { short x, y, w, h; } TitleRect;
-    extern unsigned long *gpu_alloc_draw_mode(unsigned long *, int);
-    extern void DrawColoredBox(void *, int, TitleRect *);
-    extern void menu_draw_fading_vertical_arrow(void *, void *, int, int, int, int, int);
-
     TitleRect frame, *rect = &frame;
     int work;
     TitleRect *bar;

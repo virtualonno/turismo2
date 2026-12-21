@@ -14,10 +14,8 @@
 #include "title_texture.h"
 #include "title_page_data.h"
 #include "resident_hooks.h"
-
-extern unsigned char *g_title_load_state_ptr;
-
-extern unsigned char *card_get_saved_best_records(void *, void *);
+#include "title_internal.h"
+#include "title_bss_externs.h"
 
 static TitleMenuStyle s_title_menu_style = {
     1048732,
@@ -29,16 +27,6 @@ static TitleMenuStyle s_title_menu_style = {
 };
 static TitleMenuLayout s_title_menu_default_layout;
 static unsigned int s_title_menu_item_1_words[], s_title_menu_item_2_words[], s_title_menu_item_3_words[], s_title_menu_item_5_words[], s_title_menu_item_4_words[];
-extern unsigned int g_title_menu_default_line_text[1];
-
-extern void initKeyText(TitleText *, int);
-extern void applyFontStyle(Vec3 *d, Vec3 *s);
-extern unsigned long *gpu_alloc_draw_mode(unsigned long *ot, int mode);
-extern void drawSpacedTextCentered(void *font, char *s, int x, int y, int spacing);
-extern void menu_advance_gauge_transition(void *);
-extern int slot_menu_update(TitleMenuItem *item, void *input);
-extern void slot_menu_draw(TitleMenuItem *, void *, TitleText *);
-extern void menu_draw_transition_gauge(TitleMenuStyle *, void *, int, int);
 
 static void title_load_init_menu_display(void)
 {
@@ -73,7 +61,6 @@ unsigned char *title_load_bind_menu_setup(TitleMenuSetup *setup)
     return (unsigned char *)menu + 0x1041c;
 }
 
-extern void card_init_game_save_header(unsigned char *buffer);
 void title_load_start_menu(int index)
 {
     unsigned char *menu = g_title_load_state_ptr;
@@ -140,11 +127,7 @@ dispatch:
     return result;
 }
 
-extern char *g_title_menu_gauge_labels[2];
-extern int menu_get_gauge_transition_level(void *gaugeData);
-extern unsigned int menu_interpolate_color(unsigned int *, unsigned int *, int, int);
-
-unsigned int title_load_draw_menu(unsigned long *ot, unsigned int arg2, unsigned int arg3)
+unsigned int title_load_draw_menu(unsigned long *ot, unsigned int unused_a, unsigned int unused_b)
 {
     TitleText storage;
     unsigned int black = 0x02000000;
@@ -158,7 +141,7 @@ unsigned int title_load_draw_menu(unsigned long *ot, unsigned int arg2, unsigned
     applyFontStyle(&storage.font, (Vec3 *)&g_title_menu_record_b);
     text = &storage;
     text->draw = ot;
-    ((struct Flags { unsigned int pad : 21, mode : 2; } *)&text->flags)->mode = 1;
+    ((TitleTextFlagBits *)&text->flags)->mode = 1;
     *(char *)&text->rest[1] = 1;
     text->color = 0x025c5248;
     align = 1;
@@ -233,9 +216,6 @@ unsigned char *title_load_get_completion_flags(void)
     return g_title_load_state_ptr + 0x61c;
 }
 
-extern int g_title_load_file_indices[7];
-extern void volume_read_file_alt(int, signed char *);
-
 signed char title_load_read_selected_file(signed char *buf)
 {
 #if !GT2_HAS_LOCALIZED_TITLE_FILES
@@ -246,8 +226,6 @@ signed char title_load_read_selected_file(signed char *buf)
 #endif
     return buf[512];
 }
-
-extern unsigned char g_arcade_record_gauge_label_0[];
 
 unsigned int g_title_menu_display_words[12] = {
     0x17c00b0,
@@ -301,8 +279,6 @@ static TitleMenuLayout s_title_menu_default_layout = {
     { 18350176, 1572868, 5, 9457676, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 },
 };
 char *g_title_menu_gauge_labels[2] = { (char *)g_arcade_record_gauge_label_0, (char *)g_arcade_record_gauge_label_0 + 17 };
-extern int title_load_error_prompt(int, unsigned int *), title_load_select_card_slot(int);
-extern int title_load_read_block(int, int), title_load_confirm_save_read(int), title_load_read_save(int, int);
 TitleMenuHandler g_title_menu_handlers[12] = {
     (void *)&title_load_delay_before_slot_selection, (void *)&title_load_error_prompt, (void *)&title_load_select_card_slot, (void *)&title_load_check_card_and_save,
     (void *)&title_load_card_status_retry_prompt, (void *)&title_load_save_not_found_prompt, (void *)&title_load_confirm_block_read, (void *)&title_load_read_block,

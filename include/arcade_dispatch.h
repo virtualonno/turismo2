@@ -3,10 +3,10 @@
 #include "car_prep_entry.h"
 
 typedef struct {
-    unsigned char pad[92];
+    unsigned char _unk_0x00[92];
     CarPrepEntry entries[6];
-    unsigned char pad_53c[70];
-    short field_582, field_584;
+    unsigned char _unk_0x53c[70];
+    short garage_slot_a, garage_slot_b;
 } CarPrepEntryList;
 
 typedef struct {

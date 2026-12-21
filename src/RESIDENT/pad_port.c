@@ -116,7 +116,7 @@ void pad_port_push_source(struct PadVibSource *src, unsigned port, unsigned mapp
         unsigned mapping_table_address;
         struct PadVibSource *previous;
         struct PadButtons buttons;
-        char pad[18];
+        unsigned char _unk_0x42[18];
         short levels[4];
     } *s = (struct Source *)src;
     short *levels;

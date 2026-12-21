@@ -12,7 +12,7 @@
 struct CardManagerState g_card_manager_state;
 
 typedef struct {
-    char pad[68];
+    unsigned char _unk_0x00[68];
     int value;
     char rest[540];
 } DrawEntry;

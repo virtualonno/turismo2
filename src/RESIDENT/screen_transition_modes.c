@@ -9,32 +9,26 @@
 #include "transition_texture.h"
 #include "race_block_base.h"
 #include "screen_transition_modes.h"
-
-extern char g_single_car_replay_loaded __attribute__((section(".bss")));
+#include "resident_internal.h"
 
 typedef struct {
     int head;
     void (*draw)(int, unsigned long *);
-    int pad0[2];
+    unsigned char _unk_0x08[8];
     short gaugeLabelIndex;
-    short pad1[11];
+    unsigned char _unk_0x12[22];
     char *line0;
     char *line1;
     short font;
-    short pad2;
+    unsigned char _unk_0x32[2];
     unsigned char gauge[28];
     unsigned char items[11][152];
     unsigned char detail[1];
 } TransitionLabels;
 
-extern Vec3 g_screen_transition_third_vec __attribute__((section(".bss"), aligned(8)));
 extern char *g_transitionGaugeLabelNames[2];
 void drawMenuSlider(void *, unsigned long *, KeyText *);
 void draw_ui_list(void *, unsigned long *);
-extern void drawSpacedTextCentered(void *font, char *s, int x, int y, int spacing);
-extern int menu_get_gauge_transition_level(void *arg0);
-extern void menu_draw_transition_gauge(void *arg, unsigned long *draw, int x, int top);
-extern unsigned long *gpu_alloc_draw_mode(unsigned long *ot, int mode);
 extern void slot_menu_draw(struct SlotMenu *menu, unsigned long *ot, KeyText *keyText);
 
 void drawScreenTransitionLabelsAndItems(unsigned long* ot)
@@ -50,7 +44,7 @@ void drawScreenTransitionLabelsAndItems(unsigned long* ot)
     applyFontStyle(&text.font, &g_screen_transition_third_vec);
     lineText = &text;
     lineText->flags = (lineText->flags & ~0x600000) | 0x200000;
-    ((unsigned char *)lineText->rest)[4] = 1;
+    lineText->mode = 1;
     lineText->orderingTable = ot;
     lineText->color = 0x25c5248;
     align = 1;

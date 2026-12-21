@@ -2,6 +2,32 @@
 #define RACE_SETTINGS_H
 
 #include "race_late_hooks.h"
+#include "race_tail_menu.h"
+
+extern int g_race_font_small;
+extern char g_titleSaveSelectionStatusLabels[];
+
+extern void call_late_menu(void);
+extern void race_init_result_menu_dispatch(int mode);
+extern int race_update_result_menu_dispatch(void);
+extern void race_draw_result_menu_dispatch(void);
+extern void race_init_result_menu_page(int keep);
+extern int race_update_result_menu_page(int active);
+extern void race_draw_result_menu_page(TailPage *page);
+extern void race_init_retry_menu_page(int keep);
+extern int race_update_retry_menu_page(int active);
+extern void race_draw_retry_menu_page(TailPage *page);
+extern int race_update_late_menu_page(int active);
+extern void race_draw_late_menu_page(TailPage *page);
+extern void race_init_prize_entry_page(void);
+extern int gt_update_result_prize_entry_page(void);
+extern int gt_update_post_race_prize_entry_page(void);
+extern int gt_update_alternate_result_prize_entry_page(void);
+extern void race_draw_prize_entry_page(void);
+extern void gt_init_result_prize_page(void);
+extern void gt_init_post_race_prize_page(void);
+extern void gt_init_alternate_result_prize_page(void);
+extern int race_update_prize_results_page(int active);
 
 extern SettingsPage *g_race_all_settings_pages[];
 extern SetupPage *g_race_auto_gear_setup_by_count[];

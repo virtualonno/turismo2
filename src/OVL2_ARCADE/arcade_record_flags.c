@@ -5,6 +5,7 @@
 #include "arcade_movie_close.h"
 #include "gradient_rect.h"
 #include "arcade_rect.h"
+#include "arcade_internal.h"
 
 
 void arcade_request_movie_stop(ArcadeFlags *flags, int unused)
@@ -13,17 +14,6 @@ void arcade_request_movie_stop(ArcadeFlags *flags, int unused)
         flags->stopRequested = 1;
     flags->phase = 0;
 }
-
-extern int g_arcade_movie_work;
-
-struct ArcadeMovieFlags {
-    signed char phase;
-    signed char active;
-    signed char stopRequested;
-    signed char movieInitialized;
-    void *movieInitData;
-    short movieInitParam;
-};
 
 void arcade_update_flags(struct ArcadeMovieFlags *flags, signed char *ctx)
 {
@@ -63,35 +53,21 @@ void arcade_step_movie_frame(struct ArcadeMovieFlags *flags)
         arcade_movie_process_frame(&g_arcade_movie_work);
 }
 
-typedef struct {
-    unsigned short texturePage;
-    unsigned char pad_0x2[6];
-    unsigned short x;
-    unsigned short y;
-    unsigned char u;
-    unsigned char v;
-    unsigned short clut;
-    unsigned short width;
-    unsigned short height;
-} ArcadeMovieSprite;
-extern int g_arcade_movie_sprite_enabled;
-int menu_alloc_textured_sprite(void *, unsigned int);
-
-void arcade_draw_movie_sprite(unsigned int arg1, unsigned int arg2, unsigned short arg3, unsigned int baseY)
+void arcade_draw_movie_sprite(unsigned int state_addr, unsigned int ot_addr, unsigned short x_pos, unsigned int baseY)
 {
     int g = (*(unsigned char *)&g_arcade_movie_sprite_enabled != 0);
     int ok = 0;
     ArcadeMovieSprite *movieSprite;
 
-    if (*(signed char *)arg1 == 3) {
+    if (*(signed char *)state_addr == 3) {
         ok = g & 1;
     }
     if (ok) {
-        movieSprite = (ArcadeMovieSprite *)menu_alloc_textured_sprite(arg2, 0x1808080);
+        movieSprite = (ArcadeMovieSprite *)menu_alloc_textured_sprite((void *)ot_addr, 0x1808080);
         movieSprite->texturePage = 282;
         movieSprite->y = baseY + 4;
         movieSprite->width = 112;
-        movieSprite->x = arg3;
+        movieSprite->x = x_pos;
         movieSprite->u = 0;
         movieSprite->v = 0;
         movieSprite->clut = 0;
@@ -121,10 +97,6 @@ void arcade_record_set_swatch_exit_timer(ArcadeRecord *rec)
 {
     rec->swatchTimer = GT2_EXIT_DELAY_FRAMES;
 }
-
-struct ArcadeOutline { unsigned long color; short x0, y0, x1, y1, x2, y2, x3, y3, x4, y4; };
-extern void *gpu_alloc_flat_polyline5(void *ot, unsigned int color);
-extern unsigned long *gpu_alloc_draw_mode(unsigned long *ot, int mode);
 
 void arcade_record_update_swatch_timer(ArcadeRecord *rec)
 {

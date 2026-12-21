@@ -3,21 +3,7 @@
 #include "arcade_sequence.h"
 #include "sound_driver.h"
 #include <memory.h>
-
-struct ArcadeSequence {
-    char *buffer;
-    char pad4[8];
-    struct GtosSequence seq;
-    struct SeqBank *bank;
-    unsigned char playing;
-    char pad_2b9[3];
-};
-
-void volume_read_file(int index, void *data);
-
-int load_sequence_buffer_file(struct ArcadeSequence *seq, int index, int arg, int mode);
-
-void init_sequence_buffer(struct ArcadeSequence *seq, char *buffer, int size);
+#include "arcade_internal.h"
 
 static void arcade_sequence_init(struct ArcadeSequence *seq, char *buffer, int buffer_size)
 {
@@ -44,8 +30,6 @@ static void arcade_load_seq_bank(struct ArcadeSequence *seq, int bank_file_index
     seq_bank_relocate(seq->bank);
 }
 
-extern unsigned char sequence_master_volume_setting;
-
 static void arcade_sequence_play_entry(struct ArcadeSequence *seq, int bank_entry_index)
 {
     arcade_sequence_stop_if_playing(seq);
@@ -62,12 +46,6 @@ static void arcade_sequence_stop_if_playing(struct ArcadeSequence *seq)
     }
     seq->playing = 0;
 }
-
-extern unsigned char g_arcade_bgm_sequence[0x2bc];
-
-extern int sound_buffer_state;
-extern char g_arcade_bgm_sequence_buffer[];
-
 
 void arcade_load_sequence_assets(void)
 {

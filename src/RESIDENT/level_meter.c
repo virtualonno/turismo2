@@ -9,7 +9,7 @@
 struct LevelMeter {
     short x, y, w, h;
     short step;
-    short pad;
+    unsigned char _unk_0x0a[2];
     u_char base[4];
     int max;
     signed char bar[32];

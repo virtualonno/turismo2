@@ -34,64 +34,66 @@ struct Part25 { unsigned short data[32]; };
 struct Part26 { unsigned short data[4]; };
 struct Part24Bytes { int data[6]; };
 struct Parts {
-    unsigned char pad[2440];
-    Part76 part18[4];
-    int index18[4];
-    Part12 part0[2];
-    int index0[2];
-    Part16 part1[2];
-    int index1[2];
-    Part22 part22[10];
-    int index22[10];
-    Part24 data24_22[10];
-    Part25 data25_22[10];
-    Part26 data26_22[10];
-    Part23 part23[10];
-    int index23[10];
-    Part24 data24_23[10];
-    Part25 data25_23[10];
-    Part36 part17[4];
-    int index17[4];
-    Part16 part15[4];
-    int index15[4];
-    Part12 part14[4];
-    int index14[4];
-    Part12 part16[2];
-    int index16[2];
-    Part12 part10[2];
-    int index10[2];
-    Part12 part7[2];
-    int index7[2];
-    Part12 part8[2];
-    int index8[2];
-    Part12 part11[4];
-    int index11[4];
-    Part12 part9[2];
-    int index9[2];
-    Part20 part12[5];
-    int index12[5];
-    Part12 part19[3];
-    int index19[3];
-    Part12 part20[4];
-    int index20[4];
-    Part4 part4[4];
-    int index4[4];
-    Part5 part5[5];
-    int index5[5];
-    Part16 part27[2];
-    int index27[2];
-    Part16 part28[2];
-    int index28[2];
-    Part32 part21[6];
-    int index21[6];
-    Part24Bytes part2;
-    int index2;
-    Part20 part3;
-    int index3;
-    Part76 part6;
-    int index6;
-    Part16 part13;
-    int index13;
+    CarRecord rec;
+    unsigned char workspace[2308];
+    Part76 suspension[4];
+    int suspension_id[4];
+    Part12 brakes[2];
+    int brakes_id[2];
+    Part16 brake_controller[2];
+    int brake_controller_id[2];
+    Part22 front_tire[10];
+    int front_tire_id[10];
+    Part24 front_tire_params[10];
+    Part25 front_tire_curve[10];
+    Part26 tire_pair[10];
+    Part23 rear_tire[10];
+    int rear_tire_id[10];
+    Part24 rear_tire_params[10];
+    Part25 rear_tire_curve[10];
+    Part36 transmission[4];
+    int transmission_id[4];
+    Part16 clutch[4];
+    int clutch_id[4];
+    Part12 flywheel[4];
+    int flywheel_id[4];
+    Part12 driveshaft[2];
+    int driveshaft_id[2];
+    Part12 computer[2];
+    int computer_id[2];
+    Part12 port_polish[2];
+    int port_polish_id[2];
+    Part12 engine_balance[2];
+    int engine_balance_id[2];
+    Part12 na_tuning[4];
+    int na_tuning_id[4];
+    Part12 displacement[2];
+    int displacement_id[2];
+    Part20 turbo[5];
+    int turbo_id[5];
+    Part12 intercooler[3];
+    int intercooler_id[3];
+    Part12 muffler[4];
+    int muffler_id[4];
+    Part4 weight_reduction[4];
+    int weight_reduction_id[4];
+    Part5 racing_mod[5];
+    int racing_mod_id[5];
+    Part16 asc[2];
+    int asc_id[2];
+    Part16 tcs[2];
+    int tcs_id[2];
+    Part32 lsd[6];
+    int lsd_id[6];
+    Part24Bytes body;
+    int body_id;
+    Part20 dimensions;
+    int dimensions_id;
+    Part76 engine;
+    int engine_id;
+    Part16 drivetrain;
+    int drivetrain_id;
+    unsigned short values[27];
 };
 
 extern "C" void GTMenuBuildCarPartsCache(Parts *parts, int name)
@@ -105,375 +107,369 @@ extern "C" void GTMenuBuildCarPartsCache(Parts *parts, int name)
     row = car.fields[7];
     Part76 *p0 = (Part76 *)table_lookup_row(18, row);
     slot = p0->slot;
-    parts->part18[slot] = *p0;
-    parts->index18[slot] = row;
+    parts->suspension[slot] = *p0;
+    parts->suspension_id[slot] = row;
     for (i = 0; i < 3; i++) {
         row = find_car_part_row_by_kind(35 + i, name, 0);
         if (row >= 0) {
             p0 = (Part76 *)table_lookup_row(18, row);
-            parts->part18[i + 1] = *p0;
-            parts->index18[i + 1] = row;
+            parts->suspension[i + 1] = *p0;
+            parts->suspension_id[i + 1] = row;
         }
     }
 
     row = car.fields[0];
     Part12 *p1 = (Part12 *)table_lookup_row(0, row);
     slot = p1->slot;
-    parts->part0[slot] = *p1;
-    parts->index0[slot] = row;
+    parts->brakes[slot] = *p1;
+    parts->brakes_id[slot] = row;
     for (i = 0; i < 1; i++) {
         row = find_car_part_row_by_kind(1 + i, name, 0);
         if (row >= 0) {
             p1 = (Part12 *)table_lookup_row(0, row);
-            parts->part0[i + 1] = *p1;
-            parts->index0[i + 1] = row;
+            parts->brakes[i + 1] = *p1;
+            parts->brakes_id[i + 1] = row;
         }
     }
 
     row = car.fields[1];
     Part16 *p2 = (Part16 *)table_lookup_row(1, row);
     slot = p2->slot;
-    parts->part1[slot] = *p2;
-    parts->index1[slot] = row;
+    parts->brake_controller[slot] = *p2;
+    parts->brake_controller_id[slot] = row;
     for (i = 0; i < 1; i++) {
         row = find_car_part_row_by_kind(2 + i, name, 0);
         if (row >= 0) {
             p2 = (Part16 *)table_lookup_row(1, row);
-            parts->part1[i + 1] = *p2;
-            parts->index1[i + 1] = row;
+            parts->brake_controller[i + 1] = *p2;
+            parts->brake_controller_id[i + 1] = row;
         }
     }
 
     row = car.fields[9];
         Part22 *base22 = (Part22 *)table_lookup_row(22, row);
-        parts->part22[0] = *base22;
-        parts->index22[0] = row;
-        parts->part22[8] = *base22;
-        parts->index22[8] = row;
-        parts->part22[9] = *base22;
-        parts->index22[9] = row;
+        parts->front_tire[0] = *base22;
+        parts->front_tire_id[0] = row;
+        parts->front_tire[8] = *base22;
+        parts->front_tire_id[8] = row;
+        parts->front_tire[9] = *base22;
+        parts->front_tire_id[9] = row;
         Part24 *detail24_22 = (Part24 *)table_lookup_row(24, base22->row24);
-        parts->data24_22[0] = *detail24_22;
-        parts->data24_22[8] = *detail24_22;
-        parts->data24_22[9] = *detail24_22;
+        parts->front_tire_params[0] = *detail24_22;
+        parts->front_tire_params[8] = *detail24_22;
+        parts->front_tire_params[9] = *detail24_22;
         Part25 *detail25_22 = (Part25 *)table_lookup_row(25, base22->row25);
-        parts->data25_22[0] = *detail25_22;
+        parts->front_tire_curve[0] = *detail25_22;
         Part26 *detail26_22 = (Part26 *)table_lookup_row(26, base22->row26);
-        parts->data26_22[0] = *detail26_22;
-        parts->data26_22[8] = *detail26_22;
-        parts->data26_22[9] = *detail26_22;
+        parts->tire_pair[0] = *detail26_22;
+        parts->tire_pair[8] = *detail26_22;
+        parts->tire_pair[9] = *detail26_22;
     for (i = 0; i < 7; i++) {
         row = find_car_part_row_by_kind(39 + i, name, 0);
         if (row >= 0) {
             base22 = (Part22 *)table_lookup_row(22, row);
-            parts->part22[i + 1] = *base22;
-            parts->index22[i + 1] = row;
+            parts->front_tire[i + 1] = *base22;
+            parts->front_tire_id[i + 1] = row;
             detail24_22 = (Part24 *)table_lookup_row(24, base22->row24);
-            parts->data24_22[i + 1] = *detail24_22;
+            parts->front_tire_params[i + 1] = *detail24_22;
             detail25_22 = (Part25 *)table_lookup_row(25, base22->row25);
-            parts->data25_22[i + 1] = *detail25_22;
+            parts->front_tire_curve[i + 1] = *detail25_22;
             detail26_22 = (Part26 *)table_lookup_row(26, base22->row26);
-            parts->data26_22[i + 1] = *detail26_22;
+            parts->tire_pair[i + 1] = *detail26_22;
         }
     }
 
     row = car.fields[10];
         Part23 *base23 = (Part23 *)table_lookup_row(23, row);
-        parts->part23[0] = *base23;
-        parts->index23[0] = row;
-        parts->part23[8] = *base23;
-        parts->index23[8] = row;
-        parts->part23[9] = *base23;
-        parts->index23[9] = row;
+        parts->rear_tire[0] = *base23;
+        parts->rear_tire_id[0] = row;
+        parts->rear_tire[8] = *base23;
+        parts->rear_tire_id[8] = row;
+        parts->rear_tire[9] = *base23;
+        parts->rear_tire_id[9] = row;
         Part24 *detail24_23 = (Part24 *)table_lookup_row(24, base23->row24);
-        parts->data24_23[0] = *detail24_23;
-        parts->data24_23[8] = *detail24_23;
-        parts->data24_23[9] = *detail24_23;
+        parts->rear_tire_params[0] = *detail24_23;
+        parts->rear_tire_params[8] = *detail24_23;
+        parts->rear_tire_params[9] = *detail24_23;
         Part25 *detail25_23 = (Part25 *)table_lookup_row(25, base23->row25);
-        parts->data25_23[0] = *detail25_23;
-        parts->data25_23[8] = *detail25_23;
-        parts->data25_23[9] = *detail25_23;
+        parts->rear_tire_curve[0] = *detail25_23;
+        parts->rear_tire_curve[8] = *detail25_23;
+        parts->rear_tire_curve[9] = *detail25_23;
     for (i = 0; i < 7; i++) {
         row = find_car_part_row_by_kind(39 + i, name, 0);
         if (row >= 0) {
             base23 = (Part23 *)table_lookup_row(23, row);
-            parts->part23[i + 1] = *base23;
-            parts->index23[i + 1] = row;
+            parts->rear_tire[i + 1] = *base23;
+            parts->rear_tire_id[i + 1] = row;
             detail24_23 = (Part24 *)table_lookup_row(24, base23->row24);
-            parts->data24_23[i + 1] = *detail24_23;
+            parts->rear_tire_params[i + 1] = *detail24_23;
             detail25_23 = (Part25 *)table_lookup_row(25, base23->row25);
-            parts->data25_23[i + 1] = *detail25_23;
+            parts->rear_tire_curve[i + 1] = *detail25_23;
         }
     }
 
     row = car.fields[6];
     Part36 *p5 = (Part36 *)table_lookup_row(17, row);
     slot = p5->slot;
-    parts->part17[slot] = *p5;
-    parts->index17[slot] = row;
+    parts->transmission[slot] = *p5;
+    parts->transmission_id[slot] = row;
     for (i = 0; i < 3; i++) {
         row = find_car_part_row_by_kind(13 + i, name, 0);
         if (row >= 0) {
             p5 = (Part36 *)table_lookup_row(17, row);
-            parts->part17[i + 1] = *p5;
-            parts->index17[i + 1] = row;
+            parts->transmission[i + 1] = *p5;
+            parts->transmission_id[i + 1] = row;
         }
     }
 
     row = car.fields[20];
     Part16 *p6 = (Part16 *)table_lookup_row(15, row);
     slot = p6->slot;
-    parts->part15[slot] = *p6;
-    parts->index15[slot] = row;
+    parts->clutch[slot] = *p6;
+    parts->clutch_id[slot] = row;
     for (i = 0; i < 3; i++) {
         row = find_car_part_row_by_kind(3 + i, name, 0);
         if (row >= 0) {
             p6 = (Part16 *)table_lookup_row(15, row);
-            parts->part15[i + 1] = *p6;
-            parts->index15[i + 1] = row;
+            parts->clutch[i + 1] = *p6;
+            parts->clutch_id[i + 1] = row;
         }
     }
 
     row = car.fields[19];
     Part12 *p7 = (Part12 *)table_lookup_row(14, row);
     slot = p7->slot;
-    parts->part14[slot] = *p7;
-    parts->index14[slot] = row;
+    parts->flywheel[slot] = *p7;
+    parts->flywheel_id[slot] = row;
     for (i = 0; i < 3; i++) {
         row = find_car_part_row_by_kind(10 + i, name, 0);
         if (row >= 0) {
             p7 = (Part12 *)table_lookup_row(14, row);
-            parts->part14[i + 1] = *p7;
-            parts->index14[i + 1] = row;
+            parts->flywheel[i + 1] = *p7;
+            parts->flywheel_id[i + 1] = row;
         }
     }
 
     row = car.fields[21];
     Part12 *p8 = (Part12 *)table_lookup_row(16, row);
     slot = p8->slot;
-    parts->part16[slot] = *p8;
-    parts->index16[slot] = row;
+    parts->driveshaft[slot] = *p8;
+    parts->driveshaft_id[slot] = row;
     for (i = 0; i < 1; i++) {
         row = find_car_part_row_by_kind(33 + i, name, 0);
         if (row >= 0) {
             p8 = (Part12 *)table_lookup_row(16, row);
-            parts->part16[i + 1] = *p8;
-            parts->index16[i + 1] = row;
+            parts->driveshaft[i + 1] = *p8;
+            parts->driveshaft_id[i + 1] = row;
         }
     }
 
     row = car.fields[16];
     Part12 *p9 = (Part12 *)table_lookup_row(10, row);
     slot = p9->slot;
-    parts->part10[slot] = *p9;
-    parts->index10[slot] = row;
+    parts->computer[slot] = *p9;
+    parts->computer_id[slot] = row;
     for (i = 0; i < 1; i++) {
         row = find_car_part_row_by_kind(6 + i, name, 0);
         if (row >= 0) {
             p9 = (Part12 *)table_lookup_row(10, row);
-            parts->part10[i + 1] = *p9;
-            parts->index10[i + 1] = row;
+            parts->computer[i + 1] = *p9;
+            parts->computer_id[i + 1] = row;
         }
     }
 
     row = car.fields[13];
     Part12 *p10 = (Part12 *)table_lookup_row(7, row);
     slot = p10->slot;
-    parts->part7[slot] = *p10;
-    parts->index7[slot] = row;
+    parts->port_polish[slot] = *p10;
+    parts->port_polish_id[slot] = row;
     for (i = 0; i < 1; i++) {
         row = find_car_part_row_by_kind(32 + i, name, 0);
         if (row >= 0) {
             p10 = (Part12 *)table_lookup_row(7, row);
-            parts->part7[i + 1] = *p10;
-            parts->index7[i + 1] = row;
+            parts->port_polish[i + 1] = *p10;
+            parts->port_polish_id[i + 1] = row;
         }
     }
 
     row = car.fields[14];
     Part12 *p11 = (Part12 *)table_lookup_row(8, row);
     slot = p11->slot;
-    parts->part8[slot] = *p11;
-    parts->index8[slot] = row;
+    parts->engine_balance[slot] = *p11;
+    parts->engine_balance_id[slot] = row;
     for (i = 0; i < 1; i++) {
         row = find_car_part_row_by_kind(9 + i, name, 0);
         if (row >= 0) {
             p11 = (Part12 *)table_lookup_row(8, row);
-            parts->part8[i + 1] = *p11;
-            parts->index8[i + 1] = row;
+            parts->engine_balance[i + 1] = *p11;
+            parts->engine_balance_id[i + 1] = row;
         }
     }
 
     row = car.fields[17];
     Part12 *p12 = (Part12 *)table_lookup_row(11, row);
     slot = p12->slot;
-    parts->part11[slot] = *p12;
-    parts->index11[slot] = row;
+    parts->na_tuning[slot] = *p12;
+    parts->na_tuning_id[slot] = row;
     for (i = 0; i < 3; i++) {
         row = find_car_part_row_by_kind(29 + i, name, 0);
         if (row >= 0) {
             p12 = (Part12 *)table_lookup_row(11, row);
-            parts->part11[i + 1] = *p12;
-            parts->index11[i + 1] = row;
+            parts->na_tuning[i + 1] = *p12;
+            parts->na_tuning_id[i + 1] = row;
         }
     }
 
     row = car.fields[15];
     Part12 *p13 = (Part12 *)table_lookup_row(9, row);
     slot = p13->slot;
-    parts->part9[slot] = *p13;
-    parts->index9[slot] = row;
+    parts->displacement[slot] = *p13;
+    parts->displacement_id[slot] = row;
     for (i = 0; i < 1; i++) {
         row = find_car_part_row_by_kind(7 + i, name, 0);
         if (row >= 0) {
             p13 = (Part12 *)table_lookup_row(9, row);
-            parts->part9[i + 1] = *p13;
-            parts->index9[i + 1] = row;
+            parts->displacement[i + 1] = *p13;
+            parts->displacement_id[i + 1] = row;
         }
     }
 
     row = car.fields[18];
     Part20 *p14 = (Part20 *)table_lookup_row(12, row);
     slot = p14->slot;
-    parts->part12[slot] = *p14;
-    parts->index12[slot] = row;
+    parts->turbo[slot] = *p14;
+    parts->turbo_id[slot] = row;
     for (i = 0; i < 4; i++) {
         row = find_car_part_row_by_kind(46 + i, name, 0);
         if (row >= 0) {
             p14 = (Part20 *)table_lookup_row(12, row);
-            parts->part12[i + 1] = *p14;
-            parts->index12[i + 1] = row;
+            parts->turbo[i + 1] = *p14;
+            parts->turbo_id[i + 1] = row;
         }
     }
 
     row = car.fields[23];
     Part12 *p15 = (Part12 *)table_lookup_row(19, row);
     slot = p15->slot;
-    parts->part19[slot] = *p15;
-    parts->index19[slot] = row;
+    parts->intercooler[slot] = *p15;
+    parts->intercooler_id[slot] = row;
     for (i = 0; i < 2; i++) {
         row = find_car_part_row_by_kind(16 + i, name, 0);
         if (row >= 0) {
             p15 = (Part12 *)table_lookup_row(19, row);
-            parts->part19[i + 1] = *p15;
-            parts->index19[i + 1] = row;
+            parts->intercooler[i + 1] = *p15;
+            parts->intercooler_id[i + 1] = row;
         }
     }
 
     row = car.fields[22];
     Part12 *p16 = (Part12 *)table_lookup_row(20, row);
     slot = p16->slot;
-    parts->part20[slot] = *p16;
-    parts->index20[slot] = row;
+    parts->muffler[slot] = *p16;
+    parts->muffler_id[slot] = row;
     for (i = 0; i < 3; i++) {
         row = find_car_part_row_by_kind(26 + i, name, 0);
         if (row >= 0) {
             p16 = (Part12 *)table_lookup_row(20, row);
-            parts->part20[i + 1] = *p16;
-            parts->index20[i + 1] = row;
+            parts->muffler[i + 1] = *p16;
+            parts->muffler_id[i + 1] = row;
         }
     }
 
     row = car.fields[11];
     Part4 *p17 = (Part4 *)table_lookup_row(4, row);
     slot = p17->slot;
-    parts->part4[slot] = *p17;
-    parts->index4[slot] = row;
+    parts->weight_reduction[slot] = *p17;
+    parts->weight_reduction_id[slot] = row;
     for (i = 0; i < 3; i++) {
         row = find_car_part_row_by_kind(18 + i, name, 0);
         if (row >= 0) {
             p17 = (Part4 *)table_lookup_row(4, row);
-            parts->part4[i + 1] = *p17;
-            parts->index4[i + 1] = row;
+            parts->weight_reduction[i + 1] = *p17;
+            parts->weight_reduction_id[i + 1] = row;
         }
     }
 
     row = car.fields[12];
     Part5 *p18 = (Part5 *)table_lookup_row(5, row);
     slot = p18->slot;
-    parts->part5[slot] = *p18;
-    parts->index5[slot] = row;
+    parts->racing_mod[slot] = *p18;
+    parts->racing_mod_id[slot] = row;
     for (i = 1; i < 5; i++) {
         unsigned int value;
         row = find_car_table5_row_by_variant(name, (unsigned char)i, (unsigned int)&value);
         if (row >= 0) {
             p18 = (Part5 *)table_lookup_row(5, row);
-            parts->part5[i] = *p18;
-            parts->index5[i] = row;
+            parts->racing_mod[i] = *p18;
+            parts->racing_mod_id[i] = row;
         }
     }
 
     row = car.fields[24];
     Part16 *p19 = (Part16 *)table_lookup_row(27, row);
     slot = p19->slot;
-    parts->part27[slot] = *p19;
-    parts->index27[slot] = row;
+    parts->asc[slot] = *p19;
+    parts->asc_id[slot] = row;
     for (i = 0; i < 1; i++) {
         row = find_car_part_row_by_kind(i, name, 0);
         if (row >= 0) {
             p19 = (Part16 *)table_lookup_row(27, row);
-            parts->part27[i + 1] = *p19;
-            parts->index27[i + 1] = row;
+            parts->asc[i + 1] = *p19;
+            parts->asc_id[i + 1] = row;
         }
     }
 
     row = car.fields[25];
     Part16 *p20 = (Part16 *)table_lookup_row(28, row);
     slot = p20->slot;
-    parts->part28[slot] = *p20;
-    parts->index28[slot] = row;
+    parts->tcs[slot] = *p20;
+    parts->tcs_id[slot] = row;
     for (i = 0; i < 1; i++) {
         row = find_car_part_row_by_kind(38 + i, name, 0);
         if (row >= 0) {
             p20 = (Part16 *)table_lookup_row(28, row);
-            parts->part28[i + 1] = *p20;
-            parts->index28[i + 1] = row;
+            parts->tcs[i + 1] = *p20;
+            parts->tcs_id[i + 1] = row;
         }
     }
 
     row = car.fields[8];
     Part32 *p21 = (Part32 *)table_lookup_row(21, row);
     slot = p21->slot;
-    parts->part21[slot] = *p21;
-    parts->index21[slot] = row;
+    parts->lsd[slot] = *p21;
+    parts->lsd_id[slot] = row;
     for (i = 0; i < 5; i++) {
         row = find_car_part_row_by_kind(21 + i, name, 0);
         if (row >= 0) {
             p21 = (Part32 *)table_lookup_row(21, row);
-            parts->part21[i + 1] = *p21;
-            parts->index21[i + 1] = row;
+            parts->lsd[i + 1] = *p21;
+            parts->lsd_id[i + 1] = row;
         }
     }
 
     row = car.fields[2];
-    parts->part2 = *(Part24Bytes *)table_lookup_row(2, row);
-    parts->index2 = row;
+    parts->body = *(Part24Bytes *)table_lookup_row(2, row);
+    parts->body_id = row;
 
     row = car.fields[3];
-    parts->part3 = *(Part20 *)table_lookup_row(3, row);
-    parts->index3 = row;
+    parts->dimensions = *(Part20 *)table_lookup_row(3, row);
+    parts->dimensions_id = row;
 
     row = car.fields[4];
-    parts->part6 = *(Part76 *)table_lookup_row(6, row);
-    parts->index6 = row;
+    parts->engine = *(Part76 *)table_lookup_row(6, row);
+    parts->engine_id = row;
 
     row = car.fields[5];
-    parts->part13 = *(Part16 *)table_lookup_row(13, row);
-    parts->index13 = row;
+    parts->drivetrain = *(Part16 *)table_lookup_row(13, row);
+    parts->drivetrain_id = row;
 }
-
-struct CarPartState {
-    CarRecord rec;
-    unsigned char pad[5932];
-    unsigned short values[27];
-};
 
 static inline unsigned char lookup_part_slot(int table, unsigned short row, int offset)
 {
     return ((unsigned char *)table_lookup_row(table, row))[offset];
 }
 
-extern "C" void GTMenuLoadInstalledPartSlots(CarPartState *car, const CarRecord *record)
+extern "C" void GTMenuLoadInstalledPartSlots(Parts *car, const CarRecord *record)
 {
     car->rec = *record;
     car->values[0] = lookup_part_slot(18, record->fields[7], 8);
@@ -533,11 +529,11 @@ extern "C" void GTMenuBuildGEventSessionConfig(char *name, int mode)
     setup->b12 = 0;
     setup->b15 = enabled;
     setup->count = enabled;
-    setup->field_57c = -1;
-    setup->field_582 = -1;
-    setup->field_584 = -1;
-    setup->field_586 = 0;
-    setup->field_580 = 0;
+    setup->event_index = -1;
+    setup->garage_slot_a = -1;
+    setup->garage_slot_b = -1;
+    setup->power_limit = 0;
+    setup->is_gtw_event = 0;
     setup->flags |= enabled;
     setup->flags &= ~6;
     slot = 0;
@@ -556,7 +552,7 @@ extern "C" void GTMenuBuildGEventSessionConfig(char *name, int mode)
     parts = (void *)((unsigned long)(partsBase + 0x10bd8) & ~3);
     GTMenuResetCarPartsCache(parts);
     GTMenuBuildCarPartsCache((Parts *)parts, car->garage_id);
-    GTMenuLoadInstalledPartSlots((CarPartState *)parts, &car->rec);
+    GTMenuLoadInstalledPartSlots((Parts *)parts, &car->rec);
 }
 
 extern "C" void *table_lookup_row(int kind, int id);
@@ -622,23 +618,23 @@ extern "C" int GTMenuGetEventPowerLimit(char *);
 extern "C" int GTMenuEventAllowsMissingPart45(char *);
 extern "C" int GTMenuGetEventAspirationRequirement(char *);
 extern "C" int GTMenuHasGTWEventPrefix(char *);
-extern "C" void GTMenuBuildEventSessionConfig(unsigned int arg1, int mode, int flags, unsigned int arg4)
+extern "C" void GTMenuBuildEventSessionConfig(unsigned int event_name_addr, int mode, int flags, unsigned int model_list_addr)
 {
     void *tables = (void *)g_license_test_table_directory;
-    int special = GTMenuEventRequiresPart45((char *)arg1);
+    int special = GTMenuEventRequiresPart45((char *)event_name_addr);
     unsigned char *garage = &g_race_block_base + 15476;
     int index = *(short *)(garage + 16408);
     int seed = disp_wait_vsync(0);
-    RaceDef *def = GTMenuLookupEvent((char *)arg1);
+    RaceDef *def = GTMenuLookupEvent((char *)event_name_addr);
     RaceSetup *setup = GTMenuCreateRaceSetupFromEvent(0, 1, def, 0, 0, 0, 0);
     int *state = &seed;
     if (!crt_strcmp(packed_directory_get_name_entry(tables, def->desc_id), "none"))
         set_session_course_by_name(setup, GTMenuPickRandomEventFallbackName(state));
-    if (arg4 && (flags & 1)) {
+    if (model_list_addr && (flags & 1)) {
         setup->count = 6;
         for (int i = 0; i < 6; i++) {
             CarPrepEntry *entry = &setup->entries[i];
-            GTMenuBuildRandomCarEntry(entry, 5 - i, (int)&seed, (ShortModelList *)arg4);
+            GTMenuBuildRandomCarEntry(entry, 5 - i, (int)&seed, (ShortModelList *)model_list_addr);
         }
         g_race_options = def->opts;
         for (int j = 0; j < setup->count; j++) {
@@ -649,9 +645,9 @@ extern "C" void GTMenuBuildEventSessionConfig(unsigned int arg1, int mode, int f
     if (special) {
         setup->count = 1;
 #if !GT2_COMPRESSED_LICENSE_FILES
-        volume_read_file(GTMenuLookupValueByName((char *)arg1), g_gtmenu_text_table);
+        volume_read_file(GTMenuLookupValueByName((char *)event_name_addr), g_gtmenu_text_table);
 #else
-        volume_read_file_alt(GTMenuLookupValueByName((char *)arg1), (signed char *)g_gtmenu_text_table);
+        volume_read_file_alt(GTMenuLookupValueByName((char *)event_name_addr), (signed char *)g_gtmenu_text_table);
 #endif
         copy_replay_data_to_second_slot(g_gtmenu_text_table);
         g_race_options = def->opts;
@@ -677,14 +673,14 @@ extern "C" void GTMenuBuildEventSessionConfig(unsigned int arg1, int mode, int f
         setup->kind[2] = 10;
     if (mode)
         setup->kind[2] = 12;
-    setup->field_57c = GTMenuFindEventIndexByName((char *)arg1);
-    setup->field_586 = GTMenuGetEventPowerLimit((char *)arg1);
-    int enabled = GTMenuEventAllowsMissingPart45((char *)arg1);
+    setup->event_index = GTMenuFindEventIndexByName((char *)event_name_addr);
+    setup->power_limit = GTMenuGetEventPowerLimit((char *)event_name_addr);
+    int enabled = GTMenuEventAllowsMissingPart45((char *)event_name_addr);
     setup->flags = (setup->flags & ~1) | (enabled != 0);
-    setup->flags = (setup->flags & ~6) | ((GTMenuGetEventAspirationRequirement((char *)arg1) & 3) << 1);
-    setup->field_580 = GTMenuHasGTWEventPrefix((char *)arg1);
-    if (arg4 && (flags & 1))
-        setup->field_586 = (*(unsigned short *)(garage + index * 164 + 156) & 0x3fff) + 5;
+    setup->flags = (setup->flags & ~6) | ((GTMenuGetEventAspirationRequirement((char *)event_name_addr) & 3) << 1);
+    setup->is_gtw_event = GTMenuHasGTWEventPrefix((char *)event_name_addr);
+    if (model_list_addr && (flags & 1))
+        setup->power_limit = (*(unsigned short *)(garage + index * 164 + 156) & 0x3fff) + 5;
     unsigned char *base = &g_race_block_base;
     void *parts = (void *)((unsigned long)(base + 0x10bd8) & ~3);
     if (special)
@@ -693,7 +689,7 @@ extern "C" void GTMenuBuildEventSessionConfig(unsigned int arg1, int mode, int f
     if (!mode) {
         CarPrepEntrySource *car = (CarPrepEntrySource *)(garage + (index * 164 + 4));
         GTMenuBuildCarPartsCache((Parts *)parts, car->garage_id);
-        GTMenuLoadInstalledPartSlots((CarPartState *)parts, &car->rec);
+        GTMenuLoadInstalledPartSlots((Parts *)parts, &car->rec);
     }
 }
 

@@ -4,11 +4,7 @@
 #include "arcade_entry_modes.h"
 #include "arcade_sequence.h"
 #include "arcade_course_spec.h"
-
-extern int g_arcade_entry_mode_flag;
-
-extern unsigned char g_race_block_base;
-struct ArcadeEntryAvailabilityFlags { unsigned char a : 1, b : 1, c : 1; };
+#include "arcade_internal.h"
 
 /* Negative indices are always available. Only flagged records with nonnegative indices in the first table contribute to the aggregate result. */
 static void arcade_refresh_entry_availability(void)
@@ -52,20 +48,6 @@ int arcade_has_flagged_primary_entry(void)
 {
     return g_arcade_entry_mode_flag;
 }
-
-extern unsigned char g_arcade_slot0_car_summary_table[0x3f0];
-extern short g_arcade_selected_entry_mode;
-
-struct ArcadeEntryModeState {
-    char pad_00[20];
-    int mode;
-    int flag;
-};
-
-struct ArcadeEntryModeContext {
-    char pad_00[456];
-    struct ArcadeEntryModeState *entry;
-};
 
 /* The zero-flag path uses byte-addressed work buffers 1008 bytes apart and writes a halfword value of 5 before refreshing availability. */
 void arcade_init_entry_mode(struct ArcadeEntryModeContext *arg, int flag)

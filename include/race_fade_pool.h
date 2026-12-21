@@ -8,9 +8,9 @@ typedef struct RaceFadeEntry {
     short life;
     short position_xor;
     short decay;
-    short pad_0c[2];
+    int world_x;
     int value;
-    int pad_14;
+    int world_z;
 } RaceFadeEntry;
 
 struct RaceFadePool {
@@ -20,8 +20,16 @@ struct RaceFadePool {
     short phase;
     short active;
     short free;
-    short pad_16;
+    unsigned char _unk_0x16[2];
     RaceFadeEntry entries[1];
 };
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+RaceFadeEntry *race_fade_pool_alloc_entry(struct RaceFadePool *pool, int kind);
+#ifdef __cplusplus
+}
+#endif
 
 #endif

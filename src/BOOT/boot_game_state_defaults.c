@@ -5,12 +5,10 @@
 #include "game_state.h"
 #include "gt2_volume_ids.h"
 #include "save_records_and_garage.h"
+#include "boot_internal.h"
 
 /* Keep the indexed byte offset together before adding the state base. */
 #define SAVE_OFFSET(member) ((int)&((SaveData *)0)->member)
-
-extern GameState g_game_state;
-extern struct { char pad[6]; unsigned short count; } g_course_table;
 
 static inline int is_player_slot(int index)
 {
@@ -35,15 +33,6 @@ static inline int is_rank_slot(int index)
 /* Reset options, controller defaults, garages, course/license/machine-test records, and career state for a fresh save. */
 void boot_init_game_state_defaults(void)
 {
-    struct Binding { char bytes[11]; };
-    struct MenuDialogPartSettings { char bytes[20]; };
-    struct Player {
-        struct Binding bindings[4];
-        char pad[18];
-        struct MenuDialogPartSettings settings;
-    };
-    extern struct Binding g_title_default_bindings_kind0, g_title_default_bindings_kind1, g_title_default_bindings_kind2, g_title_default_bindings_kind3;
-    extern struct MenuDialogPartSettings pad_default_level_calibration;
     unsigned char *options = g_game_state.save.options;
     unsigned char *p;
     int i, j, on;
@@ -52,7 +41,7 @@ void boot_init_game_state_defaults(void)
     memset(options, 0, 182);
 
     for (i = 0; is_player_slot(i); ++i) {
-        struct Player *player = (struct Player *)(options + 10 + i * 82);
+        struct BootPlayerOptionLayout *player = (struct BootPlayerOptionLayout *)(options + 10 + i * 82);
         player->bindings[0] = g_title_default_bindings_kind0;
         player->bindings[1] = g_title_default_bindings_kind1;
         player->bindings[2] = g_title_default_bindings_kind2;

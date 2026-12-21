@@ -59,6 +59,36 @@ struct ContactScratch {
 #define CONTACT_SCRATCH PSX_SCRATCH(struct ContactScratch)
 #define WALL_PROBES ((struct WallProbe *)(PSX_SCRATCHPAD_BASE + sizeof(CONTACT_SCRATCH->dt)))
 
+struct SpadSuspCar {
+    int inv_scale;
+    int susp_len[4];
+    int spring_f[4];
+    int damper_f[4];
+};
+
+struct SpadSusp {
+    int dt;
+    struct SpadSuspCar car[6];
+};
+#define SUSP_SCRATCH PSX_SCRATCH(struct SpadSusp)
+
+struct WheelSurfaceQuery {
+    unsigned char surface;
+    unsigned char detail;
+    unsigned char flags;
+    unsigned char _unk_0x03[1];
+    unsigned short track_node;
+    unsigned char _unk_0x06[2];
+    int pos[3];
+    int height;
+};
+
+struct WheelSurfaceScratch {
+    int preceding_word;
+    struct WheelSurfaceQuery queries[6][4];
+};
+#define SURFACE_SCRATCH PSX_SCRATCH(struct WheelSurfaceScratch)
+
 struct CourseObjectTranslation {
     int translation_xyz[3];
 };

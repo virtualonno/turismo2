@@ -3,9 +3,7 @@
 #include "arcade_hooks.h"
 #include "arcade_course_spec.h"
 #include "race_game_state.h"
-
-extern short g_arcade_entry_table_0_count, g_arcade_entry_table_1_count, g_arcade_entry_table_2_count, g_arcade_entry_table_3_count, g_arcade_entry_table_4_count, g_arcade_entry_table_5_count, g_arcade_entry_table_6_count;
-extern unsigned int compute_name_key(const unsigned char *s);
+#include "arcade_internal.h"
 
 /* The game changes the first byte of two of the display names at startup. */
 static unsigned char sArcadeCourseIdSpeed[] = "speed";
@@ -627,7 +625,7 @@ static inline struct RaceGameState *arcade_state(void)
     return &g_game_state;
 }
 
-static inline void set_active(struct ArcadeEntry *entry, int mode, int active, unsigned char *flags)
+static inline void set_arcade_entry_active(struct ArcadeEntry *entry, int mode, int active, unsigned char *flags)
 {
     entry->active = active;
     if (entry->index != -1 && (mode & active))
@@ -644,7 +642,7 @@ static int arcade_init_entry_table(struct ArcadeEntry *entry, int mode)
         entry->hash = compute_name_key(entry->name);
         entry->active = 0;
         if (arcade_is_course_group_available(entry->kind)) {
-            set_active(entry, mode, 1, flags);
+            set_arcade_entry_active(entry, mode, 1, flags);
             if (entry->active)
                 count++;
         }

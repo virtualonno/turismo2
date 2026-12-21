@@ -5,6 +5,40 @@
  * and race overlay both index the setup using a 0xbf7c-byte stride. */
 enum { RACE_SETUP_OFFSET = 0xbf7c, RACE_RESULT_OFFSET = 0xc508, RACE_LAP_LOG_OFFSET = 0xc5a8 };
 
+enum { RACE_TIME_UNSET_SENTINEL = 0x157529ff };
+
+enum RaceType {
+    RACE_TYPE_SPLIT_SCREEN = 0,
+    RACE_TYPE_FREE_RUN = 1,
+    RACE_TYPE_EVENT_RACE = 2,
+    RACE_TYPE_LICENSE_TEST = 3,
+    RACE_TYPE_ARCADE_RACE = 4,
+    RACE_TYPE_TIME_TRIAL = 6,
+    RACE_TYPE_MACHINE_TEST_400M = 7,
+    RACE_TYPE_MACHINE_TEST_1000M = 8,
+    RACE_TYPE_MACHINE_TEST_MAX_SPEED = 9,
+    RACE_TYPE_PRACTICE = 10,
+    RACE_TYPE_SPECIAL_EVENT = 11,
+    RACE_TYPE_DEMO = 12
+};
+
+enum RaceTimingMode {
+    RACE_TIMING_MODE_AUTO_LEAD = 1,
+    RACE_TIMING_MODE_SECTOR_TEST = 3,
+    RACE_TIMING_MODE_LAP_TEST = 5
+};
+
+enum RaceModeRuleClass {
+    RACE_RULE_CLASS_NONE = 0,
+    RACE_RULE_CLASS_LICENSE_TEST = 1,
+    RACE_RULE_CLASS_EVENT_PENALTY = 2
+};
+
+enum CourseEntryFlags {
+    COURSE_FLAG_DIRT = 0x04,
+    COURSE_FLAG_POINT_TO_POINT = 0x20
+};
+
 struct RaceBlockCar {
     int body, color;
     unsigned int wheel_flags;

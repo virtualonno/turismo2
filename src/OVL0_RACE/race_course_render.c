@@ -1,4 +1,5 @@
 #include "psx_scratchpad.h"
+#include "camera_path.h"
 #include "race_entries.h"
 #include "race_prim.h"
 #include "race_state_hooks.h"
@@ -8,18 +9,37 @@
 #include "matrix.h"
 #include "race_course_render.h"
 
-void matrix_set_translation_xyz(void *, int, int, int);
+void matrix_set_translation_xyz(struct CourseRenderScratch *, int, int, int);
 
-extern void race_render_unclipped_object_part(void *);
-extern void race_render_clipped_object_part(void *);
+struct CourseObjectLodEntry {
+    int key;
+    unsigned char *part;
+};
 
-extern short gt_sin_tbl[];
-extern unsigned long *g_prim_buf_ptr;
-extern unsigned int *g_prim_buf_end;
-extern short *BuildRotationMatrixXYZ(short *m, int y, int x, int z);
-extern void matrix_postmultiply_transform(void *, void *);
-extern int SetupModelClipParameters(void *, int, int, int);
-extern unsigned int TestModelBoundsClip(void *, void *, void *);
+struct CourseObjectModel {
+    int header;
+    struct CourseObjectLodEntry lods[1];
+};
+
+struct PolyGT4 {
+    unsigned int tag;
+    unsigned int rgb0;
+    short x0, y0;
+    unsigned char u0, v0;
+    unsigned short clut;
+    unsigned int rgb1;
+    short x1, y1;
+    unsigned char u1, v1;
+    unsigned short tpage;
+    unsigned int rgb2;
+    short x2, y2;
+    unsigned char u2, v2;
+    unsigned char _unk_0x26[2];
+    unsigned int rgb3;
+    short x3, y3;
+    unsigned char u3, v3;
+    unsigned char _unk_0x32[2];
+};
 
 /* Publish the new packet cursor before reloading the GTE light matrix
  * that the billboard pass borrowed for the yaw rotation. */
@@ -45,37 +65,6 @@ static inline void race_finish_tree_batch(volatile struct CourseRenderScratch *s
  * mesh by scaled squared distance, and submits clipped or unclipped geometry. */
 static void race_render_course_object_list(unsigned int view_context, unsigned int object_list)
 {
-    struct CourseObjectLodEntry {
-        int key;
-        unsigned char *part;
-    };
-    struct CourseObjectModel {
-        int header;
-        struct CourseObjectLodEntry lods[1];
-    };
-    struct CourseObjectModelTableView {
-        int pad[5];
-        unsigned char *object_model_table;
-    };
-    struct CourseObjectLightQuad {
-        unsigned int tag;
-        unsigned int rgb0;
-        short x0, y0;
-        unsigned char u0, v0;
-        unsigned short clut;
-        unsigned int rgb1;
-        short x1, y1;
-        unsigned char u1, v1;
-        unsigned short tpage;
-        unsigned int rgb2;
-        short x2, y2;
-        unsigned char u2, v2;
-        unsigned short pad2;
-        unsigned int rgb3;
-        short x3, y3;
-        unsigned char u3, v3;
-        unsigned short pad3;
-    };
     unsigned int object_index;
     unsigned char *course_base = (unsigned char *)&g_race_context;
     short *sines = gt_sin_tbl;
@@ -106,12 +95,12 @@ static void race_render_course_object_list(unsigned int view_context, unsigned i
         {
             unsigned char *course_table_base = course_base;
             course_table_base += 0xb534;
-            object_model = *(struct CourseObjectModel **)(((struct CourseObjectModelTableView *)course_table_base)->object_model_table + (*(short *)(object_instance + 6) << 2) + 4);
+            object_model = *(struct CourseObjectModel **)(((CourseState *)course_table_base)->object_model_table + (*(short *)(object_instance + 6) << 2) + 4);
         }
         COURSE_MEMBER(view) = *(struct CourseViewScratch *)(view_context + 8);
-        matrix_postmultiply_transform(COURSE_SCRATCH, object_matrix);
+        matrix_postmultiply_transform((MATRIX *)COURSE_SCRATCH, (MATRIX *)object_matrix);
 
-        lod_index = model_lod_find_threshold_index(object_model, model_lod_compute_scaled_distance_squared(object_model, (void *)((unsigned int)scratch | sizeof(COURSE_SCRATCH->view.rotation)), (*(int *)(view_context + 120) << 12) / object_lod_scale));
+        lod_index = model_lod_find_threshold_index((struct ModelLodThresholdTable *)object_model, model_lod_compute_scaled_distance_squared((struct ModelLodThresholdTable *)object_model, (long *)((unsigned int)scratch | sizeof(COURSE_SCRATCH->view.rotation)), (*(int *)(view_context + 120) << 12) / object_lod_scale));
         if (lod_index == -1)
             continue;
 
@@ -248,7 +237,7 @@ static void race_render_course_object_list(unsigned int view_context, unsigned i
             unsigned char *light_record = *(unsigned char **)(part + 40);
             if (light_count != 0) {
                 unsigned char *light_records_end = light_record + light_count * 20;
-                struct CourseObjectLightQuad *prim = COURSE_MEMBER(primitive);
+                struct PolyGT4 *prim = COURSE_MEMBER(primitive);
                 int sin_val = sines[256];
                 int cos_val = sines[1280];
                 unsigned char *biased_light_ot_base = COURSE_MEMBER(view.ordering_table) - 32;
@@ -260,6 +249,7 @@ static void race_render_course_object_list(unsigned int view_context, unsigned i
                 do {
                     int u_left = 128;
                     int depth_shift = COURSE_MEMBER(object_depth_shift);
+                    /* kept: Volatile light-record load preserves register allocation and load order before the GTE transform. */
                     unsigned int packed_light_xy = *(volatile unsigned int *)light_record;
                     unsigned int packed_light_z_scale = *(unsigned int *)(light_record + 4);
                     unsigned int light_color = *(unsigned int *)(light_record + 16);
@@ -452,13 +442,13 @@ void race_render_visible_course_objects(unsigned int view_context, unsigned int 
 
     do {
         if ((visible_group_mask & 1) != 0) {
-            race_render_course_object_list(view_context, *(unsigned int *)(void *)(280 + group_cursor));
+            race_render_course_object_list(view_context, *(unsigned int *)(280 + group_cursor));
         }
         group_cursor += 4;
         group_index += 1;
         visible_group_mask >>= 1;
     } while (group_index < 32);
-    race_render_course_object_list(view_context, *(unsigned int *)(void *)(course_context + ((unsigned int)group_index << 2) + 280));
+    race_render_course_object_list(view_context, *(unsigned int *)(course_context + ((unsigned int)group_index << 2) + 280));
 }
 
 void race_relocate_course_offsets(struct Offsets *course_offsets, int load_base)
@@ -488,34 +478,10 @@ struct SectorNode {
     unsigned short clip_class;
 };
 
-struct PolyGT4 {
-    unsigned int tag;
-    unsigned int rgb0;
-    short x0, y0;
-    unsigned char u0, v0;
-    unsigned short clut;
-    unsigned int rgb1;
-    short x1, y1;
-    unsigned char u1, v1;
-    unsigned short tpage;
-    unsigned int rgb2;
-    short x2, y2;
-    unsigned char u2, v2;
-    unsigned short pad2;
-    unsigned int rgb3;
-    short x3, y3;
-    unsigned char u3, v3;
-    unsigned short pad3;
-};
-
 struct RaceOffset;
 struct BBox;
-extern unsigned char g_race_render_options[];
-extern void matrix_to_rot(void *, void *);
-extern void race_render_unclipped_sector_part(void *);
-extern void race_render_clipped_sector_part(void *);
 static void race_swap_matrix_yz_columns(short *matrix);
-static void race_reset_gte_translation_and_far_color(void *render_scratch);
+static void race_reset_gte_translation_and_far_color(struct CourseRenderScratch *render_scratch);
 static unsigned int race_classify_bbox_clip(struct RaceOffset *view_scratch, struct BBox *box);
 static unsigned int race_approx_offset_distance(const struct RaceOffset *view_offset, const int *position);
 
@@ -943,7 +909,7 @@ unsigned int race_render_course_sectors(unsigned int view_context, unsigned int 
         COURSE_MEMBER(far_limit) = 512;
     }
 
-    matrix_to_rot((void *)yaw_info, (void *)(view_context + 164));
+    matrix_to_rot((short *)yaw_info, (short *)(view_context + 164));
     visible_group_mask = 0;
     nearest_sector_node = 0;
     visibility_index = 0;
@@ -1132,7 +1098,7 @@ static void race_swap_matrix_yz_columns(short *matrix)
     matrix[8] = y;
 }
 
-static void race_reset_gte_translation_and_far_color(void *render_scratch)
+static void race_reset_gte_translation_and_far_color(struct CourseRenderScratch *render_scratch)
 {
     matrix_set_translation_xyz(render_scratch, 0, 0, 0);
     /* GTE: clear the translation vector (TRX, TRY, TRZ) */
@@ -1145,8 +1111,14 @@ static void race_reset_gte_translation_and_far_color(void *render_scratch)
     GTE_ZERO_GFC();
 }
 
-struct RaceOffset { int pad[8]; int x, y, z; };
-int race_test_vertex_clip_flags(void *view, void *vertices, int count);
+struct RaceOffset { unsigned char _unk_0x00[32]; int x, y, z; };
+struct CourseClipVertex {
+    short x;
+    short z;
+    short y;
+    unsigned char _unk_0x06[2];
+};
+int race_test_vertex_clip_flags(struct RaceOffset *view, struct CourseClipVertex *vertices, int count);
 
 struct BBoxXZ {
     int x;
@@ -1155,12 +1127,6 @@ struct BBoxXZ {
 struct BBox {
     struct BBoxXZ xz[4];
     int y[2];
-};
-struct CourseClipVertex {
-    short x;
-    short z;
-    short y;
-    short pad;
 };
 static unsigned int race_classify_bbox_clip(struct RaceOffset *view_scratch, struct BBox *box)
 {
@@ -1209,7 +1175,7 @@ static unsigned int race_classify_bbox_clip(struct RaceOffset *view_scratch, str
         level_y = box->y[1];
         levels_remaining--;
     }
-    clip_flags = race_test_vertex_clip_flags(view_scratch, (char *)view_scratch + 156, 8);
+    clip_flags = race_test_vertex_clip_flags(view_scratch, (struct CourseClipVertex *)((char *)view_scratch + 156), 8);
     if (clip_flags & 31)
         return 2;
     return ((clip_flags >> 16) & 63) != 0;

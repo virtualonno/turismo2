@@ -3,6 +3,8 @@
 #include "texture_state.h"
 #include "title_glyph_quad.h"
 #include "title_texture.h"
+#include "title_internal.h"
+#include "title_bss_externs.h"
 
 
 static void TitleResetTextureGlyphCache(void)
@@ -19,8 +21,6 @@ static void TitleRasterizeGlyphCodes(const unsigned char *entries)
     if (!g_game_state.language_id)
         texture_loader_rasterize_glyph_codes(state, entries);
 }
-
-extern const unsigned char *g_title_choice_prompt;
 
 struct TextureGlyph;
 

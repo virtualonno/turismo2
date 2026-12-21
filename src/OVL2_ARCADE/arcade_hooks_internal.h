@@ -25,19 +25,13 @@
 #include "screen_transition.h"
 #include <memory.h>
 #include "arcade_record_menu.h"
+#include "arcade_internal.h"
 
 extern ArcadePlayerChoice g_arcade_pair_player_states[2];
-struct ArcadeFontTable;
-struct ArcadeEntryModeContext;
-struct ArcadeStack;
 struct ArcadeMenuContext;
-struct ArcadeCountdown { int pad[5]; int timer, mode; };
-typedef struct { long vx, vy, vz; } Vec3;
 
 extern ArcadeRecordView g_arcade_course_record_pair_view;
 extern ArcadeRecordView g_arcade_course_lap_record_view;
-extern struct ArcadeFontTable g_arcade_caption_font_table, g_arcade_ui_font_table;
-extern struct ArcadeFontTable g_arcade_small_font_table;
 extern int g_arcade_countdown_next_entry[21];
 extern char g_arcade_saved_car_info_name[];
 extern unsigned char g_arcade_course_text_fade_start_color[];
@@ -72,7 +66,6 @@ extern short *g_arcade_car_specs_by_kind[];
 extern int g_arcade_title_ctx_ptr;
 extern int g_title_ctx_ptr;
 extern unsigned char g_arcade_slot1_car_summary_table[0x3f0];
-extern char g_arcade_text_record_buffer[];
 extern char g_arcade_page_heading_2[];
 extern char g_arcade_page_heading_3[];
 extern char g_arcade_page_heading_4[];
@@ -81,15 +74,6 @@ extern char g_arcade_page_heading_6[];
 extern char g_arcade_pair_car_selection_heading[];
 extern char g_arcade_record_view_heading[];
 extern char g_arcade_page_heading_9[];
-
-extern void play_menu_sfx(int);
-extern void *ot_alloc_sprite(void *, unsigned);
-extern void applyFontStyle(void *, void *);
-extern void menu_draw_gradient_box(void *, void *, int);
-extern int crt_sprintf_gtos_alias(char *, const char *, ...);
-extern int menu_interpolate_color(unsigned char *, unsigned char *, int, int);
-extern int menu_get_gauge_transition_level(void *);
-extern void menu_draw_transition_gauge(void *, unsigned long *, int, int);
 
 extern void arcade_init_entry_mode(struct ArcadeEntryModeContext *, int);
 int arcade_update_stack_countdown(struct ArcadeStack *s);

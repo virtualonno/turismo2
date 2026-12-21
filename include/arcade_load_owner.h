@@ -4,7 +4,7 @@
 #include "arcade_entry.h"
 
 struct ArcadeLoadOwner {
-    char pad[548];
+    unsigned char _unk_0x00[548];
     struct ArcadeLoader loader;
 };
 

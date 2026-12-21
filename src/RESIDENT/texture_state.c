@@ -1,16 +1,15 @@
 #include "runtime_hooks.h"
 #include "texture_state.h"
+#include "font_and_prim_render.h"
 #include "psx_intrinsics.h"
 
 struct SpriteTile {
-    unsigned char pad0[15];
+    unsigned char _unk_0x00[15];
     unsigned char tall;
     unsigned short clut;
     unsigned short tpage;
     unsigned short uv;
 };
-
-extern unsigned long *g_prim_buf_ptr;
 
 unsigned long *enqueueTextureGlyphQuad(struct SpriteTile *tile, unsigned long *ot, unsigned long rgb)
 {
@@ -91,7 +90,7 @@ struct TextureGlyph *findOrAllocateTextureGlyph(struct TextureState *state, int 
         unsigned short code;
         unsigned char ready, mode;
         short clut, page;
-        unsigned char u, v, pad[2];
+        unsigned char u, v, _unk_0x16[2];
     } *node, *parent, **link;
     int mask, bit, col, row, u, v, columnCount, page, clut, x, y;
 

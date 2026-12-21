@@ -5,18 +5,13 @@
 #include "boot_iso_reader.h"
 #include "crt_ncmp.h"
 #include "crt_ncpy.h"
+#include "boot_internal.h"
 
 
 /* Resolve components from the current ISO directory. A path consisting only of a slash returns the saved root record. Intermediate components must have directory flag 0x02. */
 unsigned char *boot_resolve_iso_path(unsigned char *ctx, char *path)
 {
-    struct Record {
-        unsigned char length, attrLength;
-        unsigned int extent;
-        unsigned char pad[19];
-        unsigned char flags;
-    } __attribute__((packed));
-    struct Record *dir = (struct Record *)(34 + ctx);
+    struct BootIsoDirRecord *dir = (struct BootIsoDirRecord *)(34 + ctx);
     char part[256];
     char *slash;
     int len;
@@ -32,7 +27,7 @@ unsigned char *boot_resolve_iso_path(unsigned char *ctx, char *path)
         len = slash ? slash - path : strlen(path);
         crt_strncpy_no_pad(part, path, len);
         part[len] = 0;
-        dir = (struct Record *)boot_find_iso_directory_record(ctx, dir->extent, part);
+        dir = (struct BootIsoDirRecord *)boot_find_iso_directory_record(ctx, dir->extent, part);
         if (!slash || !dir)
             return (unsigned char *)dir;
         path = slash + 1;
@@ -42,9 +37,6 @@ unsigned char *boot_resolve_iso_path(unsigned char *ctx, char *path)
         }
     }
 }
-
-struct IsoReader;
-extern char *crt_strcat(char *dest, const char *src);
 
 /* Append the ISO version suffix ;1 and compare using each record's identifier length. Return a pointer into the sector buffer or the split-record scratch area at offset 69. A zero record length sets status 3 and ends the search. */
 unsigned char *boot_find_iso_directory_record(unsigned char *ctx, unsigned int sector, char *name)

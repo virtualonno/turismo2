@@ -1,13 +1,11 @@
 #include "sector_read.h"
+#include "resident_internal.h"
 
 struct SectorWindow {
-    int unk0[3];
+    unsigned char _unk_0x00[12];
     unsigned char *start;
     unsigned char *end;
 };
-
-extern void cd_stream_pop_sector(void);
-extern unsigned char *cd_stream_wait_for_sector(void);
 
 struct SectorWindow *cd_stream_refill_inflate_sector(struct SectorWindow *window)
 {

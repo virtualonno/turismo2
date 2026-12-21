@@ -6,6 +6,7 @@
 #include "psx_scratchpad.h"
 #include "ovl0_sim_internal.h"
 #include "race_options.h"
+#include "race_context.h"
 
 int race_surface_resistance_scale_q12[8] = { 409, 4096, 2730, 6144, 6144, 6144, 2730, 4096 };
 struct FeedbackTable g_race_feedback_table = {
@@ -62,31 +63,23 @@ int race_drive_speed_difference_gain_q12(int difference)
 /* Select or blend driven-axle speeds, account for reverse, and apply the current gear ratio to obtain nonnegative engine speed. */
 static int race_engine_speed_from_driven_axles(struct RaceCarMotion *car)
 {
-    struct GearRatiosView {
-        char reserved_before_drive_type[0x370];
-        unsigned char drive_type;
-        char reserved_before_torque_split[3];
-        short torque_split;
-        char reserved_before_ratios[0x2e];
-        int ratios[8];
-    };
     int speed = 0;
 
-    switch (((struct GearRatiosView *)car)->drive_type) {
-    case 0:
-    case 4:
-    case 5:
-        speed = car->scaled[1];
+    switch (car->data.gears.drivetrain_type) {
+    case CAR_DRIVE_RWD:
+    case CAR_DRIVE_AWD_VARIABLE:
+    case CAR_DRIVE_AWD_REAR_VARIABLE:
+        speed = car->axle_speed[1];
         break;
-    case 1:
-    case 2:
-        speed = car->scaled[0];
+    case CAR_DRIVE_FWD:
+    case CAR_DRIVE_AWD_FRONT_PRIMARY:
+        speed = car->axle_speed[0];
         break;
-    case 3:
-        speed = (car->scaled[0] + car->scaled[1]) / 2;
+    case CAR_DRIVE_AWD_CENTER_DIFF:
+        speed = (car->axle_speed[0] + car->axle_speed[1]) / 2;
         break;
-    case 6:
-        speed = car->scaled[1] + fixed_mul_q12_trunc(((struct GearRatiosView *)car)->torque_split, car->scaled[0] - car->scaled[1]);
+    case CAR_DRIVE_AWD_TORQUE_SPLIT:
+        speed = car->axle_speed[1] + fixed_mul_q12_trunc(car->data.gears.torque_split, car->axle_speed[0] - car->axle_speed[1]);
         break;
     }
 
@@ -94,7 +87,7 @@ static int race_engine_speed_from_driven_axles(struct RaceCarMotion *car)
         speed = -speed;
     if (speed <= 0)
         return 0;
-    return fixed_mul_q12_floor64(652, fixed_mul_q12_floor64(((struct GearRatiosView *)car)->ratios[car->gear], speed));
+    return fixed_mul_q12_floor64(652, fixed_mul_q12_floor64(car->data.gears.gear_ratios[car->gear], speed));
 }
 
 void race_update_engine_rpm_clamped(struct RaceCarMotion *car)
@@ -107,27 +100,17 @@ void race_update_engine_rpm_clamped(struct RaceCarMotion *car)
     car->rpm = rpm;
 }
 
-static void race_update_single_gear_drive_state(struct RaceSingleGearDriveState *state, int index)
+static void race_update_single_gear_drive_state(struct RaceCarMotion *state, int index)
 {
-    if (state->value == 0)
-        state->flag = 0;
+    if (state->clutch_engagement == 0)
+        state->drive_active = CAR_DRIVE_STATE_DISENGAGED;
     else
-        state->flag = 1;
+        state->drive_active = CAR_DRIVE_STATE_ENGAGED;
 }
 
 /* Compute each wheel's signed Q12 longitudinal slip ratio, clamp it to unit magnitude and attenuate it at low reference speeds. */
-static void race_car_compute_longitudinal_slip_ratios(unsigned int car_address, int car_index)
+static void race_car_compute_longitudinal_slip_ratios(struct RaceCarMotion *car, int car_index)
 {
-    struct Wheel {
-        char reserved_before_speed[24];
-        int speed;
-        char reserved_before_scale[14];
-        short scale;
-        int x, z;
-        char reserved_before_ratio[16];
-        short ratio;
-        char reserved_after_ratio[34];
-    };
     enum { slip_threshold = GT2_SLIP_THRESHOLD };
     unsigned int i;
     struct DriveSlip *slip, *base;
@@ -135,14 +118,14 @@ static void race_car_compute_longitudinal_slip_ratios(unsigned int car_address, 
     i = 0;
     base = DRIVE_SCRATCH->cars[car_index].wheels;
     for (;;) {
-        struct Wheel *wheel;
+        struct RaceCarWheel *wheel;
         int velocity, speed;
         if (i >= 4)
             break;
-        wheel = (struct Wheel *)(car_address + 1120) + i;
+        wheel = &car->wheels[i];
         slip = base + i;
-        velocity = fixed_mul_q12_trunc(slip->z, wheel->x) -
-                   fixed_mul_q12_trunc(slip->x, wheel->z);
+        velocity = fixed_mul_q12_trunc(slip->z, wheel->velocity_x) -
+                   fixed_mul_q12_trunc(slip->x, wheel->velocity_z);
         speed = wheel->speed;
         slip->reference = 0;
         if ((unsigned int)(speed + slip_threshold) <= 2 * slip_threshold) {
@@ -159,27 +142,27 @@ static void race_car_compute_longitudinal_slip_ratios(unsigned int car_address, 
             slip->reference = -1;
         } else if (speed > 0) {
             if (velocity <= speed) {
-                slip->ratio = ((long long)fixed_mul_q12_trunc(wheel->scale, velocity - speed) << 12) / speed;
+                slip->ratio = ((long long)fixed_mul_q12_trunc(wheel->speed_factor, velocity - speed) << 12) / speed;
                 slip->direction = 1;
                 slip->reference = 1;
             } else {
                 if ((unsigned int)(velocity + slip_threshold) <= 2 * slip_threshold)
                     slip->ratio = 0;
                 else
-                    slip->ratio = ((long long)fixed_mul_q12_trunc(wheel->scale, velocity - speed) << 12) / velocity;
+                    slip->ratio = ((long long)fixed_mul_q12_trunc(wheel->speed_factor, velocity - speed) << 12) / velocity;
                 slip->direction = -1;
                 slip->reference = -1;
             }
         } else {
             if (velocity >= speed) {
-                slip->ratio = ((long long)fixed_mul_q12_trunc(wheel->scale, velocity - speed) << 12) / speed;
+                slip->ratio = ((long long)fixed_mul_q12_trunc(wheel->speed_factor, velocity - speed) << 12) / speed;
                 slip->direction = -1;
                 slip->reference = 1;
             } else {
                 if ((unsigned int)(velocity + slip_threshold) <= 2 * slip_threshold)
                     slip->ratio = 0;
                 else
-                    slip->ratio = ((long long)fixed_mul_q12_trunc(wheel->scale, velocity - speed) << 12) / velocity;
+                    slip->ratio = ((long long)fixed_mul_q12_trunc(wheel->speed_factor, velocity - speed) << 12) / velocity;
                 slip->direction = 1;
                 slip->reference = -1;
             }
@@ -197,57 +180,30 @@ static void race_car_compute_longitudinal_slip_ratios(unsigned int car_address, 
             if (v < 22760)
                 slip->ratio = fixed_mul_q12_low32_trunc((v * 737) >> 12, slip->ratio);
         }
-        wheel->ratio = slip->ratio;
+        wheel->slip_ratio = slip->ratio;
         i++;
     }
 }
 
-void race_update_longitudinal_slip_ratios(char *base, int count)
+void race_update_longitudinal_slip_ratios(struct RaceSimulationCarEntry *cars, int count)
 {
     int i;
-    char *p;
+    struct RaceSimulationCarEntry *entry;
 
     i = 0;
-    p = base;
+    entry = cars;
 loop:
     if (i < count) {
-        race_car_compute_longitudinal_slip_ratios((unsigned int)(p + 44), i);
-        p += 2880;
+        race_car_compute_longitudinal_slip_ratios(&entry->motion, i);
+        entry++;
         i++;
         goto loop;
     }
 }
 
 /* Evaluate each axle's paired tire curves at the signed wheel slip ratio and retain the absolute slip magnitude and both curve outputs. */
-static void race_evaluate_tire_slip_curves(void *cars, int count)
+static void race_evaluate_tire_slip_curves(struct RaceSimulationCarEntry *entries, int count)
 {
-    struct TireAxle {
-        char reserved_before_curve1[44];
-        char curve1[64];
-        char curve2[108];
-    };
-    struct TireData {
-        char reserved_before_axles[404];
-        struct TireAxle axles[2];
-        char reserved_after_axles[1120 - 404 - 2 * 216];
-    };
-    struct TireWheel {
-        char reserved_before_slip_magnitude[58];
-        short slip_magnitude;
-        char reserved_before_slip_curve_output_2[10];
-        short slip_curve_output_2;
-        char reserved_after_slip_curve_output_2[32];
-    };
-    struct TireCar {
-        struct TireData data;
-        struct TireWheel wheels[4];
-    };
-    struct TireEntry {
-        char reserved_before_car[44];
-        struct TireCar car;
-        char pad_end[2880 - 44 - 1120 - 4 * 104];
-    };
-    struct TireEntry *entries = (struct TireEntry *)cars;
     int i;
     unsigned int j;
     unsigned int scratch;
@@ -255,14 +211,14 @@ static void race_evaluate_tire_slip_curves(void *cars, int count)
     i = 0;
     scratch = PSX_SCRATCHPAD_BASE;
     for (; ; i++) {
-        struct TireCar *car;
-        struct TireData *data;
+        struct RaceCarMotion *car;
+        struct RaceCarData *data;
         if (i >= count)
             break;
-        car = &entries[i].car;
+        car = &entries[i].motion;
         data = &car->data;
         for (j = 0; ; j++) {
-            struct TireAxle *axle;
+            struct RaceCarTireCurves *axle;
             struct ScratchWheelView *view;
             struct DriveScratchCar *scratch_car;
             unsigned int car_offset;
@@ -274,11 +230,11 @@ static void race_evaluate_tire_slip_curves(void *cars, int count)
             view = (struct ScratchWheelView *)(j * sizeof(struct DriveSlip) +
                                                i * sizeof(struct DriveScratchCar) + scratch);
             scratch_car = (struct DriveScratchCar *)(car_offset + scratch);
-            axle = &data->axles[j >> 1];
-            race_interpolate_curve_pair(axle->curve1, axle->curve2,
+            axle = &data->tire[j >> 1];
+            race_interpolate_curve_pair(&axle->slip_grip_x_curve, &axle->slip_grip_y_curve,
                           view->wheel.ratio,
                           &scratch_car->wheels[j].force,
-                          &car->wheels[j].slip_curve_output_2);
+                          &car->wheels[j].slip_curve_y);
             val = view->wheel.ratio;
             if (val < 0)
                 val = -val;
@@ -294,11 +250,11 @@ static void race_apply_next_gear(struct RaceCarMotion *car, int index)
 
     if (next == -1)
         return;
-    if (car->active != 0) {
+    if (car->drive_active != CAR_DRIVE_STATE_DISENGAGED) {
         if (next != 0 && car->gear != 0)
-            car->active = 3;
+            car->drive_active = CAR_DRIVE_STATE_SHIFTING;
         else
-            car->active = 2;
+            car->drive_active = CAR_DRIVE_STATE_ENGAGING;
     }
     car->gear = next;
 }
@@ -315,10 +271,10 @@ static void race_select_forward_or_reverse_gear(struct RaceCarMotion *car, int i
     int next = -1;
 
     if (!scratch->flags[index][0]) {
-        if (car->speed > 1138 || car->throttle_demand) {
+        if (car->longitudinal_velocity > 1138 || car->throttle_demand) {
             if (!gear)
                 next = 1;
-        } else if (car->speed < -1138 && gear) {
+        } else if (car->longitudinal_velocity < -1138 && gear) {
             next = 0;
         }
     } else if (gear) {
@@ -327,60 +283,18 @@ static void race_select_forward_or_reverse_gear(struct RaceCarMotion *car, int i
     if (next != -1) {
         car->gear = next;
         if (car->data.gears.count == 2)
-            car->active = 2;
+            car->drive_active = CAR_DRIVE_STATE_ENGAGING;
     }
 }
 
 /* Integrates per-wheel tire temperature and wear across all active vehicles
  * and evaluates the resulting Q12 longitudinal and lateral grip multipliers. */
-void race_update_tire_wear_and_grip(void *cars, int count)
+void race_update_tire_wear_and_grip(struct RaceSimulationCarEntry *entries, int count)
 {
-    struct TireParams {
-        char reserved_before_load_curve[144];
-        char load_curve[44];
-        char angle_curve[28];
-    };
-    struct WearWheel {
-        char reserved_before_load[8];
-        int load;
-        char reserved_before_surface[8];
-        unsigned char surface;
-        char reserved_before_grip[31];
-        int grip;
-        short factor;
-        char reserved_before_indicator[5];
-        char indicator;
-        char reserved_before_wear[36];
-        int wear;
-    };
-    struct WearData {
-        char reserved_before_tire[404];
-        struct TireParams tire[2];
-        char reserved_before_surface_factor[4];
-        short surface_factor[16];
-        short camber[2];
-        char reserved_after_camber[244];
-    };
-    struct WearCar {
-        struct WearData data;
-        struct WearWheel wheels[4];
-        char reserved_before_angle[70];
-        short angle;
-        char reserved_before_previous_angle[174];
-        short previous_angle;
-        char reserved_before_flags[149];
-        unsigned char flags;
-        char reserved_after_flags[902];
-    };
-    struct WearEntry {
-        char reserved_before_car[44];
-        struct WearCar car;
-    };
-    struct WearEntry *entries = cars;
     int i;
     for (i = 0; ; i++) {
-        struct WearCar *car;
-        struct WearData *data;
+        struct RaceCarMotion *car;
+        struct RaceCarData *data;
         int enabled;
         int j;
         unsigned int k;
@@ -391,106 +305,87 @@ void race_update_tire_wear_and_grip(void *cars, int count)
         if (i >= count)
             break;
         max_wear = &g_race_tire_wear_enabled;
-        car = &entries[i].car;
+        car = &entries[i].motion;
         data = &car->data;
-        enabled = *max_wear && !(car->flags & 16);
+        enabled = *max_wear && !(car->flags & CAR_FLAG_OFF_TRACK_SURFACE);
         if (enabled) {
             for (j = 0; ; j++) {
-                struct WearWheel *wheel;
+                struct RaceCarWheel *wheel;
                 int wear;
                 if (j >= 4)
                     break;
                 wheel = &car->wheels[j];
-                wear = wheel->wear;
+                wear = wheel->tire_wear;
                 if (wear >= g_race_tire_wear_enabled) {
-                    wheel->wear = g_race_tire_wear_enabled;
-                    wheel->factor = 4096 - race_tire_max_wear_grip_reduction_q12;
-                    wheel->indicator = 127;
+                    wheel->tire_wear = g_race_tire_wear_enabled;
+                    wheel->grip_factor = 4096 - race_tire_max_wear_grip_reduction_q12;
+                    wheel->wear_indicator = 127;
                 } else if (wear >= race_tire_wear_breakpoint) {
                     int ratio = ((long long)(wear - race_tire_wear_breakpoint) << 12) / (g_race_tire_wear_enabled - race_tire_wear_breakpoint);
-                    wheel->factor = 4096 - race_tire_breakpoint_grip_reduction_q12 - fixed_mul_q12_floor64(ratio, race_tire_max_wear_grip_reduction_q12 - race_tire_breakpoint_grip_reduction_q12);
+                    wheel->grip_factor = 4096 - race_tire_breakpoint_grip_reduction_q12 - fixed_mul_q12_floor64(ratio, race_tire_max_wear_grip_reduction_q12 - race_tire_breakpoint_grip_reduction_q12);
                     if (ratio >= 4096)
-                        wheel->indicator = 127;
+                        wheel->wear_indicator = 127;
                     else
-                        wheel->indicator = 64 + (ratio >> 6);
+                        wheel->wear_indicator = 64 + (ratio >> 6);
                 } else if (wear >= 0) {
                     int ratio = ((long long)wear << 12) / race_tire_wear_breakpoint;
-                    wheel->factor = 4096 - fixed_mul_q12_floor64(race_tire_breakpoint_grip_reduction_q12, ratio);
+                    wheel->grip_factor = 4096 - fixed_mul_q12_floor64(race_tire_breakpoint_grip_reduction_q12, ratio);
                     if (ratio >= 4096)
-                        wheel->indicator = 63;
+                        wheel->wear_indicator = 63;
                     else
-                        wheel->indicator = ratio >> 6;
+                        wheel->wear_indicator = ratio >> 6;
                 } else if (wear >= race_initial_tire_condition) {
                     int ratio = ((long long)-wear << 12) / -race_initial_tire_condition;
-                    wheel->factor = 4096 - fixed_mul_q12_floor64(*(int *)&race_tire_reset_reduction_q12[0], ratio);
+                    wheel->grip_factor = 4096 - fixed_mul_q12_floor64(*(int *)&race_tire_reset_reduction_q12[0], ratio);
                     if (ratio >= 4096)
-                        wheel->indicator = -63;
+                        wheel->wear_indicator = -63;
                     else
-                        wheel->indicator = -(ratio >> 6);
+                        wheel->wear_indicator = -(ratio >> 6);
                 } else {
-                    wheel->factor = 4096;
-                    wheel->indicator = -128;
+                    wheel->grip_factor = 4096;
+                    wheel->wear_indicator = -128;
                 }
             }
         }
-        delta = car->angle - car->previous_angle;
+        delta = car->roll - car->ground_roll;
         angles[0] = angles[2] = -delta;
         angles[1] = angles[3] = delta;
         for (k = 0; ; k++) {
-            struct WearWheel *wheel;
-            struct TireParams *tire;
+            struct RaceCarWheel *wheel;
+            struct RaceCarTireCurves *tire;
             int load, angle, grip;
             if (k >= 4)
                 break;
             wheel = &car->wheels[k];
-            load = wheel->load;
+            load = wheel->contact_load;
             if (enabled)
-                load = (wheel->factor * load) >> 12;
+                load = (wheel->grip_factor * load) >> 12;
             tire = &data->tire[k / 2];
-            load = eval_engine_curve_clamped(tire->load_curve, load);
+            load = eval_engine_curve_clamped((EngineCurve *)&tire->load_curve, load);
             angle = angles[k] + data->camber[k / 2];
             if (angle < 0)
                 angle = -angle;
-            angle = (short)race_interpolate_curve(tire->angle_curve, angle);
+            angle = (short)race_interpolate_curve(&tire->camber_curve, angle);
             grip = (angle * load) >> 12;
-            wheel->grip = (data->surface_factor[wheel->surface] * grip) >> 8;
+            wheel->grip = (data->surface_scale_q8[wheel->surface_type] * grip) >> 8;
         }
     }
 }
 
 /* Compute wheel travel angles and Q12 slip weights from planar velocity, suppressing slip at very low speeds. */
-void race_update_wheel_slip_angles_and_weights(void *cars, int count)
+void race_update_wheel_slip_angles_and_weights(struct RaceSimulationCarEntry *entries, int count)
 {
-    struct SlipWheel {
-        char reserved_before_vx[44];
-        int vx;
-        int vy;
-        char reserved_before_slip_angle[28];
-        short slip_angle;
-        short slip_weight;
-        char reserved_after_slip_weight[20];
-    };
-    struct SlipCar {
-        char reserved_before_wheels[1120];
-        struct SlipWheel wheels[4];
-    };
-    struct SlipEntry {
-        char reserved_before_car[44];
-        struct SlipCar car;
-        char pad_end[2880 - 44 - 1120 - 4 * 104];
-    };
-    struct SlipEntry *entries = (struct SlipEntry *)cars;
     int i;
     unsigned int j;
 
     for (i = 0; ; i++) {
-        struct SlipCar *car;
+        struct RaceCarMotion *car;
         if (i >= count)
             break;
-        car = &entries[i].car;
+        car = &entries[i].motion;
         for (j = 0; ; j++) {
             int vx, vy;
-            struct SlipWheel *wheel;
+            struct RaceCarWheel *wheel;
             int weight;
             int angle;
             short *weight_out;
@@ -498,9 +393,9 @@ void race_update_wheel_slip_angles_and_weights(void *cars, int count)
             if (j >= 4)
                 break;
             wheel = &car->wheels[j];
-            vx = wheel->vx;
-            vy = wheel->vy;
-            weight_out = &wheel->slip_weight;
+            vx = wheel->velocity_x;
+            vy = wheel->velocity_z;
+            weight_out = &wheel->slip_gain;
             if (vx < -11380 || vx > 11380 || vy > 11380 || vy < -11380) {
                 weight = 4096;
             } else {
@@ -524,7 +419,7 @@ void race_update_wheel_slip_angles_and_weights(void *cars, int count)
     }
 }
 
-static int race_evaluate_lateral_force_curve(void *curve, int angle)
+static int race_evaluate_lateral_force_curve(struct RaceCurve *curve, int angle)
 {
     short sign;
     short folded;
@@ -546,170 +441,41 @@ static int race_evaluate_lateral_force_curve(void *curve, int angle)
     return sign * (short)race_interpolate_curve(curve, folded);
 }
 
-
-struct DriveWheel {
-    char reserved_before_load[8];
-    int load;
-    short angle;
-    char reserved_before_surface[6];
-    unsigned char surface;
-    char reserved_before_speed[3];
-    int speed;
-    char reserved_before_wear_active[6];
-    unsigned char wear_active;
-    char reserved_before_scale[7];
-    short scale;
-    int previous_speed;
-    int planar_velocity_y;
-    int grip;
-    short grip_factor;
-    short slip;
-    short lateral_slip;
-    unsigned char wear_delta;
-    char reserved_before_limit[7];
-    short limit;
-    char reserved_before_direction[8];
-    short direction;
-    short gain;
-    int lateral;
-    int drive;
-    int brake;
-    short input;
-    char reserved_before_flags;
-    unsigned char flags;
-    int wear;
-};
-
-struct DriveGears {
-    char reserved_before_count[2];
-    unsigned char count;
-    char reserved_before_limit[33];
-    unsigned short limit;
-    char reserved_before_engine_response[118];
-    int engine_response;
-};
-
-struct DriveData {
-    char reserved_before_axle[12];
-    short axle[2];
-    char reserved_before_track[8];
-    short track[2];
-    char reserved_before_mass[12];
-    short mass, inverse_mass;
-    char reserved_before_inverse_reference_grip[8];
-    short inverse_reference_grip;
-    char reserved_before_inverse_inertia[50];
-    int inverse_inertia;
-    char reserved_before_engine[16];
-    EngineCurve engine;
-    char pad_engine[404 - 124 - sizeof(EngineCurve)];
-    char curves[2][216];
-    char reserved_before_gears[44];
-    struct DriveGears gears;
-    short wheel_mass[2];
-    int scales[2];
-    int rear_scale;
-    char reserved_before_base_load[20];
-    int base_load[2];
-    char reserved_before_lateral_wear[12];
-    short lateral_wear[2], slip_wear[2];
-    char reserved_before_control_mode[13];
-    signed char control_mode;
-    char reserved_after_control_mode[2];
-};
-
-struct DriveBody {
-    struct DriveData data;
-    struct DriveWheel wheels[4];
-    char reserved_before_gain[10];
-    short gain;
-    char reserved_before_brake_pressure[6];
-    short brake_pressure;
-    short rear_input;
-    char reserved_before_gear[2];
-    unsigned char gear, active;
-    char reserved_before_timer[2];
-    unsigned char timer;
-    char reserved_before_engine_speed[7];
-    int engine_speed;
-    int velocity[3];
-    char reserved_before_lateral_load[22];
-    short lateral_load;
-    int yaw_rate;
-    short pitch_rate, roll_rate;
-    char reserved_before_forward[20];
-    short forward[4], side[4];
-    char reserved_before_speed[44];
-    int speed, acceleration;
-    short rpm;
-    char reserved_before_suppress_lateral_motion[3];
-    signed char suppress_lateral_motion;
-    char reserved_before_dt[76];
-    short dt;
-    char reserved_before_throttle[8];
-    short throttle;
-    char reserved_before_countdown_active[14];
-    unsigned char countdown_active;
-    char reserved_before_longitudinal_bias;
-    short longitudinal_bias;
-    char reserved_before_longitudinal_accel[8];
-    int longitudinal_accel, lateral_accel;
-    int longitudinal_force_adjustment, lateral_force_adjustment, force;
-    char reserved_before_impulse[64];
-    int impulse[2];
-    char reserved_before_driving_mode[6];
-    unsigned char driving_mode;
-    char reserved_before_status[5];
-    union {
-        unsigned int word;
-        struct {
-            unsigned char low, flags;
-            unsigned short timer;
-        } parts;
-    } status;
-};
-
-struct DriveEntry {
-    char reserved_before_body[44];
-    struct DriveBody body;
-    char tail[2880 - 44 - sizeof(struct DriveBody)];
-};
-
 /* Advance free-running or coupled engine speed, resolve engagement transitions, and refresh the clamped RPM reading. */
-static inline void drive_engine_update(struct DriveBody *car, int i, struct DriveScratch *scratch)
+static inline void drive_engine_update(struct RaceCarMotion *car, int i, struct DriveScratch *scratch)
 {
-    struct DriveData *data = &car->data;
-    struct DriveGears *gears = &data->gears;
+    struct RaceCarData *data = &car->data;
+    struct RaceCarTransmission *gears = &data->gears;
     EngineCurve *engine = &data->engine;
 
-    if (!car->active) {
+    if (!car->drive_active) {
         int minimum = (engine->min_rpm << 12) / 60;
-        int torque = race_compute_engine_output((struct RaceCarMotion *)car, car->throttle);
-        car->engine_speed += fixed_mul_q16_trunc(fixed_mul_q12_trunc(torque, gears->engine_response), scratch->dt);
+        int torque = race_compute_engine_output(car, car->throttle_demand);
+        car->engine_speed += fixed_mul_q16_trunc(fixed_mul_q12_trunc(torque, gears->flywheel_inertia), scratch->dt);
         if (car->engine_speed < minimum)
             car->engine_speed = minimum;
     } else {
-        int speed = race_engine_speed_from_driven_axles((struct RaceCarMotion *)car);
-        if (car->active == 1) {
+        int speed = race_engine_speed_from_driven_axles(car);
+        if (car->drive_active == CAR_DRIVE_STATE_ENGAGED) {
             if (gears->count == 2)
                 car->engine_speed = scratch->cars[i].scale * speed >> 12;
             else
                 car->engine_speed = speed;
-        } else if (car->active == 2 || car->active == 3) {
+        } else if (car->drive_active == CAR_DRIVE_STATE_ENGAGING || car->drive_active == CAR_DRIVE_STATE_SHIFTING) {
             int target = scratch->cars[i].target_speed;
             int previous = scratch->cars[i].previous_speed;
             int engage = (target >= previous && car->engine_speed >= speed) ||
                          (previous >= target && car->engine_speed <= speed);
             if (engage) {
-                car->active = 1;
+                car->drive_active = CAR_DRIVE_STATE_ENGAGED;
                 car->engine_speed = speed;
-                car->timer = race_simulation_fps / 5;
+                car->shift_timer = race_simulation_fps / 5;
             }
-            if (car->active == 3 && scratch->cars[i].target_speed <= (data->engine.min_rpm << 12) / 60)
-                car->active = 0;
-            if (car->active == 2 && car->brake_pressure == 4096 &&
+            if (car->drive_active == CAR_DRIVE_STATE_SHIFTING && scratch->cars[i].target_speed <= (data->engine.min_rpm << 12) / 60)
+                car->drive_active = CAR_DRIVE_STATE_DISENGAGED;
+            if (car->drive_active == CAR_DRIVE_STATE_ENGAGING && car->brake_input == 4096 &&
                 car->engine_speed < ((data->engine.min_rpm + 500) << 12) / 60)
-                car->active = 0;
+                car->drive_active = CAR_DRIVE_STATE_DISENGAGED;
         }
         if (car->engine_speed < 0)
             car->engine_speed = 0;
@@ -719,17 +485,17 @@ static inline void drive_engine_update(struct DriveBody *car, int i, struct Driv
                 car->engine_speed = maximum;
         }
     }
-    race_update_engine_rpm_clamped((struct RaceCarMotion *)car);
+    race_update_engine_rpm_clamped(car);
 }
 
 /* Accumulate load-weighted longitudinal and lateral slip wear on asphalt and cap the reported per-tick increment at 255. */
-static inline void drive_update_wear(struct DriveBody *car, struct DriveScratch *scratch)
+static inline void drive_update_wear(struct RaceCarMotion *car, struct DriveScratch *scratch)
 {
-    struct DriveData *data = &car->data;
+    struct RaceCarData *data = &car->data;
     int k;
 
     for (k = 0; ; k++) {
-        struct DriveWheel *wheel;
+        struct RaceCarWheel *wheel;
         int axle, load, wear;
         if (k >= 4)
             break;
@@ -737,16 +503,16 @@ static inline void drive_update_wear(struct DriveBody *car, struct DriveScratch 
         axle = k >> 1;
         wheel->wear_delta = 0;
         /* Surface 0 (asphalt) is the only surface that accumulates tire wear. */
-        if (wheel->surface)
+        if (wheel->surface_type)
             continue;
-        load = wheel->load;
+        load = wheel->contact_load;
         if (!load)
             continue;
-        load = (load + data->base_load[axle]) / 3;
-        wear = wheel->slip * data->slip_wear[axle] >> 12;
+        load = (load + data->sprung_axle_weight[axle]) / 3;
+        wear = wheel->slip_magnitude * data->slip_wear[axle] >> 12;
         wear += wheel->lateral_slip * data->lateral_wear[axle] >> 12;
         wear = (wear * load >> 12) * scratch->dt >> 16;
-        wheel->wear += wear;
+        wheel->tire_wear += wear;
         if (wear > 255)
             wear = 255;
         wheel->wear_delta = wear;
@@ -754,7 +520,7 @@ static inline void drive_update_wear(struct DriveBody *car, struct DriveScratch 
 }
 
 /* Advance drivetrain engagement, tire forces, vehicle motion and optional tire wear for one simulation tick. */
-void race_update_drivetrains_and_tire_forces(struct DriveEntry *cars, int count)
+void race_update_drivetrains_and_tire_forces(struct RaceSimulationCarEntry *cars, int count)
 {
     struct DriveScratch *work = DRIVE_SCRATCH;
     short x[4], z[4];
@@ -762,46 +528,46 @@ void race_update_drivetrains_and_tire_forces(struct DriveEntry *cars, int count)
     {
         int i = 0;
         for (; ; i++) {
-            struct DriveBody *car;
-            struct DriveData *data;
+            struct RaceCarMotion *car;
+            struct RaceCarData *data;
 
             if (i >= count)
                 break;
-            car = &((struct DriveEntry *)cars)[i].body;
+            car = &cars[i].motion;
             data = &car->data;
-            DRIVE_SCRATCH->dt = car->dt;
+            DRIVE_SCRATCH->dt = car->time_step_q16;
             DRIVE_SCRATCH->cars[i].target_speed = 0;
             DRIVE_SCRATCH->cars[i].previous_speed = 0;
             if (car->data.gears.count == 1) {
-                race_update_single_gear_drive_state((struct RaceSingleGearDriveState *)car, i);
+                race_update_single_gear_drive_state(car, i);
             } else {
-                switch (car->active) {
-                case 0:
-                    if (car->gain) {
-                        if ((car->speed > 11380 && car->gear) || (car->speed < -11380 && !car->gear)) {
-                            if (car->throttle > 1024)
-                                car->active = 3;
-                        } else if (car->rpm > car->data.gears.limit)
-                            car->active = 2;
+                switch (car->drive_active) {
+                case CAR_DRIVE_STATE_DISENGAGED:
+                    if (car->clutch_engagement) {
+                        if ((car->longitudinal_velocity > 11380 && car->gear) || (car->longitudinal_velocity < -11380 && !car->gear)) {
+                            if (car->throttle_demand > 1024)
+                                car->drive_active = CAR_DRIVE_STATE_SHIFTING;
+                        } else if (car->rpm > car->data.gears.idle_rpm)
+                            car->drive_active = CAR_DRIVE_STATE_ENGAGING;
                         else
-                            car->gain = 0;
+                            car->clutch_engagement = 0;
                     }
                     break;
-                case 1:
-                    if (!car->gain)
-                        car->active = 0;
+                case CAR_DRIVE_STATE_ENGAGED:
+                    if (!car->clutch_engagement)
+                        car->drive_active = CAR_DRIVE_STATE_DISENGAGED;
                     else if (car->data.gears.count == 2)
-                        DRIVE_SCRATCH->cars[i].target_speed = race_engine_speed_from_driven_axles((struct RaceCarMotion *)car);
+                        DRIVE_SCRATCH->cars[i].target_speed = race_engine_speed_from_driven_axles(car);
                     break;
                 }
-                if (car->active == 2 || car->active == 3) {
+                if (car->drive_active == CAR_DRIVE_STATE_ENGAGING || car->drive_active == CAR_DRIVE_STATE_SHIFTING) {
                     DRIVE_SCRATCH->cars[i].previous_speed = car->engine_speed;
-                    DRIVE_SCRATCH->cars[i].target_speed = race_engine_speed_from_driven_axles((struct RaceCarMotion *)car);
-                    if (car->active == 3) {
+                    DRIVE_SCRATCH->cars[i].target_speed = race_engine_speed_from_driven_axles(car);
+                    if (car->drive_active == CAR_DRIVE_STATE_SHIFTING) {
                         if (DRIVE_SCRATCH->cars[i].target_speed < DRIVE_SCRATCH->cars[i].previous_speed)
-                            car->throttle = 0;
+                            car->throttle_demand = 0;
                         else
-                            car->throttle = 4096;
+                            car->throttle_demand = 4096;
                     }
                 }
             }
@@ -814,9 +580,9 @@ void race_update_drivetrains_and_tire_forces(struct DriveEntry *cars, int count)
                     if (j >= 4)
                         break;
                     axle = j / 2;
-                    DRIVE_SCRATCH->cars[i].wheels[j].input = car->wheels[j].input * data->scales[axle] >> 12;
+                    DRIVE_SCRATCH->cars[i].wheels[j].input = car->wheels[j].brake_input * data->axle_scale[axle] >> 12;
                 }
-                rear = car->rear_input * data->rear_scale >> 12;
+                rear = car->handbrake_input * data->rear_scale >> 12;
 
                 for (j = 2; ; j++) {
                     int input;
@@ -830,14 +596,14 @@ void race_update_drivetrains_and_tire_forces(struct DriveEntry *cars, int count)
                 unsigned int j;
 
                 for (j = 0; ; j++) {
-                    struct DriveWheel *wheel;
+                    struct RaceCarWheel *wheel;
                     int flags;
                     if (j >= 4)
                         break;
                     wheel = &car->wheels[j];
-                    flags = DRIVE_SCRATCH->cars[i].wheels[j].input ? 2 : 0;
-                    if (!wheel->load)
-                        flags |= 1;
+                    flags = DRIVE_SCRATCH->cars[i].wheels[j].input ? CAR_WHEEL_FLAG_BRAKING : 0;
+                    if (!wheel->contact_load)
+                        flags |= CAR_WHEEL_FLAG_AIRBORNE;
                     wheel->flags = flags;
                 }
             }
@@ -849,42 +615,42 @@ void race_update_drivetrains_and_tire_forces(struct DriveEntry *cars, int count)
         struct DriveScratch *scratch = DRIVE_SCRATCH;
 
         for (; ; i++) {
-            struct DriveBody *car;
+            struct RaceCarMotion *car;
             int load, k;
             if (i >= count)
                 break;
-            car = &((struct DriveEntry *)cars)[i].body;
+            car = &cars[i].motion;
             load = 0;
             car->longitudinal_force_adjustment = 0;
-            car->force = 0;
+            car->drive_force = 0;
             car->lateral_force_adjustment = 0;
             car->longitudinal_accel = 0;
             for (k = 0; k < 4; k++)
-                load += fixed_mul_q12_floor64(car->wheels[k].load, race_surface_resistance_scale_q12[car->wheels[k].surface]);
-            if (car->speed > 0)
-                scratch->cars[i].resistance = -fixed_mul_q12_floor64(eval_engine_curve_clamped(&g_race_resistance_curve, car->speed), load);
-            else if (car->speed < 0)
-                scratch->cars[i].resistance = fixed_mul_q12_floor64(eval_engine_curve_clamped(&g_race_resistance_curve, -car->speed), load);
+                load += fixed_mul_q12_floor64(car->wheels[k].contact_load, race_surface_resistance_scale_q12[car->wheels[k].surface_type]);
+            if (car->longitudinal_velocity > 0)
+                scratch->cars[i].resistance = -fixed_mul_q12_floor64(eval_engine_curve_clamped((EngineCurve *)&g_race_resistance_curve, car->longitudinal_velocity), load);
+            else if (car->longitudinal_velocity < 0)
+                scratch->cars[i].resistance = fixed_mul_q12_floor64(eval_engine_curve_clamped((EngineCurve *)&g_race_resistance_curve, -car->longitudinal_velocity), load);
             else
                 scratch->cars[i].resistance = 0;
         }
     }
 
-    race_evaluate_tire_slip_curves((struct DriveEntry *)cars, count);
+    race_evaluate_tire_slip_curves(cars, count);
     {
         int i = 0;
         struct DriveScratch *scratch = DRIVE_SCRATCH;
 
         for (; ; i++) {
-            struct DriveBody *car;
+            struct RaceCarMotion *car;
             if (i >= count)
                 break;
-            car = &((struct DriveEntry *)cars)[i].body;
+            car = &cars[i].motion;
             {
                 unsigned int j;
 
                 for (j = 0; ; j++) {
-                    struct DriveWheel *wheel;
+                    struct RaceCarWheel *wheel;
                     struct DriveSlip *slip;
                     unsigned int offset;
                     int force, scaled, drive, brake, drive_scaled, brake_scaled;
@@ -896,7 +662,7 @@ void race_update_drivetrains_and_tire_forces(struct DriveEntry *cars, int count)
                     force = fixed_mul_q12_floor64(slip->force, car->wheels[j].grip);
                     if (slip->direction < 0)
                         force = -force;
-                    scaled = fixed_mul_q12_trunc(wheel->scale, force);
+                    scaled = fixed_mul_q12_trunc(wheel->speed_factor, force);
                     if (slip->reference >= 0) {
                         drive = force;
                         brake = 0;
@@ -910,8 +676,8 @@ void race_update_drivetrains_and_tire_forces(struct DriveEntry *cars, int count)
                     }
                     slip->drive = drive_scaled;
                     slip->brake = brake_scaled;
-                    wheel->drive = drive;
-                    wheel->brake = brake;
+                    wheel->drive_force = drive;
+                    wheel->brake_force = brake;
                 }
             }
         }
@@ -921,52 +687,52 @@ void race_update_drivetrains_and_tire_forces(struct DriveEntry *cars, int count)
         int i;
 
         for (i = 0; ; i++) {
-            struct DriveBody *car;
-            struct DriveData *data;
+            struct RaceCarMotion *car;
+            struct RaceCarData *data;
             if (i >= count)
                 break;
-            car = &((struct DriveEntry *)cars)[i].body;
+            car = &cars[i].motion;
             data = &car->data;
             {
                 unsigned int j;
 
                 for (j = 0; ; j++) {
-                    struct DriveWheel *wheel;
+                    struct RaceCarWheel *wheel;
                     int speed, delta;
                     if (j >= 4)
                         break;
                     wheel = &car->wheels[j];
-                    if (!wheel->gain) {
-                        wheel->lateral = 0;
+                    if (!wheel->slip_gain) {
+                        wheel->lateral_force = 0;
                         wheel->lateral_slip = 0;
                     } else {
-                        int direction = wheel->direction;
+                        int direction = wheel->slip_angle;
                         if (wheel->speed > 0) {
-                            int angle = angle_delta(wheel->angle, direction);
-                            int force = fixed_mul_q12_trunc(wheel->gain, race_evaluate_lateral_force_curve(data->curves[j / 2], angle));
-                            if (force > wheel->limit)
-                                force = wheel->limit;
-                            else if (force < -wheel->limit)
-                                force = -wheel->limit;
+                            int angle = angle_delta(wheel->steer_angle, direction);
+                            int force = fixed_mul_q12_trunc(wheel->slip_gain, race_evaluate_lateral_force_curve(&data->tire[j / 2].lateral_grip_curve, angle));
+                            if (force > wheel->slip_curve_y)
+                                force = wheel->slip_curve_y;
+                            else if (force < -wheel->slip_curve_y)
+                                force = -wheel->slip_curve_y;
                             wheel->lateral_slip = __builtin_abs(force);
-                            wheel->lateral = fixed_mul_q12_low32_trunc(wheel->grip, force);
+                            wheel->lateral_force = fixed_mul_q12_low32_trunc(wheel->grip, force);
                         } else {
-                            int angle = angle_delta(wheel->angle + 2048, direction);
-                            int force = fixed_mul_q12_trunc(wheel->gain, race_evaluate_lateral_force_curve(data->curves[j / 2], angle));
-                            if (force > wheel->limit)
-                                force = wheel->limit;
-                            else if (force < -wheel->limit)
-                                force = -wheel->limit;
+                            int angle = angle_delta(wheel->steer_angle + 2048, direction);
+                            int force = fixed_mul_q12_trunc(wheel->slip_gain, race_evaluate_lateral_force_curve(&data->tire[j / 2].lateral_grip_curve, angle));
+                            if (force > wheel->slip_curve_y)
+                                force = wheel->slip_curve_y;
+                            else if (force < -wheel->slip_curve_y)
+                                force = -wheel->slip_curve_y;
                             wheel->lateral_slip = __builtin_abs(force);
-                            wheel->lateral = -fixed_mul_q12_low32_trunc(wheel->grip, force);
+                            wheel->lateral_force = -fixed_mul_q12_low32_trunc(wheel->grip, force);
                         }
                     }
                     speed = wheel->speed;
-                    delta = car->speed - speed;
+                    delta = car->longitudinal_velocity - speed;
                     if (speed > -5690 && speed < 5690 && delta > -1138 && delta < 1138) {
                         int wheel_speed;
-                        int v = fixed_mul_q12_trunc(gt_cos_tbl[wheel->angle & 4095], wheel->planar_velocity_y)
-                              + fixed_mul_q12_trunc(gt_sin_tbl[wheel->angle & 4095], car->wheels[j].previous_speed);
+                        int v = fixed_mul_q12_trunc(gt_cos_tbl[wheel->steer_angle & 4095], wheel->velocity_z)
+                              + fixed_mul_q12_trunc(gt_sin_tbl[wheel->steer_angle & 4095], car->wheels[j].velocity_x);
                         short adjustment;
                         wheel_speed = speed;
                         if (v > 0) {
@@ -987,7 +753,7 @@ void race_update_drivetrains_and_tire_forces(struct DriveEntry *cars, int count)
                             wheel_speed = -wheel_speed;
                         adjustment = fixed_mul_q12_low32_trunc((5690 - wheel_speed) * 2948 >> 12, v);
                     addAdjustment:
-                        wheel->lateral += adjustment;
+                        wheel->lateral_force += adjustment;
                     }
                 }
             }
@@ -997,13 +763,13 @@ void race_update_drivetrains_and_tire_forces(struct DriveEntry *cars, int count)
     {
         int i = 0;
         for (; ; i++) {
-            struct DriveBody *car;
+            struct RaceCarMotion *car;
             int drive_force;
             short mass;
             if (i >= count)
                 break;
-            car = &((struct DriveEntry *)cars)[i].body;
-            work->dt = car->dt;
+            car = &cars[i].motion;
+            work->dt = car->time_step_q16;
             drive_force = 0;
             {
                 unsigned int j;
@@ -1012,33 +778,33 @@ void race_update_drivetrains_and_tire_forces(struct DriveEntry *cars, int count)
                     int value;
                     if (j >= 4)
                         break;
-                    value = fixed_mul_q12_low32_trunc(DRIVE_SCRATCH->cars[i].wheels[j].z, car->wheels[j].drive);
+                    value = fixed_mul_q12_low32_trunc(DRIVE_SCRATCH->cars[i].wheels[j].z, car->wheels[j].drive_force);
                     drive_force += value;
                 }
             }
-            car->force += drive_force;
-            car->force += DRIVE_SCRATCH->cars[i].resistance;
+            car->drive_force += drive_force;
+            car->drive_force += DRIVE_SCRATCH->cars[i].resistance;
             mass = 0;
             {
                 unsigned int j;
 
                 for (j = 0; ; j++) {
-                    struct DriveWheel *wheel;
+                    struct RaceCarWheel *wheel;
                     if (j >= 4)
                         break;
                     wheel = &car->wheels[j];
-                    if (!(wheel->flags & 13))
-                        mass += car->data.wheel_mass[j / 2];
+                    if (!(wheel->flags & CAR_WHEEL_FLAG_LOCKED_MASK))
+                        mass += car->data.gears.wheel_inertia[j / 2];
                 }
             }
             if (mass)
                 DRIVE_SCRATCH->cars[i].inverse_mass = 0x1000000 / (mass + car->data.mass);
             else
                 DRIVE_SCRATCH->cars[i].inverse_mass = car->data.inverse_mass;
-            car->longitudinal_accel += fixed_mul_q12_trunc(car->force + car->longitudinal_force_adjustment + car->longitudinal_bias,
+            car->longitudinal_accel += fixed_mul_q12_trunc(car->drive_force + car->longitudinal_force_adjustment + car->aero_drag_force,
                                                     DRIVE_SCRATCH->cars[i].inverse_mass);
-            car->speed += fixed_mul_q16_trunc(car->longitudinal_accel, DRIVE_SCRATCH->dt);
-            if (car->speed) {
+            car->longitudinal_velocity += fixed_mul_q16_trunc(car->longitudinal_accel, DRIVE_SCRATCH->dt);
+            if (car->longitudinal_velocity) {
                 int speed, force, accel;
                 force = 0;
                 {
@@ -1048,47 +814,47 @@ void race_update_drivetrains_and_tire_forces(struct DriveEntry *cars, int count)
                         int value;
                         if (j >= 4)
                             break;
-                        value = fixed_mul_q12_low32_trunc(DRIVE_SCRATCH->cars[i].wheels[j].z, car->wheels[j].brake);
+                        value = fixed_mul_q12_low32_trunc(DRIVE_SCRATCH->cars[i].wheels[j].z, car->wheels[j].brake_force);
                         force += value;
-                        /* Retail quirk: induced cornering drag reads wheels[0].lateral
-                         * (front-left) for all four wheels instead of wheels[j].lateral. */
-                        force -= fixed_mul_q12_low32_trunc(DRIVE_SCRATCH->cars[i].wheels[j].x, car->wheels[0].lateral);
+                        /* Retail quirk: induced cornering drag reads wheels[0].lateral_force
+                         * (front-left) for all four wheels instead of wheels[j].lateral_force. */
+                        force -= fixed_mul_q12_low32_trunc(DRIVE_SCRATCH->cars[i].wheels[j].x, car->wheels[0].lateral_force);
                     }
                 }
                 accel = fixed_mul_q12_low32_trunc(DRIVE_SCRATCH->cars[i].inverse_mass, force);
-                speed = car->speed + fixed_mul_q16_trunc(accel, DRIVE_SCRATCH->dt);
-                if ((car->speed ^ speed) >= 0) {
-                    car->force += force;
+                speed = car->longitudinal_velocity + fixed_mul_q16_trunc(accel, DRIVE_SCRATCH->dt);
+                if ((car->longitudinal_velocity ^ speed) >= 0) {
+                    car->drive_force += force;
                     car->longitudinal_accel += accel;
                 } else {
                     speed = 0;
                     /* Retail quirk: multiplies by Q16 dt through a Q12 multiply instead of inv_dt. */
-                    car->longitudinal_accel += fixed_mul_q12_trunc(car->dt, -car->speed);
+                    car->longitudinal_accel += fixed_mul_q12_trunc(car->time_step_q16, -car->longitudinal_velocity);
                 }
-                car->speed = speed;
+                car->longitudinal_velocity = speed;
             }
         }
     }
 
-    race_update_car_wheels((unsigned int)cars, count);
+    race_update_car_wheels(cars, count);
     {
         int i;
 
         for (i = 0; ; i++) {
-            struct DriveBody *car;
+            struct RaceCarMotion *car;
             if (i >= count)
                 break;
-            car = &((struct DriveEntry *)cars)[i].body;
-            work->dt = car->dt;
+            car = &cars[i].motion;
+            work->dt = car->time_step_q16;
             if (car->data.gears.count == 1) {
-                race_update_engine_rpm_unclamped((struct RaceCarMotion *)car, i);
-                race_select_forward_or_reverse_gear((struct RaceCarMotion *)car, i);
+                race_update_engine_rpm_unclamped(car, i);
+                race_select_forward_or_reverse_gear(car, i);
             } else if (car->data.gears.count == 2) {
                 drive_engine_update(car, i, work);
-                race_select_forward_or_reverse_gear((struct RaceCarMotion *)car, i);
+                race_select_forward_or_reverse_gear(car, i);
             } else {
                 drive_engine_update(car, i, work);
-                race_apply_next_gear((struct RaceCarMotion *)car, i);
+                race_apply_next_gear(car, i);
             }
         }
     }
@@ -1097,34 +863,34 @@ void race_update_drivetrains_and_tire_forces(struct DriveEntry *cars, int count)
         int i;
 
         for (i = 0; ; i++) {
-            struct DriveBody *car;
-            struct DriveData *data;
+            struct RaceCarMotion *car;
+            struct RaceCarData *data;
             int moment, total;
             if (i >= count)
                 break;
-            car = &((struct DriveEntry *)cars)[i].body;
-            work->dt = car->dt;
+            car = &cars[i].motion;
+            work->dt = car->time_step_q16;
             data = &car->data;
-            if (car->suppress_lateral_motion) {
+            if (car->airborne) {
                 car->lateral_accel = 0;
                 car->lateral_load = 0;
                 continue;
             }
-            x[0] = -data->track[0];
-            z[0] = data->axle[0];
-            x[1] = data->track[0];
-            z[1] = data->axle[0];
-            x[2] = -data->track[1];
-            z[2] = -data->axle[1];
-            x[3] = data->track[1];
-            z[3] = -data->axle[1];
+            x[0] = -data->front_half_track;
+            z[0] = data->front_axle_distance;
+            x[1] = data->front_half_track;
+            z[1] = data->front_axle_distance;
+            x[2] = -data->rear_half_track;
+            z[2] = -data->rear_axle_distance;
+            x[3] = data->rear_half_track;
+            z[3] = -data->rear_axle_distance;
             total = 0;
             moment = 0;
             {
                 unsigned int j;
 
                 for (j = 0; ; j++) {
-                    struct DriveWheel *wheel;
+                    struct RaceCarWheel *wheel;
                     struct DriveSlip *slip;
                     unsigned int offset;
                     int lateral, longitudinal, fx, fz;
@@ -1133,23 +899,23 @@ void race_update_drivetrains_and_tire_forces(struct DriveEntry *cars, int count)
                     wheel = &car->wheels[j];
                     offset = sizeof(work->dt) + i * sizeof(struct DriveScratchCar);
                     slip = &((struct DriveScratchCar *)(offset + (unsigned int)work))->wheels[j];
-                    longitudinal = wheel->drive + wheel->brake;
-                    lateral = wheel->lateral;
+                    longitudinal = wheel->drive_force + wheel->brake_force;
+                    lateral = wheel->lateral_force;
                     fx = -fixed_mul_q12_trunc(slip->z, lateral) - fixed_mul_q12_trunc(slip->x, longitudinal);
                     fz = fixed_mul_q12_trunc(slip->z, longitudinal) - fixed_mul_q12_trunc(slip->x, lateral);
                     total += fx;
                     moment += fixed_mul_q12_trunc(x[j], fz) - fixed_mul_q12_trunc(z[j], fx);
                 }
             }
-            car->yaw_rate += fixed_mul_q16_trunc(work->dt, fixed_mul_q12_trunc(data->inverse_inertia, moment));
+            car->yaw_velocity += fixed_mul_q16_trunc(work->dt, fixed_mul_q12_trunc(data->inverse_inertia, moment));
             {
                 int limit = 0x80000;
-                if (car->yaw_rate > limit)
-                    car->yaw_rate = limit;
+                if (car->yaw_velocity > limit)
+                    car->yaw_velocity = limit;
                 else {
                     limit = -0x80000;
-                    if (car->yaw_rate < limit)
-                        car->yaw_rate = limit;
+                    if (car->yaw_velocity < limit)
+                        car->yaw_velocity = limit;
                 }
             }
             car->lateral_accel = fixed_mul_q12_trunc(total - car->lateral_force_adjustment, data->inverse_mass);
@@ -1161,54 +927,54 @@ void race_update_drivetrains_and_tire_forces(struct DriveEntry *cars, int count)
         int i;
 
         for (i = 0; ; i++) {
-            struct DriveBody *car;
+            struct RaceCarMotion *car;
             if (i >= count)
                 break;
-            car = &((struct DriveEntry *)cars)[i].body;
-            work->dt = car->dt;
-            if (car->countdown_active || car->status.parts.timer || car->driving_mode == 7) {
-                car->force = 0;
-                car->yaw_rate = 0;
+            car = &cars[i].motion;
+            work->dt = car->time_step_q16;
+            if (car->countdown_active || car->ai_delay || car->driving_mode == CAR_DRIVING_MODE_STOPPED) {
+                car->drive_force = 0;
+                car->yaw_velocity = 0;
                 car->velocity[0] = 0;
                 car->velocity[1] = 0;
-                if (!car->status.parts.timer) {
-                    car->pitch_rate = 0;
-                    car->roll_rate = 0;
+                if (!car->ai_delay) {
+                    car->pitch_velocity = 0;
+                    car->roll_velocity = 0;
                     car->velocity[2] = 0;
                 }
                 continue;
             }
-            if (!car->suppress_lateral_motion) {
-                if (car->speed > -1138 && car->speed < 1138 &&
-                    !car->wheels[0].gain && !car->wheels[1].gain &&
-                    !car->wheels[2].gain && !car->wheels[3].gain &&
-                    ((car->wheels[0].flags & 2) || (car->wheels[1].flags & 2) ||
-                     (car->wheels[2].flags & 2) || (car->wheels[3].flags & 2))) {
-                    car->yaw_rate = 0;
+            if (!car->airborne) {
+                if (car->longitudinal_velocity > -1138 && car->longitudinal_velocity < 1138 &&
+                    !car->wheels[0].slip_gain && !car->wheels[1].slip_gain &&
+                    !car->wheels[2].slip_gain && !car->wheels[3].slip_gain &&
+                    ((car->wheels[0].flags & CAR_WHEEL_FLAG_BRAKING) || (car->wheels[1].flags & CAR_WHEEL_FLAG_BRAKING) ||
+                     (car->wheels[2].flags & CAR_WHEEL_FLAG_BRAKING) || (car->wheels[3].flags & CAR_WHEEL_FLAG_BRAKING))) {
+                    car->yaw_velocity = 0;
                     car->velocity[0] = 0;
                     car->velocity[1] = 0;
-                    car->force = 0;
+                    car->drive_force = 0;
                     car->longitudinal_accel = 0;
                     car->lateral_accel = 0;
                     car->lateral_load = 0;
-                    car->speed = 0;
-                    car->acceleration = 0;
+                    car->longitudinal_velocity = 0;
+                    car->lateral_velocity = 0;
                 } else {
                     int k;
                     int forward = fixed_mul_q16_trunc(car->longitudinal_accel, work->dt);
                     int side = fixed_mul_q16_trunc(car->lateral_accel, work->dt);
                     for (k = 0; k < 2; k++)
-                        car->velocity[k] += fixed_mul_q12_low32_trunc(forward, car->forward[k]) +
-                                            fixed_mul_q12_low32_trunc(side, car->side[k]);
+                        car->velocity[k] += fixed_mul_q12_low32_trunc(forward, car->body_pose.axes[0][k]) +
+                                            fixed_mul_q12_low32_trunc(side, car->body_pose.axes[1][k]);
                 }
             }
-            if (car->impulse[0] || car->impulse[1]) {
+            if (car->overlap_correction[0] || car->overlap_correction[1]) {
                 int k;
                 for (k = 0; ; k++) {
                     int impulse;
                     if (k >= 2)
                         break;
-                    impulse = fixed_mul_q12_trunc(car->impulse[k], car->data.inverse_mass);
+                    impulse = fixed_mul_q12_trunc(car->overlap_correction[k], car->data.inverse_mass);
                     car->velocity[k] += fixed_mul_q16_trunc(impulse, work->dt);
                 }
             }
@@ -1220,13 +986,13 @@ void race_update_drivetrains_and_tire_forces(struct DriveEntry *cars, int count)
         struct DriveScratch *scratch = DRIVE_SCRATCH;
 
         for (; ; i++) {
-            struct DriveBody *car;
+            struct RaceCarMotion *car;
             if (i >= count)
                 break;
-            car = &((struct DriveEntry *)cars)[i].body;
-            if (car->status.parts.flags & 16)
+            car = &cars[i].motion;
+            if (car->flags & CAR_FLAG_OFF_TRACK_SURFACE)
                 continue;
-            scratch->dt = car->dt;
+            scratch->dt = car->time_step_q16;
             drive_update_wear(car, scratch);
         }
     }
@@ -1234,50 +1000,50 @@ void race_update_drivetrains_and_tire_forces(struct DriveEntry *cars, int count)
     if (race_is_outside_modes_3_and_6()) {
         int i;
         for (i = 0; ; i++) {
-            struct DriveBody *car;
+            struct RaceCarMotion *car;
             int flag;
             if (i >= count)
                 break;
-            car = &((struct DriveEntry *)cars)[i].body;
+            car = &cars[i].motion;
             flag = 0;
-            if (car->status.word & 0xc00)
+            if (*(unsigned int *)&car->course_point_type & ((CAR_FLAG_PIT_NEEDED | CAR_FLAG_PIT_REQUESTED) << 8))
                 continue;
             if (g_race_tire_wear_enabled) {
                 int k;
                 for (k = 0; ; k++) {
-                    struct DriveWheel *wheel;
+                    struct RaceCarWheel *wheel;
                     if (k >= 4)
                         break;
                     wheel = &car->wheels[k];
-                    if (wheel->wear >= 0 && wheel->grip_factor < race_drivetrain_tire_force_scale_q12) {
+                    if (wheel->tire_wear >= 0 && wheel->grip_factor < race_drivetrain_tire_force_scale_q12) {
                         flag = 1;
                         break;
                     }
                 }
             }
-            if (!flag && car_get_mode_rule_class(car) == 2) {
+            if (!flag && car_get_mode_rule_class(car) == RACE_RULE_CLASS_EVENT_PENALTY) {
                 int k;
                 for (k = 0; ; k++) {
-                    struct DriveWheel *wheel;
+                    struct RaceCarWheel *wheel;
                     if (k >= 4)
                         break;
                     wheel = &car->wheels[k];
-                    if (wheel->wear_active) {
+                    if (wheel->toe_correction) {
                         flag = 1;
                         break;
                     }
                 }
             }
             if (flag == 1) {
-                car->status.parts.flags |= 4;
+                car->flags |= CAR_FLAG_PIT_NEEDED;
                 if (car->data.control_mode)
-                    car->status.parts.flags |= 8;
+                    car->flags |= CAR_FLAG_PIT_REQUESTED;
             }
         }
     }
 }
 
-int race_find_peak_front_lateral_force_angle(void *car_data)
+int race_find_peak_front_lateral_force_angle(struct RaceCarData *car_data)
 {
     int base = 0;
     int max_val = 0;
@@ -1292,7 +1058,7 @@ int race_find_peak_front_lateral_force_angle(void *car_data)
         if (deg > 45)
             break;
         angle = (deg << 12) / 360;
-        force = race_evaluate_lateral_force_curve((unsigned char *)car_data + 404, angle - base);
+        force = race_evaluate_lateral_force_curve(&car_data->tire[0].lateral_grip_curve, angle - base);
         val = fixed_mul_q12_trunc(gt_cos_tbl[angle & 0xfff], force);
 
         if (val > max_val) {
@@ -1372,12 +1138,6 @@ static void race_load_feedback_parameters(void)
         unsigned char rates[17];
         unsigned char steer_gain, damping_tenths, centering_gain;
     };
-    struct CurveHeader {
-        short count;
-        short reserved_before_x;
-        int *x;
-        int *y;
-    };
     int i;
 
     race_aero_area_scale_q12 = ((int)g_race_feedback_table.aero_area_tenths << 12) / 10;
@@ -1412,37 +1172,26 @@ static void race_load_feedback_parameters(void)
     race_steer_error_gain = (int)((struct RaceParamTable *)&g_race_feedback_table)->steer_gain << 12;
     race_steer_velocity_damping = ((int)((struct RaceParamTable *)&g_race_feedback_table)->damping_tenths << 12) / 10;
     race_steer_centering_gain = (int)((struct RaceParamTable *)&g_race_feedback_table)->centering_gain << 12;
-    ((struct CurveHeader *)&g_race_resistance_curve)->x = race_feedback_speed_breakpoints;
-    ((struct CurveHeader *)&g_race_resistance_curve)->y = race_feedback_response_q12;
-    ((struct CurveHeader *)&g_race_resistance_curve)->count = race_feedback_curve_point_count;
+    ((struct RaceIntCurve *)&g_race_resistance_curve)->x = race_feedback_speed_breakpoints;
+    ((struct RaceIntCurve *)&g_race_resistance_curve)->y = race_feedback_response_q12;
+    ((struct RaceIntCurve *)&g_race_resistance_curve)->count = race_feedback_curve_point_count;
 }
-
-extern unsigned char g_race_render_options[];
 
 /* Build fixed-point tire response and wear parameters from course and race settings, then derive per-tick pedal response limits. */
 static void race_initialize_simulation_parameters(int unused)
 {
-    struct TireParams {
-        short inverse_rate_q12, base_slip_scale_q12;
-        int speed_offset;
-        short low_slip_gain_q12, mid_slip_gain_q12, high_slip_gain_q12, inverse_speed;
-        int min_slip_threshold_q16, max_slip_threshold_q16;
-        short limit_rate, limit_threshold, traction_scale, traction_threshold;
-        int traction_gain;
-        short front_grip_weight, setup_scale;
-    };
     int i;
 
     race_load_feedback_parameters();
     for (i = 0; ; i++) {
-        struct TireParams *params;
+        struct RaceSlipParam *params;
         unsigned char *src;
         int index;
         if (i >= 4)
             break;
-        params = (struct TireParams *)&g_race_tire_slip_params[i];
+        params = &g_race_tire_slip_params[i];
         index = i;
-        if (*(unsigned short *)(get_course_entry(g_race_render_options[0x5d2c]) + 8) & 4)
+        if (get_course_entry(g_race_render_options[0x5d2c])[4] & COURSE_FLAG_DIRT)
             index = 4;
         src = g_race_feedback_table.tires[index];
         params->low_slip_gain_q12 = (src[3] << 12) / 100;
@@ -1463,12 +1212,12 @@ static void race_initialize_simulation_parameters(int unused)
     }
 
     for (i = 0; ; i++) {
-        struct TireParams *params;
+        struct RaceSlipParam *params;
         struct RaceOptions *setup;
         int scale, rate;
         if (i >= 4)
             break;
-        params = (struct TireParams *)&g_race_tire_slip_params[i];
+        params = &g_race_tire_slip_params[i];
         setup = (struct RaceOptions *)&g_race_options;
         scale = setup->scale[i];
         if (scale == 0)
@@ -1493,7 +1242,7 @@ static void race_initialize_simulation_parameters(int unused)
     race_tire_breakpoint_grip_reduction_q12 = 0;
     {
         struct RaceOptions *setup = (struct RaceOptions *)&g_race_options;
-        if (setup->wear_limit && !(*(unsigned short *)(get_course_entry(*(unsigned char *)&g_race_course_id) + 8) & 4) &&
+        if (setup->wear_limit && !(get_course_entry(g_race_course_id)[4] & COURSE_FLAG_DIRT) &&
             setup->wear_breakpoint < setup->wear_limit && setup->breakpoint_grip_loss_percent < setup->max_grip_loss_percent && setup->force_reduction_percent < setup->max_grip_loss_percent) {
             g_race_tire_wear_enabled = setup->wear_limit * 10000;
             race_tire_max_wear_grip_reduction_q12 = (setup->max_grip_loss_percent << 12) / 100;
@@ -1530,7 +1279,6 @@ static void race_initialize_simulation_parameters(int unused)
     }
 }
 
-
 unsigned int race_initialize_simulation_session(void)
 {
     int enable;
@@ -1544,16 +1292,16 @@ unsigned int race_initialize_simulation_session(void)
     setup_mode = 0;
 
     switch (((struct RaceBlock *)&g_race_block_base)[idx].race_type) {
-    case 1:
+    case RACE_TYPE_FREE_RUN:
         setup_mode = -1;
         break;
-    case 2:
-    case 4:
-    case 12:
+    case RACE_TYPE_EVENT_RACE:
+    case RACE_TYPE_ARCADE_RACE:
+    case RACE_TYPE_DEMO:
         enable = 1;
         setup_mode = -1;
         break;
-    case 0: {
+    case RACE_TYPE_SPLIT_SCREEN: {
         struct RaceBlock *base = (struct RaceBlock *)&g_race_block_base;
         int block_index = 1;
         struct RaceBlock *settings = &base[block_index];
@@ -1577,49 +1325,35 @@ unsigned int race_initialize_simulation_session(void)
 /* Initialize the collision cache and seed and update positions for all cars in the race context. */
 void race_initialize_car_collision_state(void)
 {
-    struct RaceCollisionInitView {
-        unsigned char reserved_before_car_records[0x188];
-        unsigned char car_records[0x5d31 - 0x188];
-        unsigned char car_count;
-    };
-    struct RaceCollisionInitView *race = (struct RaceCollisionInitView *)&g_race_context;
-    unsigned char *ptr = race->car_records;
-    unsigned int count = race->car_count;
+    struct RaceContext *race = (struct RaceContext *)&g_race_context;
+    struct RaceSimulationCarEntry *cars = race->payload.cars;
+    unsigned int count = race->payload.car_count;
 
     race_init_car_collision_cache();
-    race_init_car_positions(ptr, count);
-    race_update_car_positions(ptr, count);
+    race_init_car_positions(cars, count);
+    race_update_car_positions(cars, count);
 }
 
 /* Clear the 12-byte control buffer and populate it from replay playback or the selected controller. */
-void race_read_car_input_by_mode(void *controls, void *entry)
+void race_read_car_input_by_mode(struct RaceCarInputSample *controls, struct RaceSimulationCarEntry *entry)
 {
-    struct RaceCarInputArgs {
-        unsigned char reserved_before_mode[0x18];
-        short mode;
-    };
-    struct RaceCarInputState {
-        unsigned char playback_mode;
-        unsigned char playback_state;
-        unsigned short input_playback_count;
-    };
-    struct RaceCarInputArgs *in = entry;
-    struct RaceCarInputState *state;
+    struct RaceSimulationCarEntry *in = entry;
+    struct RaceCarRecordSlot *state;
 
-    memset(controls, 0, 12);
-    switch (in->mode) {
-    case 2:
-        race_update_primary_input_and_replay_cursor((unsigned int)in, (unsigned int)controls);
+    memset(controls, 0, sizeof(*controls));
+    switch (in->input_mode) {
+    case CAR_INPUT_MODE_PRIMARY_PAD:
+        race_update_primary_input_and_replay_cursor(in, controls);
         break;
-    case 3:
+    case CAR_INPUT_MODE_SECONDARY_PAD:
         race_update_secondary_pad_input(in, controls);
         break;
-    case 1:
-        state = race_get_session_state();
-        if (state->playback_state != 1 && (state->playback_mode == 3 || race_session_has_ended())) {
-            memset(controls, 0, 12);
+    case CAR_INPUT_MODE_REPLAY:
+        state = (struct RaceCarRecordSlot *)race_get_session_state();
+        if (state->status != CAR_PLAYBACK_STATE_READY && (state->mode == CAR_PLAYBACK_LOADING || race_session_has_ended())) {
+            memset(controls, 0, sizeof(*controls));
         } else {
-            state->input_playback_count++;
+            state->index++;
             race_play_input_stream_controls(in, controls);
         }
         break;

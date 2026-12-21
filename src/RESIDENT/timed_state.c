@@ -7,32 +7,28 @@
 #include "key_box.h"
 #include "resident_hooks.h"
 #include "menu_arrows_and_transitions.h"
+#include "race_key_text.h"
+#include "resident_internal.h"
 
 struct GlobalText g_global_text_table;
 
-typedef struct { long vx, vy, vz; } Vec3;
-typedef struct {
+typedef struct KeyLayout {
     Vec3 *font;
-    char width, height, gap, pad;
+    char width, height, col_spacing, row_spacing;
     short style, baseline, spacing, fields[4], frame, extra;
     char row, column;
 } KeyLayout;
-typedef struct {
+typedef struct KeyState {
     short fields[10], duration, other[7], elapsed, selection, tail[2];
     KeyLayout *layout;
 } KeyState;
-typedef struct {
+typedef struct KeyboardRowDrawContext {
     KeyState *state;
     void *draw;
     int field8;
     short x, y, alpha;
 } KeyboardRowDrawContext;
-typedef struct { Vec3 font; unsigned int flags; void *orderingTable; unsigned int color; int rest[2]; } KeyText;
 extern unsigned char g_keyboardKeyBackgroundColor[], g_keyboardKeyOpeningColor[], g_keyboardFadeBlack[];
-extern unsigned int menu_interpolate_color(const unsigned char *start, const unsigned char *end, int step, int total);
-extern void initKeyText(KeyText *, int), applyFontStyle(Vec3 *, Vec3 *);
-extern void drawSpacedTextCentered(KeyText *, char *, int, int, int), drawFontGlyph(KeyText *, int, int, int);
-extern unsigned long *gpu_alloc_draw_mode(unsigned long *ot, int mode);
 #define KEY_FRAMES GT2_REFRESH_HZ
 
 static __inline__ void configureKeyTextDrawMode(KeyText *text, void *draw)
@@ -56,7 +52,7 @@ static int drawKeyboardRow(int event, KeyboardRowDrawContext *ctx, int row)
     KeyLayout *layout = state->layout;
     int opacity = ctx->alpha;
     void *draw = ctx->draw;
-    int width = layout->width, gap = layout->gap, h = layout->height;
+    int width = layout->width, gap = layout->col_spacing, h = layout->height;
     int active, fading, ratio, alpha, x, y, i, scale, w;
     KeyRect *r;
     initKeyText(&text, layout->style);
@@ -212,56 +208,50 @@ unsigned char g_keyboardFadeBlack[4] = { 0, 0, 0, 2 };
 
 static int g_keyboardGaugeDefaults[7] = { 393216, GT2_FADE_FRAMES, 33554564, 33554466, 13948116, 0, 0 };
 static int g_keyboardListDefaults[13] = { 262157, 5, 65664, 168165377, 0, GT2_FADE_FRAMES, 0, 0, 0, 0, 0, 0, 0 };
-extern void initMenuList(struct UiAnimState *state, int (*callback)(int, void *, int), int arg);
 
 void initMenuChoiceList(void *keyboard, void *layoutConfig)
 {
-    struct Init20 { int w[5]; };
-    struct Gauge28 { int w[7]; };
-    struct List52 { int w[13]; };
     struct EntryLocal {
-        struct Init20 init;
+        struct WordBlock5 init;
         short fields3, frame, extra;
         char row, column;
         short cursor, maxCharacters, width, field34;
         char *text;
         union {
-            struct Gauge28 raw;
+            struct WordBlock7 raw;
             short s[14];
         } gauge;
-        struct List52 list;
+        struct WordBlock13 list;
     } *entry = keyboard;
 
-    entry->init = *(struct Init20 *)layoutConfig;
+    entry->init = *(struct WordBlock5 *)layoutConfig;
     entry->fields3 = -1;
     entry->column = 0;
     entry->row = 0;
     entry->cursor = 0;
     entry->extra = 0;
     entry->frame = 0;
-    entry->gauge.raw = *(struct Gauge28 *)g_keyboardGaugeDefaults;
+    entry->gauge.raw = *(struct WordBlock7 *)g_keyboardGaugeDefaults;
     entry->gauge.s[12] = -1;
-    entry->list = *(struct List52 *)g_keyboardListDefaults;
+    entry->list = *(struct WordBlock13 *)g_keyboardListDefaults;
     initMenuList(&entry->list, (int (*)(int, void *, int))drawKeyboardRow, (int)entry);
 }
 
 void startMenuListClose(void *);
 
-typedef struct {
-    short count, flags, rows, cursor, width, height, gap;
+typedef struct KeyList {
+    short count, flags, rows, cursor, width, height, row_spacing;
     signed char arrowWidth, arrowHeight;
     short x, y;
 } KeyList;
 
-typedef struct {
+typedef struct KeyEntry {
     KeyLayout layout;
-    short cursor, field30, width, field34;
+    short cursor, maxCharacters, width, field34;
     char *text;
     short gauge[14];
     KeyList list;
 } KeyEntry;
-
-extern void startMenuListOpen(struct UiAnimState *state);
 
 /* Reset keyboard selection and position the scrolling rows relative to the text field. */
 void openTextEntryKeyboard(KeyEntry *entry)
@@ -279,7 +269,7 @@ void openTextEntryKeyboard(KeyEntry *entry)
     row = entry->layout.row;
     list->cursor = row;
     entry->list.height = entry->layout.height;
-    entry->list.gap = entry->layout.pad;
+    entry->list.row_spacing = entry->layout.row_spacing;
     entry->list.x = entry->layout.fields[0];
     entry->list.y = entry->layout.fields[1] + entry->layout.height - 8;
     startMenuListOpen(list);
@@ -293,12 +283,6 @@ void closeTextEntryKeyboard(KeyEntry *entry)
     startMenuListClose(&entry->list);
     entry->layout.fields[3] = -1;
 }
-
-extern int handleMenuListInput(short *list, unsigned int *input);
-extern void menu_advance_gauge_transition(short *p);
-extern void play_menu_sfx(int index);
-extern int measureSpacedText(void *font, char *s, int spacing);
-extern void setMenuListCursor(struct MenuListCursorState *state, int index);
 
 /* Update keyboard navigation and editing. Return 0 for OK, -1 for Cancel, -3 for navigation or -2 otherwise. */
 int handleMenuChoiceListInput(KeyEntry *entry, unsigned int *input)
@@ -343,7 +327,7 @@ int handleMenuChoiceListInput(KeyEntry *entry, unsigned int *input)
                         result = 0;
                 } else {
                     int len = crt_strlen(entry->text);
-                    if (len >= entry->field30) {
+                    if (len >= entry->maxCharacters) {
                         play_menu_sfx(2);
                     } else {
                         char *p = entry->text + len;
@@ -404,10 +388,6 @@ int handleMenuChoiceListInput(KeyEntry *entry, unsigned int *input)
     return result;
 }
 
-extern void draw_ui_list(struct UiList *list, unsigned long *ot);
-extern void menu_draw_transition_gauge(void *arg, unsigned long *draw, int x, int top);
-
-
 void drawTransitionScreenDetail(void *detail, unsigned long *draw)
 {
     KeyEntry *entry = detail;
@@ -460,7 +440,7 @@ void resetEngineGraphAnimation(unsigned short *p)
     p[28] = base + GT2_KEY_HOLD_FRAMES;
 }
 
-typedef struct {
+typedef struct EngineGraphAnimationState {
     unsigned short revealFrames;
     unsigned char pad_0x2[36];
     unsigned short animationFrame;
@@ -472,15 +452,15 @@ static void computeEngineGraphScales(short *state);
 /* Recalculate axis scales, start the reveal at frame zero and return the frame limit. */
 unsigned int startEngineGraphAnimation(EngineGraphAnimationState *state)
 {
-    unsigned int var1;
-    unsigned int var2;
+    unsigned int revealFrames;
+    unsigned int frameLimit;
 
     computeEngineGraphScales((short *)state);
-    var1 = state->revealFrames;
+    revealFrames = state->revealFrames;
     state->animationFrame = 0;
-    var2 = var1 + GT2_KEY_HOLD_FRAMES;
-    state->frameLimit = var2;
-    return var2;
+    frameLimit = revealFrames + GT2_KEY_HOLD_FRAMES;
+    state->frameLimit = frameLimit;
+    return frameLimit;
 }
 
 /* Begin the fade-out countdown only when the graph is active. */
@@ -529,20 +509,19 @@ static void computeEngineGraphScales(short *state)
 }
 
 static unsigned char s_engineGraphHighlightColor[4] = { 220, 220, 220, 2 };
-extern int measureTextWithFixedWidthDigits(void *font, char *s, int spacing, int mode);
-extern int drawTextWithFixedWidthDigits(void *font, char *s, int x, int y, int spacing, int offset, int mode);
-extern int crt_sprintf_gtos_alias(char *, const char *, ...);
+
+struct EngineGraphAxes {
+    short span, x, top, width, height;
+    signed char style, lineGap, spacing, fontHeight;
+    Vec3 *font;
+    unsigned int color[3];
+    unsigned char _unk_0x20[6];
+    short level, grid[6], count;
+};
 
 /* Reveal horsepower ticks on the left or torque ticks on the right, skipping labels that would overlap. */
 static void drawEngineGraphValueAxis(KeyState *state, unsigned long *draw, int layer)
 {
-    struct EngineGraphAxes {
-        short span, x, top, width, height;
-        signed char style, lineGap, spacing, fontHeight;
-        Vec3 *font;
-        unsigned int color[2];
-        short pad[5], level, grid[6];
-    };
     enum { gridFade = GT2_REPLAY_TIMER_TICKS };
     char buf[256];
     KeyText text;
@@ -650,17 +629,9 @@ int g_movie_sector_offsets[] = {
     0x00012d62, 0x0001c0aa,
 #endif
 };
-extern unsigned long *gpu_alloc_flat_line_vertices(unsigned long *ot, unsigned long rgb);
 /* Reveal thousand-RPM ticks and draw vertical grid lines where numeric labels fit. */
 static void drawEngineGraphRpmAxis(KeyState *state, unsigned long *draw)
 {
-    struct EngineGraphAxes {
-        short span, x, top, width, height;
-        signed char style, lineGap, spacing, fontHeight;
-        Vec3 *font;
-        unsigned int color[3];
-        short pad[3], level, grid[6], count;
-    };
     char buf[256];
     KeyText text;
     unsigned int tick, label, line;

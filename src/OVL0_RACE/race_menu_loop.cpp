@@ -112,10 +112,10 @@ void RaceViewLoop::on_start()
     race_remove_row_reveal_task();
     m_frame_count = 0;
     m_pause_player = 0;
-    race_pad_open(&ctx->sim.pad[0], 0);
-    race_pad_open(&ctx->sim.pad[1], 1);
-    vp0->set_pad(&ctx->sim.pad[0]);
-    vp1->set_pad(&ctx->sim.pad[1]);
+    race_pad_open(&ctx->sim.pads[0], 0);
+    race_pad_open(&ctx->sim.pads[1], 1);
+    vp0->set_pad(&ctx->sim.pads[0]);
+    vp1->set_pad(&ctx->sim.pads[1]);
     ctx->sim.replay_frame_reset = 0;
     sim->hud_visible = 1;
     m_frame_interval = cfg->frame_interval;
@@ -139,15 +139,15 @@ void RaceViewLoop::on_end()
     psxViewLoopDoubleBuffer::on_end();
     cd_stream_stop();
     race_sim_end(&ctx->sim);
-    movie_pad_close(&ctx->sim.pad[0]);
-    movie_pad_close(&ctx->sim.pad[1]);
+    movie_pad_close(&ctx->sim.pads[0]);
+    movie_pad_close(&ctx->sim.pads[1]);
 }
 
 int RaceViewLoop::on_update()
 {
     RaceContext *ctx = get_race_ctx();
-    RacePadState *pad0 = &ctx->sim.pad[0];
-    RacePadState *pad1 = &ctx->sim.pad[1];
+    RacePadState *pad0 = &ctx->sim.pads[0];
+    RacePadState *pad1 = &ctx->sim.pads[1];
     RaceSimState *sim;
 
     race_pad_update(pad0);
@@ -243,7 +243,7 @@ int RaceViewLoop::on_update()
         }
     } else {
         unsigned int p = (unsigned int)(m_pause_player - 1);
-        if (!race_pause_menu_update(this, &sim->pad[p])) {
+        if (!race_pause_menu_update(this, &sim->pads[p])) {
             race_resume_car_audio(sim);
             m_pause_player = 0;
         }

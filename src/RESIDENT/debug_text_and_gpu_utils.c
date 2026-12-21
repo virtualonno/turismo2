@@ -9,20 +9,22 @@
 #include "gte_inline.h"
 #include "psx_hw.h"
 #include "psx_intrinsics.h"
+#include "cd_stream.h"
+#include "resident_internal.h"
 
 struct DebugTextContext {
-    unsigned char pad0[10];
+    unsigned char _unk_0x00[10];
     unsigned char offset;
-    unsigned char pad1[5];
+    unsigned char _unk_0x0b[5];
     unsigned int ot;
-    int pad2;
+    int color;
     short x, y;
 };
 struct DebugTextContext g_debug_text_context;
 
 void text_set_color(int value)
 {
-    g_debug_text_context.pad2 = value;
+    g_debug_text_context.color = value;
 }
 
 unsigned int debugTextPrintfAt(unsigned int ot, int x, int y, const char *fmt, ...)
@@ -36,11 +38,11 @@ unsigned int debugTextPrintfAt(unsigned int ot, int x, int y, const char *fmt, .
     return ((unsigned int (*)())fontVPrintf)(ctx, fmt, __builtin_next_arg(fmt));
 }
 
-int drawDebugKernedStringAt(unsigned int arg0, int x, int y, const char *str)
+int drawDebugKernedStringAt(unsigned int ot, int x, int y, const char *str)
 {
     struct DebugTextContext *ctx = &g_debug_text_context;
 
-    ctx->ot = arg0;
+    ctx->ot = ot;
     ctx->x = x;
     ctx->y = y;
     return drawKernedString(ctx, str);
@@ -61,13 +63,13 @@ unsigned int card_sector_checksum(const unsigned int *words)
 
 void gpu_dma_sync(void);
 
-void gpu_start_linked_list_dma(unsigned int arg1)
+void gpu_start_linked_list_dma(unsigned int dma_list_addr)
 {
     gpu_dma_sync();
     {
         volatile struct PsxDmaPorts *dma = PSX_DMA_PORTS;
         struct GpuPorts *gpu = PSX_GPU_PORTS;
-        dma->ch[DMA_GPU].madr = arg1;
+        dma->ch[DMA_GPU].madr = dma_list_addr;
         dma->ch[DMA_GPU].bcr = 0;
         dma->ch[DMA_GPU].chcr = 0x01000401;
         gpu->status = 0x04000002;
@@ -698,21 +700,7 @@ short rotation_atan2(short sy, short sx)
     return ratio;
 }
 
-struct StreamDriver {
-    char pad[68];
-    unsigned int sector;
-    char pad48[8];
-    unsigned char *window;
-    unsigned int sectors;
-    unsigned short pad58;
-    unsigned short count;
-    unsigned short read;
-    unsigned short write;
-    unsigned int previous;
-};
-
 extern int cd_get_sector(void *, int);
-extern unsigned int cd_stream_ring_sector_callback(unsigned int);
 __asm__(".text\n"
         ".align 2\n"
         ".globl cd_stream_ring_sector_callback\n"
@@ -721,44 +709,42 @@ __asm__(".text\n"
         "\tmove $5, $4\n"
         "\tlui $4, %hi(g_cd_stream_state)\n"
         "\taddiu $4, $4, %lo(g_cd_stream_state)\n");
-static unsigned int bufferCdStreamSector(struct StreamDriver *, unsigned int, unsigned int)
+static unsigned int bufferCdStreamSector(CdStreamDriverContext *, unsigned int, unsigned int)
     __asm__(".L_bufferCdStreamSector_body");
-static unsigned int bufferCdStreamSector(struct StreamDriver *driver, unsigned int sector, unsigned int unused)
+static unsigned int bufferCdStreamSector(CdStreamDriverContext *driver, unsigned int sector, unsigned int unused)
 {
     unsigned int result;
     do {
-        unsigned int current = driver->sector;
+        unsigned int current = driver->active.start_sector;
         unsigned int next = sector + 1;
         result = 8;
 
-        driver->previous = current;
+        driver->sector = current;
         if (sector == current) {
             unsigned char *dst;
             unsigned int write, count, sectors;
 
             do {
-                dst = driver->window;
-                write = driver->write;
-                count = driver->count;
+                dst = (unsigned char *)driver->active.buffer;
+                write = driver->active.write_index;
+                count = driver->active.count;
                 dst += write << 11;
             } while (0);
 
-            sectors = driver->sectors;
+            sectors = driver->active.size;
             write++;
             count++;
             if (write == sectors)
                 write = 0;
             result = count == sectors ? 2 : 0;
-            driver->sector = next;
-            driver->count = count;
-            driver->write = write;
+            driver->active.start_sector = next;
+            driver->active.count = count;
+            driver->active.write_index = write;
             cd_get_sector(dst, 512);
         }
     } while (0);
     return result;
 }
-
-extern unsigned long *g_prim_buf_ptr;
 
 void ot_add_gpu_commands(unsigned long *ot, unsigned long w1, unsigned long w2, unsigned long w3)
 {

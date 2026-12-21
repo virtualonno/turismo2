@@ -6,20 +6,18 @@
 
 unsigned int GTMenuGetRaceCount(void)
 {
-    unsigned int var1;
+    unsigned int count;
 
-    var1 = *(unsigned int *)&g_gtmenu_total_race_count;
-    return var1;
+    count = *(unsigned int *)&g_gtmenu_total_race_count;
+    return count;
 }
-
-extern int g_gtmenu_total_win_count;
 
 unsigned int GTMenuGetWinCount(void)
 {
-    unsigned int var1;
+    unsigned int count;
 
-    var1 = *(unsigned int *)&g_gtmenu_total_win_count;
-    return var1;
+    count = *(unsigned int *)&g_gtmenu_total_win_count;
+    return count;
 }
 
 unsigned int GTMenuGetWinPercentageHundredths(void)
@@ -36,13 +34,8 @@ unsigned int GTMenuGetWinPercentageHundredths(void)
 
 unsigned int GTMenuGetRaceStatRatioHundredths(void)
 {
-    struct StatPair {
-        char pad[0x50];
-        unsigned int num;
-        unsigned int den;
-    };
     unsigned char *base = &g_race_block_base;
-    struct StatPair *s = (struct StatPair *)(base + 184);
+    struct GTMenuCareerStatBlock *s = (struct GTMenuCareerStatBlock *)(base + 184);
     unsigned int den = s->den;
     unsigned int num = s->num;
 
@@ -68,16 +61,11 @@ int GTMenuGetCompletionPercentHundredths(void)
 
 unsigned int GTMenuGetSavedSplitCredits(unsigned int *first, unsigned int *second)
 {
-    struct PairState {
-        char pad[0x58];
-        unsigned int first;
-        unsigned int second;
-    };
     unsigned char *base = &g_race_block_base;
-    struct PairState *state = (struct PairState *)(base + 184);
+    struct GTMenuCareerStatBlock *state = (struct GTMenuCareerStatBlock *)(base + 184);
 
-    *first = state->first;
-    *second = state->second;
+    *first = state->split_credits_hi;
+    *second = state->split_credits_lo;
     return *second;
 }
 
@@ -134,27 +122,18 @@ int GTMenuFindMostPowerfulGarageCarIndex(void)
 
 int GTMenuCountLicenseTestsByGrade(int type)
 {
-    struct Record {
-        char pad;
-        signed char type;
-        char rest[162];
-    };
-    struct Save {
-        char pad[5144];
-        struct Record records[6][10];
-    };
     int count = 0;
     int i, j;
 
     for (i = 0; ; i++) {
-        struct Save *save;
-        struct Record *row;
+        struct GTMenuLicenseSaveView *save;
+        struct GTMenuLicenseRecordSlot *row;
         if (i >= 6)
             break;
-        save = (struct Save *)&g_race_block_base;
+        save = (struct GTMenuLicenseSaveView *)&g_race_block_base;
         row = save->records[i];
         for (j = 0; ; j++) {
-            struct Record *record;
+            struct GTMenuLicenseRecordSlot *record;
             if (j >= 10)
                 break;
             record = &row[j];
@@ -175,46 +154,38 @@ static int battle_compute_car_sort_key(int x, int value)
     return result;
 }
 
-static void battle_set_clamped_car_sort_key(struct GTMenuEventBattleWorkView *arg1, unsigned int arg2)
+static void battle_set_clamped_car_sort_key(struct GTMenuEventBattleWorkView *entry, unsigned int sort_key)
 {
-    if (arg2 >= 0xffff) {
-        arg2 = 0xfffe;
+    if (sort_key >= 0xffff) {
+        sort_key = 0xfffe;
     }
-    arg1->field_02 = arg2;
+    entry->sort_key = sort_key;
 }
 
-static void battle_pack_car_flags(unsigned int arg1, unsigned int arg2, unsigned int arg3, unsigned int arg4)
+static void battle_pack_car_flags(unsigned int entry_addr, unsigned int racing_flag, unsigned int drive_type, unsigned int has_custom_color)
 {
-    unsigned int var1;
-    unsigned char var2;
+    unsigned int flags_addr;
+    unsigned char packed_flags;
 
-    var1 = arg1 + 4;
-    var2 = (((unsigned int)*(unsigned char *)(void *)var1 & 254 | arg2) & 241 | arg3 << 1) & 239 | arg4 << 4;
-    *(unsigned char *)(void *)var1 = var2;
+    flags_addr = entry_addr + 4;
+    packed_flags = (((unsigned int)*(unsigned char *)(void *)flags_addr & 254 | racing_flag) & 241 | drive_type << 1) & 239 | has_custom_color << 4;
+    *(unsigned char *)(void *)flags_addr = packed_flags;
 }
 
-void battle_work_init(struct GTMenuEventBattleWorkView *arg1)
+void battle_work_init(struct GTMenuEventBattleWorkView *work)
 {
-    unsigned int var1;
-    unsigned short var2;
+    unsigned int dir_addr;
+    unsigned short entry_count;
 
-    var1 = *(unsigned int *)&override_table_directory;
-    arg1->cur_step = 0;
-    var2 = *(unsigned short *)(void *)(var1 + 22);
-    arg1->total_steps = var2;
+    dir_addr = *(unsigned int *)&override_table_directory;
+    work->cur_step = 0;
+    entry_count = *(unsigned short *)(void *)(dir_addr + 22);
+    work->total_steps = entry_count;
 }
-
-extern void *resolve_packed_event_row(int model);
-extern void build_packed_car_record_with_overrides(void *source, int *dest);
-extern unsigned short compute_car_max_power(void *spec, unsigned short *dyno);
 
 int battle_step_load(void *data)
 {
-    struct LoadWork {
-        unsigned char entries[1500][6];
-        short cur_step;
-        short total_steps;
-    } *work = data;
+    struct BattleLoadWork *work = data;
     int settings[34];
     unsigned char spec[448];
     unsigned short dyno[54];
@@ -233,24 +204,13 @@ int battle_step_load(void *data)
         flag = row[14] != 0;
         power = dyno[0];
         entry[0] = power / 10;
-        battle_set_clamped_car_sort_key((unsigned int)entry, battle_compute_car_sort_key(dyno[0], *(short *)(spec + 90)));
+        battle_set_clamped_car_sort_key((struct GTMenuEventBattleWorkView *)entry, battle_compute_car_sort_key(dyno[0], *(short *)(spec + 90)));
         battle_pack_car_flags((unsigned int)entry, flag, spec[138], ((unsigned char *)settings)[84] == 0);
         work->cur_step++;
         done = 0;
     }
     return done;
 }
-
-struct BattleWork {
-    struct BattleEntry {
-        short field_0;
-        unsigned short key;
-        short field_4;
-    } entries[1500];
-    short cur_step;
-    short total_steps;
-    short slots[1500];
-};
 
 static void battle_insert_slot_by_key(struct BattleWork *work, int index, int count)
 {
@@ -302,13 +262,12 @@ void battle_step_prepare(struct BattleWork *work)
 void battle_step_finalize(struct BattleWork *work, void *res_a, void *res_b, int limit, int offset)
 {
     int off = offset;
-    struct Request { short x, value; char flag; } *req = res_a;
-    struct Result { int count; short slots[1500]; };
+    struct BattleCarStats *req = res_a;
     int pos, i, index, count;
-    int key = battle_compute_car_sort_key(req->x, req->value);
+    int key = battle_compute_car_sort_key(req->power, req->weight);
     int flag, max;
     max = limit - off;
-    flag = req->flag != 0;
+    flag = req->racing_flag != 0;
     pos = 0;
     for (;;) {
         {
@@ -332,14 +291,14 @@ void battle_step_finalize(struct BattleWork *work, void *res_a, void *res_b, int
         }
         index = work->slots[i];
         if (!flag) {
-            if (!(*(unsigned char *)&work->entries[index].field_4 & 1))
-                ((struct Result *)res_b)->slots[count++] = index;
+            if (!(*(unsigned char *)&work->entries[index].flags & 1))
+                ((struct BattleResultList *)res_b)->slots[count++] = index;
         } else {
-            if (*(unsigned char *)&work->entries[index].field_4 & 1)
-                ((struct Result *)res_b)->slots[count++] = index;
+            if (*(unsigned char *)&work->entries[index].flags & 1)
+                ((struct BattleResultList *)res_b)->slots[count++] = index;
         }
         if (count >= max) {
-            ((struct Result *)res_b)->count = count;
+            ((struct BattleResultList *)res_b)->count = count;
             return;
         }
     }
@@ -350,14 +309,14 @@ void battle_step_finalize(struct BattleWork *work, void *res_a, void *res_b, int
         }
         index = work->slots[i];
         if (!flag) {
-            if (!(*(unsigned char *)&work->entries[index].field_4 & 1))
-                ((struct Result *)res_b)->slots[count++] = index;
+            if (!(*(unsigned char *)&work->entries[index].flags & 1))
+                ((struct BattleResultList *)res_b)->slots[count++] = index;
         } else {
-            if (*(unsigned char *)&work->entries[index].field_4 & 1)
-                ((struct Result *)res_b)->slots[count++] = index;
+            if (*(unsigned char *)&work->entries[index].flags & 1)
+                ((struct BattleResultList *)res_b)->slots[count++] = index;
         }
         if (count >= max)
             break;
     }
-    ((struct Result *)res_b)->count = count;
+    ((struct BattleResultList *)res_b)->count = count;
 }

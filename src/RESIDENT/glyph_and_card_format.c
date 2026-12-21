@@ -7,6 +7,8 @@
 #include "runtime_hooks.h"
 #include "psx_intrinsics.h"
 #include "glyph_and_card_format.h"
+#include "font_and_prim_render.h"
+#include "resident_internal.h"
 
 unsigned char *texture_pixel_address_4bpp(struct TextureState *state, int x, int y)
 {
@@ -20,7 +22,7 @@ static unsigned short glyph_nibble_coverage[16] = {
 };
 
 struct TextureGlyph {
-    unsigned char pad[8];
+    unsigned char _unk_0x00[8];
     unsigned short x, y, code;
     unsigned char ready;
 };
@@ -187,7 +189,6 @@ typedef struct {
     unsigned char pad_0x2[125];
     unsigned char checksum;
 } CardHeaderSector;
-extern unsigned int card_sector_checksum(const unsigned int *words);
 
 static void card_init_header_sector(CardHeaderSector *header)
 {
@@ -233,7 +234,7 @@ static int card_format_step(struct CardOpState *op, int error, int *sector, int 
         *sector = 0;
         if (!step) {
             memset(buf, 0, 128);
-            slot->unk606 = 0;
+            slot->formatted = 0;
             card_reset_directory(slot);
             return 7;
         }
@@ -255,15 +256,13 @@ static int card_format_step(struct CardOpState *op, int error, int *sector, int 
             return 7;
         }
         card_validate_directory_and_rebuild_free_list(slot);
-        slot->unk606 = 1;
-        slot->unk607 = 1;
+        slot->formatted = 1;
+        slot->directory_loaded = 1;
         op->mode = 0;
     }
     slot->handler = 0;
     return 0;
 }
-
-extern unsigned long *g_prim_buf_ptr;
 
 unsigned long *gpu_alloc_flat_line_vertices(unsigned long *ot, unsigned long rgb)
 {

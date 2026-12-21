@@ -43,33 +43,35 @@ struct RacePadState {
 struct RaceSimState {
     unsigned char pad_00[24];
     unsigned char replay_flag;
-    unsigned char pad_19;
+    unsigned char _unk_0x19[1];
     unsigned short countdown_total;
     unsigned short countdown_cur;
     unsigned short elapsed_frames;
-    unsigned char pad_20[4];
-    RacePadState pad[2];
-    unsigned char pad_184[44];
+    unsigned char _unk_0x20[4];
+    RacePadState pads[2];
+    unsigned char _unk_0x184[44];
     unsigned char sound_state[17236];
     int replay_frame_reset;
     struct {
-        unsigned char pad[6170];
+        unsigned char _unk_0x00[6170];
         short pause_lock;
         unsigned char tail[4];
     } replay_data;
     int step_scale;
-    unsigned char pad_5d2c[2];
+    unsigned char _unk_0x5d2c[2];
     unsigned char hud_visible;
-    unsigned char pad_5d2f;
+    unsigned char _unk_0x5d2f[1];
 };
 
 struct RaceContext {
     unsigned char exit_flag;
-    unsigned char pad_01[3];
+    unsigned char _unk_0x01[3];
     RaceSimState sim;
-    unsigned char pad_5d34[0xca397 - 0x5d34];
+    unsigned char _unk_0x5d34[0xb6394 - 0x5d34];
+    unsigned char car_model_slots[4][0x5000];
+    unsigned char _unk_0xca394[3];
     unsigned char arc_data_end;
-    unsigned char pad_ca398[0x11d700 - 0xca398];
+    unsigned char _unk_0xca398[0x11d700 - 0xca398];
     unsigned char course_assets_loaded;
     unsigned char retry_reset_flag;
     unsigned char sound_bank_started;
@@ -99,7 +101,7 @@ public:
     unsigned char m_pause_player;
     unsigned char m_split_screen;
     unsigned char m_swap_buf;
-    int m_reserved_tail[2];
+    unsigned char _unk_0x2ec[8];
 };
 
 class RaceMenuLoop {
@@ -150,7 +152,7 @@ void race_sim_end(RaceSimState *sim);
 void race_pad_update(RacePadState *pad);
 void race_suspend_car_audio(RaceSimState *sim);
 void race_replay_step(void *replay);
-void race_reset_recorded_car_playback(void *sound_state);
+void race_reset_recorded_car_playback(void *car);
 void race_simulation_step(void);
 bool race_hud_update(RaceViewLoop *view, RacePadInput *input);
 bool race_pause_menu_update(RaceViewLoop *view, RacePadState *pad);

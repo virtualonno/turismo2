@@ -3,54 +3,10 @@
  * pitch/roll body dynamics, and automatic transmission shift logic.
  */
 #include "psx_scratchpad.h"
-#include "car_suspension_and_gears.h"
-#include "angle_wrap.h"
-#include "race_car_simulation.h"
-#include "race_progress.h"
-
-extern int fixed_mul_q12_low32_trunc(int a, int b);
-extern int fixed_mul_q12_trunc(int a, int b);
-extern int fixed_mul_q12_floor64(int, int);
-extern int ComputeSquareRoot(unsigned x, int fraction);
-
-struct SuspCar {
-    char pad_00[1796];
-    int inv_dt;
-};
-
-struct SuspWheel {
-    char pad_00[8];
-    int force_total;
-    char pad_0c[4];
-    short comp;
-    short comp_vel;
-    char pad_14[52];
-    int spring_f;
-    int damper_f;
-};
-
-struct SuspSpec {
-    short bump_start;
-    short min_comp;
-    short max_comp;
-    short pad_06;
-    short ride_offset;
-    short pad_0a;
-    int k_spring;
-    int neg_offset;
-    int neg_base;
-    int neg_scale;
-    int pos_offset;
-    int pos_base;
-    int pos_scale;
-    int arb_k;
-    int k_bump;
-    short pad_30;
-    short preload;
-};
+#include "ovl0_sim_internal.h"
 
 /* Updates wheel compression and nonnegative preloaded load. Returns the spring and damper contribution before preload. */
-static int update_wheel_suspension_force(struct SuspCar *car, struct SuspWheel *wheel, int comp, struct SuspSpec *spec, int wheel_idx)
+static int update_wheel_suspension_force(struct RaceCarMotion *car, struct RaceCarWheel *wheel, int comp, struct RaceCarSuspension *spec, int wheel_idx)
 {
     int clamped_comp;
     int spring_force;
@@ -60,249 +16,70 @@ static int update_wheel_suspension_force(struct SuspCar *car, struct SuspWheel *
     int spring_damper_force;
     int preloaded_force;
 
-    if (spec->max_comp < comp) {
+    if (spec->travel_limit_q12 < comp) {
         int pre;
-        wheel->comp = spec->max_comp;
-        wheel->force_total = 0;
-        pre = spec->preload;
-        wheel->damper_f = 0;
-        wheel->spring_f = -pre;
-        return -spec->preload;
+        wheel->suspension_travel = spec->travel_limit_q12;
+        wheel->contact_load = 0;
+        pre = spec->unsprung_weight;
+        wheel->damper_force = 0;
+        wheel->spring_force = -pre;
+        return -spec->unsprung_weight;
     }
-    if (comp < spec->min_comp) {
-        clamped_comp = spec->min_comp;
+    if (comp < spec->travel_reference_q12) {
+        clamped_comp = spec->travel_reference_q12;
     } else {
         clamped_comp = comp;
     }
-    spring_force = -fixed_mul_q12_low32_trunc(clamped_comp, spec->k_spring);
-    if (clamped_comp < spec->bump_start) {
-        short bump_deflection = spec->bump_start - clamped_comp;
-        spring_force += fixed_mul_q12_floor64((bump_deflection * bump_deflection) >> 12, spec->k_bump);
+    spring_force = -fixed_mul_q12_low32_trunc(clamped_comp, spec->spring_rate_q12);
+    if (clamped_comp < spec->travel_threshold_q12) {
+        short bump_deflection = spec->travel_threshold_q12 - clamped_comp;
+        spring_force += fixed_mul_q12_floor64((bump_deflection * bump_deflection) >> 12, spec->bump_stop_stiffness);
     }
-    compression_velocity = fixed_mul_q12_trunc(car->inv_dt, comp - wheel->comp);
-    avg_compression_velocity = (compression_velocity + wheel->comp_vel) / 2;
-    wheel->comp_vel = compression_velocity;
+    compression_velocity = fixed_mul_q12_trunc(car->inverse_time_step, comp - wheel->suspension_travel);
+    avg_compression_velocity = (compression_velocity + wheel->compression_vel) / 2;
+    wheel->compression_vel = compression_velocity;
     if (avg_compression_velocity < 0) {
         if (avg_compression_velocity < -4096) {
             avg_compression_velocity = -4096;
         }
-        damper_force = spec->neg_base + fixed_mul_q12_trunc(spec->neg_scale, ComputeSquareRoot(-avg_compression_velocity - spec->neg_offset, 6));
+        damper_force = spec->bound_damper[1] + fixed_mul_q12_trunc(spec->bound_damper[2], ComputeSquareRoot(-avg_compression_velocity - spec->bound_damper[0], 6));
     } else {
         if (avg_compression_velocity > 4096) {
             avg_compression_velocity = 4096;
         }
-        damper_force = -spec->pos_base - fixed_mul_q12_trunc(spec->pos_scale, ComputeSquareRoot(avg_compression_velocity - spec->pos_offset, 6));
+        damper_force = -spec->rebound_damper[1] - fixed_mul_q12_trunc(spec->rebound_damper[2], ComputeSquareRoot(avg_compression_velocity - spec->rebound_damper[0], 6));
     }
-    wheel->spring_f = spring_force;
-    wheel->comp = clamped_comp;
-    wheel->damper_f = damper_force;
-    spring_damper_force = wheel->spring_f + damper_force;
-    preloaded_force = spring_damper_force + spec->preload;
-    wheel->force_total = preloaded_force;
+    wheel->spring_force = spring_force;
+    wheel->suspension_travel = clamped_comp;
+    wheel->damper_force = damper_force;
+    spring_damper_force = wheel->spring_force + damper_force;
+    preloaded_force = spring_damper_force + spec->unsprung_weight;
+    wheel->contact_load = preloaded_force;
     if (preloaded_force < 0) {
-        wheel->force_total = 0;
+        wheel->contact_load = 0;
     }
     return spring_damper_force;
 }
 
 /* Accepts a target height at or above the current height and clears vertical velocity, pitch, roll and their angular velocities. */
-static unsigned int try_raise_limit_and_reset_state(unsigned int state_base, unsigned int limit_offset)
+static unsigned int try_raise_limit_and_reset_state(struct RaceCarMotion *car, int limit_offset)
 {
-    unsigned int limit_addr;
-    int candidate_limit;
-    unsigned char below_limit;
+    int candidate_limit = car->ground_pose.pos[2] + limit_offset;
 
-    limit_addr = state_base + 1636;
-    candidate_limit = *(int *)(void *)(1672 + state_base) + (int)limit_offset;
-    below_limit = candidate_limit < *(int *)(void *)limit_addr;
-    if (below_limit) {
+    if (candidate_limit < car->body_pose.pos[2]) {
         return 0;
     }
-    *(int *)(void *)limit_addr = candidate_limit;
-    *(unsigned short *)(void *)(state_base + 1618) = 0;
-    *(unsigned short *)(void *)(state_base + 1616) = 0;
-    *(unsigned short *)(void *)(state_base + 1606) = 0;
-    *(unsigned short *)(void *)(state_base + 1604) = 0;
-    *(unsigned int *)(void *)(state_base + 1584) = 0;
+    car->body_pose.pos[2] = candidate_limit;
+    car->roll_velocity = 0;
+    car->pitch_velocity = 0;
+    car->roll = 0;
+    car->pitch = 0;
+    car->velocity[2] = 0;
     return 1;
 }
 
-struct GearWheel {
-    char pad_00[8];
-    int force_total;
-    char pad_0c[30];
-    short field_2a;
-    char pad_2c[24];
-    short slip;
-    char pad_46[34];
-};
-
-struct GearTireAxle {
-    char pad_00[212];
-    short peak_slip_up;
-    short peak_slip_down;
-};
-
-struct CarGearConfig {
-    unsigned char drivetrain;
-    char pad_01;
-    unsigned char num_gears;
-    char pad_03[33];
-    unsigned short min_rpm;
-    unsigned short shift_rpm;
-    unsigned short shift_down[8];
-    char pad_38[28];
-    int speed_factor[8];
-};
-
-struct RaceCarMotion {
-    char pad_00[264];
-    unsigned short rev_limit;
-    char pad_10a[30];
-    struct GearTireAxle tire[2];
-    char pad_2d8[152];
-    struct CarGearConfig trans;
-    char pad_3e4[124];
-    struct GearWheel wheel[4];
-    char pad_600[16];
-    short throttle_pedal;
-    char pad_612[6];
-    unsigned char gear;
-    unsigned char clutch_state;
-    char pad_61a[2];
-    unsigned char shift_lock;
-    char pad_61d[37];
-    unsigned char transmission;
-    char pad_643[97];
-    int fwd_speed;
-    char pad_6a8[4];
-    short rpm;
-    char pad_6ae[90];
-    short throttle;
-    char pad_70a[124];
-    unsigned char drive_mode;
-    char pad_787[7];
-    unsigned short timer;
-};
-
-extern int fixed_mul_q16_low32_trunc(int a, int b);
-extern int fixed_mul_q16_trunc_shift(int a, int b, int shift);
-extern int rotation_atan2_i32(int x, int y);
-extern int *g_race_course_lines __attribute__((section(".sbss")));
-
-struct SuspCourseSeg {
-    int angle;
-    char pad_04[36];
-};
-
-struct SuspCourseLine {
-    char pad_00[40];
-    struct SuspCourseSeg segs[1];
-};
-
-struct SuspCarWheel {
-    int ground_height;
-    int pad_04;
-    int force_total;
-    int pad_0c;
-    short comp;
-    short comp_vel;
-    char pad_14[20];
-    short offset_z;
-    char pad_2a[24];
-    short ripple_height;
-    int pad_44;
-    int spring_f;
-    int damper_f;
-    char pad_50[24];
-};
-
-struct SuspCarCfg {
-    char pad_00[16];
-    short wheelbase;
-    short mean_track;
-    short rear_weight_ratio;
-    char pad_16[8];
-    short cg_track_ratio;
-    short cg_wheelbase_ratio;
-    char pad_22[10];
-    short inv_sprung_mass;
-    char pad_2e[62];
-    int pitch_lever_inv_inertia_f;
-    int pitch_lever_inv_inertia_r;
-    int roll_lever_inv_inertia_f;
-    int roll_lever_inv_inertia_r;
-    char pad_7c[176];
-    struct SuspSpec susp[2];
-    char pad_194[592];
-    short tire_radius[2];
-    char pad_3e8[120];
-};
-
-struct SuspCarPhys {
-    struct SuspCarCfg cfg;
-    struct SuspCarWheel w[4];
-    char pad_600[40];
-    int vel[3];
-    char pad_634[16];
-    short pitch;
-    short roll;
-    short yaw;
-    char pad_64a[6];
-    short pitch_vel;
-    short roll_vel;
-    char pad_654[16];
-    int pos_z;
-    short axis_x[4];
-    short axis_y[4];
-    short axis_z[4];
-    char pad_680[12];
-    short body_axis_x[4];
-    short body_axis_y[4];
-    short body_axis_z[4];
-    char pad_6a4[13];
-    signed char airborne;
-    signed char pit_entry_index;
-    char pad_6b3[75];
-    short dt;
-    char pad_700[25];
-    unsigned char ground_mask;
-    char pad_71a[2];
-    int downforce_f;
-    int downforce_r;
-    int pad_724;
-    int lat_accel;
-    int collision_lon_force;
-    int pad_730;
-    int lon_force_total;
-    char pad_738[78];
-    unsigned char state;
-    char pad_787[7];
-    unsigned short timer;
-    char pad_790[900];
-};
-
-struct SuspCarSlot {
-    char pad_00[44];
-    struct SuspCarPhys phys;
-};
-
-struct SpadSuspCar {
-    int inv_scale;
-    int susp_len[4];
-    int spring_f[4];
-    int damper_f[4];
-};
-
-struct SpadSusp {
-    int dt;
-    struct SpadSuspCar car[6];
-};
-
-#define SPAD (PSX_SCRATCH(struct SpadSusp))
-
 /* Integrates wheel and body suspension forces across the car slots, then corrects excessive compression and downward velocity. */
-void update_car_suspensions(struct SuspCarSlot *cars, int count)
+void update_car_suspensions(struct RaceSimulationCarEntry *cars, int count)
 {
     int i;
     union {
@@ -313,40 +90,40 @@ void update_car_suspensions(struct SuspCarSlot *cars, int count)
 
     /* Loop 1 */
     for (i = 0;; i++) {
-        struct SuspCarPhys *car;
-        struct SuspCarCfg *cfg;
+        struct RaceCarMotion *car;
+        struct RaceCarData *cfg;
         if (i >= count) {
             break;
         }
-        car = &cars[i].phys;
-        cfg = &car->cfg;
-        if (car->state != 7) {
+        car = &cars[i].motion;
+        cfg = &car->data;
+        if (car->driving_mode != CAR_DRIVING_MODE_STOPPED) {
             int inv_s;
             int k, j;
             int mask;
             int bit;
             int pz;
 
-            SPAD->car[i].inv_scale = (car->body_axis_z[2] << 12) / car->axis_z[2];
-            inv_s = SPAD->car[i].inv_scale;
+            SUSP_SCRATCH->car[i].inv_scale = (car->ground_pose.axes[2][2] << 12) / car->body_pose.axes[2][2];
+            inv_s = SUSP_SCRATCH->car[i].inv_scale;
             {
-                int rh0 = cfg->tire_radius[0];
-                work.lim[0] = work.lim[1] = cfg->susp[0].ride_offset - rh0;
+                int rh0 = cfg->gears.wheel_radius_q12[0];
+                work.lim[0] = work.lim[1] = cfg->susp[0].static_position_q12 - rh0;
             }
             {
-                int rh1 = cfg->tire_radius[1];
-                work.lim[2] = work.lim[3] = cfg->susp[1].ride_offset - rh1;
+                int rh1 = cfg->gears.wheel_radius_q12[1];
+                work.lim[2] = work.lim[3] = cfg->susp[1].static_position_q12 - rh1;
             }
-            pz = car->pos_z;
+            pz = car->body_pose.pos[2];
             for (k = 0;; k++) {
-                struct SuspCarWheel *w;
+                struct RaceCarWheel *w;
                 int d;
                 if (k >= 4) {
                     break;
                 }
-                w = &car->w[k];
-                d = pz + w->offset_z - w->ground_height - w->ripple_height;
-                SPAD->car[i].susp_len[k] = fixed_mul_q12_low32_trunc(d, inv_s) + work.lim[k];
+                w = &car->wheels[k];
+                d = pz + w->offset_y - w->ground_y - w->bump;
+                SUSP_SCRATCH->car[i].susp_len[k] = fixed_mul_q12_low32_trunc(d, inv_s) + work.lim[k];
             }
             mask = 0;
             bit = 1;
@@ -355,109 +132,109 @@ void update_car_suspensions(struct SuspCarSlot *cars, int count)
                 if (j >= 4) {
                     break;
                 }
-                len = SPAD->car[i].susp_len[j];
-                if (len < cfg->susp[j >> 1].min_comp) {
+                len = SUSP_SCRATCH->car[i].susp_len[j];
+                if (len < cfg->susp[j >> 1].travel_reference_q12) {
                     mask |= bit;
                 }
                 bit <<= 1;
             }
-            car->ground_mask = mask;
+            car->traction_control_state = mask;
         }
     }
 
     /* Loop 2 */
     for (i = 0;; i++) {
-        struct SuspCarPhys *car;
-        struct SuspCarCfg *cfg;
+        struct RaceCarMotion *car;
+        struct RaceCarData *cfg;
         if (i >= count) {
             break;
         }
-        car = &cars[i].phys;
-        cfg = &car->cfg;
-        if (car->state != 7) {
+        car = &cars[i].motion;
+        cfg = &car->data;
+        if (car->driving_mode != CAR_DRIVING_MODE_STOPPED) {
             int k;
             for (k = 0;; k++) {
-                struct SuspCarWheel *w;
+                struct RaceCarWheel *w;
                 int len;
                 if (k >= 4) {
                     break;
                 }
-                w = &car->w[k];
-                len = SPAD->car[i].susp_len[k];
-                update_wheel_suspension_force((struct SuspCar *)car, (struct SuspWheel *)w, len, &cfg->susp[k >> 1], k);
+                w = &car->wheels[k];
+                len = SUSP_SCRATCH->car[i].susp_len[k];
+                update_wheel_suspension_force(car, w, len, &cfg->susp[k >> 1], k);
             }
         }
     }
 
     /* Loop 3 */
     for (i = 0;; i++) {
-        struct SuspCarPhys *car;
-        struct SuspCarCfg *cfg;
+        struct RaceCarMotion *car;
+        struct RaceCarData *cfg;
         if (i >= count) {
             break;
         }
-        car = &cars[i].phys;
-        cfg = &car->cfg;
-        if (car->state != 7) {
-            struct SuspSpec *sf = &cars[i].phys.cfg.susp[0];
-            int diff_f = cars[i].phys.w[0].comp - cars[i].phys.w[1].comp;
+        car = &cars[i].motion;
+        cfg = &car->data;
+        if (car->driving_mode != CAR_DRIVING_MODE_STOPPED) {
+            struct RaceCarSuspension *sf = &cars[i].motion.data.susp[0];
+            int diff_f = cars[i].motion.wheels[0].suspension_travel - cars[i].motion.wheels[1].suspension_travel;
             int diff_r;
             int arb_f, arb_r;
             int lat_f, lon_f;
-            struct SuspSpec *sr;
+            struct RaceCarSuspension *sr;
             int k;
 
             if (diff_f >= 0) {
-                arb_f = fixed_mul_q12_floor64(sf->arb_k, (diff_f * diff_f) >> 12);
+                arb_f = fixed_mul_q12_floor64(sf->anti_roll_stiffness, (diff_f * diff_f) >> 12);
             } else {
-                arb_f = -fixed_mul_q12_floor64(sf->arb_k, (diff_f * diff_f) >> 12);
+                arb_f = -fixed_mul_q12_floor64(sf->anti_roll_stiffness, (diff_f * diff_f) >> 12);
             }
             sr = &cfg->susp[1];
-            diff_r = car->w[2].comp - car->w[3].comp;
+            diff_r = car->wheels[2].suspension_travel - car->wheels[3].suspension_travel;
             if (diff_r >= 0) {
-                arb_r = fixed_mul_q12_floor64(sr->arb_k, (diff_r * diff_r) >> 12);
+                arb_r = fixed_mul_q12_floor64(sr->anti_roll_stiffness, (diff_r * diff_r) >> 12);
             } else {
-                arb_r = -fixed_mul_q12_floor64(sr->arb_k, (diff_r * diff_r) >> 12);
+                arb_r = -fixed_mul_q12_floor64(sr->anti_roll_stiffness, (diff_r * diff_r) >> 12);
             }
-            lat_f = fixed_mul_q12_low32_trunc(cfg->cg_track_ratio, -car->lat_accel);
+            lat_f = fixed_mul_q12_low32_trunc(cfg->lateral_transfer, -car->lateral_accel);
             {
-                int col_lon = car->collision_lon_force;
-                lon_f = fixed_mul_q12_low32_trunc(cfg->cg_wheelbase_ratio, car->lon_force_total - col_lon);
+                int col_lon = car->longitudinal_force_adjustment;
+                lon_f = fixed_mul_q12_low32_trunc(cfg->longitudinal_transfer, car->drive_force - col_lon);
             }
 
-            SPAD->car[i].spring_f[0] = car->w[0].spring_f - arb_f - (car->downforce_f / 2) + lon_f + lat_f;
-            SPAD->car[i].spring_f[1] = car->w[1].spring_f + arb_f - (car->downforce_f / 2) + lon_f - lat_f;
-            SPAD->car[i].spring_f[2] = car->w[2].spring_f - arb_r - (car->downforce_r / 2) - lon_f + lat_f;
-            SPAD->car[i].spring_f[3] = car->w[3].spring_f + arb_r - (car->downforce_r / 2) - lon_f - lat_f;
+            SUSP_SCRATCH->car[i].spring_f[0] = car->wheels[0].spring_force - arb_f - (car->aero_downforce[0] / 2) + lon_f + lat_f;
+            SUSP_SCRATCH->car[i].spring_f[1] = car->wheels[1].spring_force + arb_f - (car->aero_downforce[0] / 2) + lon_f - lat_f;
+            SUSP_SCRATCH->car[i].spring_f[2] = car->wheels[2].spring_force - arb_r - (car->aero_downforce[1] / 2) - lon_f + lat_f;
+            SUSP_SCRATCH->car[i].spring_f[3] = car->wheels[3].spring_force + arb_r - (car->aero_downforce[1] / 2) - lon_f - lat_f;
             for (k = 0;; k++) {
                 int idx;
                 if (k >= 4) {
                     break;
                 }
                 idx = k;
-                SPAD->car[i].damper_f[idx] = car->w[idx].damper_f;
+                SUSP_SCRATCH->car[i].damper_f[idx] = car->wheels[idx].damper_force;
             }
         }
     }
 
     /* Loop 4 */
     for (i = 0;; i++) {
-        struct SuspCarPhys *car;
-        struct SuspCarCfg *cfg;
+        struct RaceCarMotion *car;
+        struct RaceCarData *cfg;
         if (i >= count) {
             break;
         }
-        car = &cars[i].phys;
-        cfg = &car->cfg;
-        if (car->state != 7) {
-            if (car->timer >= 2) {
-                int h = race_evaluate_car_timer_envelope(car->timer, &mode);
-                if (try_raise_limit_and_reset_state((unsigned int)car, (unsigned int)h) != 0) {
+        car = &cars[i].motion;
+        cfg = &car->data;
+        if (car->driving_mode != CAR_DRIVING_MODE_STOPPED) {
+            if (car->ai_delay >= 2) {
+                int h = race_evaluate_car_timer_envelope(car->ai_delay, &mode);
+                if (try_raise_limit_and_reset_state(car, h) != 0) {
                     if (mode == 2) {
-                        int target = ((struct SuspCourseLine *)g_race_course_lines[6])->segs[car->pit_entry_index].angle;
+                        int target = ((CourseLineSection *)g_race_course_lines)->lines[CAR_COURSE_LINE_PIT_SERVICE]->points[(signed char)car->reverse_index].angle;
                         int dy = angle_delta(target, car->yaw);
                         if (dy != 0) {
-                            int step = (SPAD->dt * 341) >> 16;
+                            int step = (SUSP_SCRATCH->dt * 341) >> 16;
                             if (step < dy) {
                                 car->yaw += step;
                             } else if (dy < -step) {
@@ -467,7 +244,7 @@ void update_car_suspensions(struct SuspCarSlot *cars, int count)
                             }
                         }
                     }
-                    build_orientation_axes_q12(car->axis_x, car->axis_y, car->axis_z, car->pitch, car->roll, car->yaw);
+                    build_orientation_axes_q12(car->body_pose.axes[0], car->body_pose.axes[1], car->body_pose.axes[2], car->pitch, car->roll, car->yaw);
                     continue;
                 }
             }
@@ -476,66 +253,66 @@ void update_car_suspensions(struct SuspCarSlot *cars, int count)
                 int dv_s, dv_d, old_vz;
                 int sum_f;
 
-                SPAD->dt = car->dt;
+                SUSP_SCRATCH->dt = car->time_step_q16;
 
-                car->pitch_vel += fixed_mul_q16_low32_trunc(
-                    fixed_mul_q12_low32_trunc(SPAD->car[i].spring_f[0] + SPAD->car[i].spring_f[1], cfg->pitch_lever_inv_inertia_f) -
-                    fixed_mul_q12_low32_trunc(SPAD->car[i].spring_f[2] + SPAD->car[i].spring_f[3], cfg->pitch_lever_inv_inertia_r),
-                    SPAD->dt);
+                car->pitch_velocity += fixed_mul_q16_low32_trunc(
+                    fixed_mul_q12_low32_trunc(SUSP_SCRATCH->car[i].spring_f[0] + SUSP_SCRATCH->car[i].spring_f[1], cfg->front_pitch_gain) -
+                    fixed_mul_q12_low32_trunc(SUSP_SCRATCH->car[i].spring_f[2] + SUSP_SCRATCH->car[i].spring_f[3], cfg->rear_pitch_gain),
+                    SUSP_SCRATCH->dt);
 
-                nv = car->pitch_vel + fixed_mul_q16_low32_trunc(
-                    fixed_mul_q12_low32_trunc(SPAD->car[i].damper_f[0] + SPAD->car[i].damper_f[1], cfg->pitch_lever_inv_inertia_f) -
-                    fixed_mul_q12_low32_trunc(SPAD->car[i].damper_f[2] + SPAD->car[i].damper_f[3], cfg->pitch_lever_inv_inertia_r),
-                    SPAD->dt);
-                if ((car->pitch_vel > 0 && nv < 0) || (car->pitch_vel < 0 && nv > 0)) {
-                    car->pitch_vel = 0;
+                nv = car->pitch_velocity + fixed_mul_q16_low32_trunc(
+                    fixed_mul_q12_low32_trunc(SUSP_SCRATCH->car[i].damper_f[0] + SUSP_SCRATCH->car[i].damper_f[1], cfg->front_pitch_gain) -
+                    fixed_mul_q12_low32_trunc(SUSP_SCRATCH->car[i].damper_f[2] + SUSP_SCRATCH->car[i].damper_f[3], cfg->rear_pitch_gain),
+                    SUSP_SCRATCH->dt);
+                if ((car->pitch_velocity > 0 && nv < 0) || (car->pitch_velocity < 0 && nv > 0)) {
+                    car->pitch_velocity = 0;
                 } else {
                     if (nv > 16383) {
                         nv = 16383;
                     } else if (nv < -16384) {
                         nv = -16384;
                     }
-                    car->pitch_vel = nv;
+                    car->pitch_velocity = nv;
                 }
-                car->pitch += fixed_mul_q16_trunc_shift(SPAD->dt, car->pitch_vel, 4);
+                car->pitch += fixed_mul_q16_trunc_shift(SUSP_SCRATCH->dt, car->pitch_velocity, 4);
                 if (car->pitch < -512) {
                     car->pitch = -512;
-                    car->pitch_vel = 0;
+                    car->pitch_velocity = 0;
                 } else if (car->pitch > 512) {
                     car->pitch = 512;
-                    car->pitch_vel = 0;
+                    car->pitch_velocity = 0;
                 }
 
-                car->roll_vel += fixed_mul_q16_low32_trunc(
-                    fixed_mul_q12_low32_trunc(SPAD->car[i].spring_f[0] - SPAD->car[i].spring_f[1], cfg->roll_lever_inv_inertia_f) +
-                    fixed_mul_q12_low32_trunc(SPAD->car[i].spring_f[2] - SPAD->car[i].spring_f[3], cfg->roll_lever_inv_inertia_r),
-                    SPAD->dt);
+                car->roll_velocity += fixed_mul_q16_low32_trunc(
+                    fixed_mul_q12_low32_trunc(SUSP_SCRATCH->car[i].spring_f[0] - SUSP_SCRATCH->car[i].spring_f[1], cfg->front_roll_gain) +
+                    fixed_mul_q12_low32_trunc(SUSP_SCRATCH->car[i].spring_f[2] - SUSP_SCRATCH->car[i].spring_f[3], cfg->rear_roll_gain),
+                    SUSP_SCRATCH->dt);
 
                 /* Retail GT1/GT2 quirk: roll damper uses pitch_lever_inv_inertia_{f,r} instead of roll. */
-                nv = car->roll_vel + fixed_mul_q16_low32_trunc(
-                    fixed_mul_q12_low32_trunc(SPAD->car[i].damper_f[0] - SPAD->car[i].damper_f[1], cfg->pitch_lever_inv_inertia_f) +
-                    fixed_mul_q12_low32_trunc(SPAD->car[i].damper_f[2] - SPAD->car[i].damper_f[3], cfg->pitch_lever_inv_inertia_r),
-                    SPAD->dt);
-                if ((car->roll_vel > 0 && nv < 0) || (car->roll_vel < 0 && nv > 0)) {
-                    car->roll_vel = 0;
+                nv = car->roll_velocity + fixed_mul_q16_low32_trunc(
+                    fixed_mul_q12_low32_trunc(SUSP_SCRATCH->car[i].damper_f[0] - SUSP_SCRATCH->car[i].damper_f[1], cfg->front_pitch_gain) +
+                    fixed_mul_q12_low32_trunc(SUSP_SCRATCH->car[i].damper_f[2] - SUSP_SCRATCH->car[i].damper_f[3], cfg->rear_pitch_gain),
+                    SUSP_SCRATCH->dt);
+                if ((car->roll_velocity > 0 && nv < 0) || (car->roll_velocity < 0 && nv > 0)) {
+                    car->roll_velocity = 0;
                 } else {
                     if (nv > 16383) {
                         nv = 16383;
                     } else if (nv < -16384) {
                         nv = -16384;
                     }
-                    car->roll_vel = nv;
+                    car->roll_velocity = nv;
                 }
-                car->roll += fixed_mul_q16_trunc_shift(SPAD->dt, car->roll_vel, 4);
+                car->roll += fixed_mul_q16_trunc_shift(SUSP_SCRATCH->dt, car->roll_velocity, 4);
                 if (car->roll < -512) {
                     car->roll = -512;
-                    car->roll_vel = 0;
+                    car->roll_velocity = 0;
                 } else if (car->roll > 512) {
                     car->roll = 512;
-                    car->roll_vel = 0;
+                    car->roll_velocity = 0;
                 }
 
-                sum_f = car->w[0].force_total + car->w[1].force_total + car->w[2].force_total + car->w[3].force_total;
+                sum_f = car->wheels[0].contact_load + car->wheels[1].contact_load + car->wheels[2].contact_load + car->wheels[3].contact_load;
                 if (car->airborne == 0) {
                     if (sum_f == 0) {
                         car->airborne = 1;
@@ -546,30 +323,30 @@ void update_car_suspensions(struct SuspCarSlot *cars, int count)
                     }
                 }
 
-                build_orientation_axes_q12(car->axis_x, car->axis_y, car->axis_z, car->pitch, car->roll, car->yaw);
+                build_orientation_axes_q12(car->body_pose.axes[0], car->body_pose.axes[1], car->body_pose.axes[2], car->pitch, car->roll, car->yaw);
 
                 dv_s = fixed_mul_q16_low32_trunc(
-                    fixed_mul_q12_trunc(SPAD->car[i].spring_f[0] + SPAD->car[i].spring_f[1] + SPAD->car[i].spring_f[2] + SPAD->car[i].spring_f[3], cfg->inv_sprung_mass),
-                    SPAD->dt);
+                    fixed_mul_q12_trunc(SUSP_SCRATCH->car[i].spring_f[0] + SUSP_SCRATCH->car[i].spring_f[1] + SUSP_SCRATCH->car[i].spring_f[2] + SUSP_SCRATCH->car[i].spring_f[3], cfg->inverse_sprung_mass),
+                    SUSP_SCRATCH->dt);
                 {
                     int k1;
                     for (k1 = 0; k1 < 3; k1++) {
-                        car->vel[k1] += fixed_mul_q12_low32_trunc(car->axis_z[k1], dv_s);
+                        car->velocity[k1] += fixed_mul_q12_low32_trunc(car->body_pose.axes[2][k1], dv_s);
                     }
                 }
-                old_vz = (car->vel[2] -= (SPAD->dt * 40141) >> 16);
+                old_vz = (car->velocity[2] -= (SUSP_SCRATCH->dt * 40141) >> 16);
 
                 dv_d = fixed_mul_q16_low32_trunc(
-                    fixed_mul_q12_trunc(SPAD->car[i].damper_f[0] + SPAD->car[i].damper_f[1] + SPAD->car[i].damper_f[2] + SPAD->car[i].damper_f[3], cfg->inv_sprung_mass),
-                    SPAD->dt);
+                    fixed_mul_q12_trunc(SUSP_SCRATCH->car[i].damper_f[0] + SUSP_SCRATCH->car[i].damper_f[1] + SUSP_SCRATCH->car[i].damper_f[2] + SUSP_SCRATCH->car[i].damper_f[3], cfg->inverse_sprung_mass),
+                    SUSP_SCRATCH->dt);
                 {
                     int k2;
                     for (k2 = 0; k2 < 3; k2++) {
-                        car->vel[k2] += fixed_mul_q12_low32_trunc(car->axis_z[k2], dv_d);
+                        car->velocity[k2] += fixed_mul_q12_low32_trunc(car->body_pose.axes[2][k2], dv_d);
                     }
                 }
-                if ((car->vel[2] ^ old_vz) < 0) {
-                    car->vel[2] = 0;
+                if ((car->velocity[2] ^ old_vz) < 0) {
+                    car->velocity[2] = 0;
                 }
             }
         }
@@ -577,14 +354,14 @@ void update_car_suspensions(struct SuspCarSlot *cars, int count)
 
     /* Loop 5 */
     for (i = 0;; i++) {
-        struct SuspCarPhys *car;
-        struct SuspCarCfg *cfg;
+        struct RaceCarMotion *car;
+        struct RaceCarData *cfg;
         if (i >= count) {
             break;
         }
-        car = &cars[i].phys;
-        cfg = &car->cfg;
-        if (car->state != 7 && car->ground_mask != 0) {
+        car = &cars[i].motion;
+        cfg = &car->data;
+        if (car->driving_mode != CAR_DRIVING_MODE_STOPPED && car->traction_control_state != 0) {
             int inv_s;
             unsigned char mask;
             int bit;
@@ -592,30 +369,30 @@ void update_car_suspensions(struct SuspCarSlot *cars, int count)
             int dot1, dot2, vz_lim;
 
             race_compute_wheel_vertical_offsets(car);
-            inv_s = SPAD->car[i].inv_scale;
+            inv_s = SUSP_SCRATCH->car[i].inv_scale;
             {
-                int rh0 = cfg->tire_radius[0];
-                work.lim[0] = work.lim[1] = cfg->susp[0].ride_offset - rh0;
+                int rh0 = cfg->gears.wheel_radius_q12[0];
+                work.lim[0] = work.lim[1] = cfg->susp[0].static_position_q12 - rh0;
             }
             {
-                int rh1 = cfg->tire_radius[1];
-                work.lim[2] = work.lim[3] = cfg->susp[1].ride_offset - rh1;
+                int rh1 = cfg->gears.wheel_radius_q12[1];
+                work.lim[2] = work.lim[3] = cfg->susp[1].static_position_q12 - rh1;
             }
-            pz = car->pos_z;
+            pz = car->body_pose.pos[2];
             {
                 int k1;
                 for (k1 = 0;; k1++) {
-                    struct SuspCarWheel *w;
+                    struct RaceCarWheel *w;
                     int d;
                     if (k1 >= 4) {
                         break;
                     }
-                    w = &car->w[k1];
-                    d = pz + w->offset_z - w->ground_height - w->ripple_height;
-                    SPAD->car[i].susp_len[k1] = fixed_mul_q12_low32_trunc(d, inv_s) + work.lim[k1];
+                    w = &car->wheels[k1];
+                    d = pz + w->offset_y - w->ground_y - w->bump;
+                    SUSP_SCRATCH->car[i].susp_len[k1] = fixed_mul_q12_low32_trunc(d, inv_s) + work.lim[k1];
                 }
             }
-            mask = car->ground_mask << 4;
+            mask = car->traction_control_state << 4;
             bit = 1;
             {
                 int k2;
@@ -624,14 +401,14 @@ void update_car_suspensions(struct SuspCarSlot *cars, int count)
                     if (k2 >= 4) {
                         break;
                     }
-                    len = SPAD->car[i].susp_len[k2];
-                    if (len < cfg->susp[k2 >> 1].min_comp) {
+                    len = SUSP_SCRATCH->car[i].susp_len[k2];
+                    if (len < cfg->susp[k2 >> 1].travel_reference_q12) {
                         mask |= bit;
                     }
                     bit <<= 1;
                 }
             }
-            car->ground_mask = mask;
+            car->traction_control_state = mask;
             if ((mask & 0xf) != 0) {
                 short avg_f, avg_r;
                 short side_l, side_r;
@@ -643,7 +420,7 @@ void update_car_suspensions(struct SuspCarSlot *cars, int count)
                     if (k3 >= 4) {
                         break;
                     }
-                    diff = cfg->susp[k3 >> 1].min_comp - SPAD->car[i].susp_len[k3];
+                    diff = cfg->susp[k3 >> 1].travel_reference_q12 - SUSP_SCRATCH->car[i].susp_len[k3];
                     work.d[k3] = diff;
                     if (diff < 0) {
                         work.d[k3] = 0;
@@ -651,15 +428,15 @@ void update_car_suspensions(struct SuspCarSlot *cars, int count)
                 }
                 avg_f = (work.d[0] + work.d[1]) / 2;
                 avg_r = (work.d[2] + work.d[3]) / 2;
-                side_l = work.d[0] + fixed_mul_q12_low32_trunc(work.d[2] - work.d[0], cfg->rear_weight_ratio);
-                side_r = work.d[1] + fixed_mul_q12_low32_trunc(work.d[3] - work.d[1], cfg->rear_weight_ratio);
+                side_l = work.d[0] + fixed_mul_q12_low32_trunc(work.d[2] - work.d[0], cfg->rear_weight_q12);
+                side_r = work.d[1] + fixed_mul_q12_low32_trunc(work.d[3] - work.d[1], cfg->rear_weight_q12);
 
                 if (side_l != 0 || side_r != 0) {
                     if (side_l > side_r) {
-                        car->roll += rotation_atan2_i32(side_l - side_r, cfg->mean_track);
+                        car->roll += rotation_atan2_i32(side_l - side_r, cfg->weighted_track);
                         dz = side_r / 2;
                     } else if (side_l < side_r) {
-                        car->roll += rotation_atan2_i32(side_l - side_r, cfg->mean_track);
+                        car->roll += rotation_atan2_i32(side_l - side_r, cfg->weighted_track);
                         dz = side_l / 2;
                     } else {
                         dz = side_l / 2;
@@ -678,7 +455,7 @@ void update_car_suspensions(struct SuspCarSlot *cars, int count)
                     }
                     dz += dz2;
                 }
-                car->pos_z += dz;
+                car->body_pose.pos[2] += dz;
             }
             {
                 int k4;
@@ -689,82 +466,81 @@ void update_car_suspensions(struct SuspCarSlot *cars, int count)
                     if (k4 >= 3) {
                         break;
                     }
-                    v = car->vel[k4];
-                    dot1 += fixed_mul_q12_floor64(car->body_axis_x[k4], v);
-                    dot2 += (car->body_axis_y[k4] * v) >> 12;
+                    v = car->velocity[k4];
+                    dot1 += fixed_mul_q12_floor64(car->ground_pose.axes[0][k4], v);
+                    dot2 += (car->ground_pose.axes[1][k4] * v) >> 12;
                 }
             }
-            vz_lim = fixed_mul_q12_low32_trunc(dot1, car->body_axis_x[2]) + fixed_mul_q12_low32_trunc(dot2, car->body_axis_y[2]);
+            vz_lim = fixed_mul_q12_low32_trunc(dot1, car->ground_pose.axes[0][2]) + fixed_mul_q12_low32_trunc(dot2, car->ground_pose.axes[1][2]);
             if (vz_lim > 0) {
                 vz_lim = 0;
             }
-            if (car->vel[2] < vz_lim) {
-                car->vel[2] = vz_lim;
+            if (car->velocity[2] < vz_lim) {
+                car->velocity[2] = vz_lim;
             }
         }
     }
 }
-#undef SPAD
 
 /* Returns reverse for negative speed or selects a forward gear using the shift RPM plus a 500 RPM margin. */
 int select_gear_for_speed(struct RaceCarMotion *car, int speed)
 {
-    struct CarGearConfig *trans = &car->trans;
+    struct RaceCarTransmission *trans = &car->data.gears;
     int gear;
 
     if (speed < 0) {
         return 0;
     }
-    if (trans->num_gears < 3) {
+    if (trans->count < 3) {
         return 1;
     }
     for (gear = 1;; gear++) {
         long long shift_revs_per_second_q24;
         int gear_speed_threshold;
-        if (gear >= trans->num_gears) {
+        if (gear >= trans->count) {
             break;
         }
-        shift_revs_per_second_q24 = (long long)(((trans->shift_rpm + 500) << 12) / 60) << 12;
-        gear_speed_threshold = shift_revs_per_second_q24 / (long long)trans->speed_factor[gear];
+        shift_revs_per_second_q24 = (long long)(((trans->redline_rpm + 500) << 12) / 60) << 12;
+        gear_speed_threshold = shift_revs_per_second_q24 / (long long)trans->wheel_ratios[gear];
         if (speed < gear_speed_threshold) {
             return gear;
         }
     }
-    return trans->num_gears;
+    return trans->count;
 }
 
 /* Applies reverse and signed manual shift requests, returning -1 when no gear change is requested or permitted. */
 static __inline__ int manual_shift(struct RaceCarMotion *car, signed char *ctrl)
 {
     int gear = car->gear;
-    struct RaceCarMotion *cfg = car;
+    struct RaceCarData *cfg = &car->data;
 
     if (ctrl[0] != 0) {
         return -(gear == 0);
     }
-    if (gear == 0 && car->throttle_pedal != 0) {
-        int g = select_gear_for_speed(car, car->fwd_speed);
+    if (gear == 0 && car->throttle_input != 0) {
+        int g = select_gear_for_speed(car, car->longitudinal_velocity);
         if (g == 0) {
             return 1;
         }
         return g;
     }
-    if (car->shift_lock != 0) {
-        car->shift_lock--;
-        if (car->shift_lock != 0) {
+    if (car->shift_timer != 0) {
+        car->shift_timer--;
+        if (car->shift_timer != 0) {
             return -1;
         }
         if (ctrl[1] != 0) {
-            car->shift_lock = 1;
+            car->shift_timer = 1;
         }
         return -1;
     }
-    if (ctrl[1] > 0 && gear < cfg->trans.num_gears) {
-        car->shift_lock = 1;
+    if (ctrl[1] > 0 && gear < cfg->gears.count) {
+        car->shift_timer = 1;
         return car->gear + 1;
     }
     if (ctrl[1] < 0 && gear >= 2) {
-        car->shift_lock = 1;
+        car->shift_timer = 1;
         return car->gear - 1;
     }
     return -1;
@@ -774,59 +550,59 @@ static __inline__ int manual_shift(struct RaceCarMotion *car, signed char *ctrl)
  * enforcing shift-lock timers, reverse transitions, and redline thresholds. */
 int determine_next_gear(struct RaceCarMotion *car, signed char *control_flags_arg)
 {
-    signed char *control_flags = (signed char *)control_flags_arg;
+    signed char *control_flags = control_flags_arg;
     int transmission_mode;
 
-    if (car->timer != 0) {
+    if (car->ai_delay != 0) {
         if (car->gear == 1) {
             return -1;
         }
         return 1;
     }
-    if (car->drive_mode != 0) {
+    if (car->driving_mode != CAR_DRIVING_MODE_NORMAL) {
         transmission_mode = 0;
     } else {
-        transmission_mode = car->transmission;
+        transmission_mode = car->control_parameter;
     }
     switch (transmission_mode) {
     case 0: {
         int gear = car->gear;
-        struct RaceCarMotion *cfg = car;
-        struct CarGearConfig *trans = &car->trans;
+        struct RaceCarData *cfg = &car->data;
+        struct RaceCarTransmission *trans = &car->data.gears;
         int front_axle_driven;
         int rear_axle_driven;
         int downshift_rpm;
         int upshift_rpm;
 
-        if (car->shift_lock != 0) {
-            car->shift_lock--;
+        if (car->shift_timer != 0) {
+            car->shift_timer--;
             return -1;
         }
         if (control_flags[0] != 0) {
             return -(gear == 0);
         }
-        if (car->fwd_speed >= 1139 && gear == 0) {
+        if (car->longitudinal_velocity >= 1139 && gear == 0) {
             return 1;
         }
-        if (car->throttle != 0) {
-            if (car->fwd_speed < 1138) {
+        if (car->throttle_demand != 0) {
+            if (car->longitudinal_velocity < 1138) {
                 return (gear == 1) ? -1 : 1;
             }
-        } else if (car->fwd_speed < -1138) {
+        } else if (car->longitudinal_velocity < -1138) {
             if (gear != 0) {
                 return 0;
             }
             goto check_clutch;
         }
-        if (gear > 0 && gear < trans->num_gears) {
-            long long limit_revs_per_second_q24 = (long long)(((cfg->rev_limit + 500) << 12) / 60) << 12;
-            int gear_speed_limit = limit_revs_per_second_q24 / (long long)trans->speed_factor[gear];
-            if (gear_speed_limit < car->fwd_speed) {
+        if (gear > 0 && gear < trans->count) {
+            long long limit_revs_per_second_q24 = (long long)(((cfg->engine.max_rpm + 500) << 12) / 60) << 12;
+            int gear_speed_limit = limit_revs_per_second_q24 / (long long)trans->wheel_ratios[gear];
+            if (gear_speed_limit < car->longitudinal_velocity) {
                 return gear + 1;
             }
         }
     check_clutch:
-        if (car->clutch_state != 1) {
+        if (car->drive_active != CAR_DRIVE_STATE_ENGAGED) {
             return -1;
         }
         if (gear == 0) {
@@ -834,12 +610,12 @@ int determine_next_gear(struct RaceCarMotion *car, signed char *control_flags_ar
         }
         if (gear == 1) {
             downshift_rpm = -20000;
-            upshift_rpm = trans->shift_rpm;
+            upshift_rpm = trans->redline_rpm;
         } else {
-            upshift_rpm = (gear < trans->num_gears) ? trans->shift_rpm : 20000;
-            downshift_rpm = trans->shift_down[gear - 2];
-            if (car->throttle > 3072) {
-                int min_downshift_rpm = (unsigned short)(trans->min_rpm + 500);
+            upshift_rpm = (gear < trans->count) ? trans->redline_rpm : 20000;
+            downshift_rpm = (unsigned short)trans->shift_rpm[gear - 2];
+            if (car->throttle_demand > 3072) {
+                int min_downshift_rpm = (unsigned short)(trans->idle_rpm + 500);
                 downshift_rpm -= 500;
                 if (downshift_rpm < min_downshift_rpm) {
                     downshift_rpm = min_downshift_rpm;
@@ -848,20 +624,20 @@ int determine_next_gear(struct RaceCarMotion *car, signed char *control_flags_ar
         }
         front_axle_driven = 0;
         rear_axle_driven = 0;
-        switch (trans->drivetrain) {
-        case 1:
-        case 2:
+        switch (trans->drivetrain_type) {
+        case CAR_DRIVE_FWD:
+        case CAR_DRIVE_AWD_FRONT_PRIMARY:
             front_axle_driven = 1;
             rear_axle_driven = 0;
             break;
-        case 0:
-        case 4:
-        case 5:
+        case CAR_DRIVE_RWD:
+        case CAR_DRIVE_AWD_VARIABLE:
+        case CAR_DRIVE_AWD_REAR_VARIABLE:
             front_axle_driven = 0;
             rear_axle_driven = 1;
             break;
-        case 3:
-        case 6:
+        case CAR_DRIVE_AWD_CENTER_DIFF:
+        case CAR_DRIVE_AWD_TORQUE_SPLIT:
             front_axle_driven = 1;
             rear_axle_driven = 1;
             break;
@@ -880,11 +656,11 @@ int determine_next_gear(struct RaceCarMotion *car, signed char *control_flags_ar
                 if (!rear_axle_driven && w >= 2) {
                     break;
                 }
-                if (car->wheel[w].force_total == 0) {
+                if (car->wheels[w].contact_load == 0) {
                     return -1;
                 }
-                peak = cfg->tire[w >> 1].peak_slip_down;
-                if (peak < car->wheel[w].slip) {
+                peak = cfg->tire[w >> 1].peak_slip_pos;
+                if (peak < car->wheels[w].slip_ratio) {
                     return -1;
                 }
             }
@@ -904,11 +680,11 @@ int determine_next_gear(struct RaceCarMotion *car, signed char *control_flags_ar
                 if (!rear_axle_driven && w >= 2) {
                     break;
                 }
-                if (car->wheel[w].force_total == 0) {
+                if (car->wheels[w].contact_load == 0) {
                     return -1;
                 }
-                limit = -((car->wheel[w].field_2a * (-cfg->tire[w >> 1].peak_slip_up)) >> 12);
-                if (car->wheel[w].slip < limit) {
+                limit = -((car->wheels[w].speed_factor * (-cfg->tire[w >> 1].peak_slip_neg)) >> 12);
+                if (car->wheels[w].slip_ratio < limit) {
                     return -1;
                 }
             }

@@ -3,7 +3,7 @@
 
 struct CarSetup {
     unsigned char no_countdown;
-    unsigned char field_01;
+    unsigned char lap_count;
     unsigned char pad_02[62];
 };
 

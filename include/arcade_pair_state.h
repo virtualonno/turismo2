@@ -7,12 +7,11 @@ typedef struct {
     signed char slot;
     short width[2];
     short height[2];
-    unsigned char reserved2[2];
     int keys[2];
     signed char valid[2];
     short index[2];
     signed char pending[2];
-    unsigned char reserved3;
+    unsigned char _unk_0x24[1];
     signed char state;
     signed char active;
     signed char cancel;

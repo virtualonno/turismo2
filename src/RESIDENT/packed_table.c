@@ -153,11 +153,11 @@ extern unsigned int part_entry_ops_kind27[];
 
 struct PackedPartSettingsDest {
     unsigned char pad_00[94];
-    unsigned char field_5e;
-    unsigned char field_5f;
+    unsigned char balance_front;
+    unsigned char balance_rear;
     unsigned char pad_60[62];
-    unsigned char field_9e;
-    unsigned char field_9f;
+    unsigned char reference_balance_front;
+    unsigned char reference_balance_rear;
 };
 
 /* Apply entry settings for part tables 1, 5, 12, 13, 17, 18, 21, 27 and 28. Table 18 resets both balance values to 128; other table IDs are ignored. */
@@ -185,8 +185,8 @@ void PackedTable_ProcessPartEntry(int kind, int source, struct PackedPartSetting
         break;
     case 18:
         table = packed_part_entry_ops_18;
-        dest->field_5e = 128;
-        dest->field_5f = 128;
+        dest->balance_front = 128;
+        dest->balance_rear = 128;
         break;
     case 1:
         table = part_entry_ops_kind1;
@@ -226,8 +226,8 @@ void PackedTable_ProcessPartReference(int kind, int source, struct PackedPartSet
         break;
     case 18:
         table = packed_part_reference_ops_18;
-        dest->field_9e = 128;
-        dest->field_9f = 128;
+        dest->reference_balance_front = 128;
+        dest->reference_balance_rear = 128;
         break;
     case 1:
         table = packed_part_reference_ops_1;
@@ -556,13 +556,13 @@ static void init_expanded_car_record(unsigned int recordAddress)
 extern void volume_read_file_alt(unsigned int arg1, unsigned int arg2);
 
 extern unsigned short packed_table_file_indices[][5];
+struct PackedTableFileSetRow { unsigned short field[4]; };
 
 /* Read the selected text file into the supplied buffer, retain its base for text lookups and return its first word. */
 unsigned int load_packed_text_table(unsigned int textTableBuffer)
 {
 #if !GT2_HAS_LOCALIZED_CAR_TABLES
-    struct Row { unsigned short field[4]; };
-    struct Row *rows = (struct Row *)packed_table_file_indices;
+    struct PackedTableFileSetRow *rows = (struct PackedTableFileSetRow *)packed_table_file_indices;
     volume_read_file_alt(rows[g_packed_table_file_set_index].field[3], textTableBuffer);
 #else
     int index = g_race_block_base[0];
@@ -596,7 +596,7 @@ static unsigned int relocate_table_record_pair(unsigned int table, int i, unsign
         unsigned int offset;
         union {
             unsigned int size;
-            struct { unsigned short stride, count; } info;
+            struct PackedRecordInfo { unsigned short stride, count; } info;
         } data;
     };
     struct Table { unsigned int header[2]; struct Record record[1]; };
@@ -691,8 +691,7 @@ unsigned int load_gtmenu_event_directory(unsigned int directoryBuffer)
 unsigned int load_car_data_table_directory(unsigned int directoryBuffer)
 {
 #if !GT2_HAS_LOCALIZED_CAR_TABLES
-    struct Row { unsigned short field[4]; };
-    struct Row *rows = (struct Row *)packed_table_file_indices;
+    struct PackedTableFileSetRow *rows = (struct PackedTableFileSetRow *)packed_table_file_indices;
     table_directory_mode = 2;
     volume_read_file_alt(rows[g_packed_table_file_set_index].field[0], directoryBuffer);
 #else
@@ -713,8 +712,7 @@ unsigned int load_car_data_table_directory(unsigned int directoryBuffer)
 unsigned int load_mode1_combined_table_directory(unsigned int directoryBuffer)
 {
 #if !GT2_HAS_LOCALIZED_CAR_TABLES
-    struct Row { unsigned short field[4]; };
-    struct Row *rows = (struct Row *)packed_table_file_indices;
+    struct PackedTableFileSetRow *rows = (struct PackedTableFileSetRow *)packed_table_file_indices;
     table_directory_mode = 1;
     volume_read_file_alt(rows[g_packed_table_file_set_index].field[1], directoryBuffer);
 #else
@@ -734,8 +732,7 @@ unsigned int load_mode1_combined_table_directory(unsigned int directoryBuffer)
 unsigned int load_mode3_combined_table_directory(unsigned int directoryBuffer)
 {
 #if !GT2_HAS_LOCALIZED_CAR_TABLES
-    struct Row { unsigned short field[4]; };
-    struct Row *rows = (struct Row *)packed_table_file_indices;
+    struct PackedTableFileSetRow *rows = (struct PackedTableFileSetRow *)packed_table_file_indices;
     table_directory_mode = 3;
     volume_read_file_alt(rows[g_packed_table_file_set_index].field[2], directoryBuffer);
 #else
@@ -790,7 +787,7 @@ struct PackedCarRecord {
 };
 struct PackedPaintRow {
     int value;
-    unsigned char pad[3];
+    unsigned char _unk_0x04[3];
     unsigned char variant;
 };
 

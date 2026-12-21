@@ -20,6 +20,9 @@
 #include "clip_buffer.h"
 #include "psx_hw.h"
 #include "psx_intrinsics.h"
+#include "heap_block.h"
+#include "cd_stream.h"
+#include "resident_internal.h"
 
 void gpu_dma_sync(void);
 
@@ -47,8 +50,6 @@ unsigned int normalize_scaled_vector(unsigned int normalizedVector, unsigned int
         magnitude = scaledMagnitude >> -shift;
     return magnitude;
 }
-
-extern unsigned long *g_prim_buf_ptr;
 
 static int s_irq_critical_depth = 0;
 
@@ -2058,7 +2059,6 @@ int ComputeSquareRoot(unsigned x, int fraction)
 /* Build a nine-element Q12 rotation matrix from angles expressed in 4096 units per turn. */
 short *BuildRotationMatrixXYZ(short *m, int y, int x, int z)
 {
-    extern short gt_sin_tbl[];
     short *py = gt_sin_tbl + (y & 4095);
     short *px = gt_sin_tbl + (x & 4095);
     int sx = px[0], sy = py[0], nx = -sx;
@@ -2120,12 +2120,12 @@ unsigned long *ot_alloc_sprite(unsigned long *ot, unsigned long rgb)
     return spritePacket + 2;
 }
 
-typedef struct {
+typedef struct GteDotProductVector {
     unsigned int packedXY;
     unsigned int packedZ;
 } GteDotProductVector;
 
-typedef struct {
+typedef struct GtePackedRotationMatrix {
     unsigned int rt11_rt12;
     unsigned int rt13_rt21;
     unsigned int rt22_rt23;
@@ -2194,7 +2194,6 @@ unsigned int rgb555_to_rgb888(unsigned short rgb555)
 
 void clip_and_emit_polygon(unsigned int clipBufferAddress, unsigned int vertexCount)
 {
-    typedef struct { short vx, vy, vz, normalizationMagnitude; } SVECTOR;
     struct ClipBuffer *buf = (struct ClipBuffer *)clipBufferAddress;
     struct ClipInput *src;
     struct ClipPoint *end, *p;
@@ -2511,8 +2510,6 @@ void cache_texture_glyph_4bpp(short *surface, unsigned char *entry)
     entry[14] = 1;
 }
 
-extern unsigned int cd_stream_clear_request_state(void *);
-
 __asm__(".text\n"
         ".align 2\n"
         ".globl cd_stream_reset\n"
@@ -2530,19 +2527,16 @@ static void cd_stream_reset_body(void *driver)
         unsigned int count;
     } *s = driver;
 
-    cd_stream_clear_request_state(s);
+    cd_stream_clear_request_state((CdStreamDriverContext *)s);
     s->count = s->limit;
 }
-
-struct StreamDriver;
-extern struct StreamDriver g_cd_stream_state;
 
 int cd_stream_get_status(void)
 {
     struct CdStreamState *driver = (struct CdStreamState *)&g_cd_stream_state;
 
-    if (!driver->field_166)
-        return (driver->field_167 != 0) << 1;
+    if (!driver->busy)
+        return (driver->streaming != 0) << 1;
     return 1;
 }
 
@@ -2560,7 +2554,7 @@ unsigned long *ot_alloc_12word_packet(unsigned long *ot)
     return packet + 1;
 }
 
-typedef struct {
+typedef struct FrameTimerState {
     unsigned short lastTimer1;
     unsigned short lastTimer2;
     unsigned short timer1Interval;
@@ -2691,7 +2685,7 @@ static void cd_stream_reset_ring_body(void *driver)
 static void cd_stream_reset_ring_body(void *driver)
 {
     struct RingReset {
-        char pad[26];
+        unsigned char _unk_0x00[26];
         unsigned short a, b, c;
     } *r;
 
@@ -2717,7 +2711,7 @@ static unsigned int cd_stream_add_counter_locked(unsigned int streamBase, unsign
     return restoreResult;
 }
 
-typedef struct {
+typedef struct CdStreamSectorCursor {
     unsigned char pad_0x0[80];
     unsigned int bufferBase;
     unsigned char pad_0x54[8];
@@ -2767,8 +2761,6 @@ static void cd_stream_pop_sector_body(struct RingPop *s)
     cd_stream_add_counter_locked((unsigned int)s, -1);
 }
 
-extern int cd_stream_request_sequence(void *, int);
-
 struct RingWait {
     char pad0[72];
     volatile unsigned int last;
@@ -2804,13 +2796,12 @@ static unsigned int cd_stream_wait_for_sector_body(struct RingWait *s)
         (void)s->last;
         count = c;
         if (count != sectors && !active)
-            cd_stream_request_sequence(s, 8);
+            cd_stream_request_sequence((CdStreamDriverContext *)s, 8);
         irq_critical_lock(saved);
     } while (count == 0);
     return cd_stream_sector_address((CdStreamSectorCursor *)s);
 }
 
-extern struct Block *heapFirstBlock;
 extern int printf(const char *, ...);
 
 int check_stack_heap_gap(void)
@@ -2835,22 +2826,21 @@ int check_stack_heap_gap(void)
 
 void gpu_reset(void);
 
-extern unsigned int cd_stream_ring_sector_callback(unsigned int arg1);
-
 /* Configure the CD sector range, destination ring and sector callback, then initialize the request's ring state. */
 void ConfigureCdStreamWindow(unsigned char *window, int sectors, int first, int last)
 {
     struct Request {
         unsigned char state, flags;
-        short field_2;
+        unsigned char _unk_0x02[2];
         int first, last;
         unsigned int (*callback)(unsigned int);
         unsigned char *window;
         int sectors;
-        short field_18, sectorCount, readIndex, writeIndex;
+        unsigned char _unk_0x18[2];
+        short sectorCount, readIndex, writeIndex;
     };
     struct StreamDriverReq {
-        char pad[32];
+        unsigned char _unk_0x00[32];
         struct Request request;
     };
     struct Request *req;

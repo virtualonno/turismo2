@@ -12,8 +12,7 @@
 #include "title_menu_display.h"
 #include "vector_copy.h"
 #include "title_row_state.h"
-
-extern void set_mode_flag__8BaseMenu(void *menu);
+#include "title_internal.h"
 
 void title_init_hook_menu_entry(int param)
 {
@@ -26,9 +25,6 @@ void title_init_hook_menu_entry(int param)
     }
     set_mode_flag__8BaseMenu(0);
 }
-
-extern struct TitlePageData g_title_hook_menu_page_data;
-extern void push_page__8BaseMenuP12BaseMenuPage(void *menu, void *page);
 
 int title_update_hook_menu_entry(void)
 {
@@ -51,15 +47,13 @@ void title_hook_menu_entry_exit_noop(void)
 {
 }
 
-void base_menu_stop_cd_stream(int);
-
-void title_init_transition_mode1_next_page(unsigned int arg1)
+void title_init_transition_mode1_next_page(unsigned int stream_flag)
 {
     unsigned int transition_timer_address;
 
     transition_timer_address = *(unsigned int *)(452 + (char *)*(void * *)&g_title_menu_ptr) + 20;
     *(unsigned int *)(void *)transition_timer_address = GT2_THIRD_SECOND_FRAMES;
-    base_menu_stop_cd_stream(arg1);
+    base_menu_stop_cd_stream(stream_flag);
 }
 
 int title_update_transition_mode1_next_page(void)
@@ -91,17 +85,18 @@ char g_title_row_menu_data[3][12] = {
     { 0, 63, 61, 63, 0, 1, 63, 0, 15, 0, 0, 0 },
     { 0, 126, 62, 63, 0, 1, 63, 0, 15, 0, 0, 0 },
 };
-static char s_title_hook_row_style[4];
+static struct TitleRowStyle s_title_hook_row_style;
 
 /* Dispatches title hook events. The handled selectors are 0, 1, 2, 3, 4, 6 and 8. */
-static int title_handle_hook_event(int event, struct TitleRowContext *ctx, int index)
+static int title_handle_hook_event(int event, void *ctx_ptr, int index)
 {
+    struct TitleRowContext *ctx = (struct TitleRowContext *)ctx_ptr;
     struct TitleRowState *row = &g_title_row_states[index];
     int x, y;
 
     switch (event) {
     case 0:
-        title_init_row_from_style(row, s_title_hook_row_style);
+        title_init_row_from_style(row, &s_title_hook_row_style);
         row->entry = s_title_hook_row_entries[index];
         break;
     case 1:
@@ -129,7 +124,6 @@ static int title_handle_hook_event(int event, struct TitleRowContext *ctx, int i
     return 1;
 }
 
-extern void initMenuList(struct UiAnimState *state, int (*callback)(int, void *, int), int arg);
 void title_init_hook_menu(int param)
 {
     struct TitleTask *task = ((struct TitleEntryContext *)g_title_menu_ptr)->task;
@@ -142,19 +136,10 @@ void title_init_hook_menu(int param)
     }
 }
 
-
-extern struct TitlePageData g_title_transition_mode1_page_data;
-extern struct TitlePageData g_title_transition_mode2_page_data;
-extern struct TitlePageData g_title_third_hook_page_data;
 static void *s_title_hook_menu_pages[4] = {
     (void *)&g_title_transition_mode1_page_data, (void *)&g_title_transition_mode2_page_data, (void *)&g_title_third_hook_page_data, (void *)&g_title_setup_page_data,
 };
-static char s_title_hook_row_style[4] = { 0x0e, 0x80, 0x40, 0x00 };
-
-extern void startMenuListOpen(struct UiAnimState *state);
-extern int handleMenuListInput(short *list, unsigned int *input);
-extern void startMenuListClose(short *list);
-extern void play_menu_sfx(int index);
+static struct TitleRowStyle s_title_hook_row_style = { 0x0e, 0x80, 64 };
 
 int title_update_hook_menu(int active)
 {

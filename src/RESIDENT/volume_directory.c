@@ -41,7 +41,6 @@ unsigned int volume_entry_size(int index)
     return (end & ~2047U) - offset;
 }
 
-extern unsigned int g_volume_base_lba;
 void resident_read_volume_data(void *arg1, unsigned int arg2, unsigned int arg3);
 void resident_inflate_volume_data(void *arg1, unsigned int arg2, unsigned int arg3);
 
@@ -82,13 +81,11 @@ static void volume_dispatch_entry_read(int index, void *read_context, void (*rea
 
 void volume_read_file(unsigned int file_id, unsigned int destination)
 {
-    extern void volume_read_entry(int, void *);
     volume_read_entry(g_volume_file_indices[file_id], (void *)destination);
 }
 
 void volume_read_file_alt(unsigned int file_id, unsigned int destination)
 {
-    extern void volume_read_entry_alt(int, void *);
     volume_read_entry_alt(g_volume_file_indices[file_id], (void *)destination);
 }
 

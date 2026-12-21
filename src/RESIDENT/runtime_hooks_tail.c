@@ -12,6 +12,7 @@
 #include "runtime_hooks.h"
 #include "resident_hooks.h"
 #include "card_dir_entry.h"
+#include "resident_internal.h"
 
 int cd_get_sector(void *dst, int size);
 
@@ -49,15 +50,15 @@ next_row:
 }
 
 struct SectorState {
-    char pad[68];
+    unsigned char _unk_0x00[68];
     unsigned int expectedSector;
-    char gap[8];
+    unsigned char _unk_0x48[8];
     char *dst;
     unsigned int remainingBytes;
     unsigned short skipBytes;
-    char gap2[6];
+    unsigned char _unk_0x5a[6];
     unsigned int currentSector;
-    char gap3[259];
+    unsigned char _unk_0x64[259];
     unsigned char active;
 };
 
@@ -182,7 +183,7 @@ struct CardDirSector {
 void card_validate_directory_and_rebuild_free_list(void *slotData)
 {
     struct CardDirectory {
-        char pad[12];
+        unsigned char _unk_0x00[12];
         unsigned char entries[15][32];
         int badSectors[20];
         char blockState[15], freeBlocks[15], freeCount;
@@ -277,18 +278,16 @@ unsigned char *card_find_directory_entry(void *slot, const char *name)
     unsigned char *end;
 again:
     filename = (char *)entry + 8;
-    /* kept: explicit goto preserves the loop-exit branch layout in GCC 2.8.1 */
-    if (entry[6] == 0x51 && !crt_strcmp(name, filename))
-        goto found;
-    end = (unsigned char *)slot + 492;
-    /* kept: keeps the entry-stride increment scheduled after computing the end pointer */
-    do {
-        entry += 32;
-    } while (0);
-    if (entry != end)
-        goto again;
-    return 0;
-found:
+    if (!(entry[6] == 0x51 && !crt_strcmp(name, filename))) {
+        end = (unsigned char *)slot + 492;
+        /* kept: keeps the entry-stride increment scheduled after computing the end pointer */
+        do {
+            entry += 32;
+        } while (0);
+        if (entry != end)
+            goto again;
+        return 0;
+    }
     return entry;
 }
 
@@ -389,7 +388,6 @@ void card_decode_directory_sector(unsigned char *entry, int blockNumber, unsigne
 
 void card_encode_directory_sector(unsigned char *entry, void *sectorBuffer)
 {
-    extern int card_sector_checksum(void *);
     struct CardDirSector *data = (struct CardDirSector *)(sectorBuffer);
     int nextBlockIndex;
     unsigned char flag;
@@ -402,15 +400,13 @@ void card_encode_directory_sector(unsigned char *entry, void *sectorBuffer)
     data->nextBlock = nextBlockIndex;
     data->sectorFlag = flag;
     strcpy(data->filename, (char *)entry + 8);
-    data->checksum = card_sector_checksum(data);
+    data->checksum = card_sector_checksum((const unsigned int *)data);
 }
 
 void text_set_page(unsigned int page)
 {
     applyTextStyle(&g_debug_text_context, page);
 }
-
-extern void applyFontStyle(void *, void *);
 
 void text_set_font(void *font)
 {

@@ -8,9 +8,9 @@
 #include "title_load_state.h"
 #include "title_menu_data.h"
 #include "title_texture.h"
+#include "resident_internal.h"
 
 extern unsigned char *g_title_load_state_ptr;
-extern unsigned char *card_find_dir_entry(int port, const char *name);
 
 extern unsigned char g_titleLoadContinuePromptText[];
 extern unsigned int g_title_menu_default_line_text[1];
@@ -69,9 +69,6 @@ int title_load_confirm_block_read(int phase)
 }
 
 extern char g_titleCardOperationSecondaryText;
-extern void menu_reset_meter_slots(void *);
-extern void level_meter_update(void *, int);
-extern void level_meter_draw(void *, int);
 extern unsigned char *card_get_saved_best_records(void *, void *);
 int title_load_read_block(int phase, int ot)
 {
@@ -127,7 +124,7 @@ int title_load_read_block(int phase, int ot)
         }
         break;
     case 2:
-        level_meter_draw(&state->meter, ot);
+        level_meter_draw(&state->meter, (void *)ot);
         break;
     }
     return next;
@@ -290,7 +287,6 @@ int title_load_confirm_save_read(int phase)
 }
 
 extern unsigned char g_arcadeRecordCardReadErrorText[], g_titleLoadGT1ChecksumErrorText[];
-extern unsigned int card_begin_file_transfer(int command, int port, void *name, void *buffer, int offset, int size, void *arg);
 
 int title_load_read_save(int phase, int ot)
 {
@@ -337,7 +333,7 @@ int title_load_read_save(int phase, int ot)
         }
         break;
     case 2:
-        level_meter_draw(&state->meter, ot);
+        level_meter_draw(&state->meter, (void *)ot);
         break;
     }
     return next;
@@ -363,9 +359,6 @@ int title_load_delay_before_slot_selection(int phase)
 }
 
 extern struct TitleMenuRecord g_title_menu_record_b;
-extern void initKeyText(void *, int);
-extern void applyFontStyle(void *, void *);
-extern void drawSpacedTextCentered(void *font, char *s, int x, int y, int spacing);
 
 int title_load_error_prompt(int phase, unsigned int *draw)
 {
@@ -398,7 +391,7 @@ int title_load_error_prompt(int phase, unsigned int *draw)
         }
         break;
     case 2: {
-        struct Label { int data[4]; unsigned int *draw, color; int pad; char mode; } text;
+        struct Label { int data[4]; unsigned int *draw, color; unsigned char _unk_0x18[4]; char mode; } text;
         struct Label *label;
         initKeyText(&text, state->font_id);
         applyFontStyle(&text, &g_title_menu_record_b);

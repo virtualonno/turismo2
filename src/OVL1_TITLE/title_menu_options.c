@@ -5,38 +5,21 @@
 #include "title_setup.h"
 #include "title_page_data.h"
 #include "vector_copy.h"
-
-extern void *g_title_transition_mode1_state;
-extern void *g_title_transition_mode2_state;
-extern int g_title_third_hook_controls_state;
-extern int g_title_selected_option_index;
-extern short g_title_options_open_delay;
-
-typedef struct {
-    int pad_0x0[2];
-    char *body;
-} TitleHolder;
-
-void drawScreenTransitionLabelsAndItems(unsigned long* ot);
+#include "title_internal.h"
+#include "title_bss_externs.h"
 
 short g_title_hook_menu_list[26] = {
     4, 12, 4, 0, 256, 63, 8, 2566, 176, 140, GT2_FADE_FRAMES, 128, 0, 0, 0, 0,
     0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
 };
-void draw_ui_list(void *menu, void *body);
-static void title_submenu_list_draw(TitleHolder *h)
+static void title_submenu_list_draw(struct TitleEntry *h)
 {
-    char *body = h->body;
+    char *body = h->data;
 
-    draw_ui_list(g_title_hook_menu_list, body + 16);
+    draw_ui_list(g_title_hook_menu_list, (unsigned long *)(body + 16));
 }
 
-extern Vec3 g_title_font_2, g_title_font_1;
-extern char g_title_font_3[];
-struct TextureState;
 struct TitleSetup g_title_menu_handler_data = { 0, 0, 0, { g_title_font_3, &g_title_font_2, &g_title_font_1 }, 30 };
-extern void *card_menu_bind_transition_state(struct TitleSetup *);
-extern void startScreenTransitionMode1(void);
 
 static void title_transition_mode1_enter(void)
 {
@@ -49,10 +32,6 @@ static void title_transition_mode1_enter(void)
     startScreenTransitionMode1();
 }
 
-extern int card_menu_update(void *, ...);
-extern void play_menu_sfx(int index);
-extern void push_page__8BaseMenuP12BaseMenuPage(void *menu, void *page);
-extern struct TitlePageData g_title_transition_mode1_next_page_data;
 static unsigned int title_transition_mode1_update(int active)
 {
     unsigned int result = 0;
@@ -76,12 +55,10 @@ static unsigned int title_transition_mode1_update(int active)
     return result;
 }
 
-static void title_transition_mode1_draw(TitleHolder *h)
+static void title_transition_mode1_draw(struct TitleEntry *h)
 {
-    drawScreenTransitionLabelsAndItems(h->body + 16);
+    drawScreenTransitionLabelsAndItems((unsigned long *)(h->data + 16));
 }
-
-extern void startScreenTransitionMode2(void);
 
 static void title_transition_mode2_enter(void)
 {
@@ -94,7 +71,7 @@ static void title_transition_mode2_enter(void)
     startScreenTransitionMode2();
 }
 
-static unsigned int title_transition_mode2_update(unsigned int active, unsigned int arg2, unsigned int arg3, unsigned int arg4)
+static unsigned int title_transition_mode2_update(unsigned int active, unsigned int unused_a, unsigned int unused_b, unsigned int unused_c)
 {
     unsigned int ret = 0;
     unsigned int inputAddress;
@@ -104,7 +81,7 @@ static unsigned int title_transition_mode2_update(unsigned int active, unsigned 
     if (active == 0) {
         inputAddress = 0;
     }
-    transitionResult = card_menu_update((void *)inputAddress, arg2, arg3, arg4);
+    transitionResult = card_menu_update((void *)inputAddress, unused_a, unused_b, unused_c);
     switch (transitionResult) {
     case 0:
         break;
@@ -116,9 +93,9 @@ static unsigned int title_transition_mode2_update(unsigned int active, unsigned 
     return ret;
 }
 
-static void title_transition_mode2_draw(TitleHolder *h)
+static void title_transition_mode2_draw(struct TitleEntry *h)
 {
-    drawScreenTransitionLabelsAndItems(h->body + 16);
+    drawScreenTransitionLabelsAndItems((unsigned long *)(h->data + 16));
 }
 
 static struct TitleSetup g_title_third_hook_page_setup = { 0, 0, 0, { g_title_font_3, &g_title_font_2, &g_title_font_1 }, 30 };
@@ -136,7 +113,7 @@ static void title_third_hook_enter(void)
     title_start_menu_controls();
 }
 
-static unsigned int title_third_hook_update(unsigned int active, unsigned int arg2, unsigned int arg3, unsigned int arg4)
+static unsigned int title_third_hook_update(unsigned int active, unsigned int unused_a, unsigned int unused_b, unsigned int unused_c)
 {
     unsigned int result = 0;
     unsigned int data = *(unsigned int *)&g_title_menu_ptr + 420;
@@ -154,35 +131,20 @@ static unsigned int title_third_hook_update(unsigned int active, unsigned int ar
     return result;
 }
 
-static void title_third_hook_draw(TitleHolder *h)
+static void title_third_hook_draw(struct TitleEntry *h)
 {
-    title_draw_menu_controls(h->body + 16);
+    title_draw_menu_controls(h->data + 16);
 }
 
 static short g_title_options_data[26] = {
     3, 12, 3, 0, 288, 84, 4, 2566, 176, 140, GT2_FADE_FRAMES, 0, 0, 0, 0, 0,
     0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
 };
-static struct {
-    void *heading;
-    short headingSize, headingStyle;
-    void *body;
-    short bodySize, bodyStyle;
-    unsigned int color;
-    short x, y;
-} g_title_options_event_panel_style = { &g_title_font_1, 24, 1, &g_title_font_2, 16, 1, 0x5a4a3e, 6, 5 };
+static TitleEventPanelStyle g_title_options_event_panel_style = { &g_title_font_1, 24, 1, &g_title_font_2, 16, 1, 0x5a4a3e, 6, 5 };
 
-extern void initKeyText(void *, int);
-extern void drawEventPanel(void *, unsigned long *, void *, void *, int, int, int, int);
-
-static unsigned int title_options_draw_item(unsigned int event, struct InputStream *input, unsigned int index, unsigned int unused)
+static int title_options_draw_item(int event, void *input, int index)
 {
-    struct DrawArgs {
-        short *menu;
-        unsigned long *ot;
-        int pad;
-        short x, y, alpha;
-    } *args = (struct DrawArgs *)input;
+    TitleOptionDrawArgs *args = (TitleOptionDrawArgs *)input;
     short *menu = args->menu;
     unsigned long *draw = args->ot + 1;
     int x = args->x;
@@ -212,7 +174,7 @@ static unsigned int title_options_draw_item(unsigned int event, struct InputStre
                 if (state < -1) {
                     offset = 0;
                 }
-                drawEventPanel(&g_title_options_event_panel_style, draw, style, item, x + offset, y, scaled, 0);
+                drawEventPanel(&g_title_options_event_panel_style, draw, (struct TitleTextDraw *)style, item, x + offset, y, scaled, 0);
             }
         }
         break;
@@ -221,7 +183,6 @@ static unsigned int title_options_draw_item(unsigned int event, struct InputStre
     return result;
 }
 
-extern void initMenuList(short *, unsigned int (*)(), int);
 static void title_options_enter(unsigned int skipInitialization, unsigned int unused)
 {
     if (!skipInitialization) {
@@ -233,23 +194,12 @@ static void title_options_enter(unsigned int skipInitialization, unsigned int un
     }
 }
 
-extern int title_options_update(int);
-extern void title_options_draw(TitleHolder *);
 struct TitlePageData g_title_setup_page_data = {
     title_options_enter, title_options_update, title_options_draw, 0x1428de, TITLE_LABEL(0xe39, 0xe5c, 0xda0)
 };
-extern void title_option_selection_enter(void), title_option_selection_draw(void);
-extern int title_option_selection_update(void);
 static struct TitlePageData g_title_option_selection_page_data = { title_option_selection_enter, title_option_selection_update, title_option_selection_draw };
-extern void title_init_hook_menu_entry(int), title_hook_menu_entry_exit_noop(void);
-extern int title_update_hook_menu_entry(void);
 struct TitlePageData g_title_hook_menu_entry_page_data = { title_init_hook_menu_entry, title_update_hook_menu_entry, title_hook_menu_entry_exit_noop };
-extern void title_init_transition_mode1_next_page(unsigned int);
-extern void title_transition_mode1_next_exit_noop(void);
-extern int title_update_transition_mode1_next_page(void);
 struct TitlePageData g_title_transition_mode1_next_page_data = { title_init_transition_mode1_next_page, title_update_transition_mode1_next_page, title_transition_mode1_next_exit_noop };
-extern void title_init_hook_menu(int);
-extern int title_update_hook_menu(int);
 struct TitlePageData g_title_hook_menu_page_data = {
     title_init_hook_menu, title_update_hook_menu, title_submenu_list_draw, 0xd67890, TITLE_LABEL(0x384, 0x384, 0x386)
 };
@@ -262,13 +212,7 @@ struct TitlePageData g_title_transition_mode2_page_data = {
 struct TitlePageData g_title_third_hook_page_data = {
     title_third_hook_enter, title_third_hook_update, title_third_hook_draw, 0x2878f2, TITLE_LABEL(0x3aa, 0x3ab, 0x3ab)
 };
-extern void title_choice3_root_enter(int), title_choice3_root_draw(void);
-extern int title_choice3_root_update(int);
 struct TitlePageData g_title_choice3_root_page = { title_choice3_root_enter, title_choice3_root_update, title_choice3_root_draw };
-
-extern void startMenuListOpen(short *list);
-extern int handleMenuListInput(short *list, void *input);
-extern void startMenuListClose(short *list);
 
 int title_options_update(int active)
 {
@@ -310,19 +254,19 @@ int title_options_update(int active)
     return result;
 }
 
-void title_options_draw(TitleHolder *h)
+void title_options_draw(struct TitleEntry *h)
 {
-    char *body = h->body;
+    char *body = h->data;
 
-    draw_ui_list(g_title_options_data, body + 16);
+    draw_ui_list(g_title_options_data, (unsigned long *)(body + 16));
 }
 
 struct TitleTextCtx {
     unsigned int font_and_flags[4];
     unsigned int *ot;
     unsigned int color;
-    unsigned int pad1;
+    unsigned char _unk_0x18[4];
     unsigned char flag;
-    unsigned char pad2[3];
+    unsigned char _unk_0x1d[3];
 } g_title_text_ctx;
 Vec3 g_title_font_1;

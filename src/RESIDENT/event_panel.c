@@ -10,14 +10,11 @@
 #include "text_draw.h"
 #include <strings.h>
 #include "resident_hooks.h"
+#include "resident_internal.h"
 
 unsigned short g_course_map_entry_count;
 
-struct LevelCalibration { char header[8]; struct LevelRange range[3]; };
-extern struct LevelCalibration pad_level_calibrations[2];
 extern char *crt_strcat(char *dest, const char *src);
-extern int drawTextWithFixedWidthDigits(void *font, char *s, int x, int y, int spacing, int offset, int mode);
-extern unsigned long *gpu_alloc_draw_mode(unsigned long *ot, int mode);
 
 unsigned int eventPanelDividerColor = 42894418;
 unsigned int eventPanelActionTextColor = 39215140;
@@ -31,12 +28,7 @@ static char *eventPanelLicenseFormats[6] = {
     (void *)&g_global_text_table.s_d, (void *)&g_global_text_table.ia_d, (void *)&g_global_text_table.ib_d, (void *)&g_global_text_table.ic_d,
     (void *)&g_global_text_table.a_d, (void *)&g_global_text_table.b_d,
 };
-extern void drawSpacedTextCentered(void *font, char *s, int x, int y, int spacing);
-extern int measureTextWithFixedWidthDigits(void *font, char *s, int spacing, int mode);
-extern int crt_sprintf_gtos_alias(char *, const char *, ...);
 extern int find_course_index(int arg0);
-struct TrackName { char *name; };
-extern unsigned short *get_course_entry(int arg1);
 
 void loadPadLevelCalibrations(unsigned char *src)
 {

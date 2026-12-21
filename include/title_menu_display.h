@@ -4,14 +4,10 @@
 #include "title_menu_data.h"
 
 typedef struct {
-    unsigned int words[3];
-} TitleMenuRecord;
-
-typedef struct {
     unsigned char reserved[8];
     void *data;
     void *state;
-    unsigned char reserved2[32];
+    unsigned char _unk_0x10[32];
     short value;
 } TitleMenuHeader;
 
@@ -25,18 +21,16 @@ typedef struct {
 
 extern TitleMenuRecord g_title_menu_record_c, g_title_menu_record_a, g_title_menu_record_b;
 
-typedef int (*TitleMenuHandler)(int, int);
-
 typedef struct {
     short mode;
     short index;
     TitleMenuHandler handler;
-    unsigned char reserved_before_card_slot[8];
+    unsigned char _unk_0x08[8];
     short card_slot;
-    unsigned char reserved_after_card_slot[22];
+    unsigned char _unk_0x12[22];
     void *first;
     void *second;
-    int reserved2;
+    unsigned char _unk_0x30[4];
     TitleMenuStyle style;
     TitleMenuItem items[6];
     TitleMenuLayout layout;

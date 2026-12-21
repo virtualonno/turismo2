@@ -1,4 +1,5 @@
 #include "arcade_record_view.h"
+#include "arcade_car_info.h"
 #include "arcade_car_selection.h"
 #include "gt2_config.h"
 #include "gt2_race_config.h"
@@ -27,7 +28,7 @@ ArcadeMovie g_arcade_movie_work WORK;
 unsigned char g_arcade_slot0_car_summary_table[0x3f0] WORK8;
 unsigned char g_arcade_slot1_car_summary_table[0x3f0] WORK;
 int g_arcade_require_flagged_car WORK;
-unsigned char g_arcade_menu_panel_icons[22][24] WORK8;
+struct PanelIcon g_arcade_menu_panel_icons[22] WORK8;
 short g_arcade_car_selection_state[24] WORK;
 unsigned char g_arcade_car_preview_state[224] WORK;
 unsigned char g_arcade_car_info_display[3200] WORK;
@@ -36,7 +37,7 @@ unsigned char g_arcade_secondary_choice_menu[152] WORK;
 short g_arcade_saved_car_index_map[100] WORK;
 unsigned char g_arcade_pair_label_elements[56] WORK;
 unsigned char g_arcade_pair_player_captions[88] WORK;
-unsigned char g_arcade_pair_panel_icons[18][24] WORK;
+struct PanelIcon g_arcade_pair_panel_icons[18] WORK;
 unsigned char g_arcade_pair_class_captions[88] WORK;
 unsigned char g_arcade_pair_car_selections[88] WORK;
 unsigned char g_arcade_pair_car_previews[440] WORK;

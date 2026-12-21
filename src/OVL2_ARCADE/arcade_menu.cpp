@@ -54,10 +54,10 @@ extern void arcade_update_list_image_load(struct ArcadeListState *, struct Arcad
 extern void arcade_update_flags(struct ArcadeMovieFlags *, signed char *);
 extern int arcade_pop_stack_entry(unsigned int);
 
-void arcade_menu_set_root_page(ArcadeMenuPageSetup *arg1, unsigned int arg2)
+void arcade_menu_set_root_page(ArcadeMenuPageSetup *setup, unsigned int root_pages)
 {
-    arg1->page_index = 0;
-    arg1->pages = arg2;
+    setup->page_index = 0;
+    setup->pages = root_pages;
 }
 }
 
@@ -243,46 +243,35 @@ int ArcadeMenu::on_update()
 
 extern "C" {
 typedef struct {
-    unsigned short field_0x0;
-    unsigned short field_0x2;
-    unsigned short field_0x4;
-    unsigned short field_0x6;
-} ArcadeCurrentPageClip;
-typedef struct {
-    unsigned short field_0x0;
-    unsigned short field_0x2;
-    unsigned short field_0x4;
-    unsigned short field_0x6;
-} ArcadePreviousPageClip;
+    unsigned short x;
+    unsigned short y;
+    unsigned short w;
+    unsigned short h;
+} ArcadePageClip;
 
-static void arcade_menu_calc_page_rects(void *state, ArcadeCurrentPageClip *first, ArcadePreviousPageClip *second)
+static void arcade_menu_calc_page_rects(void *state, ArcadePageClip *first, ArcadePageClip *second)
 {
     struct Transition {
-        char pad[530];
+        unsigned char _unk_0x00[265];
+        unsigned char _unk_0x109[265];
         short step;
         signed char reverse;
     };
     Transition *transition = (Transition *)state;
 
-    first->field_0x4 = second->field_0x4 = 352;
-    first->field_0x6 = second->field_0x6 = 480;
+    first->w = second->w = 352;
+    first->h = second->h = 480;
     if (!transition->reverse) {
-        first->field_0x0 = second->field_0x0 = 0;
-        first->field_0x2 = transition->step * 200 / GT2_FADE_OUT_FRAMES;
-        second->field_0x2 = (transition->step - GT2_FADE_OUT_FRAMES) * 80 / GT2_FADE_OUT_FRAMES;
+        first->x = second->x = 0;
+        first->y = transition->step * 200 / GT2_FADE_OUT_FRAMES;
+        second->y = (transition->step - GT2_FADE_OUT_FRAMES) * 80 / GT2_FADE_OUT_FRAMES;
     } else {
-        first->field_0x0 = second->field_0x0 = 0;
-        second->field_0x2 = (GT2_FADE_OUT_FRAMES - transition->step) * 80 / GT2_FADE_OUT_FRAMES;
-        first->field_0x2 = -transition->step * 200 / GT2_FADE_OUT_FRAMES;
+        first->x = second->x = 0;
+        second->y = (GT2_FADE_OUT_FRAMES - transition->step) * 80 / GT2_FADE_OUT_FRAMES;
+        first->y = -transition->step * 200 / GT2_FADE_OUT_FRAMES;
     }
 }
 
-typedef struct {
-    unsigned short field_0x0;
-    unsigned short field_0x2;
-    unsigned short field_0x4;
-    unsigned short field_0x6;
-} ArcadeScreenClip;
 extern int g_arcade_frame_counter;
 int ot_layer_set_clip(unsigned int, void *);
 }
@@ -291,9 +280,9 @@ void ArcadeMenu::on_draw()
 {
     int step;
     int fade;
-    ArcadeScreenClip *rect;
-    ArcadeCurrentPageClip first;
-    ArcadePreviousPageClip second;
+    ArcadePageClip *rect;
+    ArcadePageClip first;
+    ArcadePageClip second;
 
     psxViewLoop::on_draw();
     arcade_menu_calc_page_rects(this, &first, &second);
@@ -305,11 +294,11 @@ void ArcadeMenu::on_draw()
     }
     arcade_draw_menu_page((unsigned int)this, (int)pages[index], (unsigned int)&layers[1], 128 - fade);
     ot_layer_set_clip((unsigned int)&layers[1], &first);
-    rect = (ArcadeScreenClip *)menu_alloc_clip((unsigned long *)layers[3].ot, 0);
-    rect->field_0x4 = 352;
-    rect->field_0x0 = 0;
-    rect->field_0x2 = 0;
-    rect->field_0x6 = 480;
+    rect = (ArcadePageClip *)menu_alloc_clip((unsigned long *)layers[3].ot, 0);
+    rect->w = 352;
+    rect->x = 0;
+    rect->y = 0;
+    rect->h = 480;
     arcade_step_movie_frame(&g_arcade_movie_player_state, (unsigned int)this);
     frame = *(unsigned int *)&g_arcade_frame_counter;
 }

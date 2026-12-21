@@ -24,6 +24,7 @@
 #include "gte_inline.h"
 #include "psx_intrinsics.h"
 #include "resident_render.h"
+#include "resident_internal.h"
 
 
 extern void render_packed_model_gte(void *model, void *matrix);
@@ -31,23 +32,21 @@ extern void render_visible_model_part(void *model, void *matrix);
 
 extern void render_shaded_quad_strip_gte(void *context, const unsigned int *stream);
 
-extern MATRIX *matrix_postmultiply_transform(MATRIX *m, MATRIX *rhs);
-extern void SetupModelClipParameters(unsigned int context, unsigned int scale, unsigned int precision, unsigned int shift);
-
 /* Transforms one vehicle wheel into scratchpad view space, selects its LOD
  * geometry stream, and emits GTE-projected textured quad strips for tire and rim. */
 static void render_vehicle_wheel(unsigned char *view, MATRIX *transform, short *pose, unsigned char *model, int wheel_lod, int wheel_index)
 {
-    struct scratch {
+    struct WheelScratch {
         struct draw_state state;
         struct quad *next, *limit;
-        unsigned char pad[40];
-        unsigned short shift, pad2;
+        unsigned char _unk_0x60[40];
+        unsigned short shift;
+        unsigned char _unk_0x8a[2];
         MATRIX matrix;
-        unsigned char pad3[732];
+        unsigned char _unk_0xac[732];
         signed char mode;
         unsigned int texture;
-    } *sp = PSX_SCRATCH(struct scratch);
+    } *sp = PSX_SCRATCH(struct WheelScratch);
     int axle_index, mirror_wheel, wheel_angle, mode;
     const unsigned int *wheel_geometry_stream;
     unsigned int *face_vertices_xy;
@@ -159,28 +158,26 @@ static void render_vehicle_wheel(unsigned char *view, MATRIX *transform, short *
 }
 
 unsigned short g_course_map_base_file_index;
-extern unsigned long *g_prim_buf_ptr;
-extern unsigned int *g_prim_buf_end;
 extern void *MultiplyRotationMatrices3x3(void *, void *, void *);
 extern unsigned int TestModelBoundsClip(void *, SVECTOR *, SVECTOR *);
 
 /* Selects the vehicle body LOD, clips its bounds, and renders visible geometry and eligible wheels. Returns the selected LOD or -1 if no distance threshold matches. */
 int render_vehicle_model_lod(unsigned char *view, unsigned char *vehicle, int flag)
 {
-    struct scratch {
+    struct VehicleLodScratch {
         struct draw_state state;
         unsigned long *next;
         unsigned int *limit;
         unsigned int data[2];
-        unsigned char pad[800];
+        unsigned char _unk_0x68[800];
         signed char mode, lit;
         unsigned int texture, shade, tri, quad;
         unsigned short clut, page;
         unsigned int material;
-    } *sp = PSX_SCRATCH(struct scratch);
+    } *sp = PSX_SCRATCH(struct VehicleLodScratch);
     struct levels { int count; struct level_entry entries[1]; };
     struct level_entry *lod_entry;
-    struct { short m[3][3]; unsigned char pad[6]; unsigned char *model; } rotation;
+    struct ModelRotationState { short m[3][3]; unsigned char _unk_0x12[6]; unsigned char *model; } rotation;
     unsigned char *model, *vehicle_model_data, *table;
     unsigned long lod_distance_squared;
     int body_lod, variant, shade, grayscale_intensity, clut, texture_page, wheel_lod;
@@ -259,15 +256,22 @@ int render_vehicle_model_lod(unsigned char *view, unsigned char *vehicle, int fl
 void gpu_dma_sync(void);
 extern int processTextureRect(void *, void *, int);
 
+struct UnsignedTextureRect {
+    unsigned short x;
+    unsigned short y;
+    unsigned short w;
+    unsigned short h;
+};
+
 /* Transfers a four-row CLUT bank starting at page row 224 plus four rows per bank, then waits for GPU DMA. */
 void transfer_texture_page_clut_bank(unsigned int clut_data, unsigned int texture_page, unsigned int clut_bank_index)
 {
-    struct { unsigned short f0; unsigned short f2; unsigned short f4; unsigned short f6; } clut_rect;
+    struct UnsignedTextureRect clut_rect;
 
-    clut_rect.f0 = (texture_page & 15) << 6;
-    clut_rect.f2 = (texture_page << 4 & 256) + (clut_bank_index << 2) + 224;
-    clut_rect.f4 = 64;
-    clut_rect.f6 = 4;
+    clut_rect.x = (texture_page & 15) << 6;
+    clut_rect.y = (texture_page << 4 & 256) + (clut_bank_index << 2) + 224;
+    clut_rect.w = 64;
+    clut_rect.h = 4;
     processTextureRect(&clut_rect, clut_data, 0);
     gpu_dma_sync();
 }
@@ -275,32 +279,28 @@ void transfer_texture_page_clut_bank(unsigned int clut_data, unsigned int textur
 /* Transfers the 64-word by 224-row pixel area at the texture page origin and waits for GPU DMA. */
 void transfer_texture_page_pixels(unsigned int pixel_data, unsigned int texture_page)
 {
-    struct { unsigned short f0; unsigned short f2; unsigned short f4; unsigned short f6; } pixel_rect;
+    struct UnsignedTextureRect pixel_rect;
 
-    pixel_rect.f0 = (texture_page & 15) << 6;
-    pixel_rect.f2 = texture_page << 4 & 256;
-    pixel_rect.f4 = 64;
-    pixel_rect.f6 = 224;
+    pixel_rect.x = (texture_page & 15) << 6;
+    pixel_rect.y = texture_page << 4 & 256;
+    pixel_rect.w = 64;
+    pixel_rect.h = 224;
     processTextureRect(&pixel_rect, pixel_data, 0);
     gpu_dma_sync();
 }
 
-typedef struct {
-    unsigned char pad_0x0[4];
-    unsigned short vram_x;
-    unsigned short vram_y;
-} TimBlockPositionHeader;
+struct TimBlockHeader {
+    unsigned int size;
+    unsigned short x;
+    unsigned short y;
+};
 extern void *tim_upload_clut_to_rect(void *, void *);
 extern void *tim_upload_pixels_to_rect(void *, void *);
 
 /* Rewrites the TIM pixel and CLUT positions in place, uploads pixels, and optionally uploads the CLUT at page row 224. Returns the last transfer result. */
 unsigned int place_tim_on_texture_page(unsigned int tim_address, unsigned int texture_page, unsigned int upload_clut)
 {
-    struct {
-        unsigned int size;
-        unsigned short x;
-        unsigned short y;
-    } *clut, *pixel;
+    struct TimBlockHeader *clut, *pixel;
     unsigned int x;
     unsigned int y;
     unsigned int transfer_result;

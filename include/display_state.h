@@ -17,9 +17,9 @@ struct DisplayState {
     unsigned time;
     unsigned ticks;
     unsigned field_frame;
-    unsigned char unk36;
+    unsigned char transfer_active;
     unsigned char busy;
-    unsigned char pad[2];
+    unsigned char _unk_0x26[2];
 };
 
 struct CardOpState {

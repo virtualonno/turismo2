@@ -8,13 +8,8 @@
 #include "race_settings.h"
 #include "race_settings_and_setup_menus.h"
 
-struct RaceLateHookContext;
-
-extern int g_race_font_small;
 const char g_race_page_empty_text[] = "";
 const char g_race_gt_prize_key[] = "gtprz";
-extern int g_race_font_medium;
-extern Vec3 g_race_font_large, g_race_font_body;
 
 struct RaceIcon g_race_settings_banner_icon = { 0x79993400, 0x180100, 22 };
 struct RaceIcon g_race_setup_banner_icon = { 0x799a4c00, 0x180100, 22 };
@@ -619,30 +614,7 @@ short g_race_setup_bar_layout[14] = {
 struct RaceResultsPanel g_race_setup_panel = { { 0x4000de, GT2_RACE_TIMING(12, 10), 0xc0, 0, 0x909090, 0 }, 0, 0 };
 
 
-extern char g_titleSaveSelectionStatusLabels[];
 #define PRIZE_TEXT (g_titleSaveSelectionStatusLabels + GT2_PRIZE_TEXT_OFFSET)
-
-extern void call_late_menu(void);
-extern void race_init_result_menu_dispatch(int mode);
-extern int race_update_result_menu_dispatch(void);
-extern void race_draw_result_menu_dispatch(void);
-extern void race_init_result_menu_page(int keep);
-extern int race_update_result_menu_page(int active);
-extern void race_draw_result_menu_page(TailPage *page);
-extern void race_init_retry_menu_page(int keep);
-extern int race_update_retry_menu_page(int active);
-extern void race_draw_retry_menu_page(TailPage *page);
-extern int race_update_late_menu_page(int active);
-extern void race_draw_late_menu_page(TailPage *page);
-extern void race_init_prize_entry_page(void);
-extern int gt_update_result_prize_entry_page(void);
-extern int gt_update_post_race_prize_entry_page(void);
-extern int gt_update_alternate_result_prize_entry_page(void);
-extern void race_draw_prize_entry_page(void);
-extern void gt_init_result_prize_page(void);
-extern void gt_init_post_race_prize_page(void);
-extern void gt_init_alternate_result_prize_page(void);
-extern int race_update_prize_results_page(int active);
 
 RacePage g_race_settings_menu_page = {
     race_init_settings_menu_page, race_update_settings_menu_page, race_draw_settings_menu_page, 0, RACE_TEXT(0x502, 0x50b, 0x4ec)

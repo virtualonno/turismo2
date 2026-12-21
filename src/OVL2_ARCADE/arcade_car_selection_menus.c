@@ -6,58 +6,31 @@
 #include "menu_list_api.h"
 #include "arcade_car_menu_api.h"
 
-typedef struct {
-    unsigned int field_0x0;
-    unsigned char pad_0x4[156];
-    unsigned int field_0xa0;
-    unsigned int field_0xa4;
-    unsigned int position;
-    unsigned short field_0xac;
-    unsigned short phase;
-    unsigned short field_0xb0;
-    unsigned int field_0xb4;
-    unsigned int field_0xb8;
-    unsigned int field_0xbc;
-    unsigned short field_0xc0;
-    unsigned short field_0xc2;
-    unsigned short field_0xc4;
-    unsigned short field_0xc6;
-    short field_0xc8;
-    unsigned short field_0xca;
-    unsigned short field_0xcc;
-    short field_0xce;
-    unsigned short field_0xd0;
-    unsigned short field_0xd2;
-    unsigned char field_0xd4;
-    unsigned char field_0xd5;
-    unsigned int field_0xd8;
-} ArcadeCarPreviewState;
-
 static void arcade_init_car_preview_state(ArcadeCarPreviewState *preview)
 {
-    preview->field_0xd4 = 1;
-    preview->field_0xd5 = 1;
-    preview->field_0xac = 94;
+    preview->ring = 1;
+    preview->blend = 1;
+    preview->angle = 94;
     preview->phase = 0x1500;
-    preview->field_0xc4 = 256;
-    preview->field_0xc6 = 240;
-    preview->field_0xc8 = -128;
-    preview->field_0xca = 128;
-    preview->field_0xcc = 90;
-    preview->field_0xce = -50;
-    preview->field_0xd0 = 400;
-    preview->field_0xd8 = 0xa2a2a2;
-    preview->field_0xb0 = 0;
-    preview->field_0xb4 = 0;
-    preview->field_0xb8 = 0;
-    preview->field_0xbc = 0;
-    preview->field_0xa4 = 0;
-    preview->field_0xa0 = 0;
+    preview->rect_w = 256;
+    preview->rect_h = 240;
+    preview->proj_left = -128;
+    preview->proj_right = 128;
+    preview->proj_top = 90;
+    preview->proj_bottom = -50;
+    preview->proj_near = 400;
+    preview->color = 0xa2a2a2;
+    preview->roll = 0;
+    preview->extra0 = 0;
+    preview->extra1 = 0;
+    preview->extra2 = 0;
+    preview->pos_y = 0;
+    preview->pos_x = 0;
     preview->position = 0x94ccc;
-    preview->field_0xc0 = 0;
-    preview->field_0xc2 = 0;
-    preview->field_0xd2 = 0x7fff;
-    preview->field_0x0 = 0;
+    preview->rect_x = 0;
+    preview->rect_y = 0;
+    preview->proj_far = 0x7fff;
+    preview->flags = 0;
 }
 
 static void arcade_advance_car_preview(void *arg, int unused, int value)
@@ -68,12 +41,6 @@ static void arcade_advance_car_preview(void *arg, int unused, int value)
     if (value > 64400)
         state->position += 0x8000;
 }
-
-typedef struct {
-    unsigned int field_0x0;
-    unsigned int field_0x4;
-    unsigned int field_0x8;
-} ArcadeCarIconSpritePayload;
 
 static void arcade_draw_car_selection_item(ArcadeCarDrawItem *item, int selected)
 {
@@ -110,9 +77,9 @@ static void arcade_draw_car_selection_item(ArcadeCarDrawItem *item, int selected
             top = y - h;
             h += 2;
             top -= h;
-            prim->field_0x0 = w + (top << 16);
-            prim->field_0x4 = sprite->uv;
-            prim->field_0x8 = *(unsigned int *)&sprite->width;
+            prim->xy = w + (top << 16);
+            prim->uv_clut = sprite->uv;
+            prim->wh = *(unsigned int *)&sprite->width;
             gpu_alloc_draw_mode(ot, sprite->page);
         }
         arcade_draw_pair_image(font, ot, encode_five_character_code(arcade_get_car_code(mode, index)), x, y, color, special, -1);
@@ -171,30 +138,6 @@ void arcade_init_car_selection_menu(unsigned int menuAddress, unsigned int resum
         savedOptions[8] = 1;
     }
 }
-
-struct ArcadeMenuState {
-    int pad[5];
-    int delay, mode, current, refresh, timer, wait;
-};
-
-struct ArcadeCarSelection {
-    int pad[2], id;
-    char gap, index, ready, busy;
-    char rest[964], data[4];
-};
-
-struct ArcadeMenuContext {
-    char before_input[420];
-    int input[2][4];
-    void *font;
-    struct ArcadeMenuState *state;
-    char page_stack[76];
-    void *ot;
-    char before_loaders[12];
-    struct ArcadeCarSelection *sel[2];
-    char before_preview[12];
-    ArcadePairState preview[2];
-};
 
 /* Advances single-player arcade car selection: syncs async model/color loads,
  * updates car-info displays, and handles transmission-choice confirmation. */
@@ -387,7 +330,7 @@ static void arcade_draw_saved_car_list_row(void *draw, void *list, int index, vo
 {
     ArcadeRowText *text = context;
     ArcadeGarageCar *entry;
-    struct { short x, y, w, h; int color; } box;
+    struct ArcadeColorBox box;
     char buf[64];
     int brightness, width, power;
     int baseline = y + 8;
@@ -431,27 +374,9 @@ static void arcade_draw_saved_car_list_row(void *draw, void *list, int index, vo
 
 static int arcade_handle_saved_car_list_row(int action, void *row, unsigned int index, unsigned int list, unsigned int entry, unsigned int id)
 {
-    struct Panel {
-        char pad[6];
-        short selected;
-        char pad2[12];
-        short duration;
-        char pad3[14];
-        short timer, phase;
-        char pad4[4];
-        char *menu;
-    };
-    struct Row {
-        struct Panel *panel;
-        char *state;
-        int recordData;
-        short x, y, level;
-        short pad2;
-        char active;
-    };
-    struct Panel *panel = ((struct Row *)row)->panel;
+    struct ArcadeSavedListPanel *panel = ((struct ArcadeSavedListRow *)row)->panel;
     ArcadeRowText *text = *(ArcadeRowText **)(452 + panel->menu);
-    void *draw = ((struct Row *)row)->state + 4;
+    void *draw = ((struct ArcadeSavedListRow *)row)->state + 4;
     int result = 0;
 
     text->draw = draw;
@@ -474,8 +399,8 @@ static int arcade_handle_saved_car_list_row(int action, void *row, unsigned int 
             int visible = phase >= 0;
             visible |= phase < -1;
             if (visible)
-                arcade_draw_saved_car_list_row(draw, (void *)list, id, (void *)entry, ((struct Row *)row)->x, ((struct Row *)row)->y,
-                              ((struct Row *)row)->level, fade, text, ((struct Row *)row)->active != 0);
+                arcade_draw_saved_car_list_row(draw, (void *)list, id, (void *)entry, ((struct ArcadeSavedListRow *)row)->x, ((struct ArcadeSavedListRow *)row)->y,
+                              ((struct ArcadeSavedListRow *)row)->level, fade, text, ((struct ArcadeSavedListRow *)row)->active != 0);
         }
         break;
     }
@@ -546,34 +471,25 @@ static void arcade_draw_saved_car_selection_item(ArcadeCarDrawItem *item, int se
     }
 }
 
-typedef struct {
-    unsigned char pad_0x0[20];
-    unsigned int field_0x14;
-    unsigned int field_0x18;
-    unsigned int field_0x1c;
-    unsigned int field_0x20;
-    unsigned int field_0x24;
-} ArcadeGroupCarMenuState;
-
 void arcade_init_saved_car_selection_menu(char *state, int resume)
 {
     char *layer = state + 572;
     ArcadeRaceMenu *options = &g_arcade_race_menu_snapshot;
     ArcadeGarageSave *save = (void *)&g_race_block_base;
-    ArcadeGroupCarMenuState *panel = *(ArcadeGroupCarMenuState **)(state + 456);
+    struct ArcadeSavedMenuState *panel = *(struct ArcadeSavedMenuState **)(state + 456);
     int *fields = (int *)panel;
     int index = options->page;
     short *value = &save->slots[index].count;
     short *menu;
-    struct Handler { int pad[2], callback, state; } *handler;
+    struct ArcadeSelectionDialogHandler *handler;
     int i, initial;
 
     if (resume) {
-        panel->field_0x14 = GT2_MENU_DELAY_FRAMES;
-        panel->field_0x18 = GT2_MENU_RESUME_FRAMES;
-        panel->field_0x24 = GT2_FADE_FRAMES;
+        panel->timer = GT2_MENU_DELAY_FRAMES;
+        panel->delay = GT2_MENU_RESUME_FRAMES;
+        panel->wait = GT2_FADE_FRAMES;
         g_arcade_car_selection_rect_transition_progress = 0;
-        panel->field_0x1c = 2;
+        panel->mode = 2;
         arcade_reset_image_pair(layer);
         arcade_request_pair_image(layer, -1, options->id);
     } else {
@@ -591,8 +507,8 @@ void arcade_init_saved_car_selection_menu(char *state, int resume)
             initMenuList(&g_arcade_menu_choice, arcade_handle_slot1_car_list_row, state);
         menu = (short *)&g_arcade_car_selection_state;
         handler = (void *)&g_arcade_menu_dialog;
-        handler->callback = (int)arcade_draw_saved_car_selection_item;
-        handler->state = (int)state;
+        handler->fn = (void (*)(unsigned int, unsigned int))arcade_draw_saved_car_selection_item;
+        handler->state = state;
         arcade_selection_init(menu, handler, 0);
         menu[6] = 1;
         menu[8] = 1;
@@ -611,7 +527,6 @@ void arcade_init_saved_car_selection_menu(char *state, int resume)
  * on cursor movement and queuing async preview textures for the chosen slot. */
 unsigned int arcade_update_saved_car_selection_menu(struct ArcadeMenuContext *ctx, unsigned int inputEnabled)
 {
-    struct State { int pad[5], timer, delay, mode, refresh, wait; };
     short buf[6], *spec;
     int result = 0;
     void *input = ctx->input[0];
@@ -620,7 +535,7 @@ unsigned int arcade_update_saved_car_selection_menu(struct ArcadeMenuContext *ct
     unsigned char *save = &g_race_block_base;
     int offset = group * sizeof(ArcadeGaragePage) + sizeof(((ArcadeGarageSave *)0)->before_garages);
     ArcadeGaragePage *set = (void *)(save + offset);
-    struct State *state = (struct State *)ctx->state;
+    struct ArcadeSavedMenuState *state = (struct ArcadeSavedMenuState *)ctx->state;
     int action, entry, pos;
     ArcadeGarageCar *record;
 
@@ -798,29 +713,29 @@ void arcade_draw_single_player_car_selection(unsigned int menuAddress, unsigned 
 
 static void arcade_reset_two_player_car_preview(ArcadeCarPreviewState *preview)
 {
-    preview->field_0xd4 = 1;
-    preview->field_0xac = 94;
+    preview->ring = 1;
+    preview->angle = 94;
     preview->phase = 0x1500;
     preview->position = 0xb0000;
-    preview->field_0xc4 = 210;
-    preview->field_0xc6 = 144;
-    preview->field_0xc8 = -105;
-    preview->field_0xca = 105;
-    preview->field_0xcc = 67;
-    preview->field_0xce = -17;
-    preview->field_0xd0 = 400;
-    preview->field_0xd5 = 0;
-    preview->field_0xd8 = 0x404040;
-    preview->field_0xb0 = 0;
-    preview->field_0xb4 = 0;
-    preview->field_0xb8 = 0;
-    preview->field_0xbc = 0;
-    preview->field_0xa4 = 0;
-    preview->field_0xa0 = 0;
-    preview->field_0xc0 = 0;
-    preview->field_0xc2 = 0;
-    preview->field_0xd2 = 0x7fff;
-    preview->field_0x0 = 0;
+    preview->rect_w = 210;
+    preview->rect_h = 144;
+    preview->proj_left = -105;
+    preview->proj_right = 105;
+    preview->proj_top = 67;
+    preview->proj_bottom = -17;
+    preview->proj_near = 400;
+    preview->blend = 0;
+    preview->color = 0x404040;
+    preview->roll = 0;
+    preview->extra0 = 0;
+    preview->extra1 = 0;
+    preview->extra2 = 0;
+    preview->pos_y = 0;
+    preview->pos_x = 0;
+    preview->rect_x = 0;
+    preview->rect_y = 0;
+    preview->proj_far = 0x7fff;
+    preview->flags = 0;
 }
 
 static void arcade_draw_player_car_selection_item(unsigned int address, int selected, int side, int kind, int *layout)
@@ -940,8 +855,6 @@ static int arcade_handle_right_slot1_car_list_item(int action, void *row, int in
  * preview loaders, image-pair caches, and resume delays from the menu snapshot. */
 void arcade_init_two_player_car_selection(char *state, int resume)
 {
-    struct Callback { int pad[2]; void (*fn)(unsigned int, unsigned int); char *state; };
-    struct Widget { char pad[12]; short flags; char gap[18]; char *text; char rest[8]; };
     enum { playerMenuDelay = GT2_MENU_DELAY_FRAMES, resumeDelay = GT2_MENU_RESUME_FRAMES };
     enum { textOffset = GT2_ARCADE_CHOICE_TEXT_OFFSET };
     short *out;
@@ -1008,16 +921,16 @@ void arcade_init_two_player_car_selection(char *state, int resume)
     arcade_set_short_timer_preset(*(void **)(state + 552));
     g_arcade_two_player_car_selection_transition_progress = 0;
     arcade_init_player_choice_panel(g_arcade_pair_player_captions, &g_arcade_menu_panel_style_1);
-    ((struct Widget *)g_arcade_pair_player_captions)[0].text = g_arcade_player_choice_labels;
+    ((struct ArcadeCaptionWidget *)g_arcade_pair_player_captions)[0].text = g_arcade_player_choice_labels;
     arcade_init_player_choice_panel(g_arcade_pair_player_captions + 44, &g_arcade_menu_panel_style_1);
-    ((struct Widget *)g_arcade_pair_player_captions)[1].text = g_arcade_player_choice_labels + 12;
-    ((struct Widget *)g_arcade_pair_player_captions)[1].flags |= 256;
+    ((struct ArcadeCaptionWidget *)g_arcade_pair_player_captions)[1].text = g_arcade_player_choice_labels + 12;
+    ((struct ArcadeCaptionWidget *)g_arcade_pair_player_captions)[1].flags |= 256;
     arcade_init_layer_element(g_arcade_pair_label_elements, &g_arcade_menu_label_style_1);
     arcade_init_layer_element(g_arcade_pair_label_elements + 28, &g_arcade_menu_label_style_2);
     arcade_init_player_choice_panel(g_arcade_pair_class_captions, &g_arcade_menu_panel_style_2);
-    ((struct Widget *)g_arcade_pair_class_captions)[0].text = g_arcade_player_choice_labels - textOffset;
+    ((struct ArcadeCaptionWidget *)g_arcade_pair_class_captions)[0].text = g_arcade_player_choice_labels - textOffset;
     arcade_init_player_choice_panel(g_arcade_pair_class_captions + 44, &g_arcade_menu_panel_style_2);
-    ((struct Widget *)g_arcade_pair_class_captions)[1].text = g_arcade_player_choice_labels - textOffset;
+    ((struct ArcadeCaptionWidget *)g_arcade_pair_class_captions)[1].text = g_arcade_player_choice_labels - textOffset;
     if (*(short *)&g_arcade_selected_entry_mode == 4) {
         g_arcade_menu_layouts[0].items = g_arcade_menu_items_4;
         g_arcade_menu_layouts[1].items = g_arcade_menu_items_8;
@@ -1062,11 +975,11 @@ void arcade_init_two_player_car_selection(char *state, int resume)
     }
     arcade_init_menu_list(g_arcade_menu_layouts);
     arcade_init_menu_list(g_arcade_menu_layouts + 1);
-    ((struct Callback *)&g_arcade_menu_dialog_1)->fn = arcade_draw_left_car_selection_item;
-    ((struct Callback *)&g_arcade_menu_dialog_1)->state = state;
+    ((struct ArcadeSelectionDialogHandler *)&g_arcade_menu_dialog_1)->fn = arcade_draw_left_car_selection_item;
+    ((struct ArcadeSelectionDialogHandler *)&g_arcade_menu_dialog_1)->state = state;
     arcade_selection_init(g_arcade_pair_car_selections, &g_arcade_menu_dialog_1, 0);
-    ((struct Callback *)&g_arcade_menu_dialog_2)->fn = arcade_draw_right_car_selection_item;
-    ((struct Callback *)&g_arcade_menu_dialog_2)->state = state;
+    ((struct ArcadeSelectionDialogHandler *)&g_arcade_menu_dialog_2)->fn = arcade_draw_right_car_selection_item;
+    ((struct ArcadeSelectionDialogHandler *)&g_arcade_menu_dialog_2)->state = state;
     arcade_selection_init(g_arcade_pair_car_selections + 44, &g_arcade_menu_dialog_2, 0);
     arcade_cancel_car_load(*(void **)(state + 552), state);
     arcade_cancel_car_load(*(void **)(state + 556), state);
@@ -1112,8 +1025,6 @@ void arcade_init_two_player_car_selection(char *state, int resume)
  * class list, garage list, paint/transmission choice, and ready lock-in. */
 static unsigned int arcade_update_player_car_selection(struct ArcadeMenuContext *ctx, unsigned int inputEnabled, int i, ArcadePlayerChoice *player)
 {
-    struct Widget { int pad[5], label, gap[2], text, rest[2]; };
-    struct Menu { short pad[5], index, count, gap, active, rest[11]; char *items; };
     enum { slotDelay = GT2_HUD_ROW_HEIGHT, menuDelay = GT2_FADE_FRAMES, previewDelay = GT2_THIRD_SECOND_FRAMES };
     short buf[8];
     int first, second;
@@ -1145,7 +1056,7 @@ static unsigned int arcade_update_player_car_selection(struct ArcadeMenuContext 
             char *names = g_arcade_car_info_names_by_kind[(int)player->kind];
             short *specs = g_arcade_car_specs_by_kind[(int)player->kind];
             int value = get_car_variant_values_and_codes(ctx->sel[i]->id, &first, &second);
-            struct Menu *menu = (struct Menu *)(i * 44 + g_arcade_pair_car_selections);
+            struct ArcadePairCarSelectionSlot *menu = (struct ArcadePairCarSelectionSlot *)(i * 44 + g_arcade_pair_car_selections);
             index = menu->index;
             id = arcade_get_selection_id(ctx->sel[i]);
             font = ctx->font;
@@ -1231,18 +1142,18 @@ static unsigned int arcade_update_player_car_selection(struct ArcadeMenuContext 
             arcade_close_menu_list(g_arcade_menu_layouts + i);
             {
                 int label = g_arcade_class_caption_labels[kind];
-                struct Widget *widget = (struct Widget *)(i * 44 + g_arcade_pair_class_captions);
+                struct ArcadeCaptionWidget *widget = (struct ArcadeCaptionWidget *)(i * 44 + g_arcade_pair_class_captions);
                 widget->label = label;
             }
-            ((struct Widget *)(i * 44 + g_arcade_pair_class_captions))->text = (int)g_arcade_menu_strings_1[kind];
+            ((struct ArcadeCaptionWidget *)(i * 44 + g_arcade_pair_class_captions))->text = g_arcade_menu_strings_1[kind];
             arcade_start_caption(i * 44 + g_arcade_pair_class_captions, -1);
             {
                 int count = gArcadeCarCountsByMode[kind];
-                ((struct Menu *)(i * 44 + g_arcade_pair_car_selections))->active = 1;
-                ((struct Menu *)(i * 44 + g_arcade_pair_car_selections))->index = index;
-                ((struct Menu *)(i * 44 + g_arcade_pair_car_selections))->count = count;
+                ((struct ArcadePairCarSelectionSlot *)(i * 44 + g_arcade_pair_car_selections))->active = 1;
+                ((struct ArcadePairCarSelectionSlot *)(i * 44 + g_arcade_pair_car_selections))->index = index;
+                ((struct ArcadePairCarSelectionSlot *)(i * 44 + g_arcade_pair_car_selections))->count = count;
             }
-            ((struct Menu *)(i * 44 + g_arcade_pair_car_selections))->items = g_arcade_car_menu_items_by_kind[kind];
+            ((struct ArcadePairCarSelectionSlot *)(i * 44 + g_arcade_pair_car_selections))->items = g_arcade_car_menu_items_by_kind[kind];
             arcade_reset_image_pair(preview);
             arcade_request_pair_image(preview, arcade_get_car_image_index(player->kind, index), encode_five_character_code(arcade_get_car_code(player->kind, index)));
             arcade_set_selection_from_name(ctx->sel[i], ctx, (const char *)arcade_get_car_code(player->kind, index), 0);
@@ -1281,21 +1192,21 @@ static unsigned int arcade_update_player_car_selection(struct ArcadeMenuContext 
             ArcadeGarageCar *record;
             ArcadeGaragePage *data;
             ArcadeSummaryTable *table;
-            struct Widget *widget;
+            struct ArcadeCaptionWidget *widget;
             unsigned char *save;
             play_menu_sfx(1);
             startMenuListClose(((char (*)[2][52])g_arcade_menu_choices)[i][slot]);
             table = (ArcadeSummaryTable *)&g_arcade_slot0_car_summary_table + slot;
             index = ((char *)table + entry * 10)[10];
-            widget = (struct Widget *)(i * 44 + g_arcade_pair_class_captions);
+            widget = (struct ArcadeCaptionWidget *)(i * 44 + g_arcade_pair_class_captions);
             widget->label = g_arcade_class_caption_labels[index];
-            widget->text = (int)g_arcade_menu_strings_1[index];
+            widget->text = g_arcade_menu_strings_1[index];
             arcade_start_caption(i * 44 + g_arcade_pair_class_captions, -1);
-            ((struct Menu *)(i * 44 + g_arcade_pair_car_selections))->count = 1;
-            ((struct Menu *)(i * 44 + g_arcade_pair_car_selections))->active = 1;
+            ((struct ArcadePairCarSelectionSlot *)(i * 44 + g_arcade_pair_car_selections))->count = 1;
+            ((struct ArcadePairCarSelectionSlot *)(i * 44 + g_arcade_pair_car_selections))->active = 1;
             save = &g_race_block_base;
-            ((struct Menu *)(i * 44 + g_arcade_pair_car_selections))->index = 0;
-            ((struct Menu *)(i * 44 + g_arcade_pair_car_selections))->items = 0;
+            ((struct ArcadePairCarSelectionSlot *)(i * 44 + g_arcade_pair_car_selections))->index = 0;
+            ((struct ArcadePairCarSelectionSlot *)(i * 44 + g_arcade_pair_car_selections))->items = 0;
             data = &((ArcadeGarageSave *)save)->slots[slot];
             record = &data->cars[entry];
             arcade_request_pair_image(preview, -1, record->car_id);
@@ -1321,7 +1232,7 @@ static unsigned int arcade_update_player_car_selection(struct ArcadeMenuContext 
             player->refresh = 1;
         }
         {
-            struct Menu *menu = (struct Menu *)(i * 44 + g_arcade_pair_car_selections);
+            struct ArcadePairCarSelectionSlot *menu = (struct ArcadePairCarSelectionSlot *)(i * 44 + g_arcade_pair_car_selections);
             index = menu->index;
         }
         switch (action) {
@@ -1406,7 +1317,7 @@ static unsigned int arcade_update_player_car_selection(struct ArcadeMenuContext 
             arcade_set_car_info_selection(g_arcade_pair_car_info_displays[i], ctx->sel[i]->index);
         }
         {
-            struct Menu *menu = (struct Menu *)(i * 44 + g_arcade_pair_car_selections);
+            struct ArcadePairCarSelectionSlot *menu = (struct ArcadePairCarSelectionSlot *)(i * 44 + g_arcade_pair_car_selections);
             index = menu->index;
         }
         switch (action) {
@@ -1546,8 +1457,7 @@ static void arcade_close_player_car_selection(int i, ArcadePlayerChoice *state)
 
 unsigned int arcade_update_two_player_car_selection(unsigned int menuAddress, unsigned int inputEnabled)
 {
-    struct Timers { int pad[5]; int start, delay, prompt; };
-    struct Timers *p = *(struct Timers **)(menuAddress + 456);
+    struct ArcadePairMenuTimers *p = *(struct ArcadePairMenuTimers **)(menuAddress + 456);
     int a, b, result;
     ArcadePlayerChoice *left, *right;
 
@@ -1628,7 +1538,6 @@ unsigned int arcade_update_two_player_car_selection(unsigned int menuAddress, un
 
 unsigned int arcade_draw_two_player_car_selection(char *state, char *ctx)
 {
-    struct Item { char listState[16]; short x, y; char rest[24]; };
     ArcadeClipRect clip;
     char *frame = *(char **)(ctx + 8);
     void *arg = *(void **)(state + 452);
@@ -1652,7 +1561,7 @@ unsigned int arcade_draw_two_player_car_selection(char *state, char *ctx)
         arcade_render_car_preview(*(int *)(state + 556), state + 204, arg, g_arcade_pair_car_previews + 220);
     }
     {
-        struct Item *item = (struct Item *)g_arcade_pair_player_captions;
+        struct ArcadeCaptionWidget *item = (struct ArcadeCaptionWidget *)g_arcade_pair_player_captions;
         item->x = 20;
         item->y = 108;
         arcade_draw_player_choice_panel(item, frame, font);
@@ -1665,7 +1574,7 @@ unsigned int arcade_draw_two_player_car_selection(char *state, char *ctx)
     arcade_draw_layer_element(g_arcade_pair_label_elements + 28, layer, 352, 436);
     gpu_alloc_draw_mode(layer, 544);
     {
-        struct Item *item = (struct Item *)g_arcade_pair_class_captions;
+        struct ArcadeCaptionWidget *item = (struct ArcadeCaptionWidget *)g_arcade_pair_class_captions;
         item->x = 156;
         item->y = 108;
         arcade_draw_player_choice_panel(item, frame, font);

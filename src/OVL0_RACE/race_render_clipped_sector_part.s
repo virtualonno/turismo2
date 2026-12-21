@@ -1,16 +1,28 @@
+/* Hand-written COP2/GTE Scratchpad (0x1f800000) clipped track sector renderer.
+ * Projects sector vertices into an 8 KiB stack cache with 6-bit frustum clip
+ * masks, resets GTE RT/TR to identity/zero, and renders eight primitive passes
+ * (F3, F4, G3, G4, FT3, FT4, GT3, GT4) with 3D backface culling for overflowed
+ * vertices, mip-level selection, polygon clipping via clip_and_emit_polygon /
+ * ClipAndSubmitGouraudPolygon, and 6-level clipped affine midpoint subdivision
+ * with LZCS vertex rescaling in Scratchpad 0x1f8000e8..0x1f800387.
+ *
+ * Uses numeric GPRs ($0-$31, $sp) and numeric COP2 registers ($0-$31);
+ * COP2 $0 (VXY0 / RT11_RT12) is distinct from GPR $0 (zero). */
+
 	.text
 	.set	noreorder
 	.set	noat
 
-	.equ	RTPS,0x180001
-	.equ	NCLIP,0x1400006
-	.equ	OP,0x170000c
-	.equ	DPCS,0x780010
-	.equ	DPCT,0xf8002a
-	.equ	MVMVA_L1,0x4be012
-	.equ	MVMVA_C1,0x4ce012
-	.equ	MVMVA_R0,0x406012
-	.equ	MVMVA_R1,0x40e012
+/* GTE COP2 command encodings (c2 <imm25>). */
+	.equ	GTE_RTPS,		0x180001	/* cmd=0x01 sf=1 lm=0: single-vertex perspective */
+	.equ	GTE_NCLIP,		0x1400006	/* cmd=0x06 sf=0 lm=0: 2D normal-clip cross product */
+	.equ	GTE_OP,			0x170000c	/* cmd=0x0c sf=0 lm=0: unshifted 3D outer product */
+	.equ	GTE_DPCS,		0x780010	/* cmd=0x10 sf=1 lm=0: single-color depth cue */
+	.equ	GTE_DPCT,		0xf8002a	/* cmd=0x2a sf=1 lm=0: triple-color depth cue */
+	.equ	GTE_MVMVA_LLM_IR_SF1,	0x4be012	/* cmd=0x12 sf=1 mx=LLM v=IR cv=NONE: frustum planes 1-2 */
+	.equ	GTE_MVMVA_LCM_V1_SF1,	0x4ce012	/* cmd=0x12 sf=1 mx=LCM v=V1 cv=NONE: frustum planes 3-4 */
+	.equ	GTE_MVMVA_RT_V0_SF0,	0x406012	/* cmd=0x12 sf=0 mx=RT v=V0 cv=NONE: 3D quad dot product */
+	.equ	GTE_MVMVA_RT_V1_SF0,	0x40e012	/* cmd=0x12 sf=0 mx=RT v=V1 cv=NONE: 3D quad dot product */
 
 	.equ	Scratch,0x1f80
 	.equ	Width,94
@@ -55,7 +67,7 @@
 	mtc2	$2,$11
 	lh	$2,Input(\base)
 	lh	$5,Input+2(\base)
-	c2	OP
+	c2	GTE_OP
 	lh	$6,Input+4(\base)
 	mfc2	$3,$25
 	mfc2	$7,$26
@@ -99,7 +111,7 @@
 	mtc2	$2,$11
 	lwc2	$0,Input(\base)
 	lwc2	$1,Input+4(\base)
-	c2	OP
+	c2	GTE_OP
 	lwc2	$2,Input+32(\base)
 	lwc2	$3,Input+36(\base)
 	mfc2	$2,$25
@@ -132,11 +144,11 @@
 	ctc2	$6,$3
 	andi	$6,$4,0xfff
 	ctc2	$6,$4
-	c2	MVMVA_R0
+	c2	GTE_MVMVA_RT_V0_SF0
 	mfc2	$4,$27
 	mfc2	$2,$26
 	mfc2	$5,$25
-	c2	MVMVA_R1
+	c2	GTE_MVMVA_RT_V1_SF0
 	sra	$4,$4,12
 	addu	$2,$2,$4
 	sra	$2,$2,12
@@ -249,7 +261,7 @@
 	lwc2	$0,0($6)
 	lwc2	$1,-11($3)
 	nop
-	c2	RTPS
+	c2	GTE_RTPS
 	cfc2	$2,$31
 	swc2	$14,-7($3)
 	bltz	$2,2f
@@ -391,7 +403,7 @@
 	lwc2	$0,0(\mid)
 	lwc2	$1,4(\mid)
 	addiu	\end,\mid,48+32*\quad
-	c2	RTPS
+	c2	GTE_RTPS
 	.if	\quad
 	quad_midpoints lbu,sb,6
 	quad_midpoints lbu,sb,7
@@ -410,7 +422,7 @@
 	lwc2	$1,20(\mid)
 	swc2	$14,8(\mid)
 	mfc2	$2,$11
-	c2	RTPS
+	c2	GTE_RTPS
 	slt	$4,$2,$8
 	lh	$2,8(\mid)
 	lh	$5,10(\mid)
@@ -493,7 +505,7 @@
 	lwc2	$14,8($7)
 	swc2	$12,8($5)
 	swc2	$13,8+\step($5)
-	c2	NCLIP
+	c2	GTE_NCLIP
 	lwr	\clut,6($6)
 	lwr	\page,6($8)
 	sw	\clut,12($5)
@@ -604,7 +616,7 @@ $Ltri_loop\@:
 	mtc2	$4,$14
 	or	$15,\f0,$9
 	or	$15,$15,$10
-	c2	NCLIP
+	c2	GTE_NCLIP
 	lw	\ot,Ot($16)
 	srl	$2,$14,21
 	andi	$2,$2,0xc0
@@ -652,7 +664,7 @@ $Ltri_loop\@:
 	mtc2	$4,$22
 	nop
 	nop
-	c2	DPCT
+	c2	GTE_DPCT
 	mfc2	$5,$22
 	.else
 	lw	$3,8($17)
@@ -660,7 +672,7 @@ $Ltri_loop\@:
 	mtc2	$3,$6
 	nop
 	nop
-	c2	DPCS
+	c2	GTE_DPCS
 	.endif
 	lw	$2,0(\v0)
 	lw	$3,0(\v1)
@@ -837,7 +849,7 @@ $Lquad_loop\@:
 	 sll	$7,$7,2
 	addiu	$7,$0,16380
 4:
-	c2	NCLIP
+	c2	GTE_NCLIP
 	lw	\w1,0(\v0)
 	addu	\f3,$15,$7
 	addiu	$3,$0,0
@@ -845,7 +857,7 @@ $Lquad_loop\@:
 	mtc2	$4,$15
 	subu	$2,$0,$2
 	addiu	$9,$2,-1
-	c2	NCLIP
+	c2	GTE_NCLIP
 	.if	\gouraud
 	lw	$8,12(\face)
 	mtc2	$3,$8
@@ -854,7 +866,7 @@ $Lquad_loop\@:
 	sw	$4,Input+56($16)
 	mfc2	$3,$24
 	lw	$6,16(\face)
-	c2	DPCS
+	c2	GTE_DPCS
 	or	$2,$2,$3
 	andi	$4,$21,0x20
 	or	$2,$2,$4
@@ -869,7 +881,7 @@ $Lquad_loop\@:
 	mtc2	$5,$22
 	and	$2,$9,$3
 	and	$2,$2,$17
-	c2	DPCT
+	c2	GTE_DPCT
 	and	$2,$2,$7
 	lw	$3,0(\v2)
 	bltz	$2,$Lquad_next\@
@@ -887,7 +899,7 @@ $Lquad_loop\@:
 	sw	$4,Input+56($16)
 	mfc2	$3,$24
 	lw	$7,0(\v2)
-	c2	DPCS
+	c2	GTE_DPCS
 	or	$2,$2,$3
 	andi	$4,$21,0x20
 	or	$2,$2,$4
@@ -1045,7 +1057,7 @@ $Lttri_loop\@:
 	mtc2	$4,$14
 	or	$3,\f0,$9
 	or	$3,$3,\f2
-	c2	NCLIP
+	c2	GTE_NCLIP
 	lw	$4,Ot(\base)
 	srl	$2,\w0,21
 	andi	$2,$2,0xc0
@@ -1093,14 +1105,14 @@ $Lttri_loop\@:
 	mtc2	$3,$22
 	nop
 	nop
-	c2	DPCT
+	c2	GTE_DPCT
 	.else
 	lw	$3,8($16)
 	mtc2	$2,$8
 	mtc2	$3,$6
 	nop
 	nop
-	c2	DPCS
+	c2	GTE_DPCS
 	.endif
 	lw	$4,Mip(\base)
 	lui	$3,7
@@ -1240,7 +1252,7 @@ $Lttri_child_body\@:
 	lwc2	$14,8(\sub_p2)
 	swc2	$12,8($4)
 	swc2	$13,8+\step($4)
-	c2	NCLIP
+	c2	GTE_NCLIP
 	.if	\gouraud
 	addiu	$6,$4,40
 	lui	$3,0x7700
@@ -1497,7 +1509,7 @@ $Ltquad_loop\@:
 	 sll	$7,$7,2
 	addiu	$7,$0,16380
 4:
-	c2	NCLIP
+	c2	GTE_NCLIP
 	lw	\v0_pos,0(\v0)
 	addu	$21,\ot,$7
 	addiu	$2,$0,0
@@ -1505,7 +1517,7 @@ $Ltquad_loop\@:
 	mtc2	$3,$15
 	subu	\area1,$0,\area1
 	addiu	\t1_neg,\area1,-1
-	c2	NCLIP
+	c2	GTE_NCLIP
 	.if	\gouraud
 	lw	$5,12(\face)
 	mtc2	$2,$8
@@ -1514,7 +1526,7 @@ $Ltquad_loop\@:
 	sw	$3,Input+56($14)
 	mfc2	\area2,$24
 	lw	$4,16(\face)
-	c2	DPCS
+	c2	GTE_DPCS
 	or	$2,\area1,\area2
 	andi	\flag20,$6,0x20
 	or	$2,$2,\flag20
@@ -1529,7 +1541,7 @@ $Ltquad_loop\@:
 	mtc2	$3,$22
 	and	$2,\t1_neg,$6
 	and	$2,$2,\w0
-	c2	DPCT
+	c2	GTE_DPCT
 	and	$2,$2,\flag20m
 	lw	$5,Mip($14)
 	lw	$6,0($12)
@@ -1558,7 +1570,7 @@ $Ltquad_loop\@:
 	sw	$3,Input+56($14)
 	mfc2	\area2,$24
 	lw	$11,0($12)
-	c2	DPCS
+	c2	GTE_DPCS
 	or	$2,\area1,\area2
 	andi	\flag20,$8,0x20
 	or	$2,$2,\flag20
@@ -1689,7 +1701,7 @@ $Ltquad_child_body\@:
 	lwc2	$14,8($11)
 	swc2	$12,8+\step($6)
 	swc2	$13,8($6)
-	c2	NCLIP
+	c2	GTE_NCLIP
 	.if	\gouraud
 	lw	$2,12($9)
 	lw	$3,12($10)
@@ -1712,7 +1724,7 @@ $Ltquad_child_body\@:
 	lwc2	$12,8($8)
 	lwl	$2,Texture+1($15)
 	lw	$3,Texture($15)
-	c2	NCLIP
+	c2	GTE_NCLIP
 	lwr	$2,6($9)
 	lwr	$3,6($10)
 	sw	$2,12($6)
@@ -1858,6 +1870,19 @@ $Ltquad_end\@:
 	sw	\out,Out($14)
 	.endm
 
+/* race_render_clipped_sector_part(const void *sector_part)
+ *   In:        $4 (a0) = track sector geometry part header (vertex table ptr
+ *                        @ +0; F3..GT4 stream ptrs @ +4..+32; u32 vert_count
+ *                        @ +44; u16 counts @ +48..+62); Scratchpad camera,
+ *                        frustum, OT, prim, sector depth-shift (Shift=154),
+ *                        and COP2 RT/TR/LLM/LCM/fog state loaded by caller
+ *   Out:       updates Scratchpad Out (104) and links clipped/subdivided
+ *              sector primitives into Ot (100)
+ *   Clobbers:  $1-$15, $24-$25, hi/lo; Scratchpad Vertices (112) and clip/
+ *              subdivision/mip workspace (156..944); COP2 RT reset to Q12
+ *              identity (4096), TR zeroed, COP2 data V0-V1/RGBC/IR0-IR3/
+ *              SXY0-SXYP/RGB0-RGB2/MAC0-MAC3/LZCS/LZCR and ctrl FLAG
+ *   Preserves: $16-$23, $28-$31 */
 	.globl	race_render_clipped_sector_part
 	.ent	race_render_clipped_sector_part
 race_render_clipped_sector_part:
@@ -1888,7 +1913,7 @@ race_render_clipped_sector_part:
 	lwc2	$0,0($10)
 	lwc2	$1,4($10)
 	lw	$13,12($10)
-	c2	RTPS
+	c2	GTE_RTPS
 $Lproject:
 	bgez	$8,1f
 	 sh	$8,0($7)
@@ -1927,7 +1952,7 @@ $Lproject:
 	mfc2	$6,$11
 	cfc2	$15,$31
 	mfc2	$14,$14
-	c2	MVMVA_L1
+	c2	GTE_MVMVA_LLM_IR_SF1
 	andi	$2,$8,0xffff
 	lw	$4,8($10)
 	sll	$3,$9,16
@@ -1936,7 +1961,7 @@ $Lproject:
 	mtc2	$6,$3
 	mfc2	$3,$9
 	mfc2	$12,$10
-	c2	MVMVA_C1
+	c2	GTE_MVMVA_LCM_V1_SF1
 	sh	$5,4($7)
 	mtc2	$4,$0
 	mtc2	$13,$1
@@ -1945,7 +1970,7 @@ $Lproject:
 	lw	$13,12($10)
 	mfc2	$4,$9
 	mfc2	$11,$10
-	c2	RTPS
+	c2	GTE_RTPS
 	bne	$10,$16,$Lproject
 	 slt	$5,$6,$17
 	ctc2	$0,$5

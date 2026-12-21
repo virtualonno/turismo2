@@ -1,4 +1,9 @@
 #include "race_block.h"
+#include "race_context.h"
+#include "race_game_state.h"
+#include "race_session.h"
+#include "race_timing.h"
+#include "race_course_render.h"
 #include "psx_scratchpad.h"
 #include "menu_draw.h"
 #include "crt_string.h"
@@ -10,7 +15,7 @@
 #include "gt2_hud_layout.h"
 #include "car_update_time_step.h"
 #include "race_car_dimensions.h"
-#include "race_hud_display.h"
+#include "race_hud_internal.h"
 #include "race_car_simulation.h"
 #include "race_key_text.h"
 #include "race_progress.h"
@@ -24,15 +29,7 @@
 #include "gte_inline.h"
 #include "psx_intrinsics.h"
 
-extern unsigned char g_split_recording_disabled;
-extern unsigned char g_race_block_base;
-extern char race_hud_start_finish_and_results_labels[];
-#if GT2_HAS_EMBEDDED_RACE_LABELS
-extern char race_replay_label[], race_kids_prize_label[];
-extern char race_win_label[], race_lose_label[];
-#endif
-extern Vec3 race_hud_announcement_font_style;
-void drawSpacedTextCentered(void *, char *, int, int, int);
+void drawSpacedTextCentered(KeyText *, char *, int, int, int);
 
 /* Add four seconds of countdown frames to the configured start delay. */
 static void race_hud_init_countdown(short *count, unsigned short delay)
@@ -134,9 +131,9 @@ static void race_hud_disable_banner(short *count)
 }
 
 /* Restart the results banner at frame zero. */
-static void race_hud_start_banner(unsigned int banner_frame_address)
+static void race_hud_start_banner(short *banner_frame)
 {
-    *(unsigned short *)(void *)banner_frame_address = 0;
+    *banner_frame = 0;
 }
 
 /* Advance an enabled banner by one frame, stopping at frame 256. */
@@ -147,7 +144,7 @@ static void race_hud_update_banner(short *count)
 }
 
 
-u_long *upload_tim_to_vram(void *tim, RECT *clut, RECT *image);
+u_long *upload_tim_to_vram(char *tim, RECT *clut, RECT *image);
 
 struct RaceBannerEntry {
     int packed_uv_clut;
@@ -258,25 +255,14 @@ static RECT race_sprite_48_image_rect = {624, 0, 12, 48};
 static RECT race_sprite_32_clut_rect = {352, 510, 16, 1};
 static RECT race_sprite_32_image_rect = {608, 0, 8, 32};
 
-extern unsigned long *allocSpritePrim(unsigned long *, unsigned long);
-
 /* Draw a centered textured banner with 16-frame entrance and exit transitions around a 48-frame hold. Frames outside the animation emit no primitive. */
 static void race_hud_draw_animated_banner(unsigned long *draw, int x, int y, struct RaceBannerEntry *entry, int frame)
 {
-    struct Banner {
-        unsigned char u, v;
-        unsigned short clut, w, h, tpage;
-    } *image;
-    struct Quad {
-        unsigned color;
-        short x0, y0; unsigned char u0, v0; unsigned short clut;
-        short x1, y1; unsigned char u1, v1; unsigned short tpage;
-        short x2, y2; unsigned char u2, v2; unsigned short pad1;
-        short x3, y3; unsigned char u3, v3; unsigned short pad2;
-    } *q;
+    struct RaceHudBannerImage *image;
+    struct RaceHudTexturedQuad *q;
     int visible = 0, skew = 0, height = 0;
     unsigned color = 0;
-    int half_height = (short)((struct Banner *)entry)->h / 2;
+    int half_height = (short)((struct RaceHudBannerImage *)entry)->h / 2;
     int phase_frame = frame;
     int half_width;
 
@@ -301,9 +287,9 @@ static void race_hud_draw_animated_banner(unsigned long *draw, int x, int y, str
         }
     }
     if (visible) {
-        image = (struct Banner *)entry;
+        image = (struct RaceHudBannerImage *)entry;
         half_width = (short)image->w >> 1;
-        q = (struct Quad *)allocSpritePrim(draw, color);
+        q = (struct RaceHudTexturedQuad *)allocSpritePrim(draw, color);
         q->x0 = x - half_width + skew;
         q->x2 = x - half_width - skew;
         q->x1 = x + half_width - skew;
@@ -344,8 +330,6 @@ void race_hud_start_finish_display(short *finish_frame)
 {
     *finish_frame = 0;
 }
-
-extern void play_menu_sfx(int);
 
 static int race_hud_update_finish_display(short *finish_frame, int *buttons)
 {
@@ -598,36 +582,23 @@ static void race_hud_draw_finish_label(unsigned long *draw, int frame)
 }
 
 unsigned long *allocGradientQuad(unsigned long *ot);
-
-extern Vec3 race_pause_font_style;
-extern char race_points_format[];
-extern int drawSpacedTextRightAligned(KeyText *, char *, int, int, int);
-extern int crt_sprintf_gtos_alias(char *, const char *, ...);
-extern void DrawRoundedEndBox(void *, void *, int);
-extern unsigned long *gpu_alloc_draw_mode(unsigned long *, int);
-int drawNumericTextRightAligned(void *, char *, int, int, int, int, int, int);
+int drawNumericTextRightAligned(KeyText *, char *, int, int, int, int, int, int);
 int format_lap_record_time(char *, unsigned int);
 void format_lap_time_difference(char *, unsigned int, unsigned int);
-extern char *strcpy(char *, const char *);
-extern char race_finish_gap_formats[];
-extern struct RaceEntries g_race_context;
+
 /* Draw a ranked car's name and winning time, elapsed-time gap or lap deficit on an animated standings row. */
 static void race_hud_draw_finish_time_row(unsigned long *draw, int frame, int row, int car, int lap, int winning_time, KeyText *text, int replay)
 {
     char buf[64];
-    struct { unsigned int color; short x,y,w,h; } rect;
-    struct Entry { char rowMode[144]; char name[64]; };
+    struct RaceHudRowRect rect;
     char *state = (char *)&g_race_block_base;
     char *base = state + RACE_SETUP_OFFSET;
-    struct Entry *entry;
+    struct RaceHudSetupCarEntry *entry;
     int x, y;
     int time;
-    struct RaceSimCar { unsigned char pad[2880]; };
-    struct RaceSimView { unsigned char pad[388]; struct RaceSimCar cars[6]; };
-    struct RaceHudResultsContext { int hdr; struct RaceSimView sim; };
-    struct RaceHudResultsContext *ctx;
-    struct RaceSimView *sim;
-    unsigned char *car_data;
+    struct RaceContext *ctx;
+    struct RaceContextPayload *sim;
+    struct RaceSimulationCarEntry *car_data;
     int limit = GT2_REPLAY_TIMER_TICKS;
     if (frame > limit) frame = limit;
     frame = limit - frame;
@@ -640,21 +611,21 @@ static void race_hud_draw_finish_time_row(unsigned long *draw, int frame, int ro
     text->color = 0x2004670;
     drawSpacedText(text, buf, x, y + 7, 1);
     text->color = 0x606060;
-    ctx = (struct RaceHudResultsContext *)&g_race_context;
-    sim = &ctx->sim;
-    car_data = (unsigned char *)&sim->cars[car];
-    entry = (struct Entry *)(base + 92) + car;
+    ctx = (struct RaceContext *)&g_race_context;
+    sim = &ctx->payload;
+    car_data = &sim->cars[car];
+    entry = (struct RaceHudSetupCarEntry *)(base + 92) + car;
     if (!replay && !car) text->color = 0x70543a;
     drawSpacedText(text, entry->name, x + 13, y + 7, -1);
-    time = *(int *)(car_data + 1964);
+    time = car_data->motion.lap_start_time;
     if (winning_time == time) {
         format_lap_record_time(buf, time);
     } else {
         int lap_gap;
         strcpy(buf, race_finish_gap_formats);
-        if (car_data[1832])
+        if (car_data->motion.finished)
             format_lap_time_difference(buf, winning_time, time);
-        lap_gap = lap - *(short *)(car_data + 1588);
+        lap_gap = lap - car_data->motion.current_lap;
         if ((unsigned)lap_gap >= 2) {
             crt_sprintf_gtos_alias(buf, race_finish_gap_formats + 19, lap_gap - 1);
             if (lap_gap == 2)
@@ -675,11 +646,10 @@ static void race_hud_draw_finish_time_row(unsigned long *draw, int frame, int ro
 static void race_hud_draw_points_row(unsigned long *draw, int frame, int row, int car, int points, KeyText *text, unsigned int color)
 {
     char buf[64];
-    struct { unsigned int color; short x,y,w,h; } rect;
-    struct Entry { char rowMode[144]; char name[64]; };
+    struct RaceHudRowRect rect;
     char *state = (char *)&g_race_block_base;
     char *base = state + RACE_SETUP_OFFSET;
-    struct Entry *entry;
+    struct RaceHudSetupCarEntry *entry;
     int x, y;
     int limit = GT2_REPLAY_TIMER_TICKS;
     if (frame > limit) frame = limit;
@@ -693,7 +663,7 @@ static void race_hud_draw_points_row(unsigned long *draw, int frame, int row, in
     text->color = 0x2004670;
     drawSpacedText(text, buf, x + 18, y + 7, 1);
     text->color = 0x606060;
-    entry = (struct Entry *)(base + 92) + car;
+    entry = (struct RaceHudSetupCarEntry *)(base + 92) + car;
     if (!car) text->color = 0x70543a;
     drawSpacedText(text, entry->name, x + 31, y + 7, -1);
     crt_sprintf_gtos_alias(buf, race_points_format, points);
@@ -707,13 +677,8 @@ static void race_hud_draw_points_row(unsigned long *draw, int frame, int row, in
     gpu_alloc_draw_mode(draw, 0);
 }
 
-extern unsigned char g_race_car_resource_table[], g_race_render_options[];
-extern struct PackedTableDirectory *g_license_test_table_directory;
-extern struct CarSpec *packed_directory_find_row_by_name(struct PackedTableDirectory *, const char *);
-void rank_record_values_descending(void *, void *);
-void drawNumericTextCentered(void *, char *, int, int, int, int, int, int);
-extern struct RaceIcon g_race_finish_banner_u80_v0[], g_race_finish_banner_u0_v84[], g_race_finish_banner_u128_v84[], g_race_finish_square_banner[];
-extern char race_license_bronze_result_label[], race_license_silver_label[], race_license_gold_label[], g_race_vs_winner_messages[], race_bonus_win_lose_messages[], race_series_standings_title[], race_series_race_points_title[];
+void rank_record_values_descending(struct RaceSeriesGrid *, signed char *);
+void drawNumericTextCentered(KeyText *, char *, int, int, int, int, int, int);
 
 /* Animates the post-finish HUD sequence: license bronze/silver/gold badges,
  * winner banners, split standings rows, and championship point totals. */
@@ -728,30 +693,21 @@ static void race_hud_draw_finish_results(short *const finish_frame, unsigned lon
         dimStart = GT2_RESULT_DIM_START, bodyY = GT2_RESULT_BODY_Y, headerStart = GT2_RESULT_HEADER_START, headerH = GT2_RESULT_HEADER_HEIGHT,
         failOffset = GT2_HUD_FAIL_OFFSET, loseOffset = GT2_HUD_LOSE_OFFSET
     };
-    struct Banner {
-        unsigned char u, v;
-        unsigned short clut, w, h, tpage;
-    } *image;
-    struct Quad {
-        unsigned color;
-        short x0, y0; unsigned char u0, v0; unsigned short clut;
-        short x1, y1; unsigned char u1, v1; unsigned short tpage;
-        short x2, y2; unsigned char u2, v2; unsigned short pad1;
-        short x3, y3; unsigned char u3, v3; unsigned short pad2;
-    } *q;
+    struct RaceHudBannerImage *image;
+    struct RaceHudTexturedQuad *q;
     KeyText text, *key;
     char buf[64];
     signed char ranked_car_indices[16];
     unsigned color;
     unsigned char *base = &g_race_block_base;
     unsigned char *cfg = g_race_car_resource_table;
-    unsigned char *series = base + 0xc514;
+    struct RaceSeriesGrid *series = (struct RaceSeriesGrid *)(base + 0xc514);
     unsigned *result = (unsigned *)(base + RACE_RESULT_OFFSET);
     char *title = race_hud_start_finish_and_results_labels + 16;
     int i, phase_frame, car_count, leader_lap, winning_time, intensity;
     short *panel_rect;
     int win;
-    char *car_data;
+    struct RaceSimulationCarEntry *car_data;
 
     initKeyText(&text, -1);
     key = &text;
@@ -777,7 +733,7 @@ static void race_hud_draw_finish_results(short *const finish_frame, unsigned lon
                 if (time < race_decode_record_time_ms(record, 4)) {
                     unsigned char *entry = base + (5144 + cfg[11] * 1640) + cfg[12] * 164;
                     if (!((signed char *)entry)[1] && entry[2] + 1 == record[48]) {
-                        image = (struct Banner *)g_race_finish_square_banner;
+                        image = (struct RaceHudBannerImage *)g_race_finish_square_banner;
 #if GT2_HAS_EMBEDDED_RACE_LABELS
                         label = race_kids_prize_label;
 #else
@@ -787,17 +743,17 @@ static void race_hud_draw_finish_results(short *const finish_frame, unsigned lon
                     }
                 }
                 if (time < race_decode_record_time_ms(record, 3)) {
-                    image = (struct Banner *)g_race_finish_banner_u128_v84;
+                    image = (struct RaceHudBannerImage *)g_race_finish_banner_u128_v84;
                     label = race_license_bronze_result_label;
                     color = race_license_bronze_result_color;
                 }
                 if (time < race_decode_record_time_ms(record, 2)) {
-                    image = (struct Banner *)g_race_finish_banner_u0_v84;
+                    image = (struct RaceHudBannerImage *)g_race_finish_banner_u0_v84;
                     label = race_license_silver_label;
                     color = race_license_silver_result_color;
                 }
                 if (time < race_decode_record_time_ms(record, 1)) {
-                    image = (struct Banner *)g_race_finish_banner_u80_v0;
+                    image = (struct RaceHudBannerImage *)g_race_finish_banner_u80_v0;
                     label = race_license_gold_label;
                     color = race_license_gold_result_color;
                 }
@@ -822,7 +778,7 @@ static void race_hud_draw_finish_results(short *const finish_frame, unsigned lon
                     tint = menu_interpolate_color(race_banner_edge_color, race_banner_hold_color, phase_frame, 16);
                     if (phase_frame == 16) tint = race_license_badge_hold_color;
                     width = (short)image->w >> 1;
-                    q = (struct Quad *)allocSpritePrim(draw, tint);
+                    q = (struct RaceHudTexturedQuad *)allocSpritePrim(draw, tint);
                     {
                         int left = 160 - width;
                         int right = 160 + width;
@@ -871,27 +827,24 @@ static void race_hud_draw_finish_results(short *const finish_frame, unsigned lon
         {
             char *ranks = (char *)g_race_render_options;
             int offset = 388 + i * 2880;
-            car_data = ranks + offset;
-            rank = car_data[1916] - 1;
+            car_data = (struct RaceSimulationCarEntry *)(ranks + offset);
+            rank = (signed char)car_data->motion.position - 1;
         }
         if ((unsigned)rank < 6) ranked_car_indices[rank] = i;
     }
     for (i = 0; ; i++) {
-        struct RaceSimCar { char bytes[2880]; };
-        struct RaceSimView { char pad[388]; struct RaceSimCar cars[6]; };
-        struct RaceHudResultsContext { int hdr; struct RaceSimView sim; };
-        struct RaceHudResultsContext *ctx;
-        struct RaceSimView *sim;
+        struct RaceContext *ctx;
+        struct RaceContextPayload *sim;
         if (i >= 6) break;
         if (ranked_car_indices[i] < 0) continue;
         {
             int index = ranked_car_indices[i];
-            ctx = (struct RaceHudResultsContext *)&g_race_context;
-            sim = &ctx->sim;
-            car_data = (char *)&sim->cars[index];
+            ctx = (struct RaceContext *)&g_race_context;
+            sim = &ctx->payload;
+            car_data = &sim->cars[index];
         }
-        leader_lap = *(short *)(car_data + 1588);
-        winning_time = *(int *)(car_data + 1964);
+        leader_lap = car_data->motion.current_lap;
+        winning_time = car_data->motion.lap_start_time;
         phase_frame = cfg[15] + 1;
         if (leader_lap > phase_frame) leader_lap = phase_frame;
         break;
@@ -945,7 +898,7 @@ static void race_hud_draw_finish_results(short *const finish_frame, unsigned lon
     case 1: case 6: case 7: case 8: case 9: case 10:
         break;
     case 2: {
-        int extra = *(short *)(series + 2) > 1;
+        int extra = series->count > 1;
         if (extra) {
             if (*finish_frame >= standingsStart) {
                 title = race_series_standings_title;
@@ -956,7 +909,7 @@ static void race_hud_draw_finish_results(short *const finish_frame, unsigned lon
                     start = standingsStart + i * rowStep;
                     phase_frame = *finish_frame - start;
                     if (phase_frame < 0) break;
-                    race_hud_draw_points_row(draw, phase_frame, i, ranked_car_indices[i], ((signed char *)series + ranked_car_indices[i])[136], &text, race_series_standings_row_color);
+                    race_hud_draw_points_row(draw, phase_frame, i, ranked_car_indices[i], (signed char)series->round_points[ranked_car_indices[i]], &text, race_series_standings_row_color);
                 }
                 break;
             }
@@ -968,7 +921,7 @@ static void race_hud_draw_finish_results(short *const finish_frame, unsigned lon
                     start = pointsStart + i * rowStep;
                     phase_frame = *finish_frame - start;
                     if (phase_frame < 0) break;
-                    race_hud_draw_points_row(draw, phase_frame, i, ranked_car_indices[i], ((signed char *)series + ranked_car_indices[i])[142], &text, *(unsigned *)race_finish_time_row_color);
+                    race_hud_draw_points_row(draw, phase_frame, i, ranked_car_indices[i], (signed char)series->points[ranked_car_indices[i]], &text, *(unsigned *)race_finish_time_row_color);
                 }
                 break;
             }
@@ -1019,8 +972,6 @@ static void race_hud_draw_finish_results(short *const finish_frame, unsigned lon
     }
 }
 
-extern short gt_sin_tbl[];
-
 /* Rotate a point using a 4096-unit turn and convert the result to HUD pixel offsets. */
 static void race_hud_rotate_point(short *out, int angle, int x, int y)
 {
@@ -1033,24 +984,20 @@ static void race_hud_rotate_point(short *out, int angle, int x, int y)
 }
 
 /* Build tick endpoints at 250 RPM intervals and return the dial scale index for the rounded-up RPM limit. */
-static int race_hud_init_tachometer(unsigned char *meter, int dial_image_index)
+static int race_hud_init_tachometer(struct RaceSimulationCarEntry *meter, int dial_image_index)
 {
-    struct Tach {
-        short mode, red, limit, max, ticks, warning;
-        short marks[0][4];
-    };
-    struct Tach *tachometer = (struct Tach *)((char *)meter + 2176);
+    struct RaceCarHudState *tachometer = &meter->motion.hud;
     int rpm_thousands, ticks, i, scale_index, outer = 641, inner = 516;
     short angle;
 
-    tachometer->red = *(short *)((char *)meter + 962);
-    tachometer->limit = *(short *)((char *)meter + 308);
-    tachometer->mode = dial_image_index;
-    rpm_thousands = (tachometer->limit + 999) / 1000;
+    tachometer->redline_rpm = meter->motion.data.gears.redline_rpm;
+    tachometer->rpm_limit = meter->motion.data.engine.max_rpm;
+    tachometer->dial_image = dial_image_index;
+    rpm_thousands = (tachometer->rpm_limit + 999) / 1000;
     ticks = rpm_thousands * 4;
-    tachometer->max = ticks * 250;
-    tachometer->ticks = ticks;
-    tachometer->warning = tachometer->red / 250;
+    tachometer->engine_speed_limit = ticks * 250;
+    tachometer->dial_segment_count = ticks;
+    tachometer->redline_segment = tachometer->redline_rpm / 250;
     for (scale_index = 0; race_tachometer_scale_limits[scale_index] < rpm_thousands; scale_index++) {
         if (race_tachometer_scale_limits[scale_index] < 0)
             break;
@@ -1060,7 +1007,7 @@ static int race_hud_init_tachometer(unsigned char *meter, int dial_image_index)
         if (i > ticks)
             break;
         angle = 1274 + i * 2412 / ticks;
-        mark = tachometer->marks[i];
+        mark = (short *)&tachometer->dial_points[i];
         race_hud_rotate_point(mark, angle, outer, 0);
         race_hud_rotate_point(mark + 2, angle, inner, 0);
     }
@@ -1068,150 +1015,105 @@ static int race_hud_init_tachometer(unsigned char *meter, int dial_image_index)
 }
 
 /* Builds a two-color needle quad from the descriptor's radii and half-widths, rotating it about the packed screen origin. */
-static void race_hud_draw_gauge_needle_quad(unsigned int draw, int needle_angle, unsigned int packed_origin, unsigned int needle_descriptor)
+static void race_hud_draw_gauge_needle_quad(unsigned long *draw, int needle_angle, unsigned int packed_origin, const int *needle_descriptor)
 {
-    unsigned int quad_address;
-    unsigned int vertex0_address;
+    unsigned int *quad;
     unsigned int rotation_angle;
     unsigned int first_color_command;
     unsigned int second_color;
-    unsigned int first_half_width_address;
-    unsigned int first_radius_address;
-    unsigned int vertex0_radius;
-    unsigned int vertex0_offset;
-    unsigned int vertex1_address;
-    unsigned int vertex1_radius;
-    unsigned int vertex1_offset;
-    unsigned int vertex2_address;
-    unsigned int second_half_width_address;
-    unsigned int second_radius_address;
-    unsigned int vertex2_radius;
-    unsigned int vertex2_offset;
-    unsigned int vertex3_address;
-    unsigned int vertex3_radius;
-    unsigned int vertex3_offset;
     unsigned int vertex1_local_xy;
     unsigned int vertex0_screen_xy;
     unsigned int vertex2_local_xy;
     unsigned int vertex3_screen_xy;
 
-    quad_address = (unsigned int)allocGradientQuad(draw);
-    vertex0_address = quad_address + 4;
+    quad = (unsigned int *)allocGradientQuad(draw);
     rotation_angle = (unsigned int)(int)(short)needle_angle;
-    first_color_command = *(unsigned int *)(void *)needle_descriptor | 0x38000000;
-    *(unsigned int *)(void *)(16 + quad_address) = first_color_command;
-    *(unsigned int *)(void *)quad_address = first_color_command;
-    second_color = *(unsigned int *)(void *)(needle_descriptor + 4);
-    *(unsigned int *)(void *)(quad_address + 24) = second_color;
-    *(unsigned int *)(void *)(quad_address + 8) = second_color;
-    first_half_width_address = needle_descriptor + 16;
-    first_radius_address = needle_descriptor + 8;
-    vertex0_radius = *(unsigned int *)(void *)first_radius_address;
-    vertex0_offset = -*(unsigned int *)(void *)first_half_width_address;
-    race_hud_rotate_point(vertex0_address, rotation_angle, vertex0_radius, vertex0_offset);
-    vertex1_address = quad_address + 12;
-    vertex1_radius = *(unsigned int *)(void *)first_radius_address;
-    vertex1_offset = *(unsigned int *)(void *)first_half_width_address;
-    race_hud_rotate_point(vertex1_address, rotation_angle, vertex1_radius, vertex1_offset);
-    vertex2_address = quad_address + 20;
-    second_half_width_address = needle_descriptor + 20;
-    second_radius_address = needle_descriptor + 12;
-    vertex2_radius = *(unsigned int *)(void *)second_radius_address;
-    vertex2_offset = -*(unsigned int *)(void *)second_half_width_address;
-    race_hud_rotate_point(vertex2_address, rotation_angle, vertex2_radius, vertex2_offset);
-    vertex3_address = quad_address + 28;
-    vertex3_radius = *(unsigned int *)(void *)second_radius_address;
-    vertex3_offset = *(unsigned int *)(void *)second_half_width_address;
-    race_hud_rotate_point(vertex3_address, rotation_angle, vertex3_radius, vertex3_offset);
-    vertex1_local_xy = *(unsigned int *)(void *)vertex1_address;
-    vertex0_screen_xy = *(unsigned int *)(void *)vertex0_address + packed_origin;
-    *(unsigned int *)(void *)vertex0_address = vertex0_screen_xy;
-    vertex2_local_xy = *(unsigned int *)(void *)vertex2_address;
-    *(unsigned int *)(void *)vertex1_address = vertex1_local_xy + packed_origin;
-    vertex3_screen_xy = *(unsigned int *)(void *)vertex3_address + packed_origin;
-    *(unsigned int *)(void *)vertex2_address = vertex2_local_xy + packed_origin;
-    *(unsigned int *)(void *)vertex3_address = vertex3_screen_xy;
+    first_color_command = (unsigned int)needle_descriptor[0] | 0x38000000;
+    quad[4] = first_color_command;
+    quad[0] = first_color_command;
+    second_color = (unsigned int)needle_descriptor[1];
+    quad[6] = second_color;
+    quad[2] = second_color;
+    race_hud_rotate_point((short *)&quad[1], rotation_angle, needle_descriptor[2], -needle_descriptor[4]);
+    race_hud_rotate_point((short *)&quad[3], rotation_angle, needle_descriptor[2], needle_descriptor[4]);
+    race_hud_rotate_point((short *)&quad[5], rotation_angle, needle_descriptor[3], -needle_descriptor[5]);
+    race_hud_rotate_point((short *)&quad[7], rotation_angle, needle_descriptor[3], needle_descriptor[5]);
+    vertex1_local_xy = quad[3];
+    vertex0_screen_xy = quad[1] + packed_origin;
+    quad[1] = vertex0_screen_xy;
+    vertex2_local_xy = quad[5];
+    quad[3] = vertex1_local_xy + packed_origin;
+    vertex3_screen_xy = quad[7] + packed_origin;
+    quad[5] = vertex2_local_xy + packed_origin;
+    quad[7] = vertex3_screen_xy;
 }
 
-void *ot_alloc_sprite(void *, unsigned int);
-unsigned long *gpu_alloc_flat_quad(unsigned long *, unsigned long);
+unsigned int *ot_alloc_sprite(unsigned long *, unsigned int);
 /* Centers the dial image and fills adjacent arc segments, switching to red at the configured redline. */
-static void race_hud_draw_tachometer_dial(unsigned long *draw, RaceHudCarState *meter, int x, int y)
+static void race_hud_draw_tachometer_dial(unsigned long *draw, struct RaceSimulationCarEntry *meter, int x, int y)
 {
-    struct Dial {
-        short image, rpm_parameters[3], count, red;
-        struct { int inner, outer; } point[1];
-    } *dial = (struct Dial *)(2176 + (char *)meter);
-    struct Image { unsigned int uv, size; unsigned short page; };
+    struct RaceCarHudState *dial = &meter->motion.hud;
     int origin = (y << 16) | x;
     int color;
     int i, count, red;
-    unsigned int *sprite = (unsigned int *)ot_alloc_sprite(draw, 0x2606060);
-    x -= ((short *)&race_tachometer_dial_images[0][2])[dial->image * 6] >> 1;
-    y -= ((short *)&race_tachometer_dial_images[0][2])[dial->image * 6 + 1] >> 1;
+    unsigned int *sprite = ot_alloc_sprite(draw, 0x2606060);
+    x -= ((short *)&race_tachometer_dial_images[0][2])[dial->dial_image * 6] >> 1;
+    y -= ((short *)&race_tachometer_dial_images[0][2])[dial->dial_image * 6 + 1] >> 1;
     sprite[0] = x + (y << 16);
-    sprite[1] = ((struct Image *)race_tachometer_dial_images)[dial->image].uv;
-    sprite[2] = ((struct Image *)race_tachometer_dial_images)[dial->image].size;
-    gpu_alloc_draw_mode(draw, ((struct Image *)race_tachometer_dial_images)[dial->image].page | 0x20);
-    count = dial->count;
-    red = dial->red;
+    sprite[1] = ((struct RaceHudSpriteImage *)race_tachometer_dial_images)[dial->dial_image].uv;
+    sprite[2] = ((struct RaceHudSpriteImage *)race_tachometer_dial_images)[dial->dial_image].size;
+    gpu_alloc_draw_mode(draw, ((struct RaceHudSpriteImage *)race_tachometer_dial_images)[dial->dial_image].page | 0x20);
+    count = dial->dial_segment_count;
+    red = dial->redline_segment;
     color = 0x2505050;
     for (i = 0; i < count; i++) {
         int *quad;
         if (i >= red) color = 0x20000f4;
         quad = (int *)gpu_alloc_flat_quad(draw, color);
-        quad[1] = dial->point[i].inner + origin;
-        quad[2] = dial->point[i].outer + origin;
-        quad[3] = dial->point[i + 1].inner + origin;
-        quad[4] = dial->point[i + 1].outer + origin;
+        quad[1] = dial->dial_points[i].inner + origin;
+        quad[2] = dial->dial_points[i].outer + origin;
+        quad[3] = dial->dial_points[i + 1].inner + origin;
+        quad[4] = dial->dial_points[i + 1].outer + origin;
     }
     gpu_alloc_draw_mode(draw, 0);
 }
 
 /* Draws the layered tachometer needle, gear and speed readout, suppressing leading speed zeroes. */
-static int race_hud_draw_tachometer_readout(unsigned long *draw, RaceHudCarState *meter_car, int x, int y)
+static int race_hud_draw_tachometer_readout(unsigned long *draw, struct RaceSimulationCarEntry *meter_car, int x, int y)
 {
-    struct Gauge {
-        unsigned char pad[1604], gear, state, gap[146];
-        short speed;
-        unsigned short value;
-        unsigned char rest[426];
-        short limit;
-    } *g = meter_car;
-    struct Image { unsigned int uv; unsigned int size; unsigned short page, pad; };
     unsigned int *sprite;
     short *rect;
     int angle, speed_remaining, digit, divisor, digits_started, i;
     int xy, color, visible;
 
-    angle = g->speed * 2412 / g->limit;
+    angle = meter_car->motion.rpm * 2412 / meter_car->motion.hud.engine_speed_limit;
     xy = (y << 16) | x;
     angle = (short)(angle + 1274);
-    race_hud_draw_gauge_needle_quad((unsigned int)draw, angle, xy, (unsigned int)race_tachometer_needle_layer_a);
-    race_hud_draw_gauge_needle_quad((unsigned int)draw, angle, xy, (unsigned int)race_tachometer_needle_layer_b);
+    race_hud_draw_gauge_needle_quad(draw, angle, xy, race_tachometer_needle_layer_a);
+    race_hud_draw_gauge_needle_quad(draw, angle, xy, race_tachometer_needle_layer_b);
     color = 0x284078;
-    if (g->state != 1)
+    if (meter_car->motion.drive_active != 1)
         color = 0x1c2644;
-    sprite = (unsigned int *)ot_alloc_sprite(draw, color);
-    sprite[0] = x + 23 - ((race_gear_images + 2)[race_gear_image_indices[g->gear] * 6] >> 1)
-              + ((y + 2 - ((race_gear_images + 2)[race_gear_image_indices[g->gear] * 6 + 1] >> 1)) << 16);
-    sprite[1] = ((struct Image *)race_gear_images)[race_gear_image_indices[g->gear]].uv;
-    sprite[2] = ((struct Image *)race_gear_images)[race_gear_image_indices[g->gear]].size;
-    gpu_alloc_draw_mode(draw, ((struct Image *)race_gear_images)->page | 32);
+    sprite = ot_alloc_sprite(draw, color);
+    sprite[0] = x + 23 - ((race_gear_images + 2)[race_gear_image_indices[meter_car->motion.gear] * 6] >> 1)
+              + ((y + 2 - ((race_gear_images + 2)[race_gear_image_indices[meter_car->motion.gear] * 6 + 1] >> 1)) << 16);
+    sprite[1] = ((struct RaceHudSpriteImage *)race_gear_images)[race_gear_image_indices[meter_car->motion.gear]].uv;
+    sprite[2] = ((struct RaceHudSpriteImage *)race_gear_images)[race_gear_image_indices[meter_car->motion.gear]].size;
+    gpu_alloc_draw_mode(draw, ((struct RaceHudSpriteImage *)race_gear_images)->page | 32);
     rect = (short *)menu_alloc_clip(draw, 0x21e1e1e);
     rect[0] = x + 16;
     rect[1] = y - 6;
     rect[2] = 14;
     rect[3] = 16;
     gpu_alloc_draw_mode(draw, 64);
-    sprite = (unsigned int *)ot_alloc_sprite(draw, 0x284078);
+    sprite = ot_alloc_sprite(draw, 0x284078);
     sprite[0] = x + 18 - ((SPEED_UNIT_IMAGE + 2)[0] >> 1)
               + ((y + 40 - ((SPEED_UNIT_IMAGE + 2)[1] >> 1)) << 16);
-    sprite[1] = ((struct Image *)SPEED_UNIT_IMAGE)->uv;
-    sprite[2] = ((struct Image *)SPEED_UNIT_IMAGE)->size;
-    gpu_alloc_draw_mode(draw, ((struct Image *)SPEED_UNIT_IMAGE)->page | 32);
+    sprite[1] = ((struct RaceHudSpriteImage *)SPEED_UNIT_IMAGE)->uv;
+    sprite[2] = ((struct RaceHudSpriteImage *)SPEED_UNIT_IMAGE)->size;
+    gpu_alloc_draw_mode(draw, ((struct RaceHudSpriteImage *)SPEED_UNIT_IMAGE)->page | 32);
 
-    speed_remaining = (unsigned short)(g->value / 100U);
+    speed_remaining = (unsigned short)((unsigned short)meter_car->motion.converted_speed / 100U);
     digits_started = 0;
     divisor = 100;
     x += 2;
@@ -1224,33 +1126,24 @@ static int race_hud_draw_tachometer_readout(unsigned long *draw, RaceHudCarState
         visible |= digits_started;
         if (visible) {
             digits_started = 1;
-            sprite = (unsigned int *)ot_alloc_sprite(draw, 0x284078);
+            sprite = ot_alloc_sprite(draw, 0x284078);
             sprite[0] = x - ((race_speed_digit_images + 2)[digit * 6] >> 1)
                       + ((y - ((race_speed_digit_images + 2)[digit * 6 + 1] >> 1)) << 16);
-            sprite[1] = ((struct Image *)race_speed_digit_images)[digit].uv;
-            sprite[2] = ((struct Image *)race_speed_digit_images)[digit].size;
+            sprite[1] = ((struct RaceHudSpriteImage *)race_speed_digit_images)[digit].uv;
+            sprite[2] = ((struct RaceHudSpriteImage *)race_speed_digit_images)[digit].size;
         }
         divisor /= 10;
         x += 12;
         if (divisor == 1)
             digits_started = 1;
     }
-    return (int)gpu_alloc_draw_mode(draw, ((struct Image *)race_speed_digit_images)->page | 32);
+    return (int)gpu_alloc_draw_mode(draw, ((struct RaceHudSpriteImage *)race_speed_digit_images)->page | 32);
 }
 
 /* Draw the boost needle and gauge sprites when the car has a nonzero boost limit. Use separate pressure scales below and above the reference pressure. */
-static void race_hud_draw_boost_gauge(unsigned int draw, RaceHudBoostInput *boost_car, unsigned int x, unsigned int y)
+static void race_hud_draw_boost_gauge(unsigned long *draw, struct RaceSimulationCarEntry *boost_car, unsigned int x, unsigned int y)
 {
-    struct Input {
-        char pad[340];
-        short limit;
-        char rest[1560];
-        short value;
-    } *input = boost_car;
-    struct Image {
-        unsigned int uv, size;
-        unsigned short page;
-    } *image;
+    struct RaceHudSpriteImage *image;
     unsigned int *sprite, *out;
     short *size;
     int boost_scale = 8192;
@@ -1258,74 +1151,56 @@ static void race_hud_draw_boost_gauge(unsigned int draw, RaceHudBoostInput *boos
     int pressure_delta;
     int width;
     short angle;
-    int limit = input->limit;
+    int limit = boost_car->motion.data.engine.boost_limit;
 
     if (limit) {
-        pressure_delta = input->value;
+        pressure_delta = boost_car->motion.boost;
         pressure_delta -= 4096;
         if (limit > 12288) boost_scale = 16384;
         if (pressure_delta < 0)
             angle = pressure_delta * 1365 / 4096 + 1706;
         else
             angle = pressure_delta * 1365 / boost_scale + 1706;
-        race_hud_draw_gauge_needle_quad(draw, angle, (y << 16) | x, (unsigned int)race_boost_needle_layer_a);
-        race_hud_draw_gauge_needle_quad(draw, angle, (y << 16) | x, (unsigned int)race_boost_needle_layer_b);
+        race_hud_draw_gauge_needle_quad(draw, angle, (y << 16) | x, race_boost_needle_layer_a);
+        race_hud_draw_gauge_needle_quad(draw, angle, (y << 16) | x, race_boost_needle_layer_b);
 
-        out = (unsigned int *)ot_alloc_sprite(draw, 0x2606060);
+        out = ot_alloc_sprite(draw, 0x2606060);
         size = (gauge_face + 2);
         size += index * 6;
         sprite = out + index * 3;
         sprite[0] = x - (size[0] >> 1) + ((y - (size[1] >> 1)) << 16);
         size -= 2;
-        image = (struct Image *)size;
+        image = (struct RaceHudSpriteImage *)size;
         sprite[1] = image->uv;
         sprite[2] = image->size;
-        gpu_alloc_draw_mode((unsigned long *)draw, image->page | 0x20);
+        gpu_alloc_draw_mode(draw, image->page | 0x20);
 
-        sprite = (unsigned int *)ot_alloc_sprite(draw, 0x2282828);
+        sprite = ot_alloc_sprite(draw, 0x2282828);
         width = (gauge_overlay + 2)[0];
         size = (gauge_overlay + 2);
         sprite[0] = x - (width >> 1) + ((y - (size[1] >> 1)) << 16);
-        image = (struct Image *)(size - 2);
+        image = (struct RaceHudSpriteImage *)(size - 2);
         sprite[1] = image->uv;
         sprite[2] = image->size;
-        gpu_alloc_draw_mode((unsigned long *)draw, image->page);
+        gpu_alloc_draw_mode(draw, image->page);
     }
 }
 
-extern int g_race_hundredths_unit_text;
-void drawTextWithFixedWidthDigitsRightAligned(void *, char *, int, int, int, int, int);
+void drawTextWithFixedWidthDigitsRightAligned(KeyText *, char *, int, int, int, int, int);
 void format_clamped_hundredths(char *, unsigned int);
 char *crt_strcat(char *, char *);
 
-extern Vec3 race_hud_label_font_style;
-extern int g_race_elapsed_time;
-extern unsigned char g_race_timing_mode;
 static const char race_hud_replay_time_open_bracket[] = "[";
 static const char race_hud_replay_time_close_bracket[] = "]";
 static const char race_hud_lap_number_format[] = "%d";
-extern char race_hud_total_and_lap_time_labels[], g_lap_time_label;
-extern struct RaceRecord g_selected_race_text_record;
-extern void drawOpaqueGradientRect(void *, short *);
-extern int race_get_logged_lap_time(void *, int);
 
 /* Draws the live race rank emblem, lap counter, elapsed session timer, and
  * logged sector or lap-time rows at the given HUD anchor coordinates. */
-static void race_hud_draw_position_and_times(unsigned long *draw, unsigned char *timing_car, int x, int y)
+static void race_hud_draw_position_and_times(unsigned long *draw, struct RaceSimulationCarEntry *timing_car, int x, int y)
 {
-    struct Image {
-        unsigned int uv, size;
-        unsigned short page, pad;
-    };
     unsigned char *base = &g_race_block_base;
-    struct Times {
-        int pad;
-        short count;
-        short pad2;
-        struct { int time; int rest[4]; } entries[12];
-        int total;
-    } *times = (struct Times *)(base + RACE_LAP_LOG_OFFSET);
-    int finished = ((unsigned char *)timing_car)[1832] != 0;
+    struct RaceHudLapLog *times = (struct RaceHudLapLog *)(base + RACE_LAP_LOG_OFFSET);
+    int finished = timing_car->motion.finished != 0;
     unsigned char *settings = base + RACE_SETUP_OFFSET;
     int laps = settings[15];
     int mode = settings[10];
@@ -1336,19 +1211,19 @@ static void race_hud_draw_position_and_times(unsigned long *draw, unsigned char 
     int n, count, i, time, first_row_y, lap;
     unsigned int *sprite;
 
-    if (*(short *)((char *)timing_car + 24) == 3)
-        times = (struct Times *)(base + 0x10ac0);
+    if (timing_car->input_mode == CAR_INPUT_MODE_SECONDARY_PAD)
+        times = (struct RaceHudLapLog *)(base + 0x10ac0);
     switch (mode) {
     case 0: case 2: case 4: case 11:
-        n = ((signed char *)timing_car)[1916] - 1;
+        n = (signed char)timing_car->motion.position - 1;
         if (n < 0) n = 0;
         if (n > 5) n = 5;
-        sprite = (unsigned int *)ot_alloc_sprite(draw, 0x284078);
+        sprite = ot_alloc_sprite(draw, 0x284078);
         sprite[0] = x + 68 - ((short)((unsigned short *)(race_positions + 2))[n * 6] >> 1)
                   + ((y + 14 - ((short)((unsigned short *)(race_positions + 2))[n * 6 + 1] >> 1)) << 16);
-        sprite[1] = ((struct Image *)((race_positions + 2) - 2))[n].uv;
-        sprite[2] = ((struct Image *)((race_positions + 2) - 2))[n].size;
-        gpu_alloc_draw_mode(draw, ((struct Image *)race_speed_unit_images)[n].page);
+        sprite[1] = ((struct RaceHudSpriteImage *)((race_positions + 2) - 2))[n].uv;
+        sprite[2] = ((struct RaceHudSpriteImage *)((race_positions + 2) - 2))[n].size;
+        gpu_alloc_draw_mode(draw, ((struct RaceHudSpriteImage *)race_speed_unit_images)[n].page);
         break;
     }
     initKeyText(&text, -1);
@@ -1417,23 +1292,25 @@ static void race_hud_draw_position_and_times(unsigned long *draw, unsigned char 
         for (i = start; ; i++) {
             if (i < count) {
                 int lap_time_offset;
+                struct RaceHudLapLogEntry *entry;
                 if (i < 0) continue;
                 lap_time_offset = i * 20 + 8;
-                format_lap_record_time(buf, *(int *)((char *)times + lap_time_offset));
+                entry = (struct RaceHudLapLogEntry *)((char *)times + lap_time_offset);
+                format_lap_record_time(buf, entry->time);
                 drawNumericTextRightAligned(&text, buf, x + 70, first_row_y, 7, 5, 0, 2);
                 first_row_y += 9;
             } else break;
         }
     } else {
-        time = race_get_logged_lap_time(times, race_get_car_display_lap((char *)timing_car + 44) - 1);
+        time = race_get_logged_lap_time(times, race_get_car_display_lap(&timing_car->motion) - 1);
         format_lap_record_time(buf, time);
         i = drawNumericTextRightAligned(&text, buf, x + 70, first_row_y, 7, 5, 0, 2);
-        drawNumericTextRightAligned(&text, race_hud_replay_time_open_bracket, x + 70 - i, first_row_y, 7, 5, 0, 2);
-        drawSpacedText(&text, race_hud_replay_time_close_bracket, x + 70, first_row_y, 0);
+        drawNumericTextRightAligned(&text, (char *)race_hud_replay_time_open_bracket, x + 70 - i, first_row_y, 7, 5, 0, 2);
+        drawSpacedText(&text, (char *)race_hud_replay_time_close_bracket, x + 70, first_row_y, 0);
         first_row_y += 9;
     }
     if (!finished) {
-        time = (unsigned)g_race_elapsed_time / 3 - *(int *)((char *)timing_car + 1964);
+        time = (unsigned)g_race_elapsed_time / 3 - timing_car->motion.lap_start_time;
         time += (g_race_hud_time_frames & 15) * 1000 / 900;
         format_lap_record_time(buf, time);
         drawNumericTextRightAligned(&text, buf, x + 70, first_row_y, 7, 5, 0, 2);
@@ -1442,7 +1319,7 @@ static void race_hud_draw_position_and_times(unsigned long *draw, unsigned char 
     case 0: case 1: case 2: case 4: case 6: case 10: case 11:
         drawSpacedText(&text, (char *)&g_selected_race_text_record, x + 4, y + 8, 0);
         applyFontStyle(&text.font, &race_pause_font_style);
-        lap = *(short *)((char *)timing_car + 1588);
+        lap = timing_car->motion.current_lap;
         if (lap <= 0) lap = 1;
         if (laps < lap) lap = laps;
         p = buf;
@@ -1469,11 +1346,11 @@ static void race_hud_draw_position_and_times(unsigned long *draw, unsigned char 
         *p = -1;
         p = buf;
         while ((n = *p++) >= 0) {
-            sprite = (unsigned int *)ot_alloc_sprite(draw, 0x284078);
+            sprite = ot_alloc_sprite(draw, 0x284078);
             sprite[0] = x - ((short)((unsigned short *)(race_gear_images + 2))[n * 6] >> 1)
                       + ((y + 19 - ((short)((unsigned short *)(race_gear_images + 2))[n * 6 + 1] >> 1)) << 16);
-            sprite[1] = ((struct Image *)((race_gear_images + 2) - 2))[n].uv;
-            sprite[2] = ((struct Image *)((race_gear_images + 2) - 2))[n].size;
+            sprite[1] = ((struct RaceHudSpriteImage *)((race_gear_images + 2) - 2))[n].uv;
+            sprite[2] = ((struct RaceHudSpriteImage *)((race_gear_images + 2) - 2))[n].size;
             x += 8;
         }
         gpu_alloc_draw_mode(draw, (unsigned short)race_gear_images[4]);
@@ -1489,26 +1366,13 @@ static void race_hud_draw_record_time_and_value(KeyText *draw, struct InputStrea
     format_lap_record_time(text, stream->length);
     drawNumericTextRightAligned(draw, text, x + 3, y, 7, 5, 0, 2);
     format_clamped_hundredths(text, stream->size);
-    crt_strcat(text, &g_race_hundredths_unit_text);
+    crt_strcat(text, (char *)&g_race_hundredths_unit_text);
     if (~stream->length)
         drawTextWithFixedWidthDigitsRightAligned(draw, text, x, y + 9, 0, 3, -1);
 }
 
-typedef struct {
-    unsigned short left;
-    unsigned short top;
-    unsigned short width;
-    unsigned short height;
-} RaceHudLicenseMarkerRect;
-typedef struct {
-    unsigned short left;
-    unsigned short top;
-    unsigned short width;
-    unsigned short height;
-} RaceHudLicenseMarkerBorderRect;
-
 /* Draws a right-aligned license target time beside a bordered medal-color marker. */
-static void race_hud_draw_license_target_time(KeyText *draw, int target_time, int x, int y, int layer, int color)
+static void race_hud_draw_license_target_time(KeyText *draw, int target_time, int x, int y, unsigned long *layer, int color)
 {
     struct Rect *r;
     char text[16];
@@ -1535,7 +1399,7 @@ static void race_hud_draw_special_record(KeyText *draw, const int *entry, int x,
 
     if (showValue) {
         format_clamped_hundredths(text, entry[1]);
-        crt_strcat(text, &g_race_hundredths_unit_text);
+        crt_strcat(text, (char *)&g_race_hundredths_unit_text);
         if (!~entry[1])
             strcpy(text, "----");
         drawTextWithFixedWidthDigitsRightAligned(draw, text, x, y, 0, 3, -1);
@@ -1545,31 +1409,8 @@ static void race_hud_draw_special_record(KeyText *draw, const int *entry, int x,
     }
 }
 
-typedef struct {
-    unsigned char pad_0x0[1176];
-    short left_wheel_angle;
-    unsigned char pad_0x49a[102];
-    short right_wheel_angle;
-    unsigned char pad_0x502[658];
-    signed char steering_direction;
-} RaceHudSteeringCar;
-typedef struct {
-    unsigned int packed_screen_xy;
-    unsigned int packed_uv_clut;
-    unsigned int packed_dimensions;
-} RaceHudLeftSteeringSprite;
-typedef struct {
-    unsigned int packed_screen_xy;
-    unsigned int packed_uv_clut;
-    unsigned int packed_dimensions;
-} RaceHudRightSteeringSprite;
-
-extern char race_hud_record_panel_labels[];
-extern int g_race_hud_second_record_base;
-extern struct TimeTable *g_best_lap_split_table;
-
 /* Selects the record display by race type: no panel for mode 0, license targets for 3, special records for 79, and paired records otherwise. */
-static void race_hud_draw_record_panel(unsigned long *draw, RaceHudCarState *unused_car, int x, int y)
+static void race_hud_draw_record_panel(unsigned long *draw, struct RaceSimulationCarEntry *unused_car, int x, int y)
 {
     KeyText text;
     KeyText *label;
@@ -1619,11 +1460,11 @@ static void race_hud_draw_record_panel(unsigned long *draw, RaceHudCarState *unu
     {
         unsigned char *base = &g_race_block_base;
         show_second_record = show_first_record = 0;
-        race_hud_draw_record_time_and_value(&text, (void *)(base + (0x1418 + state->license_class_index * 1640) + state->license_test_index * 164 + 4), x, y + 32);
+        race_hud_draw_record_time_and_value(&text, (struct InputStream *)(base + (0x1418 + state->license_class_index * 1640) + state->license_test_index * 164 + 4), x, y + 32);
         license_targets = (unsigned char *)packed_directory_find_row_by_name(g_license_test_table_directory, (char *)base + 0xbf8c) + 68;
-        race_hud_draw_license_target_time(&text, race_decode_record_time_ms(license_targets, 1), x, y + 58, (int)draw, 0x64c0e0);
-        race_hud_draw_license_target_time(&text, race_decode_record_time_ms(license_targets, 2), x, y + 67, (int)draw, 0xe0c070);
-        race_hud_draw_license_target_time(&text, race_decode_record_time_ms(license_targets, 3), x, y + 76, (int)draw, 0x1050a0);
+        race_hud_draw_license_target_time(&text, race_decode_record_time_ms(license_targets, 1), x, y + 58, draw, 0x64c0e0);
+        race_hud_draw_license_target_time(&text, race_decode_record_time_ms(license_targets, 2), x, y + 67, draw, 0xe0c070);
+        race_hud_draw_license_target_time(&text, race_decode_record_time_ms(license_targets, 3), x, y + 76, draw, 0x1050a0);
         break;
     }
     }
@@ -1640,27 +1481,17 @@ static void race_hud_draw_record_panel(unsigned long *draw, RaceHudCarState *unu
         drawOpaqueGradientRect(draw, race_hud_label_rect);
     }
     if (show_first_record)
-        race_hud_draw_record_time_and_value(&text, (void *)g_best_lap_split_table, x, y + 32);
+        race_hud_draw_record_time_and_value(&text, (struct InputStream *)g_best_lap_split_table, x, y + 32);
     if (show_second_record)
-        race_hud_draw_record_time_and_value(&text, (void *)(other + 208), x, y + 70);
+        race_hud_draw_record_time_and_value(&text, (struct InputStream *)(other + 208), x, y + 70);
     if (show_special_record)
         race_hud_draw_special_record(&text, entry, x, y + 32, showValue);
 }
 
-extern char race_time_warning_label[];
-extern char race_time_notification_messages[];
-
 /* Fades the time difference, recorded time and status message independently, using warning colors when requested. */
-static void race_hud_draw_time_notifications(unsigned long *draw, RaceHudCarState *notification_car, int x, int y)
+static void race_hud_draw_time_notifications(unsigned long *draw, struct RaceSimulationCarEntry *notification_car, int x, int y)
 {
-    struct Display {
-        char pad[524];
-        signed char warning, type;
-        short timer, diffTimer, messageTimer;
-        unsigned int time;
-        char *label;
-        unsigned int previous, current;
-    } *d = (struct Display *)(2176 + (char *)notification_car);
+    struct RaceCarHudState *d = &notification_car->motion.hud;
     KeyText local, *text, *labelText, *timeText, *messageText;
     char buf[16];
     unsigned int color, labelColor;
@@ -1672,13 +1503,13 @@ static void race_hud_draw_time_notifications(unsigned long *draw, RaceHudCarStat
     text = &local;
     text->orderingTable = draw;
     text->flags = (text->flags & ~0x600000) | 0x200000;
-    timer = d->diffTimer;
+    timer = d->comparison_frames;
     if (timer > 0) {
         color = 0x606060;
         fade = 0;
-        if (d->current < d->previous)
+        if (d->comparison_time < d->reference_time)
             color = 0x2e6010;
-        if (d->current > d->previous)
+        if (d->comparison_time > d->reference_time)
             color = 0x61060;
         if (warning)
             color = 0xa1e50;
@@ -1686,14 +1517,14 @@ static void race_hud_draw_time_notifications(unsigned long *draw, RaceHudCarStat
             fade = (fadeFrames - timer) * 128 / fadeFrames;
             color |= 0x2000000;
         }
-        if (d->previous != -1) {
+        if (d->reference_time != (unsigned int)-1) {
             applyFontStyle(&text->font, &race_hud_label_font_style);
             text->color = menu_interpolate_color((unsigned char *)&color, race_hud_notification_fade_color, fade, 128);
-            format_lap_time_difference(buf, d->previous, d->current);
+            format_lap_time_difference(buf, d->reference_time, d->comparison_time);
             drawNumericTextCentered(text, buf, x, y - 16, 7, 5, 0, 2);
         }
     }
-    timer = d->timer;
+    timer = d->display_frames;
     if (timer > 0) {
         fade = 0;
         color = 0x1e5a78;
@@ -1705,14 +1536,14 @@ static void race_hud_draw_time_notifications(unsigned long *draw, RaceHudCarStat
             color |= 0x2000000;
             labelColor |= 0x2000000;
         }
-        if (d->label) {
+        if (d->label_address) {
             applyFontStyle(&local.font, &race_hud_label_font_style);
             {
                 unsigned int value = menu_interpolate_color((unsigned char *)&labelColor, race_hud_notification_fade_color, fade, 128);
                 labelText = &local;
                 labelText->color = value;
             }
-            drawSpacedTextCentered(labelText, d->label, x, y - 26, 1);
+            drawSpacedTextCentered(labelText, d->label_address, x, y - 26, 1);
         }
         applyFontStyle(&local.font, &race_pause_font_style);
         {
@@ -1720,16 +1551,16 @@ static void race_hud_draw_time_notifications(unsigned long *draw, RaceHudCarStat
             timeText = &local;
             timeText->color = value;
         }
-        format_lap_record_time(buf, d->time);
+        format_lap_record_time(buf, d->display_time);
         drawNumericTextCentered(timeText, buf, x, y, 8, 6, 0, 0);
         if (warning) {
             drawSpacedTextCentered(timeText, race_time_warning_label, x, y + 16, 0);
         }
     }
-    timer = d->messageTimer;
+    timer = d->message_timer;
     if (timer > 0) {
         message = race_time_notification_messages;
-        if (d->type == 2) {
+        if (d->message_type == 2) {
             message += GT2_HUD_NEXT_MESSAGE_OFFSET;
         }
         color = 0xa1e50;
@@ -1750,24 +1581,17 @@ static void race_hud_draw_time_notifications(unsigned long *draw, RaceHudCarStat
 
 
 /* Scales each of the three pedal inputs from 4096 units to a 21-pixel bar and draws the gauge face. */
-static void race_hud_draw_pedal_inputs(unsigned long *draw, RaceHudCarState *pedal_car, int x, int y)
+static void race_hud_draw_pedal_inputs(unsigned long *draw, struct RaceSimulationCarEntry *pedal_car, int x, int y)
 {
-    struct CarInput {
-        char pad[0x63c];
-        short values[3];
-    } *input = pedal_car;
     int pedal_levels[3];
     int i;
     unsigned int *sprite;
     short *size;
-    struct Image {
-        unsigned int uv, size;
-        unsigned short page;
-    } *image;
+    struct RaceHudSpriteImage *image;
 
-    pedal_levels[0] = input->values[0];
-    pedal_levels[1] = input->values[1];
-    pedal_levels[2] = input->values[2];
+    pedal_levels[0] = pedal_car->motion.throttle_input;
+    pedal_levels[1] = pedal_car->motion.brake_input;
+    pedal_levels[2] = pedal_car->motion.handbrake_input;
     for (i = 0; i < 3; i++) {
         short *rect = (short *)menu_alloc_clip(draw, race_pedal_bar_colors[i]);
         int height = pedal_levels[i] * 21 / 4096;
@@ -1777,30 +1601,27 @@ static void race_hud_draw_pedal_inputs(unsigned long *draw, RaceHudCarState *ped
         rect[2] = 6;
         rect[3] = height;
     }
-    sprite = (unsigned int *)ot_alloc_sprite(draw, 0x808080);
+    sprite = ot_alloc_sprite(draw, 0x808080);
     size = (pedal_gauge + 2);
     sprite[0] = x - (size[0] >> 1) + ((y - (size[1] >> 1)) << 16);
-    image = (struct Image *)(size - 2);
+    image = (struct RaceHudSpriteImage *)(size - 2);
     sprite[1] = image->uv;
     sprite[2] = image->size;
     gpu_alloc_draw_mode(draw, image->page | 0x20);
 }
 
 /* Draws both wheel angles and highlights the indicator corresponding to the steering direction. */
-static void race_hud_draw_steering_inputs(unsigned long *draw, RaceHudSteeringCar *car, int x, int y)
+static void race_hud_draw_steering_inputs(unsigned long *draw, struct RaceSimulationCarEntry *car, int x, int y)
 {
-    struct Image {
-        unsigned int uv;
-        unsigned short w, h, page;
-    } *image;
+    struct RaceHudSpriteDimImage *image;
     int angles[2];
     int i, wheel_origin, steering_direction, color;
     int dx, dy, pos;
     int *quad;
     unsigned int *sprite;
 
-    angles[0] = car->left_wheel_angle;
-    angles[1] = car->right_wheel_angle;
+    angles[0] = car->motion.wheels[0].steer_angle;
+    angles[1] = car->motion.wheels[1].steer_angle;
     wheel_origin = ((y - 8) << 16) | (x - 7);
     for (i = 0; i < 2; i++) {
         int angle = -angles[i];
@@ -1827,12 +1648,12 @@ static void race_hud_draw_steering_inputs(unsigned long *draw, RaceHudSteeringCa
         wheel_origin = ((y - 8) << 16) | (x + 7);
     }
 
-    image = (struct Image *)race_steering_indicator_images;
-    steering_direction = car->steering_direction;
+    image = (struct RaceHudSpriteDimImage *)race_steering_indicator_images;
+    steering_direction = car->motion.steering_percent;
     color = 0x303030;
     if (steering_direction > 0)
         color = 0x4080;
-    sprite = (unsigned int *)ot_alloc_sprite(draw, color);
+    sprite = ot_alloc_sprite(draw, color);
     dx = ((short)image->w >> 1) + 6;
     pos = x - dx;
     dy = ((short)image->h >> 1) - 6;
@@ -1847,7 +1668,7 @@ static void race_hud_draw_steering_inputs(unsigned long *draw, RaceHudSteeringCa
     color = 0x303030;
     if (steering_direction < 0)
         color = 0x4080;
-    sprite = (unsigned int *)ot_alloc_sprite(draw, color);
+    sprite = ot_alloc_sprite(draw, color);
     dx = ((short)image->w >> 1) - 10;
     pos = x - dx;
     dy = ((short)image->h >> 1) - 6;
@@ -1859,34 +1680,27 @@ static void race_hud_draw_steering_inputs(unsigned long *draw, RaceHudSteeringCa
     gpu_alloc_draw_mode(draw, image->page);
 }
 
-extern int g_race_tire_wear_enabled;
-extern unsigned int race_get_mode_rule_class(void);
-
 /* Draw each tire's level and separately colored status layer when tire wear or the race rule class enables them. */
-static void race_hud_draw_tire_status(unsigned long *draw, unsigned char *car, int x, int y)
+static void race_hud_draw_tire_status(unsigned long *draw, struct RaceSimulationCarEntry *car, int x, int y)
 {
-    struct Image {
-        unsigned int uv;
-        unsigned short w, h, page;
-    } *image, *right;
-    typedef struct { int v[4]; } WheelValues;
-    WheelValues wheels[4];
-    WheelValues *wheel_red, *wheel_green, *wheel_blue, *level;
+    struct RaceHudSpriteDimImage *image, *right;
+    struct RaceHudWheelValues wheels[4];
+    struct RaceHudWheelValues *wheel_red, *wheel_green, *wheel_blue, *level;
     unsigned int base;
     int i, axle_index, row, pos;
     unsigned int color;
     unsigned int *sprite;
-    unsigned char *wheel;
+    struct RaceCarMotion *wheel_motion;
 
     if (!g_race_tire_wear_enabled && race_get_mode_rule_class() != 2)
         return;
-    wheels[0].v[0] = car[1198];
-    wheels[0].v[1] = car[1302];
-    wheels[0].v[2] = car[1406];
-    wheels[0].v[3] = car[1510];
+    wheels[0].v[0] = car->motion.wheels[0].toe_correction;
+    wheels[0].v[1] = car->motion.wheels[1].toe_correction;
+    wheels[0].v[2] = car->motion.wheels[2].toe_correction;
+    wheels[0].v[3] = car->motion.wheels[3].toe_correction;
     i = 0;
     base = (unsigned int)&wheels;
-    wheel = car + 44;
+    wheel_motion = &car->motion;
     for (;;) {
         unsigned int green, blue;
         int value;
@@ -1899,13 +1713,13 @@ static void race_hud_draw_tire_status(unsigned long *draw, unsigned char *car, i
             green = color;
             value = color;
         } while (0);
-        color += sizeof(WheelValues);
-        green += 2 * sizeof(WheelValues);
+        color += sizeof(struct RaceHudWheelValues);
+        green += 2 * sizeof(struct RaceHudWheelValues);
         blue = value;
-        value = (char)wheel[1183];
-        blue += 3 * sizeof(WheelValues);
+        value = wheel_motion->wheels[0].wear_indicator;
+        blue += 3 * sizeof(struct RaceHudWheelValues);
         race_value_to_rgb(value, (int *)color, (int *)green, (int *)blue);
-        wheel += 104;
+        wheel_motion = (struct RaceCarMotion *)((unsigned char *)wheel_motion + sizeof(struct RaceCarWheel));
         i++;
     }
 
@@ -1917,9 +1731,9 @@ static void race_hud_draw_tire_status(unsigned long *draw, unsigned char *car, i
     for (axle_index = 0; ; axle_index++) {
         if (axle_index >= 2)
             return;
-        image = (struct Image *)race_left_tire_level_image;
+        image = (struct RaceHudSpriteDimImage *)race_left_tire_level_image;
         color = menu_interpolate_color(race_tire_level_low_color, race_tire_level_high_color, level->v[axle_index * 2], 256);
-        sprite = (unsigned int *)ot_alloc_sprite(draw, color);
+        sprite = ot_alloc_sprite(draw, color);
         pos = x - ((short)image->w >> 1);
         pos += (row - ((short)image->h >> 1)) << 16;
         sprite[0] = pos;
@@ -1929,7 +1743,7 @@ static void race_hud_draw_tire_status(unsigned long *draw, unsigned char *car, i
 
         image--;
         color = wheel_red->v[axle_index * 2] | (wheel_green->v[axle_index * 2] << 8) | (wheel_blue->v[axle_index * 2] << 16);
-        sprite = (unsigned int *)ot_alloc_sprite(draw, color);
+        sprite = ot_alloc_sprite(draw, color);
         pos = x - ((short)image->w >> 1);
         pos += (row - ((short)image->h >> 1)) << 16;
         sprite[0] = pos;
@@ -1937,10 +1751,10 @@ static void race_hud_draw_tire_status(unsigned long *draw, unsigned char *car, i
         sprite[2] = *(unsigned int *)&image->w;
         gpu_alloc_draw_mode(draw, image->page);
 
-        right = (struct Image *)race_right_tire_images;
+        right = (struct RaceHudSpriteDimImage *)race_right_tire_images;
         image += 2;
         color = menu_interpolate_color(race_tire_level_low_color, race_tire_level_high_color, level->v[axle_index * 2 + 1], 256);
-        sprite = (unsigned int *)ot_alloc_sprite(draw, color);
+        sprite = ot_alloc_sprite(draw, color);
         pos = x - ((short)image->w >> 1);
         pos += (row - ((short)image->h >> 1)) << 16;
         sprite[0] = pos;
@@ -1950,7 +1764,7 @@ static void race_hud_draw_tire_status(unsigned long *draw, unsigned char *car, i
 
         image++;
         color = wheel_red->v[axle_index * 2 + 1] | (wheel_green->v[axle_index * 2 + 1] << 8) | (wheel_blue->v[axle_index * 2 + 1] << 16);
-        sprite = (unsigned int *)ot_alloc_sprite(draw, color);
+        sprite = ot_alloc_sprite(draw, color);
         pos = x - ((short)image->w >> 1);
         pos += (row - ((short)image->h >> 1)) << 16;
         sprite[0] = pos;
@@ -1963,22 +1777,9 @@ static void race_hud_draw_tire_status(unsigned long *draw, unsigned char *car, i
 }
 
 static const char race_hud_default_car_message[] = "";
-extern char race_hud_car_message_1[];
-extern char race_hud_car_message_7[];
-extern char race_hud_car_message_8[];
-extern char race_hud_car_message_9[];
-extern char race_hud_car_message_10[];
-extern char race_hud_car_message_11[];
-extern char race_hud_car_message_4[];
-extern char race_hud_car_message_5[];
-extern char race_hud_car_message_6[];
-extern char race_hud_car_message_2[];
-extern char race_hud_car_message_3[];
-extern char race_hud_car_message_12[];
-extern int measureSpacedText(void *font, char *s, int spacing);
 
 /* Center the car's selected HUD message at the supplied position. Message codes 1 through 12 select individual labels; other codes use the default label. */
-static void race_hud_draw_car_message(unsigned long *draw, RaceHudMessageInput *message_car, int x, int y)
+static void race_hud_draw_car_message(unsigned long *draw, struct RaceSimulationCarEntry *message_car, int x, int y)
 {
     KeyText local;
     KeyText *text;
@@ -1991,7 +1792,7 @@ static void race_hud_draw_car_message(unsigned long *draw, RaceHudMessageInput *
     applyFontStyle(&text->font, &race_pause_font_style);
     text->flags &= ~0x600000;
     text->color = 0x020c1879;
-    switch (((unsigned char *)message_car)[0x790]) {
+    switch (message_car->motion.notice) {
     case 1: label = race_hud_car_message_1; break;
     case 7: label = race_hud_car_message_7; break;
     case 8: label = race_hud_car_message_8; break;
@@ -2009,26 +1810,21 @@ static void race_hud_draw_car_message(unsigned long *draw, RaceHudMessageInput *
     drawSpacedText(&local, label, x - (width >> 1), y, 0);
 }
 
-extern char g_car_resource_workspace[];
-extern unsigned char g_race_render_options[];
-extern void volume_read_file_alt(unsigned int, void *);
-extern void *gpu_upload_tim_block_to_rect(void *, void *);
-
 /* Upload HUD textures once per view and reset the per-car meters, countdown and finish display for each race. */
 void race_hud_init(unsigned char *view)
 {
     unsigned char *dial_u, *dial_v, *cars, *config, *images;
-    struct Block { unsigned size; short x, y, w, h; } *block;
-    struct { short x, y, w, h; } rect;
+    struct RaceHudTimBlock *block;
+    struct Rect rect;
     unsigned char *hud = view;
     unsigned int *pack = (unsigned int *)g_car_resource_workspace;
-    unsigned char *race;
+    struct RaceContext *race;
     int i, offset;
 
     g_race_hud_time_frames = 0;
     if (!hud[743]) {
         volume_read_file_alt(GT2_VOL_HUD_PACK, pack);
-        block = (struct Block *)((char *)pack + pack[1] + 8);
+        block = (struct RaceHudTimBlock *)((char *)pack + pack[1] + 8);
         rect.x = 512;
         rect.y = 0;
         rect.w = block->w;
@@ -2042,21 +1838,21 @@ void race_hud_init(unsigned char *view)
     dial_v = images + 1;
     dial_u = images;
     for (offset = 388; ; dial_v += 12, dial_u += 12, offset += 2880, i++) {
-        unsigned char *meter;
+        struct RaceSimulationCarEntry *meter;
         int dial_pack_index;
         if (i >= config[90])
             break;
-        meter = (unsigned char *)(offset + (unsigned int)cars);
-        *(short *)(meter + 2702) = *(short *)(meter + 2704) = *(short *)(meter + 2706) = 0;
+        meter = (struct RaceSimulationCarEntry *)(offset + (unsigned int)cars);
+        meter->motion.hud.display_frames = meter->motion.hud.comparison_frames = meter->motion.hud.message_timer = 0;
         dial_pack_index = race_hud_init_tachometer(meter, i) + 1;
         if (!hud[743]) {
             unsigned int *entry = pack;
             unsigned int *tim;
             entry += dial_pack_index;
             tim = (unsigned int *)((char *)pack + entry[1]);
-            block = (struct Block *)(tim + 2);
+            block = (struct RaceHudTimBlock *)(tim + 2);
             if ((tim[1] >> 3) & 1)
-                block = (struct Block *)((char *)block + tim[2]);
+                block = (struct RaceHudTimBlock *)((char *)block + tim[2]);
             rect.x = 512 + (*dial_u >> 2);
             rect.y = *dial_v;
             rect.w = block->w;
@@ -2065,78 +1861,57 @@ void race_hud_init(unsigned char *view)
         }
     }
     hud[743] = 1;
-    race = (unsigned char *)&g_race_context;
-    race_hud_init_countdown((short *)(race + 23844), *(unsigned short *)(race + 32));
-    race_hud_init_finish_display((short *)(race + 23846));
+    race = (struct RaceContext *)&g_race_context;
+    race_hud_init_countdown(&race->payload.countdown_frames, race->payload.paused);
+    race_hud_init_finish_display(&race->payload.finish_frames);
 }
 
-static inline void *race_hud_get_simulation(void *ctx) { return (char *)ctx + 4; }
+static inline struct RaceContextPayload *race_hud_get_simulation(struct RaceContext *ctx) { return &ctx->payload; }
 /* Tick each car's notification timers and advance the shared countdown and finish sequence. Return zero when the finish sequence completes. */
 int race_hud_update(unsigned char *view, int *input)
 {
-    struct CarMeter {
-        char pad[526];
-        short time_display_timer;
-        short time_difference_timer;
-        short message_display_timer;
-    };
-    struct RaceCar {
-        char pad[2880];
-    };
-    struct RaceHudUpdateSimulation {
-        char pad[388];
-        struct RaceCar cars[6];
-        char pad2[23840 - 388 - 6 * 2880];
-        short countdown;
-        short finish;
-    };
-    struct RaceHudUpdateContext {
-        int hdr;
-        struct RaceHudUpdateSimulation sim;
-    };
-    struct RaceHudUpdateContext *ctx = (struct RaceHudUpdateContext *)&g_race_context;
-    struct RaceHudUpdateSimulation *sim = &ctx->sim;
+    struct RaceContext *ctx = (struct RaceContext *)&g_race_context;
+    struct RaceContextPayload *sim = &ctx->payload;
     int i;
 
     for (i = 0; i < race_active_block(&g_race_block_base)->car_count; i++) {
-        struct CarMeter *car_meter;
-        struct CarMeter *message_meter;
-        int offset = 388 + i * sizeof(struct RaceCar);
-        struct RaceHudUpdateSimulation *state = race_hud_get_simulation(ctx);
-        car_meter = (struct CarMeter *)(offset + (unsigned int)state + 2176);
+        struct RaceCarHudState *car_meter;
+        struct RaceCarHudState *message_meter;
+        int offset = 388 + i * sizeof(struct RaceSimulationCarEntry);
+        struct RaceContextPayload *state = race_hud_get_simulation(ctx);
+        car_meter = &((struct RaceSimulationCarEntry *)(offset + (unsigned int)state))->motion.hud;
         message_meter = car_meter;
-        if (car_meter->time_display_timer > 0)
-            car_meter->time_display_timer--;
-        if (car_meter->time_difference_timer > 0)
-            car_meter->time_difference_timer--;
-        if (message_meter->message_display_timer > 0)
-            message_meter->message_display_timer--;
+        if (car_meter->display_frames > 0)
+            car_meter->display_frames--;
+        if (car_meter->comparison_frames > 0)
+            car_meter->comparison_frames--;
+        if (message_meter->message_timer > 0)
+            message_meter->message_timer--;
     }
     if (g_race_elapsed_time)
         g_race_hud_time_frames++;
-    race_hud_update_countdown_audio(&sim->countdown, view);
-    return race_hud_update_finish_display(&sim->finish, input);
+    race_hud_update_countdown_audio(&sim->countdown_frames, view);
+    return race_hud_update_finish_display(&sim->finish_frames, input);
 }
 
 /* Draw the single-view race HUD, selecting gauges and input indicators according to the camera HUD mode. */
-void race_hud_draw_single_view(void *view, void *car, void *camera)
+void race_hud_draw_single_view(struct RaceHudView *view, struct RaceSimulationCarEntry *car, struct RaceHudCamera *camera)
 {
     enum { topOffset = GT2_HUD_TOP_OFFSET, lowerOffset = GT2_HUD_LOWER_OFFSET, messageY = GT2_HUD_MESSAGE_Y, mapY = GT2_HUD_MAP_Y };
-    struct RaceView { char pad[140]; void *draw; };
-    char *race = (char *)&g_race_context;
-    char *sim = race + 4;
+    struct RaceContext *race = (struct RaceContext *)&g_race_context;
+    struct RaceContextPayload *sim = &race->payload;
     unsigned char *settings;
     int hud_mode;
-    void *draw = ((struct RaceView *)view)->draw;
+    unsigned long *draw = view->draw;
     if (race_active_block(&g_race_block_base)->race_type == 12)
         return;
-    race_hud_draw_countdown((short *)(race + 23844), draw);
-    race_hud_draw_finish_results(race + 23846, draw);
+    race_hud_draw_countdown(&race->payload.countdown_frames, draw);
+    race_hud_draw_finish_results(&race->payload.finish_frames, draw);
     race_hud_draw_car_message(draw, car, 160, messageY);
     race_hud_draw_time_notifications(draw, car, 160, 96 + topOffset);
-    if (!((unsigned char *)sim)[24])
+    if (!sim->replay_flag)
         goto normal;
-    switch (hud_mode = ((unsigned char *)camera)[263]) {
+    switch (hud_mode = camera->hud_mode) {
     case 2:
         race_hud_draw_pedal_inputs(draw, car, 192, 208 + lowerOffset);
         race_hud_draw_steering_inputs(draw, car, 150, 204 + lowerOffset);
@@ -2145,23 +1920,19 @@ void race_hud_draw_single_view(void *view, void *car, void *camera)
         race_hud_draw_record_panel(draw, car, 308, 16 + topOffset);
         race_hud_draw_tachometer_readout(draw, car, 276, 180 + lowerOffset);
         race_hud_draw_tachometer_dial(draw, car, 276, 180 + lowerOffset);
-        race_hud_draw_boost_gauge((unsigned int)draw, car, 224, 204 + lowerOffset);
+        race_hud_draw_boost_gauge(draw, car, 224, 204 + lowerOffset);
         race_hud_draw_tire_status(draw, car, 296, 124 + lowerOffset);
         settings = (unsigned char *)race_active_block(&g_race_block_base);
         if (settings[10] != 3 || !settings[11])
-            race_draw_minimap(sim, draw, 16, mapY, 0);
+            race_draw_minimap((char *)sim, (unsigned int *)draw, 16, mapY, 0);
     case 0:
         race_hud_draw_position_and_times(draw, car, 12, 16 + topOffset);
     }
 }
 
-extern char race_hud_replay_car_heading[];
-
 /* Draw the replay heading and selected car's setup name when split recording is disabled. */
-void race_hud_draw_replay_car_name(void *view, int car_index)
+void race_hud_draw_replay_car_name(struct RaceHudView *view, int car_index)
 {
-    struct RaceView { char pad[140]; void *draw; };
-    struct Entry { char rowMode[144]; char text[64]; };
     KeyText local;
     KeyText *text;
 
@@ -2169,8 +1940,8 @@ void race_hud_draw_replay_car_name(void *view, int car_index)
         unsigned char *base = &g_race_block_base;
         int offset = RACE_SETUP_OFFSET;
         unsigned char *block = base + offset;
-        struct Entry *entry = (struct Entry *)(block + (92 + car_index * sizeof(struct Entry)));
-        void *draw = ((struct RaceView *)view)->draw;
+        struct RaceHudSetupCarEntry *entry = (struct RaceHudSetupCarEntry *)(block + (92 + car_index * sizeof(struct RaceHudSetupCarEntry)));
+        unsigned long *draw = view->draw;
 
         initKeyText(&local, -1);
         text = &local;
@@ -2179,27 +1950,24 @@ void race_hud_draw_replay_car_name(void *view, int car_index)
         text->flags = (text->flags & ~0x600000) | 0x200000;
         text->color = 0x606060;
         drawSpacedText(text, race_hud_replay_car_heading, 16, GT2_HUD_REPLAY_HEADING_Y, 0);
-        drawSpacedText(text, entry->text, 16, GT2_HUD_REPLAY_ENTRY_Y, 0);
+        drawSpacedText(text, entry->name, 16, GT2_HUD_REPLAY_ENTRY_Y, 0);
     }
 }
 
-struct ViewCam;
-
 /* Draw the selected player's split-screen HUD and divider. Only the upper view submits the shared countdown and finish results. */
-void race_hud_draw_split_view(void *view, void *car, struct ViewCam *cam)
+void race_hud_draw_split_view(struct RaceHudView *view, struct RaceSimulationCarEntry *car, struct RaceHudCamera *cam)
 {
-    struct RaceView { char pad[140]; void *draw; };
-    char *race = (char *)&g_race_context;
-    char *sim = race + 4;
-    int bottom_view = ((short *)car)[6];
-    void *draw = ((struct RaceView *)view)->draw;
+    struct RaceContext *race = (struct RaceContext *)&g_race_context;
+    struct RaceContextPayload *sim = &race->payload;
+    int bottom_view = car->car_slot_index;
+    unsigned long *draw = view->draw;
     short *rect;
     int y;
     enum { hudOffset = GT2_HUD_TOP_OFFSET, lowerOffset = GT2_HUD_LOWER_OFFSET };
 
     if (!bottom_view) {
-        race_hud_draw_countdown((short *)(race + 23844), draw);
-        race_hud_draw_finish_results(race + 23846, draw);
+        race_hud_draw_countdown(&race->payload.countdown_frames, draw);
+        race_hud_draw_finish_results(&race->payload.finish_frames, draw);
     }
     rect = (short *)menu_alloc_clip(draw, 0xc6c6c6);
     rect[0] = 0;
@@ -2208,9 +1976,9 @@ void race_hud_draw_split_view(void *view, void *car, struct ViewCam *cam)
     rect[3] = 2;
     race_hud_draw_car_message(draw, car, 160, !bottom_view ? 80 + hudOffset : 192 + hudOffset);
     race_hud_draw_time_notifications(draw, car, 160, !bottom_view ? 48 + hudOffset : 156 + hudOffset);
-    if (!((unsigned char *)sim)[24])
+    if (!sim->replay_flag)
         goto normal;
-    switch (((unsigned char *)cam)[263]) {
+    switch (cam->hud_mode) {
     case 2:
         race_hud_draw_pedal_inputs(draw, car, 192, !bottom_view ? 96 + lowerOffset : 208 + lowerOffset);
         race_hud_draw_steering_inputs(draw, car, 150, !bottom_view ? 98 + lowerOffset : 210 + lowerOffset);
@@ -2220,7 +1988,7 @@ void race_hud_draw_split_view(void *view, void *car, struct ViewCam *cam)
         y = !bottom_view ? 68 + lowerOffset : 180 + lowerOffset;
         race_hud_draw_tachometer_readout(draw, car, 276, y);
         race_hud_draw_tachometer_dial(draw, car, 276, y);
-        race_hud_draw_boost_gauge((unsigned int)draw, car, 224, !bottom_view ? 92 + lowerOffset : 204 + lowerOffset);
+        race_hud_draw_boost_gauge(draw, car, 224, !bottom_view ? 92 + lowerOffset : 204 + lowerOffset);
         race_hud_draw_tire_status(draw, car, 296, !bottom_view ? 28 + lowerOffset : 140 + lowerOffset);
     case 0:
         race_hud_draw_position_and_times(draw, car, 12, !bottom_view ? 16 + hudOffset : 124 + hudOffset);
@@ -2234,22 +2002,17 @@ void race_load_sprite_texture_pair(unsigned char *draw, unsigned int *pack)
     upload_tim_to_vram((char *)pack + pack[10], &race_sprite_32_clut_rect, &race_sprite_32_image_rect);
 }
 
-struct SpriteEntry {
-    short kind, next, size, brightness, angle;
-    int x, y, z;
+union RaceSpriteScreenCoord {
+    short xy[2];
+    int word;
 };
-struct SpriteList {
-    short reserved[9], first, reserved2[2];
-};
-struct SpriteView {
-    int reserved[8], x, y, z, reserved2[14];
-    unsigned int *ot;
-};
+
 struct SpriteScratch {
     struct SpriteView view;
-    int reserved[13];
-    union { short xy[2]; int word; } screen;
+    unsigned char _unk_0x68[52];
+    union RaceSpriteScreenCoord screen;
 };
+
 struct SpritePacket {
     unsigned int tag;
     unsigned char r, g, b, code;
@@ -2262,10 +2025,8 @@ struct SpritePacket {
     short x3, y3;
     unsigned int uv3;
 };
-extern unsigned long *g_prim_buf_ptr;
-extern unsigned int *g_prim_buf_end;
-void matrix_set_translation_xyz(void *, int, int, int);
-struct SpriteViewInput { int reserved[2]; struct SpriteView view; };
+
+void matrix_set_translation_xyz(struct SpriteScratch *, int, int, int);
 /* Project sprite centers and build depth-ordered textured quads using each sprite's rotation, size and brightness. */
 void race_draw_projected_sprites(struct SpriteList *list, const struct SpriteViewInput *input)
 {

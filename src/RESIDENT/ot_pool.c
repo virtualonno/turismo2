@@ -1,7 +1,7 @@
 typedef struct {
-    unsigned int reserved0;
+    void *layers;
     unsigned int *ot_buf;
-    unsigned int reserved8;
+    unsigned int dma_tail;
     unsigned int *ot_head;
     unsigned int *ot_tail;
     unsigned short ot_total;
@@ -22,7 +22,7 @@ void ot_pool_swap(OtPool *pool)
     pool->ot_offset = offset;
     half = offset + half;
     old = half - 1;
-    pool->reserved8 = (unsigned int)(ot + old);
+    pool->dma_tail = (unsigned int)(ot + old);
 }
 
 void ot_pool_clear_half(OtPool *pool)

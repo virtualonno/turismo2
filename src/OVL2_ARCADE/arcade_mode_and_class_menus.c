@@ -7,7 +7,7 @@
 
 int arcade_update_stack_countdown(struct ArcadeStack *s)
 {
-    struct ArcadeCountdown *p = *(struct ArcadeCountdown **)(456 + (char *)s);
+    struct ArcadeCountdown *p = s->countdown;
     int result = 0;
     if (p->timer > 0 && --p->timer == 0) {
         if (p->mode == 1) {
@@ -24,38 +24,32 @@ void arcade_noop_hook(void)
 {
 }
 
-typedef struct {
-    unsigned char pad_0x0[20];
-    unsigned int field_0x14;
-    unsigned int field_0x18;
-} ArcadeMainMenuState;
-
-void arcade_init_main_menu(unsigned int arg1, unsigned int arg2)
+void arcade_init_main_menu(unsigned int menu_addr, unsigned int restore)
 {
     struct RaceBlockBase *save = (struct RaceBlockBase *)&g_race_block_base;
     char *sel = save->selection;
     int selection;
-    ArcadeMainMenuState *state;
+    struct ArcadeCountdown *state;
     unsigned int value;
 
     selection = sel[0];
-    state = (ArcadeMainMenuState *)*(unsigned int *)(void *)(arg1 + 456);
+    state = (struct ArcadeCountdown *)*(unsigned int *)(void *)(menu_addr + 456);
     if (selection >= 4) {
         selection = 0;
     }
-    state->field_0x14 = GT2_MENU_DELAY_FRAMES;
+    state->timer = GT2_MENU_DELAY_FRAMES;
     arcade_init_menu_list(&g_arcade_main_menu_list);
     g_arcade_main_menu_list.selection = selection;
-    if (arg2 == 0) {
+    if (restore == 0) {
         return;
     }
-    value = state->field_0x18;
+    value = state->mode;
     g_arcade_main_menu_list.selection = value;
 }
 
-unsigned int arcade_update_main_menu(unsigned int arg1, unsigned int arg2)
+unsigned int arcade_update_main_menu(unsigned int menu_addr, unsigned int active)
 {
-    int *state = *(int **)(456 + arg1);
+    int *state = *(int **)(456 + menu_addr);
     int result = 0;
     int choice;
     unsigned char *save;
@@ -63,8 +57,8 @@ unsigned int arcade_update_main_menu(unsigned int arg1, unsigned int arg2)
     int offset;
     if (state[5] > 0 && --state[5] == 0)
         arcade_open_menu_list(&g_arcade_main_menu_list);
-    input = (void *)(arg1 + 420);
-    if (!arg2)
+    input = (void *)(menu_addr + 420);
+    if (!active)
         input = 0;
     choice = (int)arcade_update_menu_list(&g_arcade_main_menu_list, input);
     switch (choice) {
@@ -92,36 +86,32 @@ unsigned int arcade_update_main_menu(unsigned int arg1, unsigned int arg2)
         play_menu_sfx(3);
         arcade_close_menu_list(&g_arcade_main_menu_list);
         state[6] = choice;
-        arcade_push_stack_entry((struct ArcadeStack *)arg1, (int)g_arcade_main_menu_stack_entries[choice]);
+        arcade_push_stack_entry((struct ArcadeStack *)menu_addr, (int)g_arcade_main_menu_stack_entries[choice]);
         result = 1;
         break;
     }
     return result;
 }
 
-unsigned int arcade_draw_main_menu(unsigned int arg1, unsigned int arg2)
+unsigned int arcade_draw_main_menu(unsigned int menu_addr, unsigned int draw_ctx_addr)
 {
-    unsigned int var1;
-    unsigned int var2;
-    unsigned int var3;
+    unsigned int text_state;
+    unsigned int ot_addr;
+    unsigned int result;
 
-    var1 = *(unsigned int *)(void *)(452 + arg1);
-    var2 = *(unsigned int *)(void *)(arg2 + 8);
-    var3 = arcade_draw_menu_list(&g_arcade_main_menu_list, var2, var1);
-    return var3;
+    text_state = *(unsigned int *)(void *)(452 + menu_addr);
+    ot_addr = *(unsigned int *)(void *)(draw_ctx_addr + 8);
+    result = arcade_draw_menu_list(&g_arcade_main_menu_list, ot_addr, text_state);
+    return result;
 }
 
 
-void arcade_init_race_menu(unsigned int arg1, unsigned int override)
+void arcade_init_race_menu(unsigned int menu_addr, unsigned int override)
 {
-    struct SaveData {
-        unsigned char pad[0xbcc4];
-        signed char sel[8];
-    };
-    struct SaveData *save = (struct SaveData *)&g_race_block_base;
-    signed char *sel = save->sel;
-    int selection = sel[1];
-    struct ArcadeCountdown *p = *(struct ArcadeCountdown **)(arg1 + 456);
+    struct RaceBlockBase *save = (struct RaceBlockBase *)&g_race_block_base;
+    struct ArcadeGroupSaveEntry *sel = (struct ArcadeGroupSaveEntry *)((signed char *)save->selection);
+    int selection = sel->data[1];
+    struct ArcadeCountdown *p = *(struct ArcadeCountdown **)(menu_addr + 456);
     unsigned int result;
 
     if (selection >= 3)
@@ -138,15 +128,11 @@ void arcade_init_race_menu(unsigned int arg1, unsigned int override)
 
 unsigned int arcade_update_race_menu(struct ArcadeStack *s, int active)
 {
-    struct SaveData {
-        unsigned char pad[0xbcc4];
-        signed char sel[8];
-    };
-    struct ArcadeCountdown *p = *(struct ArcadeCountdown **)(456 + (char *)s);
+    struct ArcadeCountdown *p = s->countdown;
     int result = 0;
     int choice;
     signed char *sel;
-    struct SaveData *save;
+    struct RaceBlockBase *save;
     void *input;
 
     if (p->timer > 0 && --p->timer == 0)
@@ -172,8 +158,8 @@ unsigned int arcade_update_race_menu(struct ArcadeStack *s, int active)
     default:
         play_menu_sfx(3);
         arcade_close_menu_list(&g_arcade_race_menu_list);
-        save = (struct SaveData *)&g_race_block_base;
-        sel = save->sel;
+        save = (struct RaceBlockBase *)&g_race_block_base;
+        sel = (signed char *)save->selection;
         p->mode = choice;
         sel[1] = choice;
         g_arcade_race_menu_snapshot.mode = g_arcade_race_menu_option_values[choice];
@@ -201,29 +187,25 @@ unsigned int arcade_update_race_menu(struct ArcadeStack *s, int active)
     return result;
 }
 
-unsigned int arcade_draw_race_menu(unsigned int arg1, unsigned int arg2)
+unsigned int arcade_draw_race_menu(unsigned int menu_addr, unsigned int draw_ctx_addr)
 {
-    unsigned int var1;
-    unsigned int var2;
-    unsigned int var3;
+    unsigned int text_state;
+    unsigned int ot_addr;
+    unsigned int result;
 
-    var1 = *(unsigned int *)(void *)(452 + arg1);
-    var2 = *(unsigned int *)(void *)(arg2 + 8);
-    var3 = arcade_draw_menu_list(&g_arcade_race_menu_list, var2, var1);
-    return var3;
+    text_state = *(unsigned int *)(void *)(452 + menu_addr);
+    ot_addr = *(unsigned int *)(void *)(draw_ctx_addr + 8);
+    result = arcade_draw_menu_list(&g_arcade_race_menu_list, ot_addr, text_state);
+    return result;
 }
 
 
-void arcade_init_pair_menu(unsigned int arg1)
+void arcade_init_pair_menu(unsigned int menu_addr)
 {
-    struct SaveData {
-        unsigned char pad[0xbcc4];
-        signed char sel[8];
-    };
-    struct SaveData *save = (struct SaveData *)&g_race_block_base;
-    signed char *sel = save->sel;
-    int selection = sel[5];
-    struct ArcadeCountdown *p = *(struct ArcadeCountdown **)(arg1 + 456);
+    struct RaceBlockBase *save = (struct RaceBlockBase *)&g_race_block_base;
+    struct ArcadeGroupSaveEntry *sel = (struct ArcadeGroupSaveEntry *)((signed char *)save->selection);
+    int selection = sel->data[5];
+    struct ArcadeCountdown *p = *(struct ArcadeCountdown **)(menu_addr + 456);
 
     if (selection >= 2)
         selection = 0;
@@ -233,19 +215,19 @@ void arcade_init_pair_menu(unsigned int arg1)
 }
 
 
-unsigned int arcade_update_pair_menu(unsigned int arg1, unsigned int arg2)
+unsigned int arcade_update_pair_menu(unsigned int menu_addr, unsigned int active)
 {
-    struct ArcadeCountdown *p = *(struct ArcadeCountdown **)(456 + arg1);
+    struct ArcadeCountdown *p = *(struct ArcadeCountdown **)(456 + menu_addr);
     int result = 0;
     int choice;
     unsigned int input;
 
     if (p->timer > 0 && --p->timer == 0)
         arcade_open_menu_list(&g_arcade_pair_menu_list);
-    input = arg1 + 420;
-    if (!arg2)
+    input = menu_addr + 420;
+    if (!active)
         input = 0;
-    choice = arcade_update_menu_list(&g_arcade_pair_menu_list, input);
+    choice = arcade_update_menu_list(&g_arcade_pair_menu_list, (void *)input);
     switch (choice) {
     case -4:
         play_menu_sfx(0);
@@ -278,7 +260,7 @@ unsigned int arcade_update_pair_menu(unsigned int arg1, unsigned int arg2)
         }
         g_arcade_race_menu_snapshot.mode = 0;
         g_arcade_race_menu_snapshot.setting = g_arcade_require_flagged_car;
-        arcade_push_stack_entry((struct ArcadeStack *)arg1, (int)&g_arcade_pair_car_selection_entry);
+        arcade_push_stack_entry((struct ArcadeStack *)menu_addr, (int)&g_arcade_pair_car_selection_entry);
         result = 1;
         break;
     }
@@ -286,16 +268,16 @@ unsigned int arcade_update_pair_menu(unsigned int arg1, unsigned int arg2)
     return result;
 }
 
-unsigned int arcade_draw_pair_menu(unsigned int arg1, unsigned int arg2)
+unsigned int arcade_draw_pair_menu(unsigned int menu_addr, unsigned int draw_ctx_addr)
 {
-    unsigned int var1;
-    unsigned int var2;
-    unsigned int var3;
+    unsigned int text_state;
+    unsigned int ot_addr;
+    unsigned int result;
 
-    var1 = *(unsigned int *)(void *)(452 + arg1);
-    var2 = *(unsigned int *)(void *)(arg2 + 8);
-    var3 = arcade_draw_menu_list(&g_arcade_pair_menu_list, var2, var1);
-    return var3;
+    text_state = *(unsigned int *)(void *)(452 + menu_addr);
+    ot_addr = *(unsigned int *)(void *)(draw_ctx_addr + 8);
+    result = arcade_draw_menu_list(&g_arcade_pair_menu_list, ot_addr, text_state);
+    return result;
 }
 
 void arcade_init_level_menu(char *stack, int restore)
@@ -333,7 +315,7 @@ void arcade_init_level_menu(char *stack, int restore)
 
 int arcade_update_level_menu(struct ArcadeStack *stack, int active)
 {
-    struct ArcadeCountdown *state = *(struct ArcadeCountdown **)(456 + (char *)stack);
+    struct ArcadeCountdown *state = stack->countdown;
     int result = 0;
     int choice;
     char *input;
@@ -372,25 +354,25 @@ int arcade_update_level_menu(struct ArcadeStack *stack, int active)
     return result;
 }
 
-unsigned int arcade_draw_level_menu(unsigned int arg1, unsigned int arg2)
+unsigned int arcade_draw_level_menu(unsigned int menu_addr, unsigned int draw_ctx_addr)
 {
-    unsigned int var1;
-    unsigned int var2;
-    unsigned int var3;
+    unsigned int text_state;
+    unsigned int ot_addr;
+    unsigned int result;
 
-    var1 = *(unsigned int *)(void *)(452 + arg1);
-    var2 = *(unsigned int *)(void *)(arg2 + 8);
-    var3 = arcade_draw_menu_list(&g_arcade_level_menu_list, var2, var1);
-    return var3;
+    text_state = *(unsigned int *)(void *)(452 + menu_addr);
+    ot_addr = *(unsigned int *)(void *)(draw_ctx_addr + 8);
+    result = arcade_draw_menu_list(&g_arcade_level_menu_list, ot_addr, text_state);
+    return result;
 }
 
 
-void arcade_init_class_menu(unsigned int arg1)
+void arcade_init_class_menu(unsigned int menu_addr)
 {
     struct RaceBlockBase *save = (void *)&g_race_block_base;
     char *sel = save->selection;
     int selection = sel[3];
-    struct ArcadeCountdown *state = *(struct ArcadeCountdown **)(arg1 + 456);
+    struct ArcadeCountdown *state = *(struct ArcadeCountdown **)(menu_addr + 456);
     int count;
 
     if (selection >= 5)
@@ -419,7 +401,7 @@ void arcade_init_class_menu(unsigned int arg1)
 
 int arcade_update_class_menu(struct ArcadeStack *stack, int choice)
 {
-    struct ArcadeCountdown *state = *(struct ArcadeCountdown **)(456 + (char *)stack);
+    struct ArcadeCountdown *state = stack->countdown;
     int result = 0;
 
     char *input;
@@ -473,45 +455,36 @@ int arcade_update_class_menu(struct ArcadeStack *stack, int choice)
     return result;
 }
 
-unsigned int arcade_draw_class_menu(unsigned int arg1, unsigned int arg2)
+unsigned int arcade_draw_class_menu(unsigned int menu_addr, unsigned int draw_ctx_addr)
 {
-    unsigned int var1;
-    unsigned int var2;
-    unsigned int var3;
+    unsigned int text_state;
+    unsigned int ot_addr;
+    unsigned int result;
 
-    var1 = *(unsigned int *)(void *)(452 + arg1);
-    var2 = *(unsigned int *)(void *)(arg2 + 8);
-    var3 = arcade_draw_menu_list(&g_arcade_class_menu_list, var2, var1);
-    return var3;
+    text_state = *(unsigned int *)(void *)(452 + menu_addr);
+    ot_addr = *(unsigned int *)(void *)(draw_ctx_addr + 8);
+    result = arcade_draw_menu_list(&g_arcade_class_menu_list, ot_addr, text_state);
+    return result;
 }
 
 
-void arcade_init_dirt_menu(unsigned int arg1)
+void arcade_init_dirt_menu(unsigned int menu_addr)
 {
-    struct SaveGarage {
-        short count;
-        unsigned char pad[0x4026];
-    };
-    struct SaveData {
-        unsigned char pad[0x3c74];
-        struct SaveGarage garages[2];
-        signed char sel[8];
-    };
-    struct SaveData *save = (struct SaveData *)&g_race_block_base;
-    signed char *sel = save->sel;
-    int selection = sel[4];
-    struct ArcadeCountdown *p = *(struct ArcadeCountdown **)(arg1 + 456);
+    struct RaceBlockBase *save = (struct RaceBlockBase *)&g_race_block_base;
+    struct ArcadeGroupSaveEntry *sel = (struct ArcadeGroupSaveEntry *)((signed char *)save->selection);
+    int selection = sel->data[4];
+    struct ArcadeCountdown *p = *(struct ArcadeCountdown **)(menu_addr + 456);
 
     if (selection >= 3) {
         selection = 0;
     }
     p->timer = GT2_MENU_DELAY_FRAMES;
     g_arcade_menu_items_12[0].flags &= 0x7f;
-    if (save->garages[0].count == 0) {
+    if (save->first == 0) {
         g_arcade_menu_items_12[0].flags |= 0x80;
     }
     g_arcade_menu_items_12[1].flags &= 0x7f;
-    if (save->garages[1].count == 0) {
+    if (save->second == 0) {
         g_arcade_menu_items_12[1].flags |= 0x80;
     }
     arcade_init_menu_list(&g_arcade_dirt_menu_list);
@@ -520,7 +493,7 @@ void arcade_init_dirt_menu(unsigned int arg1)
 
 int arcade_update_dirt_menu(struct ArcadeStack *stack, int choice)
 {
-    struct ArcadeCountdown *state = *(struct ArcadeCountdown **)(456 + (char *)stack);
+    struct ArcadeCountdown *state = stack->countdown;
     int result = 0;
 
     char *input;
@@ -574,14 +547,14 @@ int arcade_update_dirt_menu(struct ArcadeStack *stack, int choice)
     return result;
 }
 
-unsigned int arcade_draw_dirt_menu(unsigned int arg1, unsigned int arg2)
+unsigned int arcade_draw_dirt_menu(unsigned int menu_addr, unsigned int draw_ctx_addr)
 {
-    unsigned int var1;
-    unsigned int var2;
-    unsigned int var3;
+    unsigned int text_state;
+    unsigned int ot_addr;
+    unsigned int result;
 
-    var1 = *(unsigned int *)(void *)(452 + arg1);
-    var2 = *(unsigned int *)(void *)(arg2 + 8);
-    var3 = arcade_draw_menu_list(&g_arcade_dirt_menu_list, var2, var1);
-    return var3;
+    text_state = *(unsigned int *)(void *)(452 + menu_addr);
+    ot_addr = *(unsigned int *)(void *)(draw_ctx_addr + 8);
+    result = arcade_draw_menu_list(&g_arcade_dirt_menu_list, ot_addr, text_state);
+    return result;
 }

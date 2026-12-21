@@ -3,23 +3,11 @@
 #include "arcade_entry.h"
 #include "arcade_load_owner.h"
 #include "arcade_car_loader.h"
-struct ArcadeCallback;
+#include "arcade_internal.h"
 
-struct ArcadeFlags {
-    char pad0[14];
-    char loadComplete;
-    char loadInitialized;
-    char loadPhase;
-    char pad17[7];
-    char callbackRegistered;
-    char callbackRegistrationPending;
-    char pad26[2];
-    char ownsLoader;
-    char cancelPending;
-};
-
-void arcade_cancel_car_load(struct ArcadeFlags *flags, struct ArcadeCallback *cb)
+void arcade_cancel_car_load(void *flags_ptr, struct ArcadeCallback *cb)
 {
+    struct ArcadeCarLoadFlags *flags = flags_ptr;
     flags->loadComplete = 0;
     flags->loadInitialized = 0;
     if (flags->callbackRegistered)
@@ -43,7 +31,7 @@ struct ArcadeLoadState {
     char callbackRegistered;
     char callbackRegistrationPending;
     char readyToComplete;
-    char unk1B;
+    char decodeStage;
     char ownsLoader;
     char cancelPending;
     char firstReadComplete;
@@ -56,7 +44,7 @@ struct ArcadeLoadState {
     char pad30[4];
     int thirdBytesRead;
     char pad38[4];
-    int unk3C;
+    int inflateOffset;
     char pad40[8];
     char *buffers[3];
     char pad54[448];
@@ -64,9 +52,6 @@ struct ArcadeLoadState {
     char dyno[108];
     int computeMaxPowerOnInit;
 };
-extern unsigned int g_volume_base_lba;
-typedef struct ArcadeSlot ArcadeSlot;
-int arcade_try_register_callback(ArcadeSlot *slot, int arg0, int arg1);
 /* Cancellation releases the shared loader only when this request owns it. A successful read submission falls through to its first progress poll. */
 void arcade_update_car_load(struct ArcadeLoadState *state, struct ArcadeLoadOwner *owner)
 {
@@ -84,10 +69,10 @@ void arcade_update_car_load(struct ArcadeLoadState *state, struct ArcadeLoadOwne
         return;
     }
     if (state->callbackRegistrationPending) {
-        if (arcade_try_register_callback((ArcadeSlot *)owner, (int)arcade_car_loader_callback, (int)state)) {
+        if (arcade_try_register_callback((ArcadeCallbackSlot *)owner, (int)arcade_car_loader_callback, (int)state)) {
             state->callbackRegistered = 1;
             state->callbackRegistrationPending = 0;
-            state->unk3C = 0;
+            state->inflateOffset = 0;
         }
     }
     switch (state->loadPhase) {
@@ -103,7 +88,7 @@ void arcade_update_car_load(struct ArcadeLoadState *state, struct ArcadeLoadOwne
         state->ownsLoader = 1;
         state->callbackRegistrationPending = 1;
         state->readyToComplete = 0;
-        state->unk1B = 0;
+        state->decodeStage = 0;
         state->loadPhase++;
         break;
     case 2:

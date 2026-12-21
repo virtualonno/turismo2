@@ -1,16 +1,7 @@
 #include "arcade_entry.h"
 #include "arcade_pair_state.h"
 #include "texture_loader.h"
-
-typedef struct ArcadeSlot {
-    char pad[0x70];
-    char busy;
-    int arg0;
-    int arg1;
-} ArcadeSlot;
-
-extern void on_pre_update__11psxViewLoop(void *);
-extern int g_arcade_title_ctx_ptr __attribute__((section(".bss")));
+#include "arcade_hooks_internal.h"
 
 struct ArcadePreItem {
     char pad_00[33];
@@ -61,13 +52,13 @@ void on_pre_update__10ArcadeMenu(struct ArcadePreSlot *slot)
     }
 }
 
-int arcade_try_register_callback(ArcadeSlot *slot, int callback_address, int arg1)
+int arcade_try_register_callback(ArcadeCallbackSlot *slot, int callback_address, int callback_arg)
 {
     if (slot->busy != 0) {
         return 0;
     }
     slot->busy = 1;
     slot->arg0 = callback_address;
-    slot->arg1 = arg1;
+    slot->arg1 = callback_arg;
     return 1;
 }
