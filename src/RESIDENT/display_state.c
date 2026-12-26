@@ -1,3 +1,4 @@
+#include "psx_thunks.h"
 #include "gt2_config.h"
 #include <sys/types.h>
 #include <libetc.h>
@@ -17,12 +18,7 @@ void *DMACallback(int dma, void (*func)(void));
 extern void disp_gpu_dma_complete(void);
 extern void disp_vsync_callback(void);
 
-__asm__(".text\n"
-        ".align 2\n"
-        ".globl disp_init\n"
-        "disp_init:\n"
-        "\tlui $4, %hi(g_display_vsync_state)\n"
-        "\taddiu $4, $4, %lo(g_display_vsync_state)\n");
+PSX_ENTRY_disp_init();
 static void disp_init_body(struct DisplayState *s)
     __asm__(".L_disp_init_body_body");
 static void disp_init_body(struct DisplayState *s)
@@ -33,13 +29,7 @@ static void disp_init_body(struct DisplayState *s)
     VSyncCallback(disp_vsync_callback);
 }
 
-__asm__(".text\n"
-        ".align 2\n"
-        ".globl disp_set_video_mode\n"
-        "disp_set_video_mode:\n"
-        "\taddu $5, $4, $0\n"
-        "\tlui $4, %hi(g_display_vsync_state)\n"
-        "\taddiu $4, $4, %lo(g_display_vsync_state)\n");
+PSX_ENTRY_disp_set_video_mode();
 static void disp_set_video_mode_body(struct DisplayState *s, int mode)
     __asm__(".L_disp_set_video_mode");
 static void disp_set_video_mode_body(struct DisplayState *s, int mode)
@@ -54,14 +44,7 @@ static void disp_set_video_mode_body(struct DisplayState *s, int mode)
 static const unsigned char disp_clocks_per_pixel[8] = { 10, 8, 5, 4, 7, 0, 0, 0 };
 static const unsigned char disp_h_origin_pixels[8] = { 0x3b, 0x4a, 0x76, 0x94, 0x54, 0, 0, 0 };
 
-__asm__(".text\n"
-        ".align 2\n"
-        ".globl disp_set_h_range\n"
-        "disp_set_h_range:\n"
-        "\taddu $6, $5, $0\n"
-        "\taddu $5, $4, $0\n"
-        "\tlui $4, %hi(g_display_vsync_state)\n"
-        "\taddiu $4, $4, %lo(g_display_vsync_state)\n");
+PSX_ENTRY_disp_set_h_range();
 static void disp_set_h_range_body(struct DisplayState *s, int x, int w)
     __asm__(".L_disp_set_h_range");
 static void disp_set_h_range_body(struct DisplayState *s, int x, int w)
@@ -80,14 +63,7 @@ static void disp_set_h_range_body(struct DisplayState *s, int x, int w)
     PSX_GPU_PORTS->status = end | start;
 }
 
-__asm__(".text\n"
-        ".align 2\n"
-        ".globl disp_set_v_range\n"
-        "disp_set_v_range:\n"
-        "\taddu $6, $5, $0\n"
-        "\taddu $5, $4, $0\n"
-        "\tlui $4, %hi(g_display_vsync_state)\n"
-        "\taddiu $4, $4, %lo(g_display_vsync_state)\n");
+PSX_ENTRY_disp_set_v_range();
 static void disp_set_v_range_body(struct DisplayState *s, int y, int height)
     __asm__(".L_disp_set_v_range");
 static void disp_set_v_range_body(struct DisplayState *s, int y, int height)
@@ -109,12 +85,7 @@ static void disp_set_v_range_body(struct DisplayState *s, int y, int height)
     PSX_GPU_PORTS->status = end | start;
 }
 
-__asm__(".text\n"
-        ".align 2\n"
-        ".globl disp_sync_interlace\n"
-        "disp_sync_interlace:\n"
-        "\tlui $4, %hi(g_display_vsync_state)\n"
-        "\taddiu $4, $4, %lo(g_display_vsync_state)\n");
+PSX_ENTRY_disp_sync_interlace();
 static int disp_sync_interlace_body(struct DisplayState *s)
     __asm__(".L_disp_sync_interlace");
 static int disp_sync_interlace_body(struct DisplayState *s)
@@ -132,13 +103,7 @@ static int disp_sync_interlace_body(struct DisplayState *s)
     }
 }
 
-__asm__(".text\n"
-        ".align 2\n"
-        ".globl disp_wait_vsync\n"
-        "disp_wait_vsync:\n"
-        "\taddu $5, $4, $0\n"
-        "\tlui $4, %hi(g_display_vsync_state)\n"
-        "\taddiu $4, $4, %lo(g_display_vsync_state)\n");
+PSX_ENTRY_disp_wait_vsync();
 static int disp_wait_vsync_body(volatile struct DisplayState *s, int frames)
     __asm__(".L_disp_wait_vsync");
 static int disp_wait_vsync_body(volatile struct DisplayState *s, int frames)
@@ -156,12 +121,7 @@ static int disp_wait_vsync_body(volatile struct DisplayState *s, int frames)
     return s->total;
 }
 
-__asm__(".text\n"
-        ".align 2\n"
-        ".globl disp_vsync_callback\n"
-        "disp_vsync_callback:\n"
-        "\tlui $4, %hi(g_display_vsync_state)\n"
-        "\taddiu $4, $4, %lo(g_display_vsync_state)\n");
+PSX_ENTRY_disp_vsync_callback();
 static void disp_vsync_callback_body(struct DisplayState *s)
     __asm__(".L_disp_vsync_callback_body");
 static void disp_vsync_callback_body(struct DisplayState *s)
@@ -171,12 +131,7 @@ static void disp_vsync_callback_body(struct DisplayState *s)
     vsync_list_dispatch(&s->list);
 }
 
-__asm__(".text\n"
-        ".align 2\n"
-        ".globl disp_gpu_dma_complete\n"
-        "disp_gpu_dma_complete:\n"
-        "\tlui $4, %hi(g_display_vsync_state)\n"
-        "\taddiu $4, $4, %lo(g_display_vsync_state)\n");
+PSX_ENTRY_disp_gpu_dma_complete();
 static void disp_gpu_dma_complete_body(struct DisplayState *s)
     __asm__(".L_disp_gpu_dma_complete_body");
 static void disp_gpu_dma_complete_body(struct DisplayState *s)
@@ -263,15 +218,7 @@ unsigned int card_begin_file_creation(int port, void *name, unsigned int size)
     return result;
 }
 
-__asm__(".text\n"
-        ".align 2\n"
-        ".globl card_create_file_step\n"
-        "card_create_file_step:\n"
-        "\tmove $7, $6\n"
-        "\tmove $6, $5\n"
-        "\tmove $5, $4\n"
-        "\tlui $4, %hi(g_card_op_state)\n"
-        "\taddiu $4, $4, %lo(g_card_op_state)\n");
+PSX_ENTRY_card_create_file_step();
 static int card_create_file_step_body(struct CardOpState *op, int error, int *sector, int *data)
     __asm__(".L_card_create_file_step_body_body");
 static int card_create_file_step_body(struct CardOpState *op, int error, int *sector, int *data)

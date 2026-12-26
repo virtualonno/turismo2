@@ -1,4 +1,5 @@
 #include "psx_view_loop.h"
+#include "pad_ports.h"
 #include "display_state.h"
 
 struct ViewPadPacket {
@@ -22,7 +23,6 @@ unsigned char g_view_loop_last_buf = 0;
 unsigned char g_view_loop_disp_mode = 0xff;
 psxViewLoop *g_current_view_loop = 0;
 unsigned short g_view_loop_widths[5] = { 0x0100, 0x0140, 0x0200, 0x0280, 0x0160 };
-extern "C" { struct PadPorts; extern struct PadPorts g_pad_ports_state; }
 
 void psx_view_loop_vsync_cb(void)
 {

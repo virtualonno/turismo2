@@ -1,6 +1,7 @@
 /*
  * GT Mode post-race standings, championship retry flow, prize-money award,
  * and 3D prize-car presentation page.
+#include "volume_directory.h"
  */
 #include "race_late_internal.h"
 
@@ -936,8 +937,8 @@ void gt_init_post_race_prize_page(void)
     entry = (unsigned short *)volume_find_pair_by_key(encode_five_character_code(g_race_gt_prize_key));
     iconOffset = 0xb6394 + 3;
     work = (void *)((context + iconOffset) & mask);
-    volume_read_entry_alt(entry[2], work);
-    volume_read_entry_alt(entry[2] + 1, tim);
+    volume_inflate_entry(entry[2], work);
+    volume_inflate_entry(entry[2] + 1, tim);
     relocate_car_model_and_set_texture_page(work, 25);
     bank = (char *)tim;
     rect.x = 576;

@@ -1,6 +1,7 @@
 /*
  * GT Mode 3D car preview loader, CLUT paint/wheel variant binding,
  * turntable camera state, and VRAM texture-page staging.
+#include "volume_directory.h"
  */
 #include "gtmenu_hooks_internal.h"
 
@@ -301,8 +302,8 @@ void GTMenuLoadCarPreview(void *data, unsigned int id, int color, int index, int
     ((struct GTMenuPreviewLoadState *)data)->width = ((unsigned short *)pixels)[4] * 4;
     ((struct GTMenuPreviewLoadState *)data)->height = ((unsigned short *)pixels)[5];
 
-    volume_read_entry_alt(((struct GTMenuPreviewLoadState *)data)->model, palette);
-    volume_read_entry_alt(((struct GTMenuPreviewLoadState *)data)->model + 1, images);
+    volume_inflate_entry(((struct GTMenuPreviewLoadState *)data)->model, palette);
+    volume_inflate_entry(((struct GTMenuPreviewLoadState *)data)->model + 1, images);
     relocate_car_model_and_set_texture_page(palette, page);
     get_default_wheel_geometry_params(palette, front, rear);
     build_front_and_rear_wheel_geometry(palette + 16, front, rear);

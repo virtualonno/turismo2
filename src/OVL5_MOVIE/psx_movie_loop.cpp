@@ -1,4 +1,5 @@
 #include "gt2_config.h"
+#include "movie_pad_table.h"
 #include "gt2_timing.h"
 #include "gt2_hud_layout.h"
 #include "gt2_race_config.h"
@@ -17,11 +18,8 @@ static unsigned long g_movie_rl_buf0[32768];
 static unsigned long g_movie_rl_buf1[32768];
 static unsigned char g_movie_slice_buf[24576];
 static unsigned long *g_movie_ring_frames[MOVIE_RING_SLOTS];
-extern unsigned char g_movie_pad_table;
 MovieFbCoord g_movie_fb_16[2] = { { 0, 0 }, { 0, 256 } };
 MovieFbCoord g_movie_fb_24[3] = { { 0, 0 }, { 320, 0 }, { 0, 256 } };
-extern unsigned char g_view_loop_last_buf;
-extern psxViewLoop *g_current_view_loop;
 
 void movie_init_ring_ptrs(void)
 {
@@ -64,7 +62,7 @@ void psx_movie_frame_done_cb(void)
 
 psxMovieLoop::psxMovieLoop(int track, int is24)
 {
-    movie_pad_init(&m_pad, 0, &g_movie_pad_table);
+    movie_pad_init(&m_pad, 0, g_movie_pad_table);
     m_unskippable = 0;
     m_is24 = 1;
     m_track = track;

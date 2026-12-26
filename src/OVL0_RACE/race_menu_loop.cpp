@@ -4,15 +4,6 @@
 
 #define RACE_FPS GT2_REFRESH_HZ
 
-extern RaceContext g_race_context;
-extern RaceGameState g_game_state;
-extern int g_race_tick_offset;
-extern RaceViewLoop *g_current_race_view_loop;
-extern RaceOtLayer g_race_ot_layer;
-extern unsigned char g_race_quit_flag;
-extern short g_race_pause_lock;
-extern int g_race_reset_request;
-
 static inline RaceContext *get_race_ctx()
 {
     return &g_race_context;

@@ -1,10 +1,5 @@
+#include "bgm_table.h"
 #include "gt2_config.h"
-
-struct BgmTrack {
-    const char *name;
-    int start;
-    int end;
-};
 
 struct BgmTrack g_music_data_table[21] = {
 #if GT2_LOCALE_US

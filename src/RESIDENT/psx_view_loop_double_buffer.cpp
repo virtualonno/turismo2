@@ -1,7 +1,5 @@
 #include "psx_view_loop_double_buffer.h"
 
-extern "C" ViewRect g_draw_bounds;
-
 psxViewLoopDoubleBuffer::psxViewLoopDoubleBuffer()
 {
     m_num_buffers = 2;

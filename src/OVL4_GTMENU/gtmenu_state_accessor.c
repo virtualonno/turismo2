@@ -1,5 +1,7 @@
+#include "psx_thunks.h"
 #include "gtmenu_hooks_internal.h"
 #include "gt2_hud_layout.h"
+#include "volume_directory.h"
 #include "gt2_timing.h"
 #include <sys/types.h>
 #include "cd_stream.h"
@@ -409,7 +411,7 @@ static unsigned int gtmenu_load_panel_index_and_records(char *buffer, unsigned i
     GTMenuPageFiles *pages = g_gtmenu_page_resource_file_ids;
     unsigned int bytes;
 
-    volume_read_file_alt(pages[s_gtmenu_resource_page_index].index, buffer);
+    volume_inflate_file(pages[s_gtmenu_resource_page_index].index, buffer);
     g_gtmenu_panel_index_table = (int)buffer;
     bytes = *(unsigned int *)buffer + 1;
     bytes = (bytes & ~1) << 1;
@@ -428,7 +430,7 @@ void GTMenuLoadRaceBlockTexturePage(void *pixels)
     g_gtmenu_panel_entry_count = 0;
     page = pages[s_gtmenu_resource_page_index].texture;
     g_gtmenu_panel_flags = 0;
-    volume_read_file_alt(page, pixels);
+    volume_inflate_file(page, pixels);
     rect[0] = 704;
     rect[2] = 64;
     rect[1] = 0;
@@ -486,7 +488,7 @@ static int gtmenu_read_panel_resource_entry(int file, int index, unsigned int *t
     table++;
     start = table[index];
     size = table[index + 1] - start;
-    volume_read_at_offset_alt(dest, (start & ~3) + (g_volume_directory.offsets[g_archive_file_offset_indices[file]] & ~2047), size);
+    volume_inflate_at_offset(dest, (start & ~3) + (g_volume_directory.offsets[g_archive_file_offset_indices[file]] & ~2047), size);
     return size;
 }
 
@@ -697,14 +699,7 @@ static void gtmenu_reset_texture_stream_progress(void)
     s->y = 0;
 }
 
-__asm__(".text\n"
-        ".align 2\n"
-        ".globl gtmenu_texture_stream_sector_callback\n"
-        "gtmenu_texture_stream_sector_callback:\n"
-        "\taddu $6, $5, $0\n"
-        "\taddu $5, $4, $0\n"
-        "\tlui $4, %hi(g_cd_stream_state)\n"
-        "\taddiu $4, $4, %lo(g_cd_stream_state)\n");
+PSX_ENTRY_gtmenu_texture_stream_sector_callback();
 static unsigned int gtmenu_texture_stream_sector_callback_body(CdStreamDriverContext *driver, unsigned int sector, unsigned int unused)
     __asm__(".L_gtmenu_texture_stream_sector_callback_body_body");
 static unsigned int gtmenu_texture_stream_sector_callback_body(CdStreamDriverContext *driver, unsigned int sector, unsigned int unused)

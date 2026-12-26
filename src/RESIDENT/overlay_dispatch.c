@@ -1,3 +1,4 @@
+#include "psx_thunks.h"
 /*
  * Overlay loader and setjmp/longjmp trampoline between the resident executable
  * and overlays 0..5 (race, title, arcade, car-prep, GT menu, movie).
@@ -57,11 +58,7 @@ void overlay_switch_to_entry(int mode, int entry, ...)
     longjmp(s_overlay_dispatch_context, entry);
 }
 
-__asm__(".text\n"
-        ".align 2\n"
-        "overlay_load_by_index:\n"
-        "move $5, $4\n"
-        "la $4, g_overlay_archive_table\n");
+PSX_ENTRY_overlay_load_by_index();
 static void overlay_load_by_index(struct OverlayArchive *, int) __asm__(".L_overlay_load_by_index_body");
 static void overlay_load_by_index(struct OverlayArchive *archive, int index)
 {

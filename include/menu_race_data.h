@@ -1,16 +1,17 @@
 #ifndef MENU_RACE_DATA_H
 #define MENU_RACE_DATA_H
 
-#include <sys/types.h>
-#include <libgte.h>
-#include <libgpu.h>
+#include "volume_directory.h"
+#include "table_hook.h"
+#include "menu_assets.h"
 #include "car_prep_entry.h"
 #include "carprep_setup.h"
 #include "packed_table_directory.h"
 #include "race.h"
 
-extern "C" void volume_read_file(int, void *);
-extern "C" void get_asset_pack_size(int);
+#ifdef __cplusplus
+extern "C" {
+#endif
 
 typedef struct {
     unsigned char _unk_0x00[90];
@@ -33,28 +34,26 @@ extern int g_license_test_table_directory;
 extern RaceOpts g_race_options;
 extern CarPrepGameState g_game_state;
 extern unsigned char g_title_race_table_buffer[];
-extern "C" void *memset(void *, int, unsigned int);
-extern "C" char *strcpy(char *, const char *);
-extern "C" int count_nonzero_entries_after_header_16(const unsigned int *models);
-extern "C" char *stride_table_get_row(struct StrideTable *table, int index);
-extern "C" int is_car_available_in_current_region(int car_id);
-extern "C" int disp_wait_vsync(int);
-extern "C" char *packed_directory_get_name_entry(void *tables, int id);
-extern "C" RaceDef *packed_directory_find_row_by_name(void *tables, char *name);
-extern "C" void copy_string_to_second_16byte_field(RaceSetup *setup, char *name);
-extern "C" void set_session_course_by_name(RaceSetup *setup, char *desc);
-extern "C" void *resolve_packed_event_row(int model);
-extern "C" void build_packed_car_record_with_overrides(void *src, CarRecord *dst);
-extern "C" void build_packed_car_record(void *src, CarRecord *dst);
-extern "C" void buildCarSettingsFromRecord(CarRecord *rec, void *data);
-extern "C" char *get_car_variant_trailing_data(int id);
-extern "C" void *table_lookup_row(int, int);
-extern "C" int load_gtmenu_event_directory(void *buffer, int size);
-extern "C" int load_car_data_table_directory(void *buffer, int size);
-extern "C" int load_mode1_combined_table_directory(void *buffer, int size);
-extern "C" int load_mode3_combined_table_directory(void *buffer, int size);
-extern "C" void copy_replay_data_to_second_slot(void *buffer);
-extern "C" void volume_read_file_alt(int, signed char *);
+void *memset(void *, int, unsigned int);
+char *strcpy(char *, const char *);
+int count_nonzero_entries_after_header_16(const unsigned int *models);
+char *stride_table_get_row(struct StrideTable *table, int index);
+int is_car_available_in_current_region(int car_id);
+int disp_wait_vsync(int);
+char *packed_directory_get_name_entry(void *tables, int id);
+RaceDef *packed_directory_find_row_by_name(void *tables, char *name);
+void copy_string_to_second_16byte_field(RaceSetup *setup, char *name);
+void set_session_course_by_name(RaceSetup *setup, char *desc);
+void *resolve_packed_event_row(int model);
+void build_packed_car_record_with_overrides(void *src, CarRecord *dst);
+void build_packed_car_record(void *src, CarRecord *dst);
+char *get_car_variant_trailing_data(int id);
+void *table_lookup_row(int, int);
+int load_gtmenu_event_directory(void *buffer, int size);
+int load_car_data_table_directory(void *buffer, int size);
+int load_mode1_combined_table_directory(void *buffer, int size);
+int load_mode3_combined_table_directory(void *buffer, int size);
+void copy_replay_data_to_second_slot(void *buffer);
 
 /* Returns the selected 448-byte car preparation record in place. The caller must supply an index from 0 through 5. */
 static inline void *entry_data(CarPrepGameState *gs, int i)
@@ -68,11 +67,26 @@ typedef struct {
     int car_id;
 } CarPrepEntrySource;
 
-extern "C" RaceSetup *GTMenuCreateRaceSetupFromEvent(int, int, RaceDef *, void *, CarPick *, void *, CarPick *);
-extern "C" CarPrepEntry *GTMenuPrepareGarageCarEntry(CarPrepEntryList *, int, int, int, int, CarPrepEntrySource *, int, int);
-extern "C" int GTMenuLookupValueByName(const char *);
-extern "C" int crt_strcmp(const char *, const char *);
-extern "C" void initialize_regional_car_table(void *, int);
+RaceSetup *GTMenuCreateRaceSetupFromEvent(int, int, RaceDef *, void *, CarPick *, void *, CarPick *);
+CarPrepEntry *GTMenuPrepareGarageCarEntry(CarPrepEntryList *, int, int, int, int, CarPrepEntrySource *, int, int);
+int GTMenuLookupValueByName(const char *);
+int crt_strcmp(const char *, const char *);
+void initialize_regional_car_table(void *, int);
 extern unsigned char g_race_block_base;
+
+CarPrepEntry *GTMenuPreparePackedCarEntry(CarPrepList *list, int i, int type, int group, int flags, int id, int value, void *src);
+
+extern unsigned char g_five_character_decode_table[64];
+int get_car_variant_value_by_code(int, char);
+unsigned int get_car_variant_values_and_codes(int, unsigned short **, unsigned char **);
+unsigned int next_seeded_random(int);
+
+int GTMenuPickRandomRaceCarAndColor(CarPick *dst, struct PackedTableDirectory *group, const ModelList *models,
+                             int seed, CarPick *taken, int ntaken);
+void GTMenuAssignRaceCarColor(CarColorDst *rec, int x, int idx, int y);
+
+#ifdef __cplusplus
+}
+#endif
 
 #endif

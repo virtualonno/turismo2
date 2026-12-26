@@ -4,16 +4,10 @@
 #include "gt2_hud_layout.h"
 
 #include "screen_view_loop.h"
+#include "view_buffers.h"
 
 #define VIEW_SCREEN_HEIGHT_240 GT2_SCREEN_HEIGHT
 #define VIEW_SCREEN_HEIGHT_480 (2 * GT2_SCREEN_HEIGHT)
-
-struct ViewRect {
-    short x;
-    short y;
-    short w;
-    short h;
-};
 
 struct ViewVsyncHook {
     void *next;
@@ -26,31 +20,6 @@ struct ViewVsyncHook {
         callback = cb;
         arg = a;
     }
-};
-
-struct ViewOtLayer {
-    short min_ot;
-    short max_ot;
-    ViewOtLayer *next;
-    void *ot;
-    unsigned int *clip_packet;
-};
-
-struct ViewOtPool {
-    ViewOtLayer *layers;
-    unsigned int *ot_buf;
-    unsigned int active_count;
-    unsigned int *ot_head;
-    unsigned int *ot_tail;
-    unsigned short ot_total;
-    unsigned short ot_offset;
-    unsigned int extra[2];
-};
-
-struct ViewPrimBuf {
-    unsigned int *base;
-    unsigned int size_words;
-    unsigned int offset;
 };
 
 class psxViewLoop : public ScreenViewLoop {
@@ -93,6 +62,9 @@ public:
     int m_frame_time_end;
 };
 
+extern psxViewLoop *g_current_view_loop;
+extern unsigned char g_view_loop_last_buf;
+
 extern "C" {
 void psx_view_loop_vsync_cb(void);
 void disp_set_video_mode(int mode);
@@ -110,16 +82,6 @@ int frame_timer_read(void);
 int irq_critical_lock(int state);
 void vsync_list_add(void *list, ViewVsyncHook *hook);
 void vsync_list_remove(void *list, ViewVsyncHook *hook);
-void ot_pool_init(ViewOtPool *pool, void *buf, int size);
-void ot_pool_add_layer(ViewOtPool *pool, void *layer);
-void ot_pool_reset(ViewOtPool *pool);
-void ot_pool_begin(ViewOtPool *pool, ViewRect *rect);
-void ot_pool_finalize(ViewOtPool *pool);
-void ot_pool_end(ViewOtPool *pool);
-void ot_pool_swap(ViewOtPool *pool);
-void ot_pool_clear_half(ViewOtPool *pool);
-void prim_buf_init(ViewPrimBuf *buf, void *mem, int size);
-void prim_buf_reset(ViewPrimBuf *buf);
 }
 
 #endif

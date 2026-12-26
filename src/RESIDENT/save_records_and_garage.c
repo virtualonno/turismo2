@@ -11,6 +11,7 @@
 #include "packed_table.h"
 #include "race_block.h"
 #include "table_hook.h"
+#include "car_parts.h"
 #include "save_records_and_garage.h"
 
 int g_race_tick_offset;
@@ -676,7 +677,7 @@ void calculate_selected_car_gear_ratios(void *state, unsigned short *ratios)
     unsigned char table[448];
 
     build_selected_car_part_refs(state, (PartRefs *)refs);
-    buildCarSettingsTable((struct TableInput *)refs, (struct TableOutput *)table);
+    buildCarSettingsTable((CarPartRows *)refs, (CarSettingsSpec *)table);
     table[426] = 0;
     calculateGearRatios(table, table[427] * 10, (unsigned int)ratios);
 }
@@ -706,7 +707,7 @@ void process_gear_ratio_bounds(struct GearRatioBoundsState *state, unsigned shor
     ((PartRefs *)refs)->slot[13] = &parts->rear_tire_curve[rear];
     *(unsigned short *)(refs + 140) = state->final_drive_ratio;
     refs[142] = state->auto_setup_level;
-    buildCarSettingsTable((struct TableInput *)refs, (struct TableOutput *)table);
+    buildCarSettingsTable((CarPartRows *)refs, (CarSettingsSpec *)table);
     table[426] = 0;
     calculateGearRatios(table, table[427] * 10, (unsigned int)ratios);
     calculateGearRatioBounds(table[42], (unsigned int)ratios, (unsigned int)min_ratios, (unsigned int)max_ratios);
@@ -746,12 +747,12 @@ struct CarPartGroupTables {
 };
 
 /* Commit a part selection and update dependent settings, including transmission ratios and incompatible engine upgrades. */
-void apply_car_part_selection(PartData *parts, int kind, int index)
+void apply_car_part_selection(CarSource *parts, int kind, int index)
 {
     unsigned short ratios[8];
     int i;
 
-    *(kind + parts->index) = index;
+    ((short *)&parts->grades)[kind] = index;
     switch (kind) {
     case 0:
         ((unsigned short *)parts)[9] = ((struct CarPartGroupTables *)parts)->group0[index];
@@ -780,10 +781,10 @@ void apply_car_part_selection(PartData *parts, int kind, int index)
             calculate_selected_car_gear_ratios(parts, ratios);
             for (i = 0; i < 8; i++)
                 ((unsigned short *)parts)[30 + i] = ratios[i];
-            ((struct GearRatioBoundsState *)parts)->auto_setup_level = parts->head[78];
+            ((struct GearRatioBoundsState *)parts)->auto_setup_level = ((unsigned char *)&parts->rec)[78];
             ((struct GearRatioBoundsState *)parts)->final_drive_ratio = ((unsigned short *)parts)[38];
-            ((struct GearRatioBoundsState *)parts)->front_tire_index = parts->index[3];
-            ((struct GearRatioBoundsState *)parts)->rear_tire_index = parts->index[4];
+            ((struct GearRatioBoundsState *)parts)->front_tire_index = parts->grades.front_tire;
+            ((struct GearRatioBoundsState *)parts)->rear_tire_index = parts->grades.rear_tire;
         }
         break;
     case 7:
@@ -807,8 +808,8 @@ void apply_car_part_selection(PartData *parts, int kind, int index)
     case 13:
         ((unsigned short *)parts)[20] = ((struct CarPartGroupTables *)parts)->group15[0];
         PackedTable_ProcessPartEntry(12, (int)&parts->turbo[0], parts);
-        parts->index[15] = 0;
-        parts->index[16] = 0;
+        parts->grades.turbo = 0;
+        parts->grades.intercooler = 0;
         ((unsigned short *)parts)[25] = ((struct CarPartGroupTables *)parts)->group16[0];
         ((unsigned short *)parts)[19] = ((struct CarPartGroupTables *)parts)->group13[index];
         break;
@@ -816,7 +817,7 @@ void apply_car_part_selection(PartData *parts, int kind, int index)
         ((unsigned short *)parts)[17] = ((struct CarPartGroupTables *)parts)->group14[index];
         break;
     case 15:
-        parts->index[13] = 0;
+        parts->grades.na_tuning = 0;
         ((unsigned short *)parts)[19] = ((struct CarPartGroupTables *)parts)->group13[0];
         ((unsigned short *)parts)[20] = ((struct CarPartGroupTables *)parts)->group15[index];
         PackedTable_ProcessPartEntry(12, (int)&parts->turbo[index], parts);

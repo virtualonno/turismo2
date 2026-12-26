@@ -18,28 +18,16 @@ struct BattleProgress {
     short hidden;
 };
 
-extern unsigned char g_gtmenu_ot_mem[];
-extern unsigned char g_battle_prim_mem[];
-extern unsigned char g_gtmenu_work_buf[];
 BattleProgress g_battle_progress = {
     96, 280, 4, 24, 5, { 0 }, { 12, 80, 144, 0 }, 0, { 0 }, 0,
 };
-extern int g_battle_res_b[];
-extern short g_battle_param_a;
-extern short g_battle_param_b;
 
 extern "C" {
-extern int g_battle_res_b[41];
 
 unsigned int GTMenuGetBattleModelList(void)
 {
     return (unsigned int)g_battle_res_b;
 }
-
-extern unsigned char g_race_block_base;
-extern short g_battle_param_a;
-extern short g_battle_param_b;
-extern struct BattleCarStats g_battle_res_a;
 
 void GTMenuConfigureBattleMenu(short course_mode, short rank_limit)
 {
@@ -74,14 +62,6 @@ void GTMenuConfigureBattleMenu(short course_mode, short rank_limit)
     }
 }
 
-
-void battle_work_init(BattleWork *work);
-int battle_step_load(BattleWork *work);
-void battle_step_prepare(BattleWork *work);
-void battle_step_finalize(BattleWork *work, void *res_a, void *res_b, int param_a, int param_b);
-void battle_progress_init(BattleProgress *prog);
-void battle_progress_update(BattleProgress *prog, int remaining);
-void battle_progress_draw(BattleProgress *prog, void *ot);
 }
 
 static inline BattleWork *battle_work_ptr()

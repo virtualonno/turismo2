@@ -1,6 +1,7 @@
 #ifndef INCLUDE_RACE_HUD_INTERNAL_H
 #define INCLUDE_RACE_HUD_INTERNAL_H
 
+#include "volume_directory.h"
 #include "race_hud_display.h"
 #include "rect.h"
 
@@ -71,7 +72,6 @@ extern void drawOpaqueGradientRect(unsigned long *draw, short *rect);
 extern int race_get_logged_lap_time(struct RaceHudLapLog *log, int lap_index);
 extern unsigned int race_get_mode_rule_class(void);
 extern int measureSpacedText(KeyText *font, char *s, int spacing);
-extern void volume_read_file_alt(unsigned int volume_id, unsigned int *dst);
 extern struct RaceHudTimBlock *gpu_upload_tim_block_to_rect(struct RaceHudTimBlock *block, struct Rect *rect);
 
 #endif /* INCLUDE_RACE_HUD_INTERNAL_H */

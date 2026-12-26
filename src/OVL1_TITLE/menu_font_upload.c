@@ -1,11 +1,6 @@
-#include <sys/types.h>
-#include <libgte.h>
-#include <libgpu.h>
+#include "menu_assets.h"
 
-extern "C" void gpu_upload_tim_block_to_rect(u_long *p, RECT *r);
-extern "C" void gpu_dma_sync(void);
-
-extern "C" void arcade_upload_pack_to_texture_page(u_long *tim, int tpage)
+void arcade_upload_pack_to_texture_page(u_long *tim, int tpage)
 {
     u_long *p = tim + 2;
     RECT rect;

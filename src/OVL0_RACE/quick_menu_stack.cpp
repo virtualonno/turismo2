@@ -22,4 +22,4 @@ int QuickMenu::pop_page()
     return --m_page_sp;
 }
 
-extern "C" const char g_race_decimal_format[] = "%d";
+const char g_race_decimal_format[] = "%d";

@@ -1,13 +1,8 @@
 #ifndef RESIDENT_INTERNAL_H
 #define RESIDENT_INTERNAL_H
 
-#include "level_range.h"
+#include "pad_calibration.h"
 #include "vector_copy.h"
-
-struct LevelCalibration {
-    char header[8];
-    struct LevelRange range[3];
-};
 
 struct TrackName {
     char *name;
@@ -30,7 +25,6 @@ struct VsyncHook;
 struct StreamDriver;
 
 extern unsigned char pad_analog_button_bit_map[32];
-extern struct LevelCalibration pad_level_calibrations[2];
 
 extern unsigned char cd_bcd_to_binary_table[];
 extern unsigned char cd_binary_to_bcd_table[];

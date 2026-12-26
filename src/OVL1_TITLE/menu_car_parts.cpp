@@ -1,23 +1,12 @@
 #include "gt2_config.h"
 #include "gt2_text_layout.h"
-#include "menu_race_data.h"
+#include "menu_event_session.h"
 #include "overlay_transition_state.h"
-
-struct TitleFade;
-extern unsigned char g_overlay_transition_state[];
-extern "C" void overlay_switch_to_entry(int, ...);
-extern "C" void overlay_switch_to_default_entry(int);
-extern "C" void race_session_overlay_entry(int);
 
 extern "C" void GTMenuResetCarPartsCache(void *dst)
 {
     memset(dst, -1, 0x17e8);
 }
-
-extern "C" unsigned int initialize_car_record_from_id(unsigned int, unsigned int);
-extern "C" unsigned int find_car_table5_row_by_variant(unsigned int, unsigned int, unsigned int);
-extern "C" int find_car_part_row_by_kind(int, int, unsigned int *);
-extern "C" void *table_lookup_row(int, int);
 
 struct Part12 { int id, value; unsigned char slot, data[3]; };
 struct Part16 { int id, value; unsigned char slot, data[7]; };
@@ -500,9 +489,6 @@ extern "C" void GTMenuLoadInstalledPartSlots(Parts *car, const CarRecord *record
     car->values[26] = lookup_part_slot(13, record->fields[5], 4);
 }
 
-extern "C" int GTMenuEventRequiresPart45(char *);
-extern "C" void GTMenu_UpdatePart45Installation(int, int, int);
-extern "C" void gtmenu_build_car_name_list(void *, void *, int);
 extern "C" void GTMenuBuildGEventSessionConfig(char *name, int mode)
 {
     void *tables = (void *)g_license_test_table_directory;
@@ -555,10 +541,6 @@ extern "C" void GTMenuBuildGEventSessionConfig(char *name, int mode)
     GTMenuLoadInstalledPartSlots((Parts *)parts, &car->rec);
 }
 
-extern "C" void *table_lookup_row(int kind, int id);
-extern "C" unsigned int next_seeded_random(int);
-extern "C" int get_car_variant_values_and_codes(int, unsigned short **, unsigned char **);
-
 typedef struct {
     unsigned int count;
     short models[1];
@@ -609,15 +591,6 @@ retry:
     ((unsigned char *)rec)[122] |= 0x40;
 }
 
-extern char g_gtmenu_text_table[];
-extern "C" RaceDef *GTMenuLookupEvent(char *);
-extern "C" RaceSetup *GTMenuCreateRaceSetupFromEvent(int, int, RaceDef *, void *, CarPick *, void *, CarPick *);
-extern "C" char *GTMenuPickRandomEventFallbackName(int *);
-extern "C" int GTMenuFindEventIndexByName(char *);
-extern "C" int GTMenuGetEventPowerLimit(char *);
-extern "C" int GTMenuEventAllowsMissingPart45(char *);
-extern "C" int GTMenuGetEventAspirationRequirement(char *);
-extern "C" int GTMenuHasGTWEventPrefix(char *);
 extern "C" void GTMenuBuildEventSessionConfig(unsigned int event_name_addr, int mode, int flags, unsigned int model_list_addr)
 {
     void *tables = (void *)g_license_test_table_directory;
@@ -647,7 +620,7 @@ extern "C" void GTMenuBuildEventSessionConfig(unsigned int event_name_addr, int 
 #if !GT2_COMPRESSED_LICENSE_FILES
         volume_read_file(GTMenuLookupValueByName((char *)event_name_addr), g_gtmenu_text_table);
 #else
-        volume_read_file_alt(GTMenuLookupValueByName((char *)event_name_addr), (signed char *)g_gtmenu_text_table);
+        volume_inflate_file(GTMenuLookupValueByName((char *)event_name_addr), (signed char *)g_gtmenu_text_table);
 #endif
         copy_replay_data_to_second_slot(g_gtmenu_text_table);
         g_race_options = def->opts;
@@ -693,32 +666,6 @@ extern "C" void GTMenuBuildEventSessionConfig(unsigned int event_name_addr, int 
     }
 }
 
-extern char g_gtmenu_car_availability_table[], g_gtmenu_text_table[], g_gtmenu_car_data_buffer[], g_gtmenu_shared_arena[], g_gtmenu_selected_event_name[];
-extern unsigned int g_gtmenu_car_list_cycle_counter;
-extern short g_gtmenu_free_race_battle_params[][2];
-extern "C" void GTMenuLoadRaceBlockRecord();
-extern "C" void GTMenuBuildEventNameSearchIndex();
-extern "C" void GTMenuLoadCarVariantTextTables(int, void *, int);
-extern "C" void gtmenu_load_and_filter_car_lists(int, void *);
-extern "C" void GTMenuBuildEventTables();
-extern "C" void __6GTMenu(void *);
-extern "C" void destroy_6GTMenu(void *, int) __asm__("_._6GTMenu");
-extern "C" void __13GTLoadingMenu(void *);
-extern "C" void destroy_13GTLoadingMenu(void *, int) __asm__("_._13GTLoadingMenu");
-extern "C" int GTMenuHasLEventPrefix(char *);
-extern "C" int GTMenuGetGEventIndex(char *);
-extern "C" int GTMenuIsFreeRaceOrChampionship(char *);
-extern "C" int GTMenuGetFreeRaceIndex(char *);
-extern "C" void GTMenuBuildEventList(void *, char *);
-extern "C" void GTMenuLoadEventPrizes(void *, char *);
-extern "C" void GTMenuPrepareLEventSession(const char *);
-extern "C" void GTMenuConfigureBattleMenu(int, int);
-extern "C" int GTMenuGetBattleModelList();
-extern "C" void __12GTBattleMenu(void *);
-extern "C" void destroy_12GTBattleMenu(void *, int) __asm__("_._12GTBattleMenu");
-extern "C" void ovl1_title_entry(void);
-extern "C" int exec__14ScreenViewLoop(void *);
-extern "C" void gpu_set_display_disable(int);
 extern "C" void GTMenuRunAndDispatchSession()
 {
     char task[2152];
@@ -807,7 +754,6 @@ extern "C" void GTMenuRunAndDispatchSession()
     overlay_switch_to_default_entry(1);
 }
 
-extern unsigned short g_gtmenu_wheel_prefixes[];
 extern "C" unsigned int GTMenuGetWheelFilenameKey(char *s)
 {
     unsigned int result = 0;

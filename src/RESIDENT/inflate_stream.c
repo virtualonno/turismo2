@@ -1,6 +1,7 @@
 #include <setjmp.h>
 #include "inflate.h"
 #include "inflate_tables.h"
+#include "psx_intrinsics.h"
 
 struct InflateState *g_inflate_stream_state __attribute__((section(".bss")));
 static unsigned inflate_output_size __attribute__((section(".bss")));
@@ -29,7 +30,7 @@ static struct InflateState *inflate_suspend_on_flush(struct InflateState *state)
 
 struct InflateWorkspace {
     struct InflateState state;
-    unsigned char _unk_0x44[4];
+    unsigned char pool_padding[4];  /* Pool at +0x50, stack at +0x3050. */
     struct InflateEntry pool[1536];
     unsigned int stack[1004];
 };
@@ -76,14 +77,8 @@ int inflate_stream_start(unsigned char *in, unsigned char *out, unsigned int out
         sizeof(workspace->pool));
     switch (setjmp(g_inflate_caller_jmpbuf)) {
     case 0:
-        __asm__ volatile (
-            ".set noreorder\n"
-            "\taddu $3, $29, $0\n"
-            "\tjal inflate_stream_worker\n"
-            "\taddu $29, %0, $0\n"
-            ".set reorder"
-            : : "r"(&workspace->stack[1003]) : "$3"
-        );
+        PSX_START_INFLATE(&workspace->stack[1003]);
+        /* Never returns; exits via longjmp. */
     case 1:
         return 0;
     default:

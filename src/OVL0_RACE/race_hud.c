@@ -1,6 +1,7 @@
 #include "race_block.h"
 #include "race_context.h"
 #include "race_game_state.h"
+#include "volume_directory.h"
 #include "race_session.h"
 #include "race_timing.h"
 #include "race_course_render.h"
@@ -1823,7 +1824,7 @@ void race_hud_init(unsigned char *view)
 
     g_race_hud_time_frames = 0;
     if (!hud[743]) {
-        volume_read_file_alt(GT2_VOL_HUD_PACK, pack);
+        volume_inflate_file(GT2_VOL_HUD_PACK, pack);
         block = (struct RaceHudTimBlock *)((char *)pack + pack[1] + 8);
         rect.x = 512;
         rect.y = 0;

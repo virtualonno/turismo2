@@ -56,10 +56,10 @@ Each of the six discs carries 8 logical programs (`BOOT`, `RESIDENT`, and `OVL0_
 
 | Directory | `.c` | `.cpp` | `.s` | Other | Contents |
 | --- | ---: | ---: | ---: | --- | --- |
-| `src/BOOT/` | 20 | 2 | 0 | - | Bootloader, ISO-9660 reader, splash logo sequence, state defaults |
-| `src/RESIDENT/` | 104 | 10 | 15 | `CRUNTIME.LST` | Resident kernel, `CRUNTIME.LIB` (17 C units), GTE car renderers, 24-voice SPU engine, view loops |
+| `src/BOOT/` | 21 | 1 | 0 | - | Bootloader, ISO-9660 reader, splash logo sequence, state defaults |
+| `src/RESIDENT/` | 108 | 6 | 15 | `CRUNTIME.LST` | Resident kernel, `CRUNTIME.LIB` (17 C units), GTE car renderers, 24-voice SPU engine, view loops |
 | `src/OVL0_RACE/` | 47 | 10 | 4 | 3 `.h` | Race loops, vehicle physics, track geometry, AI, HUD, track/object GTE renderers |
-| `src/OVL1_TITLE/` | 38 | 13 | 0 | 2 `.h` | Title screen, attract mode, options, memory card autoload, race setup builders |
+| `src/OVL1_TITLE/` | 44 | 7 | 0 | 2 `.h` | Title screen, attract mode, options, memory card autoload, race setup builders |
 | `src/OVL2_ARCADE/` | 30 | 2 | 0 | 1 `.h` | Arcade Mode menus, 1P/2P dispatch, records, Goodies |
 | `src/OVL3_CARPREP/` | 2 | 0 | 0 | - | Arcade car/opponent selection bridge |
 | `src/OVL4_GTMENU/` | 21 | 2 | 0 | 3 `.h` | GT Mode map, dealerships, garage, tuning, license center, event synthesizer |
@@ -69,7 +69,7 @@ Each of the six discs carries 8 logical programs (`BOOT`, `RESIDENT`, and `OVL0_
 
 ## Native GNU C++ 2.8.1 polymorphic hierarchy (18 game classes)
 
-Gran Turismo 2 compiles 40 C++ translation units with `-frtti -fno-exceptions`, organizing its 18 polymorphic game classes into two inheritance trees (alongside the 4 `libgcc2` RTTI runtime classes in `src/RESIDENT/rtti_cast.cpp`: `type_info`, `__user_type_info`, `__si_type_info`, `__class_type_info`):
+Gran Turismo 2 compiles 29 C++ translation units with `-frtti -fno-exceptions`, organizing its 18 polymorphic game classes into two inheritance trees (alongside the 4 `libgcc2` RTTI runtime classes in `src/RESIDENT/rtti_cast.cpp`: `type_info`, `__user_type_info`, `__si_type_info`, `__class_type_info`):
 
 - `ScreenViewLoop` (`src/RESIDENT/screen_view_loop.cpp`): abstract base screen loop (`_vptr` at `+0x00`)
   - `psxViewLoop` (`src/RESIDENT/psx_view_loop.cpp`): VSync hook registration, controller polling, display mode setup

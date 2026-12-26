@@ -1,7 +1,5 @@
 #include "arcade_race_loop.h"
 
-extern void *g_race_ctx_ptr;
-
 void QuickMenu::on_pre_update()
 {
     psxViewLoop::on_pre_update();

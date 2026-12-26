@@ -8,6 +8,8 @@ extern "C" {
 void *boot_find_disc_file_record(char *path);
 void boot_init_disc_file_index(const char *path);
 
+extern int g_movie_base_lba;
+
 #ifdef __cplusplus
 }
 #endif

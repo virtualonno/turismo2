@@ -4,21 +4,11 @@
 #include "arcade_race_loop.h"
 #include "quick_menu_state.h"
 
-
-extern QuickMenu *g_race_tail_menu;
-
-extern "C" void call_cd_stream_stop(void);
-
 extern "C" void race_license_action_transition_init(void)
 {
     g_race_tail_menu->m_state->countdown = GT2_REFRESH_HZ / 3;
     call_cd_stream_stop();
 }
-
-extern RaceContext g_race_context;
-extern const char *g_license_test_key_formats[];
-extern "C" int crt_sprintf_gtos_alias(char *, const char *, ...);
-extern "C" struct RaceSessionConfig *race_configure_license_test_session(const char *);
 
 extern "C" int race_license_action_transition_update(void)
 {

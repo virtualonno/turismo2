@@ -19,4 +19,14 @@ struct PadPorts {
     unsigned char raw[2][34];
 };
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+extern struct PadPorts g_pad_ports_state;
+
+#ifdef __cplusplus
+}
+#endif
+
 #endif

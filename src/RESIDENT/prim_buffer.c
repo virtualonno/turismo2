@@ -1,12 +1,9 @@
-#include "psx_view_loop.h"
+#include "view_clip.h"
 #include <sys/types.h>
 #include <libapi.h>
 #include "psx_intrinsics.h"
 
-extern "C" unsigned long *g_prim_buf_ptr;
-extern "C" ViewRect g_draw_bounds;
-
-extern "C" void ot_layer_set_clip(ViewOtLayer *layer, ViewRect *rect)
+void ot_layer_set_clip(ViewOtLayer *layer, ViewRect *rect)
 {
     unsigned int *p = layer->clip_packet;
     int left = g_draw_bounds.x;
@@ -34,7 +31,7 @@ extern "C" void ot_layer_set_clip(ViewOtLayer *layer, ViewRect *rect)
     p[3] = offset;
 }
 
-extern "C" unsigned int *menu_alloc_textured_sprite(unsigned int *ot, unsigned int color)
+unsigned int *menu_alloc_textured_sprite(unsigned int *ot, unsigned int color)
 {
     unsigned int *p;
     unsigned int link;
@@ -59,13 +56,10 @@ void prim_buf_init(ViewPrimBuf *buf, void *mem, int size)
     g_prim_buf_ptr = (unsigned long *)buf->base;
 }
 
-extern "C" {
 u_long *g_fontGlyphBase __attribute__((section(".bss")));
-}
 
-extern "C" void prim_buf_reset(ViewPrimBuf *buf)
+void prim_buf_reset(ViewPrimBuf *buf)
 {
-    extern unsigned int *g_prim_buf_end;
     unsigned int *base = buf->base;
     unsigned int size = buf->size_words;
     unsigned int offset = 0;
@@ -76,7 +70,7 @@ extern "C" void prim_buf_reset(ViewPrimBuf *buf)
     g_prim_buf_end = (unsigned int *)g_prim_buf_ptr + (size >> 1);
 }
 
-extern "C" void call_Krom2RawAdd(void)
+void call_Krom2RawAdd(void)
 {
     u_long *p;
 

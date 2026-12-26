@@ -99,6 +99,53 @@ public:
 };
 
 extern "C" {
+extern void *g_arcade_dispatch_ctx;
+extern signed char g_race_exit_reason;
+extern signed char g_race_next_overlay;
+extern struct RacePage g_race_results_menu_page;
+extern struct RacePage g_menu_arc_result;
+extern struct RacePage g_menu_arc_tt;
+extern struct RacePage g_menu_arc_rally;
+extern struct RacePage g_gt_post_race_prize_entry_page;
+extern struct RaceResultPage g_race_result_page;
+extern struct RacePage g_race_result_menu_dispatch_page;
+extern struct RacePage g_gt_alternate_result_prize_entry_page;
+extern struct RacePage g_gt_result_prize_entry_page;
+extern short g_rally_intro_archive_indices[];
+extern unsigned int g_license_test_table_directory;
+extern QuickMenu *g_race_tail_menu;
+extern BaseMenuPage g_race_champion_page;
+extern const char *g_license_test_key_formats[];
+extern void *g_race_ctx_ptr;
+extern unsigned char g_race_message_auxiliary_state[];
+extern unsigned int g_arcade_frame_counter;
+extern const char g_race_decimal_format[];
+
+void set_session_course_by_key(RaceSessionConfig *cfg, int course);
+void copy_string_to_second_16byte_field(RaceSessionConfig *cfg, signed char *name);
+void loadFontTexturePage(int mode);
+void rank_record_values_descending(RaceSeriesGrid *grid, signed char *ranks);
+void update_best_record_nibble(void *career, int value, int rank);
+void volume_read_file(int, void *);
+unsigned int load_mode3_combined_table_directory(void *, int);
+int run_gran_turismo_race_loop(int mode);
+void race_load_selected_record(void);
+void race_start_sound_bank_once(RaceContext *, int);
+void restore_sequence_buffer_state(void *);
+void overlay_switch_to_default_entry(int);
+void *memset(void *, int, unsigned int);
+void race_setup_car_sound_banks(RaceContext *);
+void race_prepare_car_render_resources(RaceSimState *);
+void car_model_post_relocation_noop(void *, int);
+void call_cd_stream_play_track(int);
+void call_cd_stream_stop(void);
+int crt_sprintf_gtos_alias(char *, const char *, ...);
+struct RaceSessionConfig *race_configure_license_test_session(const char *);
+int cd_stream_play_track(int arg, int flag);
+int race_uses_first_quick_menu_image(void);
+int race_uses_second_quick_menu_image(void);
+void update_input_slot_codes(short *);
+
 int race_run_arcade(int mode);
 void race_load_arc_data(int id, void *dst);
 void *race_init_arc_heap(void *mem, unsigned int size);

@@ -1,6 +1,7 @@
 #ifndef OVL1_TITLE_INTERNAL_H
 #define OVL1_TITLE_INTERNAL_H
 
+#include "volume_directory.h"
 #include "gt2_config.h"
 #include "title_storage.h"
 #include "title_menu_controls.h"
@@ -329,7 +330,6 @@ int get_car_variant_value_by_code(int model, int color);
 char *get_car_variant_trailing_data(int model);
 unsigned char *card_get_saved_best_records(void *a, void *b);
 void card_init_game_save_header(unsigned char *buffer);
-void volume_read_file_alt(int file_id, signed char *buf);
 void *card_menu_bind_transition_state(struct TitleSetup *setup);
 int card_menu_update(void *input, ...);
 void startScreenTransitionMode1(void);

@@ -1,6 +1,7 @@
 #include "menu_draw.h"
 #include "race_game_state.h"
 #include "gt2_config.h"
+#include "volume_directory.h"
 #include "gt2_volume_ids.h"
 #include "gt2_timing.h"
 #include "gt2_text_layout.h"
@@ -219,10 +220,10 @@ unsigned char *title_load_get_completion_flags(void)
 signed char title_load_read_selected_file(signed char *buf)
 {
 #if !GT2_HAS_LOCALIZED_TITLE_FILES
-    volume_read_file_alt(GT2_VOL_TITLE_LOAD_IMAGE, buf);
+    volume_inflate_file(GT2_VOL_TITLE_LOAD_IMAGE, buf);
 #else
     int i = g_game_state.language_id;
-    volume_read_file_alt(g_title_load_file_indices[i], buf);
+    volume_inflate_file(g_title_load_file_indices[i], buf);
 #endif
     return buf[512];
 }

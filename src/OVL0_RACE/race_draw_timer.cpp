@@ -2,12 +2,9 @@
 
 #include "race_fade_pool.h"
 
-extern RaceGameState g_game_state;
 short g_race_fade_decay_scales_q12[16] = {
     4096, 5120, 6144, 8192, 5120, 6144, 8192, 4096, 6144, 8192, 4096, 5120, 8192, 4096, 5120, 6144,
 };
-
-extern "C" void *memset(void *, int, unsigned int);
 
 extern "C" void race_replay_reset(void *replay)
 {
@@ -100,11 +97,6 @@ void race_ctx_clear_reset_flags(RaceContext *ctx)
     ctx->retry_reset_flag = 0;
     ctx->sound_bank_started = 0;
 }
-
-extern RaceContext g_race_context;
-extern "C" void race_setup_car_sound_banks(RaceContext *);
-extern "C" void race_prepare_car_render_resources(RaceSimState *);
-extern "C" void car_model_post_relocation_noop(void *, int);
 
 static inline RaceSimState *get_race_sim() { return &g_race_context.sim; }
 

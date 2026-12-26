@@ -4,7 +4,7 @@ Gran Turismo 2's retail executables are stripped of debugging symbols, yet four 
 
 ## Original names preserved in the binaries
 
-1. **GNU C++ 2.8.1 RTTI (`type_info`) class names:** Compiling the 40 C++ units with `-frtti` embeds the original authors' exact class names as null-terminated strings inside `BOOT`, `RESIDENT`, and the overlays. All 18 polymorphic game view-loop and menu classes carry their verified retail names (matching [systems/view-loops-and-rendering.md](systems/view-loops-and-rendering.md)):
+1. **GNU C++ 2.8.1 RTTI (`type_info`) class names:** Compiling the 29 C++ units with `-frtti` embeds the original authors' exact class names as null-terminated strings inside `BOOT`, `RESIDENT`, and the overlays. All 18 polymorphic game view-loop and menu classes carry their verified retail names (matching [systems/view-loops-and-rendering.md](systems/view-loops-and-rendering.md)):
    - `VendorBootLogo` (`BOOT`)
    - `ScreenViewLoop`, `psxViewLoop`, `psxViewLoopDoubleBuffer` (`RESIDENT`)
    - `RaceViewLoop`, `RaceDevelopment`, `QuickMenu`, `PreQuickMenuIO`, `RaceMenuLoop`, `ArcadeRaceLoop`, `GranTurismoRaceLoop` (`OVL0_RACE`)

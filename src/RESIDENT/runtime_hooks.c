@@ -1,3 +1,4 @@
+#include "psx_thunks.h"
 #include "gt2_config.h"
 #include "gt2_timing.h"
 #include <sys/types.h>
@@ -2510,12 +2511,7 @@ void cache_texture_glyph_4bpp(short *surface, unsigned char *entry)
     entry[14] = 1;
 }
 
-__asm__(".text\n"
-        ".align 2\n"
-        ".globl cd_stream_reset\n"
-        "cd_stream_reset:\n"
-        "\tlui $4, %hi(g_cd_stream_state)\n"
-        "\taddiu $4, $4, %lo(g_cd_stream_state)\n");
+PSX_ENTRY_cd_stream_reset();
 static void cd_stream_reset_body(void *driver)
     __asm__(".L_cd_stream_reset");
 static void cd_stream_reset_body(void *driver)
@@ -2673,12 +2669,7 @@ void cd_stream_wait_command7(void)
     } while (commandResult == 0);
 }
 
-__asm__(".text\n"
-        ".align 2\n"
-        ".globl cd_stream_reset_ring\n"
-        "cd_stream_reset_ring:\n"
-        "\tlui $4, %hi(g_cd_stream_state)\n"
-        "\taddiu $4, $4, %lo(g_cd_stream_state)\n");
+PSX_ENTRY_cd_stream_reset_ring();
 static void cd_stream_reset_ring_body(void *driver)
     __asm__(".L_cd_stream_reset_ring_body_body");
 /* Clear pending CD request state and reset the ring counters and indices. */
@@ -2718,12 +2709,7 @@ typedef struct CdStreamSectorCursor {
     unsigned short sectorIndex;
 } CdStreamSectorCursor;
 
-__asm__(".text\n"
-        ".align 2\n"
-        ".globl cd_stream_get_sector_address\n"
-        "cd_stream_get_sector_address:\n"
-        "\tlui $4, %hi(g_cd_stream_state)\n"
-        "\taddiu $4, $4, %lo(g_cd_stream_state)\n");
+PSX_ENTRY_cd_stream_get_sector_address();
 /* Return the current ring sector address using 2048-byte sectors. */
 static unsigned int cd_stream_sector_address(CdStreamSectorCursor *cursor)
 {
@@ -2742,12 +2728,7 @@ struct RingPop {
     unsigned short head;
 };
 
-__asm__(".text\n"
-        ".align 2\n"
-        ".globl cd_stream_pop_sector\n"
-        "cd_stream_pop_sector:\n"
-        "\tlui $4, %hi(g_cd_stream_state)\n"
-        "\taddiu $4, $4, %lo(g_cd_stream_state)\n");
+PSX_ENTRY_cd_stream_pop_sector();
 static void cd_stream_pop_sector_body(struct RingPop *s)
     __asm__(".L_cd_stream_pop_sector_body_body");
 /* Advance the consumer index with wraparound and decrement the buffered sector count under lock. */
@@ -2774,12 +2755,7 @@ struct RingWait {
     volatile unsigned char active;
 };
 
-__asm__(".text\n"
-        ".align 2\n"
-        ".globl cd_stream_wait_for_sector\n"
-        "cd_stream_wait_for_sector:\n"
-        "\tlui $4, %hi(g_cd_stream_state)\n"
-        "\taddiu $4, $4, %lo(g_cd_stream_state)\n");
+PSX_ENTRY_cd_stream_wait_for_sector();
 static unsigned int cd_stream_wait_for_sector_body(struct RingWait *s)
     __asm__(".L_cd_stream_wait_for_sector_body_body");
 /* Wait for a buffered sector, restarting an idle request when the ring has room, and return its address. */

@@ -21,6 +21,7 @@
 #include "psx_scratchpad.h"
 #include "gte_inline.h"
 #include "table_hook.h"
+#include "car_parts.h"
 #include "resident_internal.h"
 
 void car_settings_noop(void)
@@ -161,14 +162,15 @@ int is_suspension_last_byte_zero(unsigned char *base)
 extern void build_selected_car_part_refs(void *, void *);
 extern unsigned short compute_car_max_power(void *spec, unsigned short *dyno);
 
-void compute_car_performance_summary(void *car_state, unsigned char *summary)
+void compute_car_performance_summary(CarSource *car_state, CarPerformanceSummary *result)
 {
+    unsigned char *summary = (unsigned char *)result;
     unsigned char car_config[200];
     unsigned char *spec = PSX_SCRATCH(unsigned char);
     unsigned short *dyno = PSX_SCRATCH_AT(unsigned short, 0x1c0);
 
     build_selected_car_part_refs(car_state, car_config);
-    buildCarSettingsTable((struct TableInput *)car_config, (struct TableOutput *)spec);
+    buildCarSettingsTable((CarPartRows *)car_config, (CarSettingsSpec *)spec);
     compute_car_max_power(spec, (unsigned short *)(spec + 0x1c0));
     *(unsigned short *)(summary + 2) = dyno[0];
     *(unsigned short *)(summary + 4) = dyno[2];
@@ -1302,13 +1304,13 @@ unsigned int set_palette_entry_from_rgb555(unsigned int *palette, int index, uns
 
 void load_and_relocate_car_model(unsigned int model_file_index, unsigned int model_buffer, unsigned int texture_page)
 {
-    volume_read_entry_alt(model_file_index, (void *)model_buffer);
+    volume_inflate_entry(model_file_index, (void *)model_buffer);
     relocate_car_model_and_set_texture_page(model_buffer, texture_page);
 }
 
 void load_car_model_companion_file(unsigned int model_file_index, unsigned int destination)
 {
-    volume_read_entry_alt(model_file_index + 1, (void *)destination);
+    volume_inflate_entry(model_file_index + 1, (void *)destination);
 }
 
 

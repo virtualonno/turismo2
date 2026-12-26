@@ -179,44 +179,44 @@
     {
       "id": "game",
       "measures": {
-        "complete_code": 655100,
+        "complete_code": 658068,
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 295,
+        "complete_units": 296,
         "fuzzy_match_percent": 100.0,
-        "matched_code": 655100,
+        "matched_code": 658068,
         "matched_code_percent": 100.0,
         "matched_data": 0,
         "matched_data_percent": 100.0,
-        "matched_functions": 2592,
+        "matched_functions": 2609,
         "matched_functions_percent": 100.0,
-        "total_code": 655100,
+        "total_code": 658068,
         "total_data": 0,
-        "total_functions": 2592,
-        "total_units": 295
+        "total_functions": 2609,
+        "total_units": 296
       },
       "name": "Game"
     },
     {
       "id": "asm",
       "measures": {
-        "complete_code": 76700,
+        "complete_code": 73732,
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 19,
+        "complete_units": 18,
         "fuzzy_match_percent": 100.0,
-        "matched_code": 76700,
+        "matched_code": 73732,
         "matched_code_percent": 100.0,
         "matched_data": 0,
         "matched_data_percent": 100.0,
-        "matched_functions": 49,
+        "matched_functions": 32,
         "matched_functions_percent": 100.0,
-        "total_code": 76700,
+        "total_code": 73732,
         "total_data": 0,
-        "total_functions": 49,
-        "total_units": 19
+        "total_functions": 32,
+        "total_units": 18
       },
       "name": "Assembly"
     },
@@ -377,7 +377,7 @@
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "volume_read_at_offset_alt",
+          "name": "volume_inflate_at_offset",
           "size": 56
         },
         {
@@ -392,7 +392,7 @@
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "volume_read_file_alt",
+          "name": "volume_inflate_file",
           "size": 52
         },
         {
@@ -402,7 +402,7 @@
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "volume_read_entry_alt",
+          "name": "volume_inflate_entry",
           "size": 36
         },
         {
@@ -1072,7 +1072,7 @@
       "metadata": {
         "complete": true,
         "module_name": "SCPS_101.16",
-        "origin": "documented_asm",
+        "origin": "machine_contract",
         "progress_categories": [
           "SCPS_101.16",
           "asm"
@@ -1110,7 +1110,7 @@
       "metadata": {
         "complete": true,
         "module_name": "SCPS_101.16",
-        "origin": "documented_asm",
+        "origin": "machine_contract",
         "progress_categories": [
           "SCPS_101.16",
           "asm"
@@ -1249,7 +1249,7 @@
       "metadata": {
         "complete": true,
         "module_name": "SCPS_101.16",
-        "origin": "documented_asm",
+        "origin": "machine_contract",
         "progress_categories": [
           "SCPS_101.16",
           "asm"
@@ -3457,7 +3457,7 @@
       "functions": [
         {
           "fuzzy_match_percent": 100.0,
-          "name": "copyTableValuesToRecord",
+          "name": "copyCarValuesToDatabaseRecord",
           "size": 36
         },
         {
@@ -3507,12 +3507,12 @@
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/RESIDENT/table_hook.c::copyTableSettingPair",
+          "name": "src/RESIDENT/table_hook.c::copyCarSettingPair",
           "size": 24
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "src/RESIDENT/table_hook.c::applyTableInputByteMap",
+          "name": "src/RESIDENT/table_hook.c::applyCarPartByteMap",
           "size": 48
         },
         {
@@ -3560,12 +3560,12 @@
       "functions": [
         {
           "fuzzy_match_percent": 100.0,
-          "name": "table_hook_write_selected_byte_422",
+          "name": "write_car_spec_asc_threshold",
           "size": 68
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "table_hook_write_selected_byte_418",
+          "name": "write_car_spec_tcs_scale",
           "size": 68
         },
         {
@@ -3921,7 +3921,7 @@
       "metadata": {
         "complete": true,
         "module_name": "SCPS_101.16",
-        "origin": "documented_asm",
+        "origin": "machine_contract",
         "progress_categories": [
           "SCPS_101.16",
           "asm"
@@ -4700,7 +4700,7 @@
       "metadata": {
         "complete": true,
         "module_name": "SCPS_101.16",
-        "origin": "documented_asm",
+        "origin": "machine_contract",
         "progress_categories": [
           "SCPS_101.16",
           "asm"
@@ -4904,10 +4904,10 @@
       "metadata": {
         "complete": true,
         "module_name": "SCPS_101.16",
-        "origin": "machine_contract",
+        "origin": "compiled",
         "progress_categories": [
           "SCPS_101.16",
-          "asm"
+          "game"
         ],
         "source_path": "src/RESIDENT/cd_stream_driver.c"
       },
@@ -4942,7 +4942,7 @@
       "metadata": {
         "complete": true,
         "module_name": "SCPS_101.16",
-        "origin": "documented_asm",
+        "origin": "machine_contract",
         "progress_categories": [
           "SCPS_101.16",
           "asm"
@@ -5905,9 +5905,9 @@
           "SCPS_101.16",
           "game"
         ],
-        "source_path": "src/RESIDENT/packet_pool.cpp"
+        "source_path": "src/RESIDENT/packet_pool.c"
       },
-      "name": "SCPS_101.16/src/RESIDENT/packet_pool.cpp"
+      "name": "SCPS_101.16/src/RESIDENT/packet_pool.c"
     },
     {
       "functions": [
@@ -6054,9 +6054,9 @@
           "SCPS_101.16",
           "game"
         ],
-        "source_path": "src/RESIDENT/prim_buffer.cpp"
+        "source_path": "src/RESIDENT/prim_buffer.c"
       },
-      "name": "SCPS_101.16/src/RESIDENT/prim_buffer.cpp"
+      "name": "SCPS_101.16/src/RESIDENT/prim_buffer.c"
     },
     {
       "functions": [
@@ -6228,7 +6228,7 @@
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "cd_stream_get_track_key__Fi",
+          "name": "cd_stream_get_track_key",
           "size": 36
         },
         {
@@ -6238,7 +6238,7 @@
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "cd_stream_get_track_duration_seconds__Fi",
+          "name": "cd_stream_get_track_duration_seconds",
           "size": 72
         }
       ],
@@ -6268,9 +6268,9 @@
           "SCPS_101.16",
           "game"
         ],
-        "source_path": "src/RESIDENT/cd_stream_table.cpp"
+        "source_path": "src/RESIDENT/cd_stream_table.c"
       },
-      "name": "SCPS_101.16/src/RESIDENT/cd_stream_table.cpp"
+      "name": "SCPS_101.16/src/RESIDENT/cd_stream_table.c"
     },
     {
       "functions": [
@@ -6605,7 +6605,7 @@
       "metadata": {
         "complete": true,
         "module_name": "SCPS_101.16",
-        "origin": "documented_asm",
+        "origin": "machine_contract",
         "progress_categories": [
           "SCPS_101.16",
           "asm"
@@ -7134,9 +7134,9 @@
           "SCPS_101.16",
           "game"
         ],
-        "source_path": "src/RESIDENT/pad_vibration.cpp"
+        "source_path": "src/RESIDENT/pad_vibration.c"
       },
-      "name": "SCPS_101.16/src/RESIDENT/pad_vibration.cpp"
+      "name": "SCPS_101.16/src/RESIDENT/pad_vibration.c"
     },
     {
       "functions": [
@@ -17302,9 +17302,9 @@
           "OVL1_TITLE.bin",
           "game"
         ],
-        "source_path": "src/OVL1_TITLE/title_min_max.cpp"
+        "source_path": "src/OVL1_TITLE/title_min_max.c"
       },
-      "name": "OVL1_TITLE.bin/src/OVL1_TITLE/title_min_max.cpp"
+      "name": "OVL1_TITLE.bin/src/OVL1_TITLE/title_min_max.c"
     },
     {
       "functions": [
@@ -17355,9 +17355,9 @@
           "OVL1_TITLE.bin",
           "game"
         ],
-        "source_path": "src/OVL1_TITLE/menu_race_selection.cpp"
+        "source_path": "src/OVL1_TITLE/menu_race_selection.c"
       },
-      "name": "OVL1_TITLE.bin/src/OVL1_TITLE/menu_race_selection.cpp"
+      "name": "OVL1_TITLE.bin/src/OVL1_TITLE/menu_race_selection.c"
     },
     {
       "functions": [
@@ -17519,9 +17519,9 @@
           "OVL1_TITLE.bin",
           "game"
         ],
-        "source_path": "src/OVL1_TITLE/title_race_setup_dispatch.cpp"
+        "source_path": "src/OVL1_TITLE/title_race_setup_dispatch.c"
       },
-      "name": "OVL1_TITLE.bin/src/OVL1_TITLE/title_race_setup_dispatch.cpp"
+      "name": "OVL1_TITLE.bin/src/OVL1_TITLE/title_race_setup_dispatch.c"
     },
     {
       "functions": [
@@ -17557,9 +17557,9 @@
           "OVL1_TITLE.bin",
           "game"
         ],
-        "source_path": "src/OVL1_TITLE/menu_font_load.cpp"
+        "source_path": "src/OVL1_TITLE/menu_font_load.c"
       },
-      "name": "OVL1_TITLE.bin/src/OVL1_TITLE/menu_font_load.cpp"
+      "name": "OVL1_TITLE.bin/src/OVL1_TITLE/menu_font_load.c"
     },
     {
       "functions": [
@@ -17595,9 +17595,9 @@
           "OVL1_TITLE.bin",
           "game"
         ],
-        "source_path": "src/OVL1_TITLE/menu_font_upload.cpp"
+        "source_path": "src/OVL1_TITLE/menu_font_upload.c"
       },
-      "name": "OVL1_TITLE.bin/src/OVL1_TITLE/menu_font_upload.cpp"
+      "name": "OVL1_TITLE.bin/src/OVL1_TITLE/menu_font_upload.c"
     },
     {
       "functions": [
@@ -20409,9 +20409,9 @@
           "OVL2_ARCADE.bin",
           "game"
         ],
-        "source_path": "src/OVL1_TITLE/title_min_max.cpp"
+        "source_path": "src/OVL1_TITLE/title_min_max.c"
       },
-      "name": "OVL2_ARCADE.bin/src/OVL1_TITLE/title_min_max.cpp"
+      "name": "OVL2_ARCADE.bin/src/OVL1_TITLE/title_min_max.c"
     },
     {
       "functions": [
@@ -20462,9 +20462,9 @@
           "OVL2_ARCADE.bin",
           "game"
         ],
-        "source_path": "src/OVL1_TITLE/menu_race_selection.cpp"
+        "source_path": "src/OVL1_TITLE/menu_race_selection.c"
       },
-      "name": "OVL2_ARCADE.bin/src/OVL1_TITLE/menu_race_selection.cpp"
+      "name": "OVL2_ARCADE.bin/src/OVL1_TITLE/menu_race_selection.c"
     },
     {
       "functions": [
@@ -20505,9 +20505,9 @@
           "OVL2_ARCADE.bin",
           "game"
         ],
-        "source_path": "src/OVL1_TITLE/menu_car_entries.cpp"
+        "source_path": "src/OVL1_TITLE/menu_car_entries.c"
       },
-      "name": "OVL2_ARCADE.bin/src/OVL1_TITLE/menu_car_entries.cpp"
+      "name": "OVL2_ARCADE.bin/src/OVL1_TITLE/menu_car_entries.c"
     },
     {
       "functions": [
@@ -20716,9 +20716,9 @@
           "OVL2_ARCADE.bin",
           "game"
         ],
-        "source_path": "src/OVL1_TITLE/menu_font_load.cpp"
+        "source_path": "src/OVL1_TITLE/menu_font_load.c"
       },
-      "name": "OVL2_ARCADE.bin/src/OVL1_TITLE/menu_font_load.cpp"
+      "name": "OVL2_ARCADE.bin/src/OVL1_TITLE/menu_font_load.c"
     },
     {
       "functions": [
@@ -20754,9 +20754,9 @@
           "OVL2_ARCADE.bin",
           "game"
         ],
-        "source_path": "src/OVL1_TITLE/menu_font_upload.cpp"
+        "source_path": "src/OVL1_TITLE/menu_font_upload.c"
       },
-      "name": "OVL2_ARCADE.bin/src/OVL1_TITLE/menu_font_upload.cpp"
+      "name": "OVL2_ARCADE.bin/src/OVL1_TITLE/menu_font_upload.c"
     },
     {
       "functions": [
@@ -23587,9 +23587,9 @@
           "OVL4_GTMENU.bin",
           "game"
         ],
-        "source_path": "src/OVL1_TITLE/title_min_max.cpp"
+        "source_path": "src/OVL1_TITLE/title_min_max.c"
       },
-      "name": "OVL4_GTMENU.bin/src/OVL1_TITLE/title_min_max.cpp"
+      "name": "OVL4_GTMENU.bin/src/OVL1_TITLE/title_min_max.c"
     },
     {
       "functions": [
@@ -23640,9 +23640,9 @@
           "OVL4_GTMENU.bin",
           "game"
         ],
-        "source_path": "src/OVL1_TITLE/menu_race_selection.cpp"
+        "source_path": "src/OVL1_TITLE/menu_race_selection.c"
       },
-      "name": "OVL4_GTMENU.bin/src/OVL1_TITLE/menu_race_selection.cpp"
+      "name": "OVL4_GTMENU.bin/src/OVL1_TITLE/menu_race_selection.c"
     },
     {
       "functions": [
@@ -23683,9 +23683,9 @@
           "OVL4_GTMENU.bin",
           "game"
         ],
-        "source_path": "src/OVL1_TITLE/menu_car_entries.cpp"
+        "source_path": "src/OVL1_TITLE/menu_car_entries.c"
       },
-      "name": "OVL4_GTMENU.bin/src/OVL1_TITLE/menu_car_entries.cpp"
+      "name": "OVL4_GTMENU.bin/src/OVL1_TITLE/menu_car_entries.c"
     },
     {
       "functions": [
@@ -23794,9 +23794,9 @@
           "OVL4_GTMENU.bin",
           "game"
         ],
-        "source_path": "src/OVL1_TITLE/menu_font_load.cpp"
+        "source_path": "src/OVL1_TITLE/menu_font_load.c"
       },
-      "name": "OVL4_GTMENU.bin/src/OVL1_TITLE/menu_font_load.cpp"
+      "name": "OVL4_GTMENU.bin/src/OVL1_TITLE/menu_font_load.c"
     },
     {
       "functions": [
@@ -26811,9 +26811,9 @@
           "BOOT.bin",
           "game"
         ],
-        "source_path": "src/BOOT/boot_disc_index.cpp"
+        "source_path": "src/BOOT/boot_disc_index.c"
       },
-      "name": "BOOT.bin/src/BOOT/boot_disc_index.cpp"
+      "name": "BOOT.bin/src/BOOT/boot_disc_index.c"
     },
     {
       "functions": [

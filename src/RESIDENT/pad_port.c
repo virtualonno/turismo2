@@ -1,3 +1,4 @@
+#include "psx_thunks.h"
 #include "gt2_config.h"
 #include <sys/types.h>
 #include <libpad.h>
@@ -10,12 +11,7 @@ struct PadPorts g_pad_ports_state;
 void vsync_list_add(void *list, void *hook);
 void pad_ports_vsync_callback(void);
 
-__asm__(".text\n"
-        ".align 2\n"
-        ".globl pad_ports_start\n"
-        "pad_ports_start:\n"
-        "\tlui $4, %hi(g_pad_ports_state)\n"
-        "\taddiu $4, $4, %lo(g_pad_ports_state)\n");
+PSX_ENTRY_pad_ports_start();
 static void pad_ports_start_body(struct PadPorts *ports)
     __asm__(".L_pad_ports_start_body_body");
 static void pad_ports_start_body(struct PadPorts *ports)
@@ -32,12 +28,7 @@ struct PadMappingSource;
 static void pad_port_refresh_actuator_count(struct PadPorts *ports, int port);
 extern void pad_source_poll(struct PadMappingSource *source);
 
-__asm__(".text\n"
-        ".align 2\n"
-        ".globl pad_ports_vsync_callback\n"
-        "pad_ports_vsync_callback:\n"
-        "\tlui $4, %hi(g_pad_ports_state)\n"
-        "\taddiu $4, $4, %lo(g_pad_ports_state)\n");
+PSX_ENTRY_pad_ports_vsync_callback();
 static void pad_ports_vsync_body(struct PadPorts *ports)
     __asm__(".L_pad_ports_vsync_callback_body");
 static void pad_ports_vsync_body(struct PadPorts *ports)

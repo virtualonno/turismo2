@@ -13,7 +13,7 @@ The 18 classes split into two inheritance trees:
 
 ## Double-buffered ordering tables, primitive pools, and PAL overscan
 
-`psxViewLoop` (`src/RESIDENT/psx_view_loop.cpp`) embeds a 32-byte `ViewOtPool` (`src/RESIDENT/ordering_table.cpp`, `ot_pool.c`, `packet_pool.cpp`) and a 12-byte `ViewPrimBuf` (`src/RESIDENT/prim_buffer.cpp`). Every frame overlaps CPU preparation with GPU drawing:
+`psxViewLoop` (`src/RESIDENT/psx_view_loop.cpp`) embeds a 32-byte `ViewOtPool` (`src/RESIDENT/ordering_table.cpp`, `ot_pool.c`, `packet_pool.c`) and a 12-byte `ViewPrimBuf` (`src/RESIDENT/prim_buffer.c`). Every frame overlaps CPU preparation with GPU drawing:
 
 1. `ot_pool_end()` launches GPU Linked-List DMA (`DMA2`, `gpu_start_linked_list_dma`) for frame `N - 1` while the CPU prepares frame `N`.
 2. `ot_pool_swap()` and `ot_pool_clear_half()` toggle the OT half and fire DMA Channel 6 (OTC) reverse clear (`ot_clear_dma`).

@@ -1,4 +1,5 @@
 #include "gt2_config.h"
+#include "menu_race_data.h"
 #include "gt2_volume_ids.h"
 #include "gt2_race_config.h"
 
@@ -39,7 +40,6 @@ NamedCode g_menu_race_file_codes[28] = {
     { "DRC0003", RACE_FILE_BASE + 23 },
     { 0, -1 },
 };
-extern "C" int crt_strcmp(const char *, const char *);
 
 extern "C" int GTMenuLookupValueByName(const char *name)
 {

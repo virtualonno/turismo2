@@ -1,14 +1,7 @@
+#include "menu_color.h"
 #include "menu_race_data.h"
 
-extern unsigned char g_five_character_decode_table[64];
-extern "C" int get_car_variant_value_by_code(int, char);
-extern "C" unsigned int get_car_variant_values_and_codes(int, unsigned short **, unsigned char **);
-extern "C" unsigned int next_seeded_random(int);
-
-extern "C" int GTMenuMaxOfThree(int, int, int);
-extern "C" int GTMenuMinOfThree(int, int, int);
-
-extern "C" void GTMenuConvertRGB555ToHSV(unsigned short col, short *hsv)
+void GTMenuConvertRGB555ToHSV(unsigned short col, short *hsv)
 {
     int r, g, b;
     int max, min;
@@ -61,7 +54,7 @@ static inline void *race_tables(int flag)
     return t;
 }
 
-extern "C" int GTMenuPickRandomRaceCarAndColor(CarPick *dst, struct PackedTableDirectory *group, const ModelList *models,
+int GTMenuPickRandomRaceCarAndColor(CarPick *dst, struct PackedTableDirectory *group, const ModelList *models,
                              int seed, CarPick *taken, int ntaken)
 {
     short hsv[3];
@@ -71,7 +64,7 @@ extern "C" int GTMenuPickRandomRaceCarAndColor(CarPick *dst, struct PackedTableD
     int tries;
     int count;
     unsigned int model;
-    unsigned short color;
+    unsigned short color, chosen;
     int i;
     int car_id;
     unsigned char id;
@@ -117,7 +110,7 @@ pick:
                 goto retry;
         }
     }
-unsigned short chosen = model;
+    chosen = model;
     car_id = *(int *)stride_table_get_row(table, (model & 0xffff) - 1);
     if (color != 0) {
         int color_code = g_five_character_decode_table[color];
@@ -143,7 +136,7 @@ unsigned short chosen = model;
     return color;
 }
 
-extern "C" void GTMenuAssignRaceCarColor(CarColorDst *rec, int x, int idx, int y)
+void GTMenuAssignRaceCarColor(CarColorDst *rec, int x, int idx, int y)
 {
     unsigned char b;
     unsigned short h;
@@ -167,7 +160,7 @@ extern "C" void GTMenuAssignRaceCarColor(CarColorDst *rec, int x, int idx, int y
     rec->color_val = h;
 }
 
-extern "C" RaceSetup *GTMenuCreateRaceSetupFromEvent(int load, int flag, RaceDef *def, void *car1, CarPick *pick1, void *car2, CarPick *pick2)
+RaceSetup *GTMenuCreateRaceSetupFromEvent(int load, int flag, RaceDef *def, void *car1, CarPick *pick1, void *car2, CarPick *pick2)
 {
     CarPick picks[6];
     int seed;

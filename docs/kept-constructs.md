@@ -5,11 +5,11 @@ compiled-unit COP2/GTE (`mfc2`/`mtc2`/`ctc2`/`cfc2`/`lwc2`/`swc2`/`c2`) operatio
 `include/gte_inline.h`, and all 24-bit GPU ordering-table tag splices (`lwl`/`swl`),
 unaligned 32-bit loads/stores, asynchronous `HI`/`LO` multiply/divide ops, and `$sp` capture
 live in `include/psx_intrinsics.h` (`include/psx_hw.h` holds pure MMIO register definitions with
-zero inline assembly). Outside the 18 standalone `.s` units and those two inline-assembly headers,
-`src/**/*.c{,pp}` retains 105 `__asm__` constructs: 47 file-scope singleton entry thunks, 45
-symbol-alias declarations, 6 empty register-liveness barriers in `src/RESIDENT/engine_curve.c`
-(`fixed_mul_q{12,16,8}_low32_trunc{,_shift}`), 4 Scratchpad (`0x1f800000`) `"memory"` barriers,
-2 `.globl` aliases, and 1 alternate-stack `jal` in `src/RESIDENT/inflate_stream.c` ([assembly.md](assembly.md)).
+zero inline assembly). The 47 fallthrough entries are defined in
+`include/psx_thunks.h`; `PSX_START_INFLATE` in `include/psx_intrinsics.h` switches stacks.
+See [assembly.md](assembly.md) for the entry and coroutine contracts. The remaining inline
+constructs include symbol aliases, six register-liveness barriers in `engine_curve.c` and
+four scratchpad memory barriers in the race sky renderer.
 A small set of routines (audited below) retains explicit
 `do { ... } while (0);` scheduling/allocation boundaries, `volatile` loads, `goto` layouts, or
 duplicated/dead branches where every tested plainer form compiles to different bytes under GCC

@@ -1,7 +1,6 @@
 #include "psx_view_loop.h"
+#include "view_clip.h"
 #include "psx_intrinsics.h"
-extern "C" unsigned long *g_prim_buf_ptr;
-extern "C" void ot_layer_set_clip(ViewOtLayer *, ViewRect *);
 void ot_pool_begin(ViewOtPool *pool, ViewRect *rect)
 {
     unsigned int *p = (unsigned int *)g_prim_buf_ptr;
@@ -70,8 +69,6 @@ extern "C" void ot_pool_finalize(ViewOtPool *pool)
         PSX_OT_SET_TAG_OV(ot, (unsigned long)(p + 2) << 8);
     }
 }
-
-extern "C" void gpu_start_linked_list_dma(unsigned int address);
 
 void ot_pool_end(ViewOtPool *pool)
 {

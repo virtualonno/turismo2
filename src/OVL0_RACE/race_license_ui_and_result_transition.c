@@ -1,6 +1,7 @@
 /*
  * License-test grading, Kid/mercy-pass threshold handling, all-gold prize car
  * awards, and pre/post-test transition pages.
+#include "volume_directory.h"
  */
 #include "race_block.h"
 #include "race_mid_internal.h"
@@ -639,7 +640,7 @@ static void race_load_license_prize_preview(unsigned int licenseGroup, unsigned 
     unsigned int offset;
 
     entry = (unsigned short *)volume_find_pair_by_key(encode_five_character_code((void *)((unsigned int *)g_license_prize_model_keys)[licenseGroup]));
-    volume_read_entry_alt(entry[2] + 1, (void *)g_license_prize_texture_buffer);
+    volume_inflate_entry(entry[2] + 1, (void *)g_license_prize_texture_buffer);
     textureBank = (char *)g_license_prize_texture_buffer;
     rect.x = 512;
     rect.y = 256;
@@ -651,7 +652,7 @@ static void race_load_license_prize_preview(unsigned int licenseGroup, unsigned 
     transfer_texture_page_clut_bank(palette, 24, 0);
     offset = 0xcf394 + 3;
     modelBuffer = (void *)((offset + (unsigned long)&g_race_context) & ~3);
-    volume_read_entry_alt(entry[2], modelBuffer);
+    volume_inflate_entry(entry[2], modelBuffer);
     relocate_car_model_and_set_texture_page(modelBuffer, 24);
     state = (char *)g_race_result_state;
     icon = (struct RacePreviewIcon *)(1680 + state);

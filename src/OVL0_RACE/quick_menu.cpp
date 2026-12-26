@@ -1,46 +1,16 @@
 #include "menu_draw.h"
+#include "movie_pad_table.h"
 #include "gt2_config.h"
 #include "gt2_volume_ids.h"
 #include "arcade_race_loop.h"
 
-#include <sys/types.h>
-#include <libgte.h>
-#include <libgpu.h>
+#include "race_menu_io.h"
 
-extern "C" {
-void gpu_upload_tim_block_to_rect(u_long *p, RECT *r);
-void cd_stream_play_track(int arg, int flag);
-void cd_stream_stop(void);
-int race_uses_first_quick_menu_image(void);
-int race_uses_second_quick_menu_image(void);
-}
-
-extern RaceGameState g_game_state;
-extern unsigned char g_movie_pad_table[];
-extern void *g_race_ctx_ptr;
-extern QuickMenu *g_race_tail_menu;
-extern unsigned char g_race_message_auxiliary_state[];
-extern unsigned char g_quick_menu_ot_pool_buffer[];
-extern u_long g_car_resource_workspace[];
-extern unsigned char g_race_title_ctx_buffer[];
-extern unsigned int g_arcade_frame_counter;
-
-extern unsigned int g_volume_base_lba;
-extern unsigned char g_pre_quick_menu_prim_buffer[];
-extern "C" unsigned int get_asset_pack_size(unsigned int id);
-extern "C" unsigned int volume_file_sector(int id);
-extern "C" void race_request_reset(PreQuickMenuReq *req);
-extern "C" void race_request_issue(PreQuickMenuReq *req, void *buf, unsigned int sector, unsigned int size);
-extern "C" int race_request_poll_cd_stream(PreQuickMenuReq *);
-extern unsigned char g_race_menu_asset_buffer[];
-extern unsigned char *g_race_result_state;
 struct MenuDataPair { unsigned char *first, *second; unsigned char count, index; };
-extern "C" {
 struct MenuDataPair g_race_font_large __attribute__((common));
 struct MenuDataPair g_race_font_body __attribute__((common));
 struct MenuDataPair g_race_font_medium __attribute__((common));
 struct MenuDataPair g_race_font_small __attribute__((common));
-}
 
 void gpu_upload_tim_pixels_to_texture_page(u_long *tim, int tpage)
 {
@@ -193,7 +163,6 @@ void QuickMenu::on_start()
     m_last_frame_cnt = 0;
 }
 
-extern "C" void update_input_slot_codes(short *);
 int QuickMenu::on_update()
 {
     int running = 1;
@@ -385,9 +354,6 @@ extern "C" int race_uses_second_quick_menu_image(void)
     return g_game_state.get_config()->race_type == 3;
 }
 
-extern "C" void loadFontTexturePage(int);
-extern "C" void gpu_submit_vram_move(void *);
-extern "C" void gpu_dma_sync(void);
 void PreQuickMenuIO::on_pre_update()
 {
     struct Move { u_long tag; short x, y; RECT src; } move;

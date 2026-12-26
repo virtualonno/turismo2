@@ -1,4 +1,8 @@
 #include "gt2_volume_ids.h"
+#include "view_clip.h"
+#include "menu_assets.h"
+#include "movie_pad_table.h"
+#include "arcade_menu_io.h"
 #include "menu_draw.h"
 #include "arcade_menu.h"
 #include "arcade_menu_support.h"
@@ -8,57 +12,10 @@ ArcadeMenu::~ArcadeMenu()
 {
 }
 
-
-extern "C" {
-extern int g_arcade_racing_prim_buffer;
-extern struct ArcadeFlags g_arcade_movie_player_state;
-int get_asset_pack_size(int);
-void arcade_clear_state_halfword(unsigned int);
-int arcade_update_menu_asset_pack_read(short *, char *);
-void arcade_draw_menu_page(int, int, int, int);
-int arcade_poll_menu_loader_completion(char *);
-void arcade_step_movie_frame(void *, unsigned int);
-extern unsigned char g_arcade_car_load_buffer_2_p1[0x8000];
-extern char *g_license_test_table_directory;
-extern signed char g_arcade_menu_exit_action;
-extern unsigned char g_race_block_base;
-
-extern char g_arcade_menu_prim_buffer[], g_arcade_menu_ot_pool_buffer[], g_arcade_table_dir_buffer[], g_arcade_regional_car_table_buffer[];
-extern unsigned short g_arcade_car_load_parameters[], g_arcade_car_load_parameter_1;
-extern short g_arcade_page6_pack_by_language[], g_arcade_page28_pack_by_language[], g_arcade_asset_pack_read_state[];
-extern char g_arcade_car_shadow_model_buffer[], g_arcade_car_shadow_texture_buffer[], g_arcade_movie_stream_buffer[], g_arcade_car_load_buffers_0[];
-extern char g_arcade_car_load_buffers_1[], g_arcade_car_load_buffers_3[], g_arcade_car_load_buffers_4[], g_arcade_car_load_buffer_5[];
-extern char g_arcade_player_load_states[], g_arcade_image_pair_buffers[], g_arcade_car_load_buffer_2_p2[], g_arcade_menu_text_state[];
-extern char g_arcade_title_context_buffer[], g_movie_pad_table[];
-extern int g_title_ctx_ptr, g_arcade_title_ctx_ptr;
-typedef struct { long vx, vy, vz; } Vec3;
-extern Vec3 g_arcade_caption_font_table, g_arcade_ui_font_table;
-extern int g_arcade_title_font_table, g_arcade_small_font_table;
-extern int arcade_load_asset_pack(void *, int), encode_five_character_code(const char *);
-extern void arcade_upload_pack_to_texture_page(void *, int), initialize_regional_car_table(void *, int), volume_read_entry_alt(int, void *);
-extern struct VolumeKey *volume_find_pair_by_key(unsigned int);
-extern char *load_mode1_combined_table_directory(void *, int);
-extern void arcade_init_menu_loader(void *), arcade_init_flags(void *, void *);
-extern void arcade_init_car_load_state(unsigned int, void *, int, unsigned short, unsigned int);
-extern void arcade_init_image_pair(void *, int, void *, void *);
-extern void arcade_init_list_images(void *, short, void *, void *, void *), title_text_init(void *, int), arcade_load_sequence_assets(void), movie_pad_init(void *, int, void *);
-extern void pad_source_reset_buttons(void *), title_ctx_init(void *), title_ctx_setup(int, int, int, int, int, int, int);
-extern void pad_buttons_consume_events(void *, void *), update_input_slot_codes(void *);
-struct ArcadeLoadState;
-struct ArcadeLoadOwner;
-struct ArcadeListState;
-struct ArcadeMovieFlags;
-extern void arcade_update_pair_image_read(void *, signed char *);
-extern void arcade_update_car_load(struct ArcadeLoadState *, struct ArcadeLoadOwner *);
-extern void arcade_update_list_image_load(struct ArcadeListState *, struct ArcadeLoadOwner *);
-extern void arcade_update_flags(struct ArcadeMovieFlags *, signed char *);
-extern int arcade_pop_stack_entry(unsigned int);
-
-void arcade_menu_set_root_page(ArcadeMenuPageSetup *setup, unsigned int root_pages)
+extern "C" void arcade_menu_set_root_page(ArcadeMenuPageSetup *setup, unsigned int root_pages)
 {
     setup->page_index = 0;
     setup->pages = root_pages;
-}
 }
 
 /* Initializes double-buffered display and ordering-table layers for the arcade
@@ -109,32 +66,32 @@ void ArcadeMenu::on_start()
     ot_pool_add_layer(&m_ot_pool, layers + 4);
     ot_pool_add_layer(&m_ot_pool, layers + 5);
     ot_pool_add_layer(&m_ot_pool, layers + 3);
-    arcade_load_asset_pack(((char *)&g_arcade_racing_prim_buffer), g_arcade_page6_pack_by_language[lang]);
-    arcade_upload_pack_to_texture_page(((char *)&g_arcade_racing_prim_buffer), 6);
-    arcade_load_asset_pack(((char *)&g_arcade_racing_prim_buffer), pack_a);
-    arcade_upload_pack_to_texture_page(((char *)&g_arcade_racing_prim_buffer), 11);
-    arcade_load_asset_pack(((char *)&g_arcade_racing_prim_buffer), pack_b);
-    arcade_upload_pack_to_texture_page(((char *)&g_arcade_racing_prim_buffer), 30);
-    arcade_load_asset_pack(((char *)&g_arcade_racing_prim_buffer), pack_c);
-    arcade_upload_pack_to_texture_page(((char *)&g_arcade_racing_prim_buffer), 15);
-    arcade_load_asset_pack(((char *)&g_arcade_racing_prim_buffer), g_arcade_page28_pack_by_language[lang]);
-    arcade_upload_pack_to_texture_page(((char *)&g_arcade_racing_prim_buffer), 28);
+    arcade_load_asset_pack(((char *)g_arcade_racing_prim_buffer), g_arcade_page6_pack_by_language[lang]);
+    arcade_upload_pack_to_texture_page((u_long *)g_arcade_racing_prim_buffer, 6);
+    arcade_load_asset_pack(((char *)g_arcade_racing_prim_buffer), pack_a);
+    arcade_upload_pack_to_texture_page((u_long *)g_arcade_racing_prim_buffer, 11);
+    arcade_load_asset_pack(((char *)g_arcade_racing_prim_buffer), pack_b);
+    arcade_upload_pack_to_texture_page((u_long *)g_arcade_racing_prim_buffer, 30);
+    arcade_load_asset_pack(((char *)g_arcade_racing_prim_buffer), pack_c);
+    arcade_upload_pack_to_texture_page((u_long *)g_arcade_racing_prim_buffer, 15);
+    arcade_load_asset_pack(((char *)g_arcade_racing_prim_buffer), g_arcade_page28_pack_by_language[lang]);
+    arcade_upload_pack_to_texture_page((u_long *)g_arcade_racing_prim_buffer, 28);
     offset = (get_asset_pack_size(pack_d) + 3) & ~3;
-    list = ((char *)&g_arcade_racing_prim_buffer) + offset;
+    list = ((char *)g_arcade_racing_prim_buffer) + offset;
     offset = (offset + arcade_load_asset_pack(list, pack_e) + 3) & ~3;
-    data = ((char *)&g_arcade_racing_prim_buffer) + offset;
+    data = ((char *)g_arcade_racing_prim_buffer) + offset;
     arcade_load_asset_pack(data, pack_f);
     g_license_test_table_directory = load_mode1_combined_table_directory(g_arcade_table_dir_buffer, 0xb000);
     initialize_regional_car_table(g_arcade_regional_car_table_buffer, 0x10000);
     file = (unsigned short *)volume_find_pair_by_key(encode_five_character_code("t002n"));
-    volume_read_entry_alt(file[2], g_arcade_car_shadow_model_buffer);
-    volume_read_entry_alt(file[2] + 1, g_arcade_car_shadow_texture_buffer);
+    volume_inflate_entry(file[2], g_arcade_car_shadow_model_buffer);
+    volume_inflate_entry(file[2] + 1, g_arcade_car_shadow_texture_buffer);
     busy = 0;
     arcade_init_menu_loader(loader);
     loader[2] = 0;
     arcade_init_flags(&g_arcade_movie_player_state, g_arcade_movie_stream_buffer);
     for (i = 0; i < 2; i++) {
-        buffers[0] = g_arcade_car_load_buffers_0 + i * 0x6000;
+        buffers[0] = (char *)g_arcade_car_load_buffers_0[i];
         buffers[1] = g_arcade_car_load_buffers_1 + i * 0xb3a0;
         buffers[2] = (char *)g_arcade_car_load_buffer_2_p1 + i * 0x8000;
         buffers[3] = g_arcade_car_load_buffers_3 + i * 0x8000;
@@ -144,7 +101,7 @@ void ArcadeMenu::on_start()
         arcade_init_car_load_state((unsigned int)players[i], buffers, i + 24, g_arcade_car_load_parameter_1, g_arcade_car_load_parameters[4]);
     }
     for (i = 0; i < 2; i++)
-        arcade_init_image_pair(&pairs[i], i + 22, ((char *)&g_arcade_racing_prim_buffer), g_arcade_image_pair_buffers + i * 0x6000);
+        arcade_init_image_pair(&pairs[i], i + 22, ((char *)g_arcade_racing_prim_buffer), g_arcade_image_pair_buffers + i * 0x6000);
     arcade_init_list_images(list_storage, 22, list, g_arcade_car_load_buffer_2_p1, g_arcade_car_load_buffer_2_p2);
     text = g_arcade_menu_text_state;
     title_text_init(text, 30);
@@ -241,7 +198,6 @@ int ArcadeMenu::on_update()
     return running;
 }
 
-extern "C" {
 typedef struct {
     unsigned short x;
     unsigned short y;
@@ -249,6 +205,7 @@ typedef struct {
     unsigned short h;
 } ArcadePageClip;
 
+extern "C" {
 static void arcade_menu_calc_page_rects(void *state, ArcadePageClip *first, ArcadePageClip *second)
 {
     struct Transition {
@@ -271,9 +228,6 @@ static void arcade_menu_calc_page_rects(void *state, ArcadePageClip *first, Arca
         first->y = -transition->step * 200 / GT2_FADE_OUT_FRAMES;
     }
 }
-
-extern int g_arcade_frame_counter;
-int ot_layer_set_clip(unsigned int, void *);
 }
 
 void ArcadeMenu::on_draw()
@@ -290,10 +244,10 @@ void ArcadeMenu::on_draw()
     fade = (step << 7) / GT2_FADE_OUT_FRAMES;
     if (step > 0) {
         arcade_draw_menu_page((unsigned int)this, (int)previous, (unsigned int)&layers[2], fade);
-        ot_layer_set_clip((unsigned int)&layers[2], &second);
+        ot_layer_set_clip(&layers[2], (ViewRect *)&second);
     }
     arcade_draw_menu_page((unsigned int)this, (int)pages[index], (unsigned int)&layers[1], 128 - fade);
-    ot_layer_set_clip((unsigned int)&layers[1], &first);
+    ot_layer_set_clip(&layers[1], (ViewRect *)&first);
     rect = (ArcadePageClip *)menu_alloc_clip((unsigned long *)layers[3].ot, 0);
     rect->w = 352;
     rect->x = 0;
@@ -302,8 +256,6 @@ void ArcadeMenu::on_draw()
     arcade_step_movie_frame(&g_arcade_movie_player_state, (unsigned int)this);
     frame = *(unsigned int *)&g_arcade_frame_counter;
 }
-
-extern "C" void pad_port_pop_source(void *layer);
 
 void ArcadeMenu::on_end()
 {

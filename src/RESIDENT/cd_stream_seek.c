@@ -1,3 +1,4 @@
+#include "psx_thunks.h"
 #include "cd_stream_seek.h"
 #include "cd_stream.h"
 #include "runtime_hooks.h"
@@ -20,13 +21,7 @@ int cd_stream_wait_until_idle(void (*idle)(void))
 }
 
 
-__asm__(
-    ".text\n"
-    ".align 2\n"
-    ".globl cd_stream_seek_sector\n"
-    "cd_stream_seek_sector:\n"
-    "\tsll $5, $5, 11\n"
-);
+PSX_ENTRY_cd_stream_seek_sector();
 
 int cd_stream_seek_bytes(int file, int offset, int mode)
 {

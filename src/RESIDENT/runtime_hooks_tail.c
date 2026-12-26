@@ -1,3 +1,4 @@
+#include "psx_thunks.h"
 #include "gt2_config.h"
 #include <sys/types.h>
 #include <libetc.h>
@@ -62,14 +63,7 @@ struct SectorState {
     unsigned char active;
 };
 
-__asm__(".text\n"
-        ".align 2\n"
-        ".globl cd_stream_buffer_sector_callback\n"
-        "cd_stream_buffer_sector_callback:\n"
-        "\tmove $6, $5\n"
-        "\tmove $5, $4\n"
-        "\tlui $4, %hi(g_cd_stream_state)\n"
-        "\taddiu $4, $4, %lo(g_cd_stream_state)\n");
+PSX_ENTRY_cd_stream_buffer_sector_callback();
 static unsigned int cd_read_sector_callback_body(struct SectorState *driver, unsigned int sector, unsigned int unused)
     __asm__(".L_cd_read_sector_callback_body_body");
 static unsigned int cd_read_sector_callback_body(struct SectorState *driver, unsigned int sector, unsigned int unused)

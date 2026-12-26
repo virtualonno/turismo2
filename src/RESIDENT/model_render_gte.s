@@ -2,2703 +2,2708 @@
  * Renders eight primitive passes in order: F3, F4, G3, G4 (with optional
  * reflection/specular FT3/FT4 overlay) and FT3, FT4, GT3, GT4 (with optional
  * reflection overlay and 6-level affine midpoint subdivision in Scratchpad
- * 0x1f8000e8..0x1f800328).
- *
- * Uses numeric GPRs ($0-$31) and numeric COP2 registers ($0-$31);
- * COP2 $0 (VXY0 / RT11_RT12) is distinct from GPR $0 (zero). */
+ * 0x1f8000e8..0x1f800328). */
 
 	.text
 	.align	2
+	.equ	SP_BASE_HI, 0x1f80
 
 /* GTE COP2 command encodings (c2 <imm25>). */
 	.equ	GTE_RTPS,	0x180001	/* cmd=0x01 sf=1 lm=0: single-vertex perspective */
 	.equ	GTE_RTPT,	0x280030	/* cmd=0x30 sf=1 lm=0: triple-vertex perspective */
 	.equ	GTE_NCLIP,	0x1400006	/* cmd=0x06 sf=0 lm=0: 2D normal-clip cross product */
 
+/* GNU as 2.9.1 requires numeric operands for most registers. Bind the
+ * ABI names and the two independent COP2 banks once at assembly time. */
+	.macro	render_with_registers zero=$0,v0=$2,v1=$3,a0=$4,a1=$5,a2=$6,a3=$7,t0=$8,t1=$9,t2=$10,t3=$11,t4=$12,t5=$13,t6=$14,t7=$15,s0=$16,s1=$17,s2=$18,s3=$19,s4=$20,s5=$21,s6=$22,t8=$24,ra=$31,GTE_VXY0=$0,GTE_VZ0=$1,GTE_VXY1=$2,GTE_VZ1=$3,GTE_VXY2=$4,GTE_VZ2=$5,GTE_SXY0=$12,GTE_SXY1=$13,GTE_SXY2=$14,GTE_SZ1=$17,GTE_SZ2=$18,GTE_SZ3=$19,GTE_RGB0=$20,GTE_RGB1=$21,GTE_RGB2=$22,GTE_MAC0=$24,GTE_RT11_RT12=$0,GTE_RT13_RT21=$1,GTE_RT22_RT23=$2,GTE_RT31_RT32=$3,GTE_RT33=$4,GTE_TRX=$5,GTE_TRY=$6,GTE_TRZ=$7,GTE_FLAG=$31
+
 /* render_packed_model_gte(const void *model)
- *   In:        $4 (a0) = packed model header (u16 counts at +4..+18 for F3, F4,
+ *   In:        $a0 = packed model header (u16 counts at +4..+18 for F3, F4,
  *                        G3, G4, FT3, FT4, GT3, GT4; vertex table ptr at +20;
  *                        primitive streams at +28..+56); Scratchpad camera/OT/
  *                        prim state loaded by caller
  *   Out:       updates Scratchpad SP_PRIM_OUT (104) and links primitives into OT
- *   Clobbers:  $1-$15, $24-$25; COP2 RT/TR loaded from Scratchpad 120..148,
+ *   Clobbers:  $at, $v0-$v1, $a0-$a3, $t0-$t9; COP2 RT/TR loaded from Scratchpad 120..148,
  *              COP2 data V0-V2/SXY/SZ/MAC and ctrl FLAG clobbered
- *   Preserves: $16-$23, $28-$31 */
+ *   Preserves: $s0-$s7, $gp, $sp, $fp, $ra */
 	.globl	render_packed_model_gte
 	.ent	render_packed_model_gte
 render_packed_model_gte:
 .set noreorder
 .set noat
-	addiu $29, $29, -1080
-	sw $18, 1056($29)
-	addu $18, $4, $0
-	sw $16, 1048($29)
-	lui $16, 0x1f80
-	sw $31, 1076($29)
-	sw $22, 1072($29)
-	sw $21, 1068($29)
-	sw $20, 1064($29)
-	sw $19, 1060($29)
-	sw $17, 1052($29)
-	lw $2, 20($18)
-	addiu $6, $29, 16
+	addiu $sp, $sp, -1080
+	sw \s2, 1056($sp)
+	addu \s2, \a0, \zero
+	sw \s0, 1048($sp)
+	lui \s0, SP_BASE_HI
+	sw \ra, 1076($sp)
+	sw \s6, 1072($sp)
+	sw \s5, 1068($sp)
+	sw \s4, 1064($sp)
+	sw \s3, 1060($sp)
+	sw \s1, 1052($sp)
+	lw \v0, 20(\s2)
+	addiu \a2, $sp, 16
 	jal transform_packed_model_vectors_to_xy
-	sw $2, 112($16)
-	lw $3, 120($16)
-	lw $2, 124($16)
-	ctc2 $3, $5
-	lw $3, 128($16)
-	ctc2 $2, $6
-	ctc2 $3, $7
-	lw $2, 132($16)
-	lw $3, 136($16)
-	ctc2 $2, $0
-	lw $2, 140($16)
-	ctc2 $3, $1
-	lw $3, 144($16)
-	ctc2 $2, $2
-	lw $2, 148($16)
-	ctc2 $3, $3
-	ctc2 $2, $4
-	lhu $2, 4($18)
-	lw $10, 28($18)
-	beq $2, $0, .Lf4_pass
-	addu $12, $16, $0
-	sll $2, $2, 0x4
-	addu $13, $10, $2
-	lw $9, 104($12)
+	sw \v0, 112(\s0)
+	lw \v1, 120(\s0)
+	lw \v0, 124(\s0)
+	ctc2 \v1, \GTE_TRX
+	lw \v1, 128(\s0)
+	ctc2 \v0, \GTE_TRY
+	ctc2 \v1, \GTE_TRZ
+	lw \v0, 132(\s0)
+	lw \v1, 136(\s0)
+	ctc2 \v0, \GTE_RT11_RT12
+	lw \v0, 140(\s0)
+	ctc2 \v1, \GTE_RT13_RT21
+	lw \v1, 144(\s0)
+	ctc2 \v0, \GTE_RT22_RT23
+	lw \v0, 148(\s0)
+	ctc2 \v1, \GTE_RT31_RT32
+	ctc2 \v0, \GTE_RT33
+	lhu \v0, 4(\s2)
+	lw \t2, 28(\s2)
+	beq \v0, \zero, .Lf4_pass
+	addu \t4, \s0, \zero
+	sll \v0, \v0, 0x4
+	addu \t5, \t2, \v0
+	lw \t1, 104(\t4)
 .Lf3_loop:
-	lw $4, 112($12)
-	lw $3, 0($10)
-	lw $11, 4($10)
-	sll $2, $3, 0x3
-	andi $2, $2, 0x7f8
-	addu $2, $2, $4
-	lw $7, 0($2)
-	lw $8, 4($2)
-	sra $2, $3, 0x5
-	andi $2, $2, 0x7f8
-	addu $2, $2, $4
-	lw $5, 0($2)
-	lw $6, 4($2)
-	sra $2, $3, 0xd
-	andi $2, $2, 0x7f8
-	addu $2, $2, $4
-	lw $3, 0($2)
-	lw $2, 4($2)
-	mtc2 $7, $0
-	mtc2 $8, $1
-	mtc2 $5, $4
-	mtc2 $6, $5
-	mtc2 $3, $2
-	mtc2 $2, $3
+	lw \a0, 112(\t4)
+	lw \v1, 0(\t2)
+	lw \t3, 4(\t2)
+	sll \v0, \v1, 0x3
+	andi \v0, \v0, 0x7f8
+	addu \v0, \v0, \a0
+	lw \a3, 0(\v0)
+	lw \t0, 4(\v0)
+	sra \v0, \v1, 0x5
+	andi \v0, \v0, 0x7f8
+	addu \v0, \v0, \a0
+	lw \a1, 0(\v0)
+	lw \a2, 4(\v0)
+	sra \v0, \v1, 0xd
+	andi \v0, \v0, 0x7f8
+	addu \v0, \v0, \a0
+	lw \v1, 0(\v0)
+	lw \v0, 4(\v0)
+	mtc2 \a3, \GTE_VXY0
+	mtc2 \t0, \GTE_VZ0
+	mtc2 \a1, \GTE_VXY2
+	mtc2 \a2, \GTE_VZ2
+	mtc2 \v1, \GTE_VXY1
+	mtc2 \v0, \GTE_VZ1
 	c2 GTE_RTPT
-	cfc2 $2, $31
-	mfc2 $5, $17
-	mfc2 $6, $18
-	mfc2 $7, $19
+	cfc2 \v0, \GTE_FLAG
+	mfc2 \a1, \GTE_SZ1
+	mfc2 \a2, \GTE_SZ2
+	mfc2 \a3, \GTE_SZ3
 	c2 GTE_NCLIP
-	mfc2 $3, $24
-	lb $4, 920($12)
-	bltz $2, .Lf3_next
+	mfc2 \v1, \GTE_MAC0
+	lb \a0, 920(\t4)
+	bltz \v0, .Lf3_next
 	nop
-	bgez $4, .Lf3_cull_check
+	bgez \a0, .Lf3_cull_check
 	nop
-	subu $3, $0, $3
+	subu \v1, \zero, \v1
 .Lf3_cull_check:
-	blez $3, .Lf3_next
+	blez \v1, .Lf3_next
 	nop
-	lw $3, 152($12)
-	andi $2, $11, 0x1
-	lw $4, 100($12)
-	slt $1, $5, $6
-	bne $1, $2, .Lf3_z_v01
+	lw \v1, 152(\t4)
+	andi \v0, \t3, 0x1
+	lw \a0, 100(\t4)
+	slt $at, \a1, \a2
+	bne $at, \v0, .Lf3_z_v01
 	nop
-	addu $5, $6, $0
+	addu \a1, \a2, \zero
 .Lf3_z_v01:
-	slt $1, $5, $7
-	bne $1, $2, .Lf3_z_done
-	sra $5, $5, 0x0
-	sra $5, $7, 0x0
+	slt $at, \a1, \a3
+	bne $at, \v0, .Lf3_z_done
+	sra \a1, \a1, 0x0
+	sra \a1, \a3, 0x0
 .Lf3_z_done:
-	sllv $5, $5, $3
-	srl $5, $5, 0xd
-	slti $7, $5, 4096
-	bne $7, $0, .Lf3_ot_clamped
-	sll $5, $5, 0x2
-	addiu $5, $0, 16380
+	sllv \a1, \a1, \v1
+	srl \a1, \a1, 0xd
+	slti \a3, \a1, 4096
+	bne \a3, \zero, .Lf3_ot_clamped
+	sll \a1, \a1, 0x2
+	addiu \a1, \zero, 16380
 .Lf3_ot_clamped:
-	addu $7, $4, $5
-	sll $2, $11, 0x1
-	andi $2, $2, 0x3c
-	addu $7, $7, $2
-	addiu $7, $7, -32
-	lb $2, 921($12)
+	addu \a3, \a0, \a1
+	sll \v0, \t3, 0x1
+	andi \v0, \v0, 0x3c
+	addu \a3, \a3, \v0
+	addiu \a3, \a3, -32
+	lb \v0, 921(\t4)
 	nop
-	and $2, $11, $2
-	bgez $2, .Lf3_emit
+	and \v0, \t3, \v0
+	bgez \v0, .Lf3_emit
 	nop
-	lw $3, 116($12)
-	lw $4, 8($10)
-	srl $2, $11, 0x4
-	andi $2, $2, 0x3fe
-	addu $2, $2, $3
-	lh $6, 0($2)
-	srl $2, $4, 0x0
-	andi $2, $2, 0x3fe
-	addu $2, $2, $3
-	lh $5, 0($2)
-	srl $2, $4, 0x9
-	andi $2, $2, 0x3fe
-	addu $2, $2, $3
-	lh $2, 0($2)
-	sh $6, 12($9)
-	sh $5, 20($9)
-	sh $2, 28($9)
-	swc2 $12, 8($9)
-	swc2 $14, 16($9)
-	swc2 $13, 24($9)
-	lw $2, 932($12)
-	lh $3, 940($12)
-	lh $4, 942($12)
-	sw $2, 4($9)
-	sh $3, 14($9)
-	sh $4, 22($9)
-	addiu $24, $0, 7
-	sb $24, 3($9)
-	sll $2, $9, 0x8
-	lwl $3, 2($7)
-	swl $2, 2($7)
-	swl $3, 2($9)
-	addiu $9, $9, 32
+	lw \v1, 116(\t4)
+	lw \a0, 8(\t2)
+	srl \v0, \t3, 0x4
+	andi \v0, \v0, 0x3fe
+	addu \v0, \v0, \v1
+	lh \a2, 0(\v0)
+	srl \v0, \a0, 0x0
+	andi \v0, \v0, 0x3fe
+	addu \v0, \v0, \v1
+	lh \a1, 0(\v0)
+	srl \v0, \a0, 0x9
+	andi \v0, \v0, 0x3fe
+	addu \v0, \v0, \v1
+	lh \v0, 0(\v0)
+	sh \a2, 12(\t1)
+	sh \a1, 20(\t1)
+	sh \v0, 28(\t1)
+	swc2 \GTE_SXY0, 8(\t1)
+	swc2 \GTE_SXY2, 16(\t1)
+	swc2 \GTE_SXY1, 24(\t1)
+	lw \v0, 932(\t4)
+	lh \v1, 940(\t4)
+	lh \a0, 942(\t4)
+	sw \v0, 4(\t1)
+	sh \v1, 14(\t1)
+	sh \a0, 22(\t1)
+	addiu \t8, \zero, 7
+	sb \t8, 3(\t1)
+	sll \v0, \t1, 0x8
+	lwl \v1, 2(\a3)
+	swl \v0, 2(\a3)
+	swl \v1, 2(\t1)
+	addiu \t1, \t1, 32
 .Lf3_emit:
-	lw $2, 12($10)
-	lw $3, 108($12)
-	lwl $4, 2($7)
-	sw $2, 4($9)
-	sll $2, $9, 0x8
-	swl $2, 2($7)
-	swc2 $12, 8($9)
-	swc2 $13, 16($9)
-	swc2 $14, 12($9)
-	addiu $2, $0, 4
-	sb $2, 3($9)
-	sltu $2, $3, $9
-	swl $4, 2($9)
-	bne $2, $0, .Lf3_save_prim
-	addiu $9, $9, 20
+	lw \v0, 12(\t2)
+	lw \v1, 108(\t4)
+	lwl \a0, 2(\a3)
+	sw \v0, 4(\t1)
+	sll \v0, \t1, 0x8
+	swl \v0, 2(\a3)
+	swc2 \GTE_SXY0, 8(\t1)
+	swc2 \GTE_SXY1, 16(\t1)
+	swc2 \GTE_SXY2, 12(\t1)
+	addiu \v0, \zero, 4
+	sb \v0, 3(\t1)
+	sltu \v0, \v1, \t1
+	swl \a0, 2(\t1)
+	bne \v0, \zero, .Lf3_save_prim
+	addiu \t1, \t1, 20
 .Lf3_next:
-	addiu $10, $10, 16
-	bne $10, $13, .Lf3_loop
+	addiu \t2, \t2, 16
+	bne \t2, \t5, .Lf3_loop
 	nop
 .Lf3_save_prim:
-	sw $9, 104($12)
+	sw \t1, 104(\t4)
 /* Pass 2: flat-shaded untextured quads (F4). */
 .Lf4_pass:
-	lhu $2, 6($18)
-	lw $11, 32($18)
-	beq $2, $0, .Lg3_pass
-	lui $12, 0x1f80
-	sll $2, $2, 0x4
-	addu $15, $11, $2
-	lw $10, 104($12)
+	lhu \v0, 6(\s2)
+	lw \t3, 32(\s2)
+	beq \v0, \zero, .Lg3_pass
+	lui \t4, SP_BASE_HI
+	sll \v0, \v0, 0x4
+	addu \t7, \t3, \v0
+	lw \t2, 104(\t4)
 .Lf4_loop:
-	lw $5, 112($12)
-	lw $4, 0($11)
-	lw $13, 4($11)
-	sll $2, $4, 0x3
-	andi $2, $2, 0x7f8
-	addu $2, $2, $5
-	lw $8, 0($2)
-	lw $9, 4($2)
-	sra $2, $4, 0x5
-	andi $2, $2, 0x7f8
-	addu $2, $2, $5
-	lw $6, 0($2)
-	lw $7, 4($2)
-	sra $2, $4, 0xd
-	andi $2, $2, 0x7f8
-	addu $2, $2, $5
-	lw $3, 0($2)
-	lw $2, 4($2)
-	mtc2 $8, $4
-	mtc2 $9, $5
-	mtc2 $6, $0
-	mtc2 $7, $1
-	mtc2 $3, $2
-	mtc2 $2, $3
+	lw \a1, 112(\t4)
+	lw \a0, 0(\t3)
+	lw \t5, 4(\t3)
+	sll \v0, \a0, 0x3
+	andi \v0, \v0, 0x7f8
+	addu \v0, \v0, \a1
+	lw \t0, 0(\v0)
+	lw \t1, 4(\v0)
+	sra \v0, \a0, 0x5
+	andi \v0, \v0, 0x7f8
+	addu \v0, \v0, \a1
+	lw \a2, 0(\v0)
+	lw \a3, 4(\v0)
+	sra \v0, \a0, 0xd
+	andi \v0, \v0, 0x7f8
+	addu \v0, \v0, \a1
+	lw \v1, 0(\v0)
+	lw \v0, 4(\v0)
+	mtc2 \t0, \GTE_VXY2
+	mtc2 \t1, \GTE_VZ2
+	mtc2 \a2, \GTE_VXY0
+	mtc2 \a3, \GTE_VZ0
+	mtc2 \v1, \GTE_VXY1
+	mtc2 \v0, \GTE_VZ1
 	c2 GTE_RTPT
-	sra $2, $4, 0x15
-	andi $2, $2, 0x7f8
-	addu $2, $2, $5
-	lw $3, 0($2)
-	lw $2, 4($2)
-	cfc2 $4, $31
-	swc2 $12, 192($12)
-	mfc2 $5, $17
-	mfc2 $8, $18
-	mfc2 $9, $19
+	sra \v0, \a0, 0x15
+	andi \v0, \v0, 0x7f8
+	addu \v0, \v0, \a1
+	lw \v1, 0(\v0)
+	lw \v0, 4(\v0)
+	cfc2 \a0, \GTE_FLAG
+	swc2 \GTE_SXY0, 192(\t4)
+	mfc2 \a1, \GTE_SZ1
+	mfc2 \t0, \GTE_SZ2
+	mfc2 \t1, \GTE_SZ3
 	c2 GTE_NCLIP
-	mtc2 $3, $0
-	mtc2 $2, $1
-	mfc2 $3, $24
+	mtc2 \v1, \GTE_VXY0
+	mtc2 \v0, \GTE_VZ0
+	mfc2 \v1, \GTE_MAC0
 	c2 GTE_RTPS
-	cfc2 $2, $31
-	mfc2 $14, $19
+	cfc2 \v0, \GTE_FLAG
+	mfc2 \t6, \GTE_SZ3
 	c2 GTE_NCLIP
-	mfc2 $6, $24
-	or $2, $4, $2
-	bltz $2, .Lf4_next
+	mfc2 \a2, \GTE_MAC0
+	or \v0, \a0, \v0
+	bltz \v0, .Lf4_next
 	nop
-	subu $3, $0, $3
-	addiu $7, $3, -1
-	or $2, $3, $6
-	lb $4, 920($12)
-	beq $2, $0, .Lf4_next
-	addiu $3, $6, -1
-	bgez $4, .Lf4_cull_check
-	and $2, $7, $3
-	nor $2, $7, $3
+	subu \v1, \zero, \v1
+	addiu \a3, \v1, -1
+	or \v0, \v1, \a2
+	lb \a0, 920(\t4)
+	beq \v0, \zero, .Lf4_next
+	addiu \v1, \a2, -1
+	bgez \a0, .Lf4_cull_check
+	and \v0, \a3, \v1
+	nor \v0, \a3, \v1
 .Lf4_cull_check:
-	bltz $2, .Lf4_next
+	bltz \v0, .Lf4_next
 	nop
-	andi $2, $13, 0x1
-	slt $1, $5, $8
-	bne $1, $2, .Lf4_z_v01
+	andi \v0, \t5, 0x1
+	slt $at, \a1, \t0
+	bne $at, \v0, .Lf4_z_v01
 	nop
-	addu $5, $8, $0
+	addu \a1, \t0, \zero
 .Lf4_z_v01:
-	slt $1, $5, $9
-	bne $1, $2, .Lf4_z_v02
+	slt $at, \a1, \t1
+	bne $at, \v0, .Lf4_z_v02
 	nop
-	addu $5, $9, $0
+	addu \a1, \t1, \zero
 .Lf4_z_v02:
-	slt $1, $5, $14
-	bne $1, $2, .Lf4_z_done
-	sra $5, $5, 0x0
-	sra $5, $14, 0x0
+	slt $at, \a1, \t6
+	bne $at, \v0, .Lf4_z_done
+	sra \a1, \a1, 0x0
+	sra \a1, \t6, 0x0
 .Lf4_z_done:
-	lw $2, 152($12)
-	lw $3, 100($12)
-	sllv $5, $5, $2
-	srl $5, $5, 0xd
-	slti $8, $5, 4096
-	bne $8, $0, .Lf4_ot_clamped
-	sll $5, $5, 0x2
-	addiu $5, $0, 16380
+	lw \v0, 152(\t4)
+	lw \v1, 100(\t4)
+	sllv \a1, \a1, \v0
+	srl \a1, \a1, 0xd
+	slti \t0, \a1, 4096
+	bne \t0, \zero, .Lf4_ot_clamped
+	sll \a1, \a1, 0x2
+	addiu \a1, \zero, 16380
 .Lf4_ot_clamped:
-	addu $8, $3, $5
-	sll $2, $13, 0x1
-	andi $2, $2, 0x3c
-	addu $8, $8, $2
-	addiu $8, $8, -32
-	lb $2, 921($12)
+	addu \t0, \v1, \a1
+	sll \v0, \t5, 0x1
+	andi \v0, \v0, 0x3c
+	addu \t0, \t0, \v0
+	addiu \t0, \t0, -32
+	lb \v0, 921(\t4)
 	nop
-	and $2, $13, $2
-	bgez $2, .Lf4_emit
+	and \v0, \t5, \v0
+	bgez \v0, .Lf4_emit
 	nop
-	lw $3, 116($12)
-	lw $4, 8($11)
-	srl $2, $13, 0x4
-	andi $2, $2, 0x3fe
-	addu $2, $2, $3
-	lh $7, 0($2)
-	srl $2, $4, 0x0
-	andi $2, $2, 0x3fe
-	addu $2, $2, $3
-	lh $6, 0($2)
-	srl $2, $4, 0x9
-	andi $2, $2, 0x3fe
-	addu $2, $2, $3
-	lh $5, 0($2)
-	srl $2, $4, 0x12
-	andi $2, $2, 0x3fe
-	addu $2, $2, $3
-	lh $2, 0($2)
-	sh $7, 12($10)
-	sh $6, 20($10)
-	sh $5, 36($10)
-	sh $2, 28($10)
-	lw $3, 192($12)
-	swc2 $13, 8($10)
-	sw $3, 16($10)
-	swc2 $14, 24($10)
-	swc2 $12, 32($10)
-	lw $2, 936($12)
-	lh $3, 940($12)
-	lh $4, 942($12)
-	sw $2, 4($10)
-	sh $3, 14($10)
-	sh $4, 22($10)
-	addiu $24, $0, 9
-	sb $24, 3($10)
-	sll $2, $10, 0x8
-	lwl $3, 2($8)
-	swl $2, 2($8)
-	swl $3, 2($10)
-	addiu $10, $10, 40
+	lw \v1, 116(\t4)
+	lw \a0, 8(\t3)
+	srl \v0, \t5, 0x4
+	andi \v0, \v0, 0x3fe
+	addu \v0, \v0, \v1
+	lh \a3, 0(\v0)
+	srl \v0, \a0, 0x0
+	andi \v0, \v0, 0x3fe
+	addu \v0, \v0, \v1
+	lh \a2, 0(\v0)
+	srl \v0, \a0, 0x9
+	andi \v0, \v0, 0x3fe
+	addu \v0, \v0, \v1
+	lh \a1, 0(\v0)
+	srl \v0, \a0, 0x12
+	andi \v0, \v0, 0x3fe
+	addu \v0, \v0, \v1
+	lh \v0, 0(\v0)
+	sh \a3, 12(\t2)
+	sh \a2, 20(\t2)
+	sh \a1, 36(\t2)
+	sh \v0, 28(\t2)
+	lw \v1, 192(\t4)
+	swc2 \GTE_SXY1, 8(\t2)
+	sw \v1, 16(\t2)
+	swc2 \GTE_SXY2, 24(\t2)
+	swc2 \GTE_SXY0, 32(\t2)
+	lw \v0, 936(\t4)
+	lh \v1, 940(\t4)
+	lh \a0, 942(\t4)
+	sw \v0, 4(\t2)
+	sh \v1, 14(\t2)
+	sh \a0, 22(\t2)
+	addiu \t8, \zero, 9
+	sb \t8, 3(\t2)
+	sll \v0, \t2, 0x8
+	lwl \v1, 2(\t0)
+	swl \v0, 2(\t0)
+	swl \v1, 2(\t2)
+	addiu \t2, \t2, 40
 .Lf4_emit:
-	lw $2, 12($11)
-	lw $4, 108($12)
-	sw $2, 4($10)
-	lw $3, 192($12)
-	lwl $2, 2($8)
-	swc2 $13, 8($10)
-	sw $3, 12($10)
-	swc2 $14, 16($10)
-	swc2 $12, 20($10)
-	lui $3, 0x500
-	srl $2, $2, 0x8
-	or $2, $2, $3
-	sw $2, 0($10)
-	sll $2, $10, 0x8
-	swl $2, 2($8)
-	sltu $2, $4, $10
-	bne $2, $0, .Lf4_save_prim
-	addiu $10, $10, 24
+	lw \v0, 12(\t3)
+	lw \a0, 108(\t4)
+	sw \v0, 4(\t2)
+	lw \v1, 192(\t4)
+	lwl \v0, 2(\t0)
+	swc2 \GTE_SXY1, 8(\t2)
+	sw \v1, 12(\t2)
+	swc2 \GTE_SXY2, 16(\t2)
+	swc2 \GTE_SXY0, 20(\t2)
+	lui \v1, 0x500
+	srl \v0, \v0, 0x8
+	or \v0, \v0, \v1
+	sw \v0, 0(\t2)
+	sll \v0, \t2, 0x8
+	swl \v0, 2(\t0)
+	sltu \v0, \a0, \t2
+	bne \v0, \zero, .Lf4_save_prim
+	addiu \t2, \t2, 24
 .Lf4_next:
-	addiu $11, $11, 16
-	bne $11, $15, .Lf4_loop
+	addiu \t3, \t3, 16
+	bne \t3, \t7, .Lf4_loop
 	nop
 .Lf4_save_prim:
-	sw $10, 104($12)
+	sw \t2, 104(\t4)
 /* Pass 3: Gouraud-shaded untextured triangles (G3). */
 .Lg3_pass:
-	lhu $3, 8($18)
-	lw $10, 36($18)
-	beq $3, $0, .Lg4_pass
-	lui $12, 0x1f80
-	sll $2, $3, 0x1
-	addu $2, $2, $3
-	sll $2, $2, 0x3
-	addu $13, $10, $2
-	lw $9, 104($12)
+	lhu \v1, 8(\s2)
+	lw \t2, 36(\s2)
+	beq \v1, \zero, .Lg4_pass
+	lui \t4, SP_BASE_HI
+	sll \v0, \v1, 0x1
+	addu \v0, \v0, \v1
+	sll \v0, \v0, 0x3
+	addu \t5, \t2, \v0
+	lw \t1, 104(\t4)
 .Lg3_loop:
-	lw $4, 112($12)
-	lw $3, 0($10)
-	lw $11, 4($10)
-	sll $2, $3, 0x3
-	andi $2, $2, 0x7f8
-	addu $2, $2, $4
-	lw $7, 0($2)
-	lw $8, 4($2)
-	sra $2, $3, 0x5
-	andi $2, $2, 0x7f8
-	addu $2, $2, $4
-	lw $5, 0($2)
-	lw $6, 4($2)
-	sra $2, $3, 0xd
-	andi $2, $2, 0x7f8
-	addu $2, $2, $4
-	lw $3, 0($2)
-	lw $2, 4($2)
-	mtc2 $7, $0
-	mtc2 $8, $1
-	mtc2 $5, $4
-	mtc2 $6, $5
-	mtc2 $3, $2
-	mtc2 $2, $3
+	lw \a0, 112(\t4)
+	lw \v1, 0(\t2)
+	lw \t3, 4(\t2)
+	sll \v0, \v1, 0x3
+	andi \v0, \v0, 0x7f8
+	addu \v0, \v0, \a0
+	lw \a3, 0(\v0)
+	lw \t0, 4(\v0)
+	sra \v0, \v1, 0x5
+	andi \v0, \v0, 0x7f8
+	addu \v0, \v0, \a0
+	lw \a1, 0(\v0)
+	lw \a2, 4(\v0)
+	sra \v0, \v1, 0xd
+	andi \v0, \v0, 0x7f8
+	addu \v0, \v0, \a0
+	lw \v1, 0(\v0)
+	lw \v0, 4(\v0)
+	mtc2 \a3, \GTE_VXY0
+	mtc2 \t0, \GTE_VZ0
+	mtc2 \a1, \GTE_VXY2
+	mtc2 \a2, \GTE_VZ2
+	mtc2 \v1, \GTE_VXY1
+	mtc2 \v0, \GTE_VZ1
 	c2 GTE_RTPT
-	cfc2 $2, $31
-	mfc2 $5, $17
-	mfc2 $6, $18
-	mfc2 $7, $19
+	cfc2 \v0, \GTE_FLAG
+	mfc2 \a1, \GTE_SZ1
+	mfc2 \a2, \GTE_SZ2
+	mfc2 \a3, \GTE_SZ3
 	c2 GTE_NCLIP
-	mfc2 $3, $24
-	lb $4, 920($12)
-	bltz $2, .Lg3_next
+	mfc2 \v1, \GTE_MAC0
+	lb \a0, 920(\t4)
+	bltz \v0, .Lg3_next
 	nop
-	bgez $4, .Lg3_cull_check
+	bgez \a0, .Lg3_cull_check
 	nop
-	subu $3, $0, $3
+	subu \v1, \zero, \v1
 .Lg3_cull_check:
-	blez $3, .Lg3_next
+	blez \v1, .Lg3_next
 	nop
-	lw $3, 152($12)
-	andi $2, $11, 0x1
-	lw $4, 100($12)
-	slt $1, $5, $6
-	bne $1, $2, .Lg3_z_v01
+	lw \v1, 152(\t4)
+	andi \v0, \t3, 0x1
+	lw \a0, 100(\t4)
+	slt $at, \a1, \a2
+	bne $at, \v0, .Lg3_z_v01
 	nop
-	addu $5, $6, $0
+	addu \a1, \a2, \zero
 .Lg3_z_v01:
-	slt $1, $5, $7
-	bne $1, $2, .Lg3_z_done
-	sra $5, $5, 0x0
-	sra $5, $7, 0x0
+	slt $at, \a1, \a3
+	bne $at, \v0, .Lg3_z_done
+	sra \a1, \a1, 0x0
+	sra \a1, \a3, 0x0
 .Lg3_z_done:
-	sllv $5, $5, $3
-	srl $5, $5, 0xd
-	slti $7, $5, 4096
-	bne $7, $0, .Lg3_ot_clamped
-	sll $5, $5, 0x2
-	addiu $5, $0, 16380
+	sllv \a1, \a1, \v1
+	srl \a1, \a1, 0xd
+	slti \a3, \a1, 4096
+	bne \a3, \zero, .Lg3_ot_clamped
+	sll \a1, \a1, 0x2
+	addiu \a1, \zero, 16380
 .Lg3_ot_clamped:
-	addu $7, $4, $5
-	sll $2, $11, 0x1
-	andi $2, $2, 0x3c
-	addu $7, $7, $2
-	addiu $7, $7, -32
-	lb $2, 921($12)
+	addu \a3, \a0, \a1
+	sll \v0, \t3, 0x1
+	andi \v0, \v0, 0x3c
+	addu \a3, \a3, \v0
+	addiu \a3, \a3, -32
+	lb \v0, 921(\t4)
 	nop
-	and $2, $11, $2
-	bgez $2, .Lg3_emit
+	and \v0, \t3, \v0
+	bgez \v0, .Lg3_emit
 	nop
-	lw $3, 116($12)
-	lw $4, 8($10)
-	srl $2, $11, 0x4
-	andi $2, $2, 0x3fe
-	addu $2, $2, $3
-	lh $6, 0($2)
-	srl $2, $4, 0x0
-	andi $2, $2, 0x3fe
-	addu $2, $2, $3
-	lh $5, 0($2)
-	srl $2, $4, 0x9
-	andi $2, $2, 0x3fe
-	addu $2, $2, $3
-	lh $2, 0($2)
-	sh $6, 12($9)
-	sh $5, 20($9)
-	sh $2, 28($9)
-	swc2 $12, 8($9)
-	swc2 $14, 16($9)
-	swc2 $13, 24($9)
-	lw $2, 932($12)
-	lh $3, 940($12)
-	lh $4, 942($12)
-	sw $2, 4($9)
-	sh $3, 14($9)
-	sh $4, 22($9)
-	addiu $24, $0, 7
-	sb $24, 3($9)
-	sll $2, $9, 0x8
-	lwl $3, 2($7)
-	swl $2, 2($7)
-	swl $3, 2($9)
-	addiu $9, $9, 32
+	lw \v1, 116(\t4)
+	lw \a0, 8(\t2)
+	srl \v0, \t3, 0x4
+	andi \v0, \v0, 0x3fe
+	addu \v0, \v0, \v1
+	lh \a2, 0(\v0)
+	srl \v0, \a0, 0x0
+	andi \v0, \v0, 0x3fe
+	addu \v0, \v0, \v1
+	lh \a1, 0(\v0)
+	srl \v0, \a0, 0x9
+	andi \v0, \v0, 0x3fe
+	addu \v0, \v0, \v1
+	lh \v0, 0(\v0)
+	sh \a2, 12(\t1)
+	sh \a1, 20(\t1)
+	sh \v0, 28(\t1)
+	swc2 \GTE_SXY0, 8(\t1)
+	swc2 \GTE_SXY2, 16(\t1)
+	swc2 \GTE_SXY1, 24(\t1)
+	lw \v0, 932(\t4)
+	lh \v1, 940(\t4)
+	lh \a0, 942(\t4)
+	sw \v0, 4(\t1)
+	sh \v1, 14(\t1)
+	sh \a0, 22(\t1)
+	addiu \t8, \zero, 7
+	sb \t8, 3(\t1)
+	sll \v0, \t1, 0x8
+	lwl \v1, 2(\a3)
+	swl \v0, 2(\a3)
+	swl \v1, 2(\t1)
+	addiu \t1, \t1, 32
 .Lg3_emit:
-	lw $2, 12($10)
-	lw $3, 16($10)
-	lw $4, 20($10)
-	lw $5, 108($12)
-	lwl $6, 2($7)
-	sw $2, 4($9)
-	sw $3, 12($9)
-	sw $4, 20($9)
-	sll $2, $9, 0x8
-	swl $2, 2($7)
-	swc2 $12, 8($9)
-	swc2 $13, 24($9)
-	swc2 $14, 16($9)
-	addiu $2, $0, 6
-	sb $2, 3($9)
-	sltu $2, $5, $9
-	swl $6, 2($9)
-	bne $2, $0, .Lg3_save_prim
-	addiu $9, $9, 28
+	lw \v0, 12(\t2)
+	lw \v1, 16(\t2)
+	lw \a0, 20(\t2)
+	lw \a1, 108(\t4)
+	lwl \a2, 2(\a3)
+	sw \v0, 4(\t1)
+	sw \v1, 12(\t1)
+	sw \a0, 20(\t1)
+	sll \v0, \t1, 0x8
+	swl \v0, 2(\a3)
+	swc2 \GTE_SXY0, 8(\t1)
+	swc2 \GTE_SXY1, 24(\t1)
+	swc2 \GTE_SXY2, 16(\t1)
+	addiu \v0, \zero, 6
+	sb \v0, 3(\t1)
+	sltu \v0, \a1, \t1
+	swl \a2, 2(\t1)
+	bne \v0, \zero, .Lg3_save_prim
+	addiu \t1, \t1, 28
 .Lg3_next:
-	addiu $10, $10, 24
-	bne $10, $13, .Lg3_loop
+	addiu \t2, \t2, 24
+	bne \t2, \t5, .Lg3_loop
 	nop
 .Lg3_save_prim:
-	sw $9, 104($12)
+	sw \t1, 104(\t4)
 /* Pass 4: Gouraud-shaded untextured quads (G4). */
 .Lg4_pass:
-	lhu $3, 10($18)
-	lw $11, 40($18)
-	beq $3, $0, .Lft3_pass
-	lui $12, 0x1f80
-	sll $2, $3, 0x3
-	subu $2, $2, $3
-	sll $2, $2, 0x2
-	addu $15, $11, $2
-	lw $10, 104($12)
+	lhu \v1, 10(\s2)
+	lw \t3, 40(\s2)
+	beq \v1, \zero, .Lft3_pass
+	lui \t4, SP_BASE_HI
+	sll \v0, \v1, 0x3
+	subu \v0, \v0, \v1
+	sll \v0, \v0, 0x2
+	addu \t7, \t3, \v0
+	lw \t2, 104(\t4)
 .Lg4_loop:
-	lw $5, 112($12)
-	lw $4, 0($11)
-	lw $13, 4($11)
-	sll $2, $4, 0x3
-	andi $2, $2, 0x7f8
-	addu $2, $2, $5
-	lw $8, 0($2)
-	lw $9, 4($2)
-	sra $2, $4, 0x5
-	andi $2, $2, 0x7f8
-	addu $2, $2, $5
-	lw $6, 0($2)
-	lw $7, 4($2)
-	sra $2, $4, 0xd
-	andi $2, $2, 0x7f8
-	addu $2, $2, $5
-	lw $3, 0($2)
-	lw $2, 4($2)
-	mtc2 $8, $4
-	mtc2 $9, $5
-	mtc2 $6, $0
-	mtc2 $7, $1
-	mtc2 $3, $2
-	mtc2 $2, $3
+	lw \a1, 112(\t4)
+	lw \a0, 0(\t3)
+	lw \t5, 4(\t3)
+	sll \v0, \a0, 0x3
+	andi \v0, \v0, 0x7f8
+	addu \v0, \v0, \a1
+	lw \t0, 0(\v0)
+	lw \t1, 4(\v0)
+	sra \v0, \a0, 0x5
+	andi \v0, \v0, 0x7f8
+	addu \v0, \v0, \a1
+	lw \a2, 0(\v0)
+	lw \a3, 4(\v0)
+	sra \v0, \a0, 0xd
+	andi \v0, \v0, 0x7f8
+	addu \v0, \v0, \a1
+	lw \v1, 0(\v0)
+	lw \v0, 4(\v0)
+	mtc2 \t0, \GTE_VXY2
+	mtc2 \t1, \GTE_VZ2
+	mtc2 \a2, \GTE_VXY0
+	mtc2 \a3, \GTE_VZ0
+	mtc2 \v1, \GTE_VXY1
+	mtc2 \v0, \GTE_VZ1
 	c2 GTE_RTPT
-	sra $2, $4, 0x15
-	andi $2, $2, 0x7f8
-	addu $2, $2, $5
-	lw $3, 0($2)
-	lw $2, 4($2)
-	cfc2 $4, $31
-	swc2 $12, 192($12)
-	mfc2 $5, $17
-	mfc2 $8, $18
-	mfc2 $9, $19
+	sra \v0, \a0, 0x15
+	andi \v0, \v0, 0x7f8
+	addu \v0, \v0, \a1
+	lw \v1, 0(\v0)
+	lw \v0, 4(\v0)
+	cfc2 \a0, \GTE_FLAG
+	swc2 \GTE_SXY0, 192(\t4)
+	mfc2 \a1, \GTE_SZ1
+	mfc2 \t0, \GTE_SZ2
+	mfc2 \t1, \GTE_SZ3
 	c2 GTE_NCLIP
-	mtc2 $3, $0
-	mtc2 $2, $1
-	mfc2 $3, $24
+	mtc2 \v1, \GTE_VXY0
+	mtc2 \v0, \GTE_VZ0
+	mfc2 \v1, \GTE_MAC0
 	c2 GTE_RTPS
-	cfc2 $2, $31
-	mfc2 $14, $19
+	cfc2 \v0, \GTE_FLAG
+	mfc2 \t6, \GTE_SZ3
 	c2 GTE_NCLIP
-	mfc2 $6, $24
-	or $2, $4, $2
-	bltz $2, .Lg4_next
+	mfc2 \a2, \GTE_MAC0
+	or \v0, \a0, \v0
+	bltz \v0, .Lg4_next
 	nop
-	subu $3, $0, $3
-	addiu $7, $3, -1
-	or $2, $3, $6
-	lb $4, 920($12)
-	beq $2, $0, .Lg4_next
-	addiu $3, $6, -1
-	bgez $4, .Lg4_cull_check
-	and $2, $7, $3
-	nor $2, $7, $3
+	subu \v1, \zero, \v1
+	addiu \a3, \v1, -1
+	or \v0, \v1, \a2
+	lb \a0, 920(\t4)
+	beq \v0, \zero, .Lg4_next
+	addiu \v1, \a2, -1
+	bgez \a0, .Lg4_cull_check
+	and \v0, \a3, \v1
+	nor \v0, \a3, \v1
 .Lg4_cull_check:
-	bltz $2, .Lg4_next
+	bltz \v0, .Lg4_next
 	nop
-	andi $2, $13, 0x1
-	slt $1, $5, $8
-	bne $1, $2, .Lg4_z_v01
+	andi \v0, \t5, 0x1
+	slt $at, \a1, \t0
+	bne $at, \v0, .Lg4_z_v01
 	nop
-	addu $5, $8, $0
+	addu \a1, \t0, \zero
 .Lg4_z_v01:
-	slt $1, $5, $9
-	bne $1, $2, .Lg4_z_v02
+	slt $at, \a1, \t1
+	bne $at, \v0, .Lg4_z_v02
 	nop
-	addu $5, $9, $0
+	addu \a1, \t1, \zero
 .Lg4_z_v02:
-	slt $1, $5, $14
-	bne $1, $2, .Lg4_z_done
-	sra $5, $5, 0x0
-	sra $5, $14, 0x0
+	slt $at, \a1, \t6
+	bne $at, \v0, .Lg4_z_done
+	sra \a1, \a1, 0x0
+	sra \a1, \t6, 0x0
 .Lg4_z_done:
-	lw $2, 152($12)
-	lw $3, 100($12)
-	sllv $5, $5, $2
-	srl $5, $5, 0xd
-	slti $8, $5, 4096
-	bne $8, $0, .Lg4_ot_clamped
-	sll $5, $5, 0x2
-	addiu $5, $0, 16380
+	lw \v0, 152(\t4)
+	lw \v1, 100(\t4)
+	sllv \a1, \a1, \v0
+	srl \a1, \a1, 0xd
+	slti \t0, \a1, 4096
+	bne \t0, \zero, .Lg4_ot_clamped
+	sll \a1, \a1, 0x2
+	addiu \a1, \zero, 16380
 .Lg4_ot_clamped:
-	addu $8, $3, $5
-	sll $2, $13, 0x1
-	andi $2, $2, 0x3c
-	addu $8, $8, $2
-	addiu $8, $8, -32
-	lb $2, 921($12)
+	addu \t0, \v1, \a1
+	sll \v0, \t5, 0x1
+	andi \v0, \v0, 0x3c
+	addu \t0, \t0, \v0
+	addiu \t0, \t0, -32
+	lb \v0, 921(\t4)
 	nop
-	and $2, $13, $2
-	bgez $2, .Lg4_emit
+	and \v0, \t5, \v0
+	bgez \v0, .Lg4_emit
 	nop
-	lw $3, 116($12)
-	lw $4, 8($11)
-	srl $2, $13, 0x4
-	andi $2, $2, 0x3fe
-	addu $2, $2, $3
-	lh $7, 0($2)
-	srl $2, $4, 0x0
-	andi $2, $2, 0x3fe
-	addu $2, $2, $3
-	lh $6, 0($2)
-	srl $2, $4, 0x9
-	andi $2, $2, 0x3fe
-	addu $2, $2, $3
-	lh $5, 0($2)
-	srl $2, $4, 0x12
-	andi $2, $2, 0x3fe
-	addu $2, $2, $3
-	lh $2, 0($2)
-	sh $7, 12($10)
-	sh $6, 20($10)
-	sh $5, 36($10)
-	sh $2, 28($10)
-	lw $3, 192($12)
-	swc2 $13, 8($10)
-	sw $3, 16($10)
-	swc2 $14, 24($10)
-	swc2 $12, 32($10)
-	lw $2, 936($12)
-	lh $3, 940($12)
-	lh $4, 942($12)
-	sw $2, 4($10)
-	sh $3, 14($10)
-	sh $4, 22($10)
-	addiu $24, $0, 9
-	sb $24, 3($10)
-	sll $2, $10, 0x8
-	lwl $3, 2($8)
-	swl $2, 2($8)
-	swl $3, 2($10)
-	addiu $10, $10, 40
+	lw \v1, 116(\t4)
+	lw \a0, 8(\t3)
+	srl \v0, \t5, 0x4
+	andi \v0, \v0, 0x3fe
+	addu \v0, \v0, \v1
+	lh \a3, 0(\v0)
+	srl \v0, \a0, 0x0
+	andi \v0, \v0, 0x3fe
+	addu \v0, \v0, \v1
+	lh \a2, 0(\v0)
+	srl \v0, \a0, 0x9
+	andi \v0, \v0, 0x3fe
+	addu \v0, \v0, \v1
+	lh \a1, 0(\v0)
+	srl \v0, \a0, 0x12
+	andi \v0, \v0, 0x3fe
+	addu \v0, \v0, \v1
+	lh \v0, 0(\v0)
+	sh \a3, 12(\t2)
+	sh \a2, 20(\t2)
+	sh \a1, 36(\t2)
+	sh \v0, 28(\t2)
+	lw \v1, 192(\t4)
+	swc2 \GTE_SXY1, 8(\t2)
+	sw \v1, 16(\t2)
+	swc2 \GTE_SXY2, 24(\t2)
+	swc2 \GTE_SXY0, 32(\t2)
+	lw \v0, 936(\t4)
+	lh \v1, 940(\t4)
+	lh \a0, 942(\t4)
+	sw \v0, 4(\t2)
+	sh \v1, 14(\t2)
+	sh \a0, 22(\t2)
+	addiu \t8, \zero, 9
+	sb \t8, 3(\t2)
+	sll \v0, \t2, 0x8
+	lwl \v1, 2(\t0)
+	swl \v0, 2(\t0)
+	swl \v1, 2(\t2)
+	addiu \t2, \t2, 40
 .Lg4_emit:
-	lw $2, 12($11)
-	lw $3, 16($11)
-	lw $4, 20($11)
-	lw $5, 24($11)
-	lw $6, 108($12)
-	sw $2, 4($10)
-	sw $3, 12($10)
-	sw $4, 28($10)
-	sw $5, 20($10)
-	lw $3, 192($12)
-	lwl $2, 2($8)
-	swc2 $13, 8($10)
-	sw $3, 16($10)
-	swc2 $14, 24($10)
-	swc2 $12, 32($10)
-	lui $3, 0x800
-	srl $2, $2, 0x8
-	or $2, $2, $3
-	sw $2, 0($10)
-	sll $2, $10, 0x8
-	swl $2, 2($8)
-	sltu $2, $6, $10
-	bne $2, $0, .Lg4_save_prim
-	addiu $10, $10, 36
+	lw \v0, 12(\t3)
+	lw \v1, 16(\t3)
+	lw \a0, 20(\t3)
+	lw \a1, 24(\t3)
+	lw \a2, 108(\t4)
+	sw \v0, 4(\t2)
+	sw \v1, 12(\t2)
+	sw \a0, 28(\t2)
+	sw \a1, 20(\t2)
+	lw \v1, 192(\t4)
+	lwl \v0, 2(\t0)
+	swc2 \GTE_SXY1, 8(\t2)
+	sw \v1, 16(\t2)
+	swc2 \GTE_SXY2, 24(\t2)
+	swc2 \GTE_SXY0, 32(\t2)
+	lui \v1, 0x800
+	srl \v0, \v0, 0x8
+	or \v0, \v0, \v1
+	sw \v0, 0(\t2)
+	sll \v0, \t2, 0x8
+	swl \v0, 2(\t0)
+	sltu \v0, \a2, \t2
+	bne \v0, \zero, .Lg4_save_prim
+	addiu \t2, \t2, 36
 .Lg4_next:
-	addiu $11, $11, 28
-	bne $11, $15, .Lg4_loop
+	addiu \t3, \t3, 28
+	bne \t3, \t7, .Lg4_loop
 	nop
 .Lg4_save_prim:
-	sw $10, 104($12)
+	sw \t2, 104(\t4)
 /* Pass 5: flat-shaded textured triangles (FT3) with 6-level affine subdivision. */
 .Lft3_pass:
-	lhu $3, 12($18)
-	lw $16, 44($18)
-	beq $3, $0, .Lft4_pass
-	lui $14, 0x1f80
-	addiu $2, $0, 1152
-	sh $2, 916($14)
-	sll $2, $3, 0x3
-	subu $2, $2, $3
-	sll $2, $2, 0x2
-	addu $17, $16, $2
-	lw $9, 104($14)
+	lhu \v1, 12(\s2)
+	lw \s0, 44(\s2)
+	beq \v1, \zero, .Lft4_pass
+	lui \t6, SP_BASE_HI
+	addiu \v0, \zero, 1152
+	sh \v0, 916(\t6)
+	sll \v0, \v1, 0x3
+	subu \v0, \v0, \v1
+	sll \v0, \v0, 0x2
+	addu \s1, \s0, \v0
+	lw \t1, 104(\t6)
 .Lft3_loop:
-	lw $4, 112($14)
-	lw $3, 0($16)
-	lw $12, 4($16)
-	sll $2, $3, 0x3
-	andi $2, $2, 0x7f8
-	addu $2, $2, $4
-	lw $7, 0($2)
-	lw $8, 4($2)
-	sra $2, $3, 0x5
-	andi $2, $2, 0x7f8
-	addu $2, $2, $4
-	lw $5, 0($2)
-	lw $6, 4($2)
-	sra $2, $3, 0xd
-	andi $2, $2, 0x7f8
-	addu $2, $2, $4
-	lw $3, 0($2)
-	lw $2, 4($2)
-	mtc2 $7, $0
-	mtc2 $8, $1
-	mtc2 $5, $4
-	mtc2 $6, $5
-	mtc2 $3, $2
-	mtc2 $2, $3
+	lw \a0, 112(\t6)
+	lw \v1, 0(\s0)
+	lw \t4, 4(\s0)
+	sll \v0, \v1, 0x3
+	andi \v0, \v0, 0x7f8
+	addu \v0, \v0, \a0
+	lw \a3, 0(\v0)
+	lw \t0, 4(\v0)
+	sra \v0, \v1, 0x5
+	andi \v0, \v0, 0x7f8
+	addu \v0, \v0, \a0
+	lw \a1, 0(\v0)
+	lw \a2, 4(\v0)
+	sra \v0, \v1, 0xd
+	andi \v0, \v0, 0x7f8
+	addu \v0, \v0, \a0
+	lw \v1, 0(\v0)
+	lw \v0, 4(\v0)
+	mtc2 \a3, \GTE_VXY0
+	mtc2 \t0, \GTE_VZ0
+	mtc2 \a1, \GTE_VXY2
+	mtc2 \a2, \GTE_VZ2
+	mtc2 \v1, \GTE_VXY1
+	mtc2 \v0, \GTE_VZ1
 	c2 GTE_RTPT
-	cfc2 $2, $31
-	mfc2 $5, $17
-	mfc2 $6, $18
-	mfc2 $7, $19
+	cfc2 \v0, \GTE_FLAG
+	mfc2 \a1, \GTE_SZ1
+	mfc2 \a2, \GTE_SZ2
+	mfc2 \a3, \GTE_SZ3
 	c2 GTE_NCLIP
-	mfc2 $11, $24
-	lb $3, 920($14)
-	bltz $2, .Lft3_next
+	mfc2 \t3, \GTE_MAC0
+	lb \v1, 920(\t6)
+	bltz \v0, .Lft3_next
 	nop
-	bgez $3, .Lft3_cull_check
+	bgez \v1, .Lft3_cull_check
 	nop
-	subu $11, $0, $11
+	subu \t3, \zero, \t3
 .Lft3_cull_check:
-	blez $11, .Lft3_next
+	blez \t3, .Lft3_next
 	nop
-	lw $3, 152($14)
-	andi $2, $12, 0x1
-	lw $4, 100($14)
-	slt $1, $5, $6
-	bne $1, $2, .Lft3_z_v01
+	lw \v1, 152(\t6)
+	andi \v0, \t4, 0x1
+	lw \a0, 100(\t6)
+	slt $at, \a1, \a2
+	bne $at, \v0, .Lft3_z_v01
 	nop
-	addu $5, $6, $0
+	addu \a1, \a2, \zero
 .Lft3_z_v01:
-	slt $1, $5, $7
-	bne $1, $2, .Lft3_z_done
-	sra $5, $5, 0x0
-	sra $5, $7, 0x0
+	slt $at, \a1, \a3
+	bne $at, \v0, .Lft3_z_done
+	sra \a1, \a1, 0x0
+	sra \a1, \a3, 0x0
 .Lft3_z_done:
-	sllv $5, $5, $3
-	srl $5, $5, 0xd
-	slti $7, $5, 4096
-	bne $7, $0, .Lft3_ot_clamped
-	sll $5, $5, 0x2
-	addiu $5, $0, 16380
+	sllv \a1, \a1, \v1
+	srl \a1, \a1, 0xd
+	slti \a3, \a1, 4096
+	bne \a3, \zero, .Lft3_ot_clamped
+	sll \a1, \a1, 0x2
+	addiu \a1, \zero, 16380
 .Lft3_ot_clamped:
-	addu $7, $4, $5
-	sll $2, $12, 0x1
-	andi $2, $2, 0x3c
-	addu $7, $7, $2
-	addiu $7, $7, -32
-	lb $2, 921($14)
+	addu \a3, \a0, \a1
+	sll \v0, \t4, 0x1
+	andi \v0, \v0, 0x3c
+	addu \a3, \a3, \v0
+	addiu \a3, \a3, -32
+	lb \v0, 921(\t6)
 	nop
-	and $2, $12, $2
-	bgez $2, .Lft3_subdiv_check
+	and \v0, \t4, \v0
+	bgez \v0, .Lft3_subdiv_check
 	nop
-	lw $3, 116($14)
-	lw $4, 8($16)
-	srl $2, $12, 0x4
-	andi $2, $2, 0x3fe
-	addu $2, $2, $3
-	lh $6, 0($2)
-	srl $2, $4, 0x0
-	andi $2, $2, 0x3fe
-	addu $2, $2, $3
-	lh $5, 0($2)
-	srl $2, $4, 0x9
-	andi $2, $2, 0x3fe
-	addu $2, $2, $3
-	lh $2, 0($2)
-	sh $6, 12($9)
-	sh $5, 20($9)
-	sh $2, 28($9)
-	swc2 $12, 8($9)
-	swc2 $14, 16($9)
-	swc2 $13, 24($9)
-	lw $2, 932($14)
-	lh $3, 940($14)
-	lh $4, 942($14)
-	sw $2, 4($9)
-	sh $3, 14($9)
-	sh $4, 22($9)
-	addiu $24, $0, 7
-	sb $24, 3($9)
-	sll $2, $9, 0x8
-	lwl $3, 2($7)
-	swl $2, 2($7)
-	swl $3, 2($9)
-	addiu $9, $9, 32
+	lw \v1, 116(\t6)
+	lw \a0, 8(\s0)
+	srl \v0, \t4, 0x4
+	andi \v0, \v0, 0x3fe
+	addu \v0, \v0, \v1
+	lh \a2, 0(\v0)
+	srl \v0, \a0, 0x0
+	andi \v0, \v0, 0x3fe
+	addu \v0, \v0, \v1
+	lh \a1, 0(\v0)
+	srl \v0, \a0, 0x9
+	andi \v0, \v0, 0x3fe
+	addu \v0, \v0, \v1
+	lh \v0, 0(\v0)
+	sh \a2, 12(\t1)
+	sh \a1, 20(\t1)
+	sh \v0, 28(\t1)
+	swc2 \GTE_SXY0, 8(\t1)
+	swc2 \GTE_SXY2, 16(\t1)
+	swc2 \GTE_SXY1, 24(\t1)
+	lw \v0, 932(\t6)
+	lh \v1, 940(\t6)
+	lh \a0, 942(\t6)
+	sw \v0, 4(\t1)
+	sh \v1, 14(\t1)
+	sh \a0, 22(\t1)
+	addiu \t8, \zero, 7
+	sb \t8, 3(\t1)
+	sll \v0, \t1, 0x8
+	lwl \v1, 2(\a3)
+	swl \v0, 2(\a3)
+	swl \v1, 2(\t1)
+	addiu \t1, \t1, 32
 .Lft3_subdiv_check:
-	lw $8, 12($16)
-	lw $5, 16($16)
-	lw $6, 20($16)
-	lw $10, 24($16)
-	lw $4, 924($14)
-	lw $3, 928($14)
-	sra $2, $12, 0xe
-	and $2, $2, $3
-	addu $5, $5, $2
-	addu $5, $5, $4
-	slti $2, $11, 1153
-	bne $2, $0, .Lft3_emit
+	lw \t0, 12(\s0)
+	lw \a1, 16(\s0)
+	lw \a2, 20(\s0)
+	lw \t2, 24(\s0)
+	lw \a0, 924(\t6)
+	lw \v1, 928(\t6)
+	sra \v0, \t4, 0xe
+	and \v0, \v0, \v1
+	addu \a1, \a1, \v0
+	addu \a1, \a1, \a0
+	slti \v0, \t3, 1153
+	bne \v0, \zero, .Lft3_emit
 	nop
-	sw $9, 104($14)
-	sw $7, 156($14)
-	sw $6, 164($14)
-	swl $5, 165($14)
-	sw $8, 160($14)
-	swc2 $0, 168($14)
-	swc2 $1, 172($14)
-	swc2 $4, 184($14)
-	swc2 $5, 188($14)
-	swc2 $2, 200($14)
-	swc2 $3, 204($14)
-	sh $5, 174($14)
-	sh $6, 190($14)
-	sh $10, 206($14)
-	swc2 $12, 176($14)
-	swc2 $14, 192($14)
-	swc2 $13, 208($14)
-	lui $3, 0x1f80
-	ori $3, $3, 0xa8
-	lui $10, 0x1f80
-	addu $12, $10, $0
-	lw $2, 104($12)
-	ori $10, $10, 0xe8
-	sw $3, 0($10)
-	lui $3, 0x1f80
-	ori $3, $3, 0xb8
-	sw $3, 4($10)
-	lui $3, 0x1f80
-	ori $3, $3, 0xc8
-	sw $3, 8($10)
-	sw $2, 904($12)
-	sw $2, 908($12)
-	sll $2, $2, 0x8
-	swl $2, 914($12)
-	addiu $24, $0, 7
-	sb $24, 915($12)
+	sw \t1, 104(\t6)
+	sw \a3, 156(\t6)
+	sw \a2, 164(\t6)
+	swl \a1, 165(\t6)
+	sw \t0, 160(\t6)
+	swc2 \GTE_VXY0, 168(\t6)
+	swc2 \GTE_VZ0, 172(\t6)
+	swc2 \GTE_VXY2, 184(\t6)
+	swc2 \GTE_VZ2, 188(\t6)
+	swc2 \GTE_VXY1, 200(\t6)
+	swc2 \GTE_VZ1, 204(\t6)
+	sh \a1, 174(\t6)
+	sh \a2, 190(\t6)
+	sh \t2, 206(\t6)
+	swc2 \GTE_SXY0, 176(\t6)
+	swc2 \GTE_SXY2, 192(\t6)
+	swc2 \GTE_SXY1, 208(\t6)
+	lui \v1, SP_BASE_HI
+	ori \v1, \v1, 0xa8
+	lui \t2, SP_BASE_HI
+	addu \t4, \t2, \zero
+	lw \v0, 104(\t4)
+	ori \t2, \t2, 0xe8
+	sw \v1, 0(\t2)
+	lui \v1, SP_BASE_HI
+	ori \v1, \v1, 0xb8
+	sw \v1, 4(\t2)
+	lui \v1, SP_BASE_HI
+	ori \v1, \v1, 0xc8
+	sw \v1, 8(\t2)
+	sw \v0, 904(\t4)
+	sw \v0, 908(\t4)
+	sll \v0, \v0, 0x8
+	swl \v0, 914(\t4)
+	addiu \t8, \zero, 7
+	sb \t8, 915(\t4)
 .Lft3_subdiv_push:
-	addiu $9, $10, 16
-	lw $6, 0($10)
-	lw $7, 4($10)
-	lw $8, 8($10)
-	lh $5, 0($6)
-	lh $3, 0($7)
-	lh $4, 0($8)
-	addu $2, $5, $3
-	sra $2, $2, 0x1
-	sh $2, 16($10)
-	addu $2, $3, $4
-	sra $2, $2, 0x1
-	sh $2, 16($9)
-	addu $2, $4, $5
-	sra $2, $2, 0x1
-	sh $2, 32($9)
-	lh $5, 2($6)
-	lh $3, 2($7)
-	lh $4, 2($8)
-	addu $2, $5, $3
-	sra $2, $2, 0x1
-	sh $2, 2($9)
-	addu $2, $3, $4
-	sra $2, $2, 0x1
-	sh $2, 18($9)
-	addu $2, $4, $5
-	sra $2, $2, 0x1
-	sh $2, 34($9)
-	lh $5, 4($6)
-	lh $3, 4($7)
-	lh $4, 4($8)
-	addu $2, $5, $3
-	sra $2, $2, 0x1
-	sh $2, 4($9)
-	addu $2, $3, $4
-	sra $2, $2, 0x1
-	sh $2, 20($9)
-	addu $2, $4, $5
-	sra $2, $2, 0x1
-	sh $2, 36($9)
-	lwc2 $0, 0($9)
-	lwc2 $1, 4($9)
-	addiu $11, $9, 48
+	addiu \t1, \t2, 16
+	lw \a2, 0(\t2)
+	lw \a3, 4(\t2)
+	lw \t0, 8(\t2)
+	lh \a1, 0(\a2)
+	lh \v1, 0(\a3)
+	lh \a0, 0(\t0)
+	addu \v0, \a1, \v1
+	sra \v0, \v0, 0x1
+	sh \v0, 16(\t2)
+	addu \v0, \v1, \a0
+	sra \v0, \v0, 0x1
+	sh \v0, 16(\t1)
+	addu \v0, \a0, \a1
+	sra \v0, \v0, 0x1
+	sh \v0, 32(\t1)
+	lh \a1, 2(\a2)
+	lh \v1, 2(\a3)
+	lh \a0, 2(\t0)
+	addu \v0, \a1, \v1
+	sra \v0, \v0, 0x1
+	sh \v0, 2(\t1)
+	addu \v0, \v1, \a0
+	sra \v0, \v0, 0x1
+	sh \v0, 18(\t1)
+	addu \v0, \a0, \a1
+	sra \v0, \v0, 0x1
+	sh \v0, 34(\t1)
+	lh \a1, 4(\a2)
+	lh \v1, 4(\a3)
+	lh \a0, 4(\t0)
+	addu \v0, \a1, \v1
+	sra \v0, \v0, 0x1
+	sh \v0, 4(\t1)
+	addu \v0, \v1, \a0
+	sra \v0, \v0, 0x1
+	sh \v0, 20(\t1)
+	addu \v0, \a0, \a1
+	sra \v0, \v0, 0x1
+	sh \v0, 36(\t1)
+	lwc2 \GTE_VXY0, 0(\t1)
+	lwc2 \GTE_VZ0, 4(\t1)
+	addiu \t3, \t1, 48
 	c2 GTE_RTPS
-	lbu $5, 6($6)
-	lbu $3, 6($7)
-	lbu $4, 6($8)
-	addu $2, $5, $3
-	sra $2, $2, 0x1
-	sb $2, 6($9)
-	addu $2, $3, $4
-	sra $2, $2, 0x1
-	sb $2, 22($9)
-	addu $2, $4, $5
-	sra $2, $2, 0x1
-	sb $2, 38($9)
-	lbu $5, 7($6)
-	lbu $3, 7($7)
-	lbu $4, 7($8)
-	addu $2, $5, $3
-	sra $2, $2, 0x1
-	sb $2, 7($9)
-	addu $2, $3, $4
-	sra $2, $2, 0x1
-	sb $2, 23($9)
-	addu $2, $4, $5
-	sra $2, $2, 0x1
-	sb $2, 39($9)
-	addiu $3, $10, 24
+	lbu \a1, 6(\a2)
+	lbu \v1, 6(\a3)
+	lbu \a0, 6(\t0)
+	addu \v0, \a1, \v1
+	sra \v0, \v0, 0x1
+	sb \v0, 6(\t1)
+	addu \v0, \v1, \a0
+	sra \v0, \v0, 0x1
+	sb \v0, 22(\t1)
+	addu \v0, \a0, \a1
+	sra \v0, \v0, 0x1
+	sb \v0, 38(\t1)
+	lbu \a1, 7(\a2)
+	lbu \v1, 7(\a3)
+	lbu \a0, 7(\t0)
+	addu \v0, \a1, \v1
+	sra \v0, \v0, 0x1
+	sb \v0, 7(\t1)
+	addu \v0, \v1, \a0
+	sra \v0, \v0, 0x1
+	sb \v0, 23(\t1)
+	addu \v0, \a0, \a1
+	sra \v0, \v0, 0x1
+	sb \v0, 39(\t1)
+	addiu \v1, \t2, 24
 .Lft3_subdiv_proj_loop:
-	cfc2 $2, $31
-	lwc2 $0, 8($3)
-	lwc2 $1, 12($3)
-	swc2 $14, 0($3)
+	cfc2 \v0, \GTE_FLAG
+	lwc2 \GTE_VXY0, 8(\v1)
+	lwc2 \GTE_VZ0, 12(\v1)
+	swc2 \GTE_SXY2, 0(\v1)
 	c2 GTE_RTPS
-	addiu $9, $9, 16
-	bne $9, $11, .Lft3_subdiv_proj_loop
-	addiu $3, $3, 16
-	lw $6, 104($12)
-	lw $15, 160($12)
-	lwl $11, 165($12)
-	lw $9, 164($12)
-	lui $13, 0x7900
-	addiu $7, $0, 2
-	addiu $8, $10, 8
+	addiu \t1, \t1, 16
+	bne \t1, \t3, .Lft3_subdiv_proj_loop
+	addiu \v1, \v1, 16
+	lw \a2, 104(\t4)
+	lw \t7, 160(\t4)
+	lwl \t3, 165(\t4)
+	lw \t1, 164(\t4)
+	lui \t5, 0x7900
+	addiu \a3, \zero, 2
+	addiu \t0, \t2, 8
 .Lft3_subdiv_seam_loop:
-	bne $7, $0, .Lft3_subdiv_seam_wrap
-	addiu $2, $7, -1
-	addiu $2, $0, 2
+	bne \a3, \zero, .Lft3_subdiv_seam_wrap
+	addiu \v0, \a3, -1
+	addiu \v0, \zero, 2
 .Lft3_subdiv_seam_wrap:
-	sll $3, $2, 0x4
-	addiu $3, $3, 16
-	addu $3, $10, $3
-	sll $2, $2, 0x2
-	addu $2, $10, $2
-	lw $4, 0($8)
-	lw $2, 0($2)
-	addiu $5, $6, 32
-	lwc2 $12, 8($4)
-	lwc2 $13, 8($3)
-	lwc2 $14, 8($2)
-	swc2 $12, 8($6)
-	swc2 $13, 16($6)
+	sll \v1, \v0, 0x4
+	addiu \v1, \v1, 16
+	addu \v1, \t2, \v1
+	sll \v0, \v0, 0x2
+	addu \v0, \t2, \v0
+	lw \a0, 0(\t0)
+	lw \v0, 0(\v0)
+	addiu \a1, \a2, 32
+	lwc2 \GTE_SXY0, 8(\a0)
+	lwc2 \GTE_SXY1, 8(\v1)
+	lwc2 \GTE_SXY2, 8(\v0)
+	swc2 \GTE_SXY0, 8(\a2)
+	swc2 \GTE_SXY1, 16(\a2)
 	c2 GTE_NCLIP
-	lwr $11, 6($4)
-	lwr $9, 6($3)
-	sw $11, 12($6)
-	lwr $2, 6($2)
-	sw $9, 20($6)
-	subu $5, $5, $13
-	sw $2, 28($6)
-	sw $5, 0($6)
-	mfc2 $2, $24
-	swc2 $14, 24($6)
-	beq $2, $0, .Lft3_subdiv_seam_next
-	sw $15, 4($6)
-	sw $6, 908($12)
-	addiu $6, $6, 32
+	lwr \t3, 6(\a0)
+	lwr \t1, 6(\v1)
+	sw \t3, 12(\a2)
+	lwr \v0, 6(\v0)
+	sw \t1, 20(\a2)
+	subu \a1, \a1, \t5
+	sw \v0, 28(\a2)
+	sw \a1, 0(\a2)
+	mfc2 \v0, \GTE_MAC0
+	swc2 \GTE_SXY2, 24(\a2)
+	beq \v0, \zero, .Lft3_subdiv_seam_next
+	sw \t7, 4(\a2)
+	sw \a2, 908(\t4)
+	addiu \a2, \a2, 32
 .Lft3_subdiv_seam_next:
-	addiu $8, $8, -4
-	addiu $7, $7, -1
-	bgez $7, .Lft3_subdiv_seam_loop
-	sw $6, 104($12)
-	lw $3, 104($12)
-	lw $2, 108($12)
-	lw $4, 904($12)
-	sltu $2, $2, $3
-	beq $2, $0, .Lft3_subdiv_child_init
-	addiu $6, $0, 3
+	addiu \t0, \t0, -4
+	addiu \a3, \a3, -1
+	bgez \a3, .Lft3_subdiv_seam_loop
+	sw \a2, 104(\t4)
+	lw \v1, 104(\t4)
+	lw \v0, 108(\t4)
+	lw \a0, 904(\t4)
+	sltu \v0, \v0, \v1
+	beq \v0, \zero, .Lft3_subdiv_child_init
+	addiu \a2, \zero, 3
 	j .Lft3_subdiv_done
-	sw $4, 104($12)
+	sw \a0, 104(\t4)
 .Lft3_subdiv_child_init:
-	addiu $2, $0, 3
+	addiu \v0, \zero, 3
 .Lft3_subdiv_child_loop:
-	bne $6, $2, .Lft3_subdiv_child_corner
-	sll $2, $6, 0x2
-	addiu $11, $10, 16
-	addiu $9, $10, 32
+	bne \a2, \v0, .Lft3_subdiv_child_corner
+	sll \v0, \a2, 0x2
+	addiu \t3, \t2, 16
+	addiu \t1, \t2, 32
 	j .Lft3_subdiv_child_area
-	addiu $8, $10, 48
+	addiu \t0, \t2, 48
 .Lft3_subdiv_child_corner:
-	addu $2, $10, $2
-	lw $11, 0($2)
-	sll $2, $6, 0x4
-	addiu $2, $2, 16
-	addu $9, $10, $2
-	beq $6, $0, .Lft3_subdiv_child_wrap
-	addiu $3, $10, 16
-	addiu $2, $6, -1
-	sll $2, $2, 0x4
+	addu \v0, \t2, \v0
+	lw \t3, 0(\v0)
+	sll \v0, \a2, 0x4
+	addiu \v0, \v0, 16
+	addu \t1, \t2, \v0
+	beq \a2, \zero, .Lft3_subdiv_child_wrap
+	addiu \v1, \t2, 16
+	addiu \v0, \a2, -1
+	sll \v0, \v0, 0x4
 	j .Lft3_subdiv_child_v2
-	addu $2, $3, $2
+	addu \v0, \v1, \v0
 .Lft3_subdiv_child_wrap:
-	addiu $2, $10, 48
+	addiu \v0, \t2, 48
 .Lft3_subdiv_child_v2:
-	addu $8, $2, $0
+	addu \t0, \v0, \zero
 .Lft3_subdiv_child_area:
-	lw $4, 104($12)
-	lwc2 $12, 8($11)
-	lwc2 $13, 8($9)
-	lwc2 $14, 8($8)
-	swc2 $12, 8($4)
-	swc2 $13, 16($4)
+	lw \a0, 104(\t4)
+	lwc2 \GTE_SXY0, 8(\t3)
+	lwc2 \GTE_SXY1, 8(\t1)
+	lwc2 \GTE_SXY2, 8(\t0)
+	swc2 \GTE_SXY0, 8(\a0)
+	swc2 \GTE_SXY1, 16(\a0)
 	c2 GTE_NCLIP
-	lw $13, 160($12)
-	addiu $2, $4, 32
-	lui $3, 0x7900
-	subu $2, $2, $3
-	sw $2, 0($4)
-	lhu $7, 916($12)
-	lwl $5, 165($12)
-	lwr $5, 6($11)
-	mfc2 $2, $24
-	lw $3, 164($12)
-	bgez $2, .Lft3_subdiv_child_abs_area
-	swc2 $14, 24($4)
-	subu $2, $0, $2
+	lw \t5, 160(\t4)
+	addiu \v0, \a0, 32
+	lui \v1, 0x7900
+	subu \v0, \v0, \v1
+	sw \v0, 0(\a0)
+	lhu \a3, 916(\t4)
+	lwl \a1, 165(\t4)
+	lwr \a1, 6(\t3)
+	mfc2 \v0, \GTE_MAC0
+	lw \v1, 164(\t4)
+	bgez \v0, .Lft3_subdiv_child_abs_area
+	swc2 \GTE_SXY2, 24(\a0)
+	subu \v0, \zero, \v0
 .Lft3_subdiv_child_abs_area:
-	sltu $2, $7, $2
-	sw $13, 4($4)
-	beq $2, $0, .Lft3_subdiv_child_emit
-	addiu $2, $12, 808
-	beq $10, $2, .Lft3_subdiv_child_next
+	sltu \v0, \a3, \v0
+	sw \t5, 4(\a0)
+	beq \v0, \zero, .Lft3_subdiv_child_emit
+	addiu \v0, \t4, 808
+	beq \t2, \v0, .Lft3_subdiv_child_next
 	nop
-	sb $6, 28($10)
-	addiu $10, $10, 96
-	sw $11, 0($10)
-	sw $9, 4($10)
+	sb \a2, 28(\t2)
+	addiu \t2, \t2, 96
+	sw \t3, 0(\t2)
+	sw \t1, 4(\t2)
 	j .Lft3_subdiv_push
-	sw $8, 8($10)
+	sw \t0, 8(\t2)
 .Lft3_subdiv_child_emit:
-	lwr $3, 6($9)
-	sw $5, 12($4)
-	lwr $2, 6($8)
-	sw $3, 20($4)
-	sw $2, 28($4)
-	sw $4, 908($12)
-	addiu $4, $4, 32
-	sw $4, 104($12)
+	lwr \v1, 6(\t1)
+	sw \a1, 12(\a0)
+	lwr \v0, 6(\t0)
+	sw \v1, 20(\a0)
+	sw \v0, 28(\a0)
+	sw \a0, 908(\t4)
+	addiu \a0, \a0, 32
+	sw \a0, 104(\t4)
 .Lft3_subdiv_child_next:
-	addiu $6, $6, -1
-	bgez $6, .Lft3_subdiv_child_loop
-	addiu $2, $0, 3
-	addiu $2, $12, 232
-	beq $10, $2, .Lft3_subdiv_finish
+	addiu \a2, \a2, -1
+	bgez \a2, .Lft3_subdiv_child_loop
+	addiu \v0, \zero, 3
+	addiu \v0, \t4, 232
+	beq \t2, \v0, .Lft3_subdiv_finish
 	nop
-	lbu $6, -68($10)
+	lbu \a2, -68(\t2)
 	j .Lft3_subdiv_child_next
-	addiu $10, $10, -96
+	addiu \t2, \t2, -96
 .Lft3_subdiv_finish:
-	lw $6, 104($12)
-	lw $2, 108($12)
-	lw $3, 904($12)
-	sltu $2, $2, $6
-	beq $2, $0, .Lft3_subdiv_splice
+	lw \a2, 104(\t4)
+	lw \v0, 108(\t4)
+	lw \v1, 904(\t4)
+	sltu \v0, \v0, \a2
+	beq \v0, \zero, .Lft3_subdiv_splice
 	nop
 	j .Lft3_subdiv_done
-	sw $3, 104($12)
+	sw \v1, 104(\t4)
 .Lft3_subdiv_splice:
-	lw $4, 156($12)
-	beq $6, $3, .Lft3_subdiv_done
-	sll $5, $3, 0x8
-	lw $3, 908($12)
-	lwl $2, 2($4)
-	swl $5, 2($4)
-	swl $2, 2($3)
+	lw \a0, 156(\t4)
+	beq \a2, \v1, .Lft3_subdiv_done
+	sll \a1, \v1, 0x8
+	lw \v1, 908(\t4)
+	lwl \v0, 2(\a0)
+	swl \a1, 2(\a0)
+	swl \v0, 2(\v1)
 .Lft3_subdiv_done:
-	lw $9, 104($14)
-	lw $4, 108($14)
+	lw \t1, 104(\t6)
+	lw \a0, 108(\t6)
 	nop
-	sltu $2, $9, $4
-	bne $2, $0, .Lft3_next
+	sltu \v0, \t1, \a0
+	bne \v0, \zero, .Lft3_next
 	nop
 	j .Lft4_pass
-	sw $9, 104($14)
+	sw \t1, 104(\t6)
 .Lft3_emit:
-	lw $4, 108($14)
-	lwl $3, 2($7)
-	sw $8, 4($9)
-	sw $5, 12($9)
-	sw $6, 20($9)
-	sw $10, 28($9)
-	sll $2, $9, 0x8
-	swl $2, 2($7)
-	swc2 $12, 8($9)
-	swc2 $13, 24($9)
-	swc2 $14, 16($9)
-	addiu $2, $0, 7
-	sb $2, 3($9)
-	sltu $2, $4, $9
-	swl $3, 2($9)
-	bne $2, $0, .Lft3_save_prim
-	addiu $9, $9, 32
+	lw \a0, 108(\t6)
+	lwl \v1, 2(\a3)
+	sw \t0, 4(\t1)
+	sw \a1, 12(\t1)
+	sw \a2, 20(\t1)
+	sw \t2, 28(\t1)
+	sll \v0, \t1, 0x8
+	swl \v0, 2(\a3)
+	swc2 \GTE_SXY0, 8(\t1)
+	swc2 \GTE_SXY1, 24(\t1)
+	swc2 \GTE_SXY2, 16(\t1)
+	addiu \v0, \zero, 7
+	sb \v0, 3(\t1)
+	sltu \v0, \a0, \t1
+	swl \v1, 2(\t1)
+	bne \v0, \zero, .Lft3_save_prim
+	addiu \t1, \t1, 32
 .Lft3_next:
-	addiu $16, $16, 28
-	bne $16, $17, .Lft3_loop
+	addiu \s0, \s0, 28
+	bne \s0, \s1, .Lft3_loop
 	nop
 .Lft3_save_prim:
-	sw $9, 104($14)
+	sw \t1, 104(\t6)
 /* Pass 6: flat-shaded textured quads (FT4) with 6-level affine subdivision. */
 .Lft4_pass:
-	lhu $3, 14($18)
-	lw $17, 48($18)
-	beq $3, $0, .Lgt3_pass
-	lui $15, 0x1f80
-	sll $2, $3, 0x3
-	subu $2, $2, $3
-	sll $2, $2, 0x2
-	addu $3, $17, $2
-	addiu $2, $0, 2048
-	sh $2, 916($15)
-	lw $10, 104($15)
-	sw $3, 948($15)
+	lhu \v1, 14(\s2)
+	lw \s1, 48(\s2)
+	beq \v1, \zero, .Lgt3_pass
+	lui \t7, SP_BASE_HI
+	sll \v0, \v1, 0x3
+	subu \v0, \v0, \v1
+	sll \v0, \v0, 0x2
+	addu \v1, \s1, \v0
+	addiu \v0, \zero, 2048
+	sh \v0, 916(\t7)
+	lw \t2, 104(\t7)
+	sw \v1, 948(\t7)
 .Lft4_loop:
-	lw $5, 112($15)
-	lw $4, 0($17)
-	lw $13, 4($17)
-	sll $2, $4, 0x3
-	andi $2, $2, 0x7f8
-	addu $2, $2, $5
-	lw $8, 0($2)
-	lw $9, 4($2)
-	sra $2, $4, 0x5
-	andi $2, $2, 0x7f8
-	addu $2, $2, $5
-	lw $6, 0($2)
-	lw $7, 4($2)
-	sra $2, $4, 0xd
-	andi $2, $2, 0x7f8
-	addu $2, $2, $5
-	lw $3, 0($2)
-	lw $2, 4($2)
-	mtc2 $8, $4
-	mtc2 $9, $5
-	mtc2 $6, $0
-	mtc2 $7, $1
-	mtc2 $3, $2
-	mtc2 $2, $3
+	lw \a1, 112(\t7)
+	lw \a0, 0(\s1)
+	lw \t5, 4(\s1)
+	sll \v0, \a0, 0x3
+	andi \v0, \v0, 0x7f8
+	addu \v0, \v0, \a1
+	lw \t0, 0(\v0)
+	lw \t1, 4(\v0)
+	sra \v0, \a0, 0x5
+	andi \v0, \v0, 0x7f8
+	addu \v0, \v0, \a1
+	lw \a2, 0(\v0)
+	lw \a3, 4(\v0)
+	sra \v0, \a0, 0xd
+	andi \v0, \v0, 0x7f8
+	addu \v0, \v0, \a1
+	lw \v1, 0(\v0)
+	lw \v0, 4(\v0)
+	mtc2 \t0, \GTE_VXY2
+	mtc2 \t1, \GTE_VZ2
+	mtc2 \a2, \GTE_VXY0
+	mtc2 \a3, \GTE_VZ0
+	mtc2 \v1, \GTE_VXY1
+	mtc2 \v0, \GTE_VZ1
 	c2 GTE_RTPT
-	sw $6, 184($15)
-	sw $7, 188($15)
-	sra $2, $4, 0x15
-	andi $2, $2, 0x7f8
-	addu $2, $2, $5
-	lw $3, 0($2)
-	lw $2, 4($2)
-	cfc2 $4, $31
-	swc2 $12, 192($15)
-	mfc2 $5, $17
-	mfc2 $8, $18
-	mfc2 $9, $19
+	sw \a2, 184(\t7)
+	sw \a3, 188(\t7)
+	sra \v0, \a0, 0x15
+	andi \v0, \v0, 0x7f8
+	addu \v0, \v0, \a1
+	lw \v1, 0(\v0)
+	lw \v0, 4(\v0)
+	cfc2 \a0, \GTE_FLAG
+	swc2 \GTE_SXY0, 192(\t7)
+	mfc2 \a1, \GTE_SZ1
+	mfc2 \t0, \GTE_SZ2
+	mfc2 \t1, \GTE_SZ3
 	c2 GTE_NCLIP
-	mtc2 $3, $0
-	mtc2 $2, $1
-	mfc2 $3, $24
+	mtc2 \v1, \GTE_VXY0
+	mtc2 \v0, \GTE_VZ0
+	mfc2 \v1, \GTE_MAC0
 	c2 GTE_RTPS
-	cfc2 $2, $31
-	mfc2 $12, $19
+	cfc2 \v0, \GTE_FLAG
+	mfc2 \t4, \GTE_SZ3
 	c2 GTE_NCLIP
-	mfc2 $6, $24
-	or $2, $4, $2
-	bltz $2, .Lft4_next
+	mfc2 \a2, \GTE_MAC0
+	or \v0, \a0, \v0
+	bltz \v0, .Lft4_next
 	nop
-	subu $3, $0, $3
-	addiu $7, $3, -1
-	addu $11, $3, $6
-	or $2, $3, $6
-	lb $4, 920($15)
-	beq $2, $0, .Lft4_next
-	addiu $3, $6, -1
-	bgez $4, .Lft4_cull_check
-	and $2, $7, $3
-	nor $2, $7, $3
+	subu \v1, \zero, \v1
+	addiu \a3, \v1, -1
+	addu \t3, \v1, \a2
+	or \v0, \v1, \a2
+	lb \a0, 920(\t7)
+	beq \v0, \zero, .Lft4_next
+	addiu \v1, \a2, -1
+	bgez \a0, .Lft4_cull_check
+	and \v0, \a3, \v1
+	nor \v0, \a3, \v1
 .Lft4_cull_check:
-	bltz $2, .Lft4_next
+	bltz \v0, .Lft4_next
 	nop
-	andi $2, $13, 0x1
-	slt $1, $5, $8
-	bne $1, $2, .Lft4_z_v01
+	andi \v0, \t5, 0x1
+	slt $at, \a1, \t0
+	bne $at, \v0, .Lft4_z_v01
 	nop
-	addu $5, $8, $0
+	addu \a1, \t0, \zero
 .Lft4_z_v01:
-	slt $1, $5, $9
-	bne $1, $2, .Lft4_z_v02
+	slt $at, \a1, \t1
+	bne $at, \v0, .Lft4_z_v02
 	nop
-	addu $5, $9, $0
+	addu \a1, \t1, \zero
 .Lft4_z_v02:
-	slt $1, $5, $12
-	bne $1, $2, .Lft4_z_done
-	sra $5, $5, 0x0
-	sra $5, $12, 0x0
+	slt $at, \a1, \t4
+	bne $at, \v0, .Lft4_z_done
+	sra \a1, \a1, 0x0
+	sra \a1, \t4, 0x0
 .Lft4_z_done:
-	lw $2, 152($15)
-	lw $3, 100($15)
-	sllv $5, $5, $2
-	srl $5, $5, 0xd
-	slti $8, $5, 4096
-	bne $8, $0, .Lft4_ot_clamped
-	sll $5, $5, 0x2
-	addiu $5, $0, 16380
+	lw \v0, 152(\t7)
+	lw \v1, 100(\t7)
+	sllv \a1, \a1, \v0
+	srl \a1, \a1, 0xd
+	slti \t0, \a1, 4096
+	bne \t0, \zero, .Lft4_ot_clamped
+	sll \a1, \a1, 0x2
+	addiu \a1, \zero, 16380
 .Lft4_ot_clamped:
-	addu $8, $3, $5
-	sll $2, $13, 0x1
-	andi $2, $2, 0x3c
-	addu $8, $8, $2
-	addiu $8, $8, -32
-	lb $2, 921($15)
+	addu \t0, \v1, \a1
+	sll \v0, \t5, 0x1
+	andi \v0, \v0, 0x3c
+	addu \t0, \t0, \v0
+	addiu \t0, \t0, -32
+	lb \v0, 921(\t7)
 	nop
-	and $2, $13, $2
-	bgez $2, .Lft4_subdiv_check
+	and \v0, \t5, \v0
+	bgez \v0, .Lft4_subdiv_check
 	nop
-	lw $3, 116($15)
-	lw $4, 8($17)
-	srl $2, $13, 0x4
-	andi $2, $2, 0x3fe
-	addu $2, $2, $3
-	lh $7, 0($2)
-	srl $2, $4, 0x0
-	andi $2, $2, 0x3fe
-	addu $2, $2, $3
-	lh $6, 0($2)
-	srl $2, $4, 0x9
-	andi $2, $2, 0x3fe
-	addu $2, $2, $3
-	lh $5, 0($2)
-	srl $2, $4, 0x12
-	andi $2, $2, 0x3fe
-	addu $2, $2, $3
-	lh $2, 0($2)
-	sh $7, 12($10)
-	sh $6, 20($10)
-	sh $5, 36($10)
-	sh $2, 28($10)
-	lw $3, 192($15)
-	swc2 $13, 8($10)
-	sw $3, 16($10)
-	swc2 $14, 24($10)
-	swc2 $12, 32($10)
-	lw $2, 936($15)
-	lh $3, 940($15)
-	lh $4, 942($15)
-	sw $2, 4($10)
-	sh $3, 14($10)
-	sh $4, 22($10)
-	addiu $24, $0, 9
-	sb $24, 3($10)
-	sll $2, $10, 0x8
-	lwl $3, 2($8)
-	swl $2, 2($8)
-	swl $3, 2($10)
-	addiu $10, $10, 40
+	lw \v1, 116(\t7)
+	lw \a0, 8(\s1)
+	srl \v0, \t5, 0x4
+	andi \v0, \v0, 0x3fe
+	addu \v0, \v0, \v1
+	lh \a3, 0(\v0)
+	srl \v0, \a0, 0x0
+	andi \v0, \v0, 0x3fe
+	addu \v0, \v0, \v1
+	lh \a2, 0(\v0)
+	srl \v0, \a0, 0x9
+	andi \v0, \v0, 0x3fe
+	addu \v0, \v0, \v1
+	lh \a1, 0(\v0)
+	srl \v0, \a0, 0x12
+	andi \v0, \v0, 0x3fe
+	addu \v0, \v0, \v1
+	lh \v0, 0(\v0)
+	sh \a3, 12(\t2)
+	sh \a2, 20(\t2)
+	sh \a1, 36(\t2)
+	sh \v0, 28(\t2)
+	lw \v1, 192(\t7)
+	swc2 \GTE_SXY1, 8(\t2)
+	sw \v1, 16(\t2)
+	swc2 \GTE_SXY2, 24(\t2)
+	swc2 \GTE_SXY0, 32(\t2)
+	lw \v0, 936(\t7)
+	lh \v1, 940(\t7)
+	lh \a0, 942(\t7)
+	sw \v0, 4(\t2)
+	sh \v1, 14(\t2)
+	sh \a0, 22(\t2)
+	addiu \t8, \zero, 9
+	sb \t8, 3(\t2)
+	sll \v0, \t2, 0x8
+	lwl \v1, 2(\t0)
+	swl \v0, 2(\t0)
+	swl \v1, 2(\t2)
+	addiu \t2, \t2, 40
 .Lft4_subdiv_check:
-	lw $9, 12($17)
-	lw $5, 16($17)
-	lw $7, 20($17)
-	lw $6, 24($17)
-	lw $4, 924($15)
-	lw $3, 928($15)
-	sra $2, $13, 0xe
-	and $2, $2, $3
-	addu $5, $5, $2
-	addu $5, $5, $4
-	bgez $11, .Lft4_subdiv_test
-	slti $2, $11, 2049
-	subu $11, $0, $11
-	slti $2, $11, 2049
+	lw \t1, 12(\s1)
+	lw \a1, 16(\s1)
+	lw \a3, 20(\s1)
+	lw \a2, 24(\s1)
+	lw \a0, 924(\t7)
+	lw \v1, 928(\t7)
+	sra \v0, \t5, 0xe
+	and \v0, \v0, \v1
+	addu \a1, \a1, \v0
+	addu \a1, \a1, \a0
+	bgez \t3, .Lft4_subdiv_test
+	slti \v0, \t3, 2049
+	subu \t3, \zero, \t3
+	slti \v0, \t3, 2049
 .Lft4_subdiv_test:
-	bne $2, $0, .Lft4_emit
+	bne \v0, \zero, .Lft4_emit
 	nop
-	sw $10, 104($15)
-	sw $8, 156($15)
-	sw $9, 160($15)
-	swc2 $4, 168($15)
-	swc2 $5, 172($15)
-	swc2 $2, 200($15)
-	swc2 $3, 204($15)
-	swc2 $0, 216($15)
-	swc2 $1, 220($15)
-	swc2 $13, 176($15)
-	swc2 $12, 208($15)
-	swc2 $14, 224($15)
-	sw $7, 164($15)
-	swl $5, 165($15)
-	srl $2, $6, 0x10
-	sh $5, 174($15)
-	sh $7, 190($15)
-	sh $6, 206($15)
-	sh $2, 222($15)
-	lui $3, 0x1f80
-	ori $3, $3, 0xa8
-	lui $13, 0x1f80
-	addu $14, $13, $0
-	lw $2, 104($14)
-	ori $13, $13, 0xe8
-	sw $3, 0($13)
-	lui $3, 0x1f80
-	ori $3, $3, 0xb8
-	sw $3, 4($13)
-	lui $3, 0x1f80
-	ori $3, $3, 0xc8
-	sw $3, 8($13)
-	lui $3, 0x1f80
-	ori $3, $3, 0xd8
-	sw $3, 12($13)
-	sw $2, 904($14)
-	sw $2, 908($14)
-	sll $2, $2, 0x8
-	swl $2, 914($14)
-	addiu $24, $0, 9
-	sb $24, 915($14)
+	sw \t2, 104(\t7)
+	sw \t0, 156(\t7)
+	sw \t1, 160(\t7)
+	swc2 \GTE_VXY2, 168(\t7)
+	swc2 \GTE_VZ2, 172(\t7)
+	swc2 \GTE_VXY1, 200(\t7)
+	swc2 \GTE_VZ1, 204(\t7)
+	swc2 \GTE_VXY0, 216(\t7)
+	swc2 \GTE_VZ0, 220(\t7)
+	swc2 \GTE_SXY1, 176(\t7)
+	swc2 \GTE_SXY0, 208(\t7)
+	swc2 \GTE_SXY2, 224(\t7)
+	sw \a3, 164(\t7)
+	swl \a1, 165(\t7)
+	srl \v0, \a2, 0x10
+	sh \a1, 174(\t7)
+	sh \a3, 190(\t7)
+	sh \a2, 206(\t7)
+	sh \v0, 222(\t7)
+	lui \v1, SP_BASE_HI
+	ori \v1, \v1, 0xa8
+	lui \t5, SP_BASE_HI
+	addu \t6, \t5, \zero
+	lw \v0, 104(\t6)
+	ori \t5, \t5, 0xe8
+	sw \v1, 0(\t5)
+	lui \v1, SP_BASE_HI
+	ori \v1, \v1, 0xb8
+	sw \v1, 4(\t5)
+	lui \v1, SP_BASE_HI
+	ori \v1, \v1, 0xc8
+	sw \v1, 8(\t5)
+	lui \v1, SP_BASE_HI
+	ori \v1, \v1, 0xd8
+	sw \v1, 12(\t5)
+	sw \v0, 904(\t6)
+	sw \v0, 908(\t6)
+	sll \v0, \v0, 0x8
+	swl \v0, 914(\t6)
+	addiu \t8, \zero, 9
+	sb \t8, 915(\t6)
 .Lft4_subdiv_push:
-	addiu $12, $13, 16
-	lw $8, 0($13)
-	lw $9, 4($13)
-	lw $10, 8($13)
-	lw $11, 12($13)
-	lh $6, 0($8)
-	lh $3, 0($9)
-	lh $5, 0($10)
-	addu $7, $6, $3
-	sra $2, $7, 0x1
-	sh $2, 16($12)
-	lh $4, 0($11)
-	addu $2, $3, $5
-	sra $2, $2, 0x1
-	sh $2, 32($12)
-	addu $3, $5, $4
-	sra $2, $3, 0x1
-	sh $2, 48($12)
-	addu $2, $4, $6
-	sra $2, $2, 0x1
-	sh $2, 64($12)
-	addu $2, $7, $3
-	sra $2, $2, 0x2
-	sh $2, 16($13)
-	lh $6, 2($8)
-	lh $3, 2($9)
-	lh $5, 2($10)
-	addu $7, $6, $3
-	sra $2, $7, 0x1
-	sh $2, 18($12)
-	lh $4, 2($11)
-	addu $2, $3, $5
-	sra $2, $2, 0x1
-	sh $2, 34($12)
-	addu $3, $5, $4
-	sra $2, $3, 0x1
-	sh $2, 50($12)
-	addu $2, $4, $6
-	sra $2, $2, 0x1
-	sh $2, 66($12)
-	addu $2, $7, $3
-	sra $2, $2, 0x2
-	sh $2, 2($12)
-	lh $6, 4($8)
-	lh $3, 4($9)
-	lh $5, 4($10)
-	addu $7, $6, $3
-	sra $2, $7, 0x1
-	sh $2, 20($12)
-	lh $4, 4($11)
-	addu $2, $3, $5
-	sra $2, $2, 0x1
-	sh $2, 36($12)
-	addu $3, $5, $4
-	sra $2, $3, 0x1
-	sh $2, 52($12)
-	addu $2, $4, $6
-	sra $2, $2, 0x1
-	sh $2, 68($12)
-	addu $2, $7, $3
-	sra $2, $2, 0x2
-	sh $2, 4($12)
-	lwc2 $0, 0($12)
-	lwc2 $1, 4($12)
-	addiu $16, $12, 80
+	addiu \t4, \t5, 16
+	lw \t0, 0(\t5)
+	lw \t1, 4(\t5)
+	lw \t2, 8(\t5)
+	lw \t3, 12(\t5)
+	lh \a2, 0(\t0)
+	lh \v1, 0(\t1)
+	lh \a1, 0(\t2)
+	addu \a3, \a2, \v1
+	sra \v0, \a3, 0x1
+	sh \v0, 16(\t4)
+	lh \a0, 0(\t3)
+	addu \v0, \v1, \a1
+	sra \v0, \v0, 0x1
+	sh \v0, 32(\t4)
+	addu \v1, \a1, \a0
+	sra \v0, \v1, 0x1
+	sh \v0, 48(\t4)
+	addu \v0, \a0, \a2
+	sra \v0, \v0, 0x1
+	sh \v0, 64(\t4)
+	addu \v0, \a3, \v1
+	sra \v0, \v0, 0x2
+	sh \v0, 16(\t5)
+	lh \a2, 2(\t0)
+	lh \v1, 2(\t1)
+	lh \a1, 2(\t2)
+	addu \a3, \a2, \v1
+	sra \v0, \a3, 0x1
+	sh \v0, 18(\t4)
+	lh \a0, 2(\t3)
+	addu \v0, \v1, \a1
+	sra \v0, \v0, 0x1
+	sh \v0, 34(\t4)
+	addu \v1, \a1, \a0
+	sra \v0, \v1, 0x1
+	sh \v0, 50(\t4)
+	addu \v0, \a0, \a2
+	sra \v0, \v0, 0x1
+	sh \v0, 66(\t4)
+	addu \v0, \a3, \v1
+	sra \v0, \v0, 0x2
+	sh \v0, 2(\t4)
+	lh \a2, 4(\t0)
+	lh \v1, 4(\t1)
+	lh \a1, 4(\t2)
+	addu \a3, \a2, \v1
+	sra \v0, \a3, 0x1
+	sh \v0, 20(\t4)
+	lh \a0, 4(\t3)
+	addu \v0, \v1, \a1
+	sra \v0, \v0, 0x1
+	sh \v0, 36(\t4)
+	addu \v1, \a1, \a0
+	sra \v0, \v1, 0x1
+	sh \v0, 52(\t4)
+	addu \v0, \a0, \a2
+	sra \v0, \v0, 0x1
+	sh \v0, 68(\t4)
+	addu \v0, \a3, \v1
+	sra \v0, \v0, 0x2
+	sh \v0, 4(\t4)
+	lwc2 \GTE_VXY0, 0(\t4)
+	lwc2 \GTE_VZ0, 4(\t4)
+	addiu \s0, \t4, 80
 	c2 GTE_RTPS
-	lbu $6, 6($8)
-	lbu $3, 6($9)
-	lbu $5, 6($10)
-	addu $7, $6, $3
-	sra $2, $7, 0x1
-	sb $2, 22($12)
-	lbu $4, 6($11)
-	addu $2, $3, $5
-	sra $2, $2, 0x1
-	sb $2, 38($12)
-	addu $3, $5, $4
-	sra $2, $3, 0x1
-	sb $2, 54($12)
-	addu $2, $4, $6
-	sra $2, $2, 0x1
-	sb $2, 70($12)
-	addu $2, $7, $3
-	sra $2, $2, 0x2
-	sb $2, 6($12)
-	lbu $6, 7($8)
-	lbu $3, 7($9)
-	lbu $5, 7($10)
-	addu $7, $6, $3
-	sra $2, $7, 0x1
-	sb $2, 23($12)
-	lbu $4, 7($11)
-	addu $2, $3, $5
-	sra $2, $2, 0x1
-	sb $2, 39($12)
-	addu $3, $5, $4
-	sra $2, $3, 0x1
-	sb $2, 55($12)
-	addu $2, $4, $6
-	sra $2, $2, 0x1
-	sb $2, 71($12)
-	addu $2, $7, $3
-	sra $2, $2, 0x2
-	sb $2, 7($12)
-	addiu $3, $13, 24
+	lbu \a2, 6(\t0)
+	lbu \v1, 6(\t1)
+	lbu \a1, 6(\t2)
+	addu \a3, \a2, \v1
+	sra \v0, \a3, 0x1
+	sb \v0, 22(\t4)
+	lbu \a0, 6(\t3)
+	addu \v0, \v1, \a1
+	sra \v0, \v0, 0x1
+	sb \v0, 38(\t4)
+	addu \v1, \a1, \a0
+	sra \v0, \v1, 0x1
+	sb \v0, 54(\t4)
+	addu \v0, \a0, \a2
+	sra \v0, \v0, 0x1
+	sb \v0, 70(\t4)
+	addu \v0, \a3, \v1
+	sra \v0, \v0, 0x2
+	sb \v0, 6(\t4)
+	lbu \a2, 7(\t0)
+	lbu \v1, 7(\t1)
+	lbu \a1, 7(\t2)
+	addu \a3, \a2, \v1
+	sra \v0, \a3, 0x1
+	sb \v0, 23(\t4)
+	lbu \a0, 7(\t3)
+	addu \v0, \v1, \a1
+	sra \v0, \v0, 0x1
+	sb \v0, 39(\t4)
+	addu \v1, \a1, \a0
+	sra \v0, \v1, 0x1
+	sb \v0, 55(\t4)
+	addu \v0, \a0, \a2
+	sra \v0, \v0, 0x1
+	sb \v0, 71(\t4)
+	addu \v0, \a3, \v1
+	sra \v0, \v0, 0x2
+	sb \v0, 7(\t4)
+	addiu \v1, \t5, 24
 .Lft4_subdiv_proj_loop:
-	cfc2 $2, $31
-	lwc2 $0, 8($3)
-	lwc2 $1, 12($3)
-	swc2 $14, 0($3)
+	cfc2 \v0, \GTE_FLAG
+	lwc2 \GTE_VXY0, 8(\v1)
+	lwc2 \GTE_VZ0, 12(\v1)
+	swc2 \GTE_SXY2, 0(\v1)
 	c2 GTE_RTPS
-	addiu $12, $12, 16
-	bne $12, $16, .Lft4_subdiv_proj_loop
-	addiu $3, $3, 16
-	lw $6, 104($14)
-	lw $10, 160($14)
-	lwl $9, 165($14)
-	lw $7, 164($14)
-	lui $11, 0x7900
-	lui $2, 0xf800
-	addu $10, $10, $2
-	addiu $4, $0, 3
-	addiu $8, $4, -1
+	addiu \t4, \t4, 16
+	bne \t4, \s0, .Lft4_subdiv_proj_loop
+	addiu \v1, \v1, 16
+	lw \a2, 104(\t6)
+	lw \t2, 160(\t6)
+	lwl \t1, 165(\t6)
+	lw \a3, 164(\t6)
+	lui \t3, 0x7900
+	lui \v0, 0xf800
+	addu \t2, \t2, \v0
+	addiu \a0, \zero, 3
+	addiu \t0, \a0, -1
 .Lft4_subdiv_seam_loop:
-	andi $2, $8, 0x3
-	sll $4, $4, 0x2
-	addu $4, $13, $4
-	sll $3, $2, 0x4
-	addiu $3, $3, 32
-	addu $3, $13, $3
-	sll $2, $2, 0x2
-	addu $2, $13, $2
-	lw $4, 0($4)
-	lw $2, 0($2)
-	addiu $5, $6, 32
-	lwc2 $12, 8($4)
-	lwc2 $13, 8($3)
-	lwc2 $14, 8($2)
-	swc2 $12, 8($6)
-	swc2 $13, 16($6)
+	andi \v0, \t0, 0x3
+	sll \a0, \a0, 0x2
+	addu \a0, \t5, \a0
+	sll \v1, \v0, 0x4
+	addiu \v1, \v1, 32
+	addu \v1, \t5, \v1
+	sll \v0, \v0, 0x2
+	addu \v0, \t5, \v0
+	lw \a0, 0(\a0)
+	lw \v0, 0(\v0)
+	addiu \a1, \a2, 32
+	lwc2 \GTE_SXY0, 8(\a0)
+	lwc2 \GTE_SXY1, 8(\v1)
+	lwc2 \GTE_SXY2, 8(\v0)
+	swc2 \GTE_SXY0, 8(\a2)
+	swc2 \GTE_SXY1, 16(\a2)
 	c2 GTE_NCLIP
-	lwr $9, 6($4)
-	lwr $7, 6($3)
-	sw $9, 12($6)
-	lwr $2, 6($2)
-	sw $7, 20($6)
-	subu $5, $5, $11
-	sw $2, 28($6)
-	sw $5, 0($6)
-	mfc2 $2, $24
-	swc2 $14, 24($6)
-	sw $10, 4($6)
-	beq $2, $0, .Lft4_subdiv_seam_next
-	addu $4, $8, $0
-	sw $6, 908($14)
-	addiu $6, $6, 32
-	addu $4, $8, $0
+	lwr \t1, 6(\a0)
+	lwr \a3, 6(\v1)
+	sw \t1, 12(\a2)
+	lwr \v0, 6(\v0)
+	sw \a3, 20(\a2)
+	subu \a1, \a1, \t3
+	sw \v0, 28(\a2)
+	sw \a1, 0(\a2)
+	mfc2 \v0, \GTE_MAC0
+	swc2 \GTE_SXY2, 24(\a2)
+	sw \t2, 4(\a2)
+	beq \v0, \zero, .Lft4_subdiv_seam_next
+	addu \a0, \t0, \zero
+	sw \a2, 908(\t6)
+	addiu \a2, \a2, 32
+	addu \a0, \t0, \zero
 .Lft4_subdiv_seam_next:
-	sw $6, 104($14)
-	bgez $4, .Lft4_subdiv_seam_loop
-	addiu $8, $4, -1
-	lw $3, 104($14)
-	lw $2, 108($14)
-	lw $4, 904($14)
-	sltu $2, $2, $3
-	beq $2, $0, .Lft4_subdiv_child_init
-	addiu $7, $0, 3
+	sw \a2, 104(\t6)
+	bgez \a0, .Lft4_subdiv_seam_loop
+	addiu \t0, \a0, -1
+	lw \v1, 104(\t6)
+	lw \v0, 108(\t6)
+	lw \a0, 904(\t6)
+	sltu \v0, \v0, \v1
+	beq \v0, \zero, .Lft4_subdiv_child_init
+	addiu \a3, \zero, 3
 	j .Lft4_subdiv_done
-	sw $4, 104($14)
+	sw \a0, 104(\t6)
 .Lft4_subdiv_push_even:
-	sw $10, 0($13)
-	sw $9, 4($13)
-	sw $11, 8($13)
+	sw \t2, 0(\t5)
+	sw \t1, 4(\t5)
+	sw \t3, 8(\t5)
 	j .Lft4_subdiv_push
-	sw $8, 12($13)
+	sw \t0, 12(\t5)
 .Lft4_subdiv_child_init:
-	addiu $2, $7, -1
+	addiu \v0, \a3, -1
 .Lft4_subdiv_child_loop:
-	andi $4, $2, 0x3
-	sll $2, $7, 0x2
-	addu $2, $13, $2
-	lw $10, 0($2)
-	sll $2, $7, 0x4
-	addiu $2, $2, 32
-	addu $9, $13, $2
-	addiu $11, $13, 16
-	sll $2, $4, 0x4
-	addiu $2, $2, 32
-	addu $8, $13, $2
-	lw $6, 104($14)
-	lwc2 $12, 8($9)
-	lwc2 $13, 8($10)
-	lwc2 $14, 8($11)
-	swc2 $12, 16($6)
-	swc2 $13, 8($6)
+	andi \a0, \v0, 0x3
+	sll \v0, \a3, 0x2
+	addu \v0, \t5, \v0
+	lw \t2, 0(\v0)
+	sll \v0, \a3, 0x4
+	addiu \v0, \v0, 32
+	addu \t1, \t5, \v0
+	addiu \t3, \t5, 16
+	sll \v0, \a0, 0x4
+	addiu \v0, \v0, 32
+	addu \t0, \t5, \v0
+	lw \a2, 104(\t6)
+	lwc2 \GTE_SXY0, 8(\t1)
+	lwc2 \GTE_SXY1, 8(\t2)
+	lwc2 \GTE_SXY2, 8(\t3)
+	swc2 \GTE_SXY0, 16(\a2)
+	swc2 \GTE_SXY1, 8(\a2)
 	c2 GTE_NCLIP
-	lw $3, 160($14)
-	addiu $2, $6, 40
-	lui $4, 0x7700
-	subu $2, $2, $4
-	sw $2, 0($6)
-	sw $3, 4($6)
-	lhu $12, 916($14)
-	mfc2 $5, $24
-	lwc2 $12, 8($8)
-	lwl $2, 165($14)
-	lw $3, 164($14)
+	lw \v1, 160(\t6)
+	addiu \v0, \a2, 40
+	lui \a0, 0x7700
+	subu \v0, \v0, \a0
+	sw \v0, 0(\a2)
+	sw \v1, 4(\a2)
+	lhu \t4, 916(\t6)
+	mfc2 \a1, \GTE_MAC0
+	lwc2 \GTE_SXY0, 8(\t0)
+	lwl \v0, 165(\t6)
+	lw \v1, 164(\t6)
 	c2 GTE_NCLIP
-	lwr $2, 6($10)
-	lwr $3, 6($9)
-	sw $2, 12($6)
-	lwr $4, 6($11)
-	sw $3, 20($6)
-	lwr $2, 6($8)
-	sw $4, 36($6)
-	sw $2, 28($6)
-	mfc2 $2, $24
-	swc2 $12, 24($6)
-	subu $2, $5, $2
-	bgez $2, .Lft4_subdiv_child_abs_area
-	swc2 $14, 32($6)
-	subu $2, $0, $2
+	lwr \v0, 6(\t2)
+	lwr \v1, 6(\t1)
+	sw \v0, 12(\a2)
+	lwr \a0, 6(\t3)
+	sw \v1, 20(\a2)
+	lwr \v0, 6(\t0)
+	sw \a0, 36(\a2)
+	sw \v0, 28(\a2)
+	mfc2 \v0, \GTE_MAC0
+	swc2 \GTE_SXY0, 24(\a2)
+	subu \v0, \a1, \v0
+	bgez \v0, .Lft4_subdiv_child_abs_area
+	swc2 \GTE_SXY2, 32(\a2)
+	subu \v0, \zero, \v0
 .Lft4_subdiv_child_abs_area:
-	sltu $2, $12, $2
-	bne $2, $0, .Lft4_subdiv_child_recurse
-	addiu $2, $14, 808
-	sw $6, 908($14)
-	addiu $6, $6, 40
-	sw $6, 104($14)
+	sltu \v0, \t4, \v0
+	bne \v0, \zero, .Lft4_subdiv_child_recurse
+	addiu \v0, \t6, 808
+	sw \a2, 908(\t6)
+	addiu \a2, \a2, 40
+	sw \a2, 104(\t6)
 	j .Lft4_subdiv_child_next
-	addiu $7, $7, -1
+	addiu \a3, \a3, -1
 .Lft4_subdiv_child_recurse:
-	beq $13, $2, .Lft4_subdiv_child_dec
-	andi $4, $7, 0x1
-	sb $7, 28($13)
-	beq $4, $0, .Lft4_subdiv_push_even
-	addiu $13, $13, 96
-	sw $8, 0($13)
-	sw $10, 4($13)
-	sw $9, 8($13)
+	beq \t5, \v0, .Lft4_subdiv_child_dec
+	andi \a0, \a3, 0x1
+	sb \a3, 28(\t5)
+	beq \a0, \zero, .Lft4_subdiv_push_even
+	addiu \t5, \t5, 96
+	sw \t0, 0(\t5)
+	sw \t2, 4(\t5)
+	sw \t1, 8(\t5)
 	j .Lft4_subdiv_push
-	sw $11, 12($13)
+	sw \t3, 12(\t5)
 .Lft4_subdiv_child_dec:
-	addiu $7, $7, -1
+	addiu \a3, \a3, -1
 .Lft4_subdiv_child_next:
-	bgez $7, .Lft4_subdiv_child_loop
-	addiu $2, $7, -1
-	addiu $2, $14, 232
-	beq $13, $2, .Lft4_subdiv_finish
+	bgez \a3, .Lft4_subdiv_child_loop
+	addiu \v0, \a3, -1
+	addiu \v0, \t6, 232
+	beq \t5, \v0, .Lft4_subdiv_finish
 	nop
-	lbu $7, -68($13)
+	lbu \a3, -68(\t5)
 	j .Lft4_subdiv_child_dec
-	addiu $13, $13, -96
+	addiu \t5, \t5, -96
 .Lft4_subdiv_finish:
-	lw $6, 104($14)
-	lw $2, 108($14)
-	lw $3, 904($14)
-	sltu $2, $2, $6
-	beq $2, $0, .Lft4_subdiv_splice
+	lw \a2, 104(\t6)
+	lw \v0, 108(\t6)
+	lw \v1, 904(\t6)
+	sltu \v0, \v0, \a2
+	beq \v0, \zero, .Lft4_subdiv_splice
 	nop
 	j .Lft4_subdiv_done
-	sw $3, 104($14)
+	sw \v1, 104(\t6)
 .Lft4_subdiv_splice:
-	lw $4, 156($14)
-	beq $6, $3, .Lft4_subdiv_done
-	sll $5, $3, 0x8
-	lw $3, 908($14)
-	lwl $2, 2($4)
-	swl $5, 2($4)
-	swl $2, 2($3)
+	lw \a0, 156(\t6)
+	beq \a2, \v1, .Lft4_subdiv_done
+	sll \a1, \v1, 0x8
+	lw \v1, 908(\t6)
+	lwl \v0, 2(\a0)
+	swl \a1, 2(\a0)
+	swl \v0, 2(\v1)
 .Lft4_subdiv_done:
-	lw $10, 104($15)
-	lw $4, 108($15)
+	lw \t2, 104(\t7)
+	lw \a0, 108(\t7)
 	nop
-	sltu $2, $10, $4
-	bne $2, $0, .Lft4_next
+	sltu \v0, \t2, \a0
+	bne \v0, \zero, .Lft4_next
 	nop
 	j .Lgt3_pass
-	sw $10, 104($15)
+	sw \t2, 104(\t7)
 .Lft4_emit:
-	lw $4, 108($15)
-	sw $5, 12($10)
-	sw $7, 20($10)
-	sw $6, 36($10)
-	swl $6, 29($10)
-	sw $9, 4($10)
-	lw $3, 192($15)
-	lwl $2, 2($8)
-	swc2 $13, 8($10)
-	sw $3, 16($10)
-	swc2 $14, 24($10)
-	swc2 $12, 32($10)
-	lui $3, 0x900
-	srl $2, $2, 0x8
-	or $2, $2, $3
-	sw $2, 0($10)
-	sll $2, $10, 0x8
-	swl $2, 2($8)
-	sltu $2, $4, $10
-	bne $2, $0, .Lft4_save_prim
-	addiu $10, $10, 40
+	lw \a0, 108(\t7)
+	sw \a1, 12(\t2)
+	sw \a3, 20(\t2)
+	sw \a2, 36(\t2)
+	swl \a2, 29(\t2)
+	sw \t1, 4(\t2)
+	lw \v1, 192(\t7)
+	lwl \v0, 2(\t0)
+	swc2 \GTE_SXY1, 8(\t2)
+	sw \v1, 16(\t2)
+	swc2 \GTE_SXY2, 24(\t2)
+	swc2 \GTE_SXY0, 32(\t2)
+	lui \v1, 0x900
+	srl \v0, \v0, 0x8
+	or \v0, \v0, \v1
+	sw \v0, 0(\t2)
+	sll \v0, \t2, 0x8
+	swl \v0, 2(\t0)
+	sltu \v0, \a0, \t2
+	bne \v0, \zero, .Lft4_save_prim
+	addiu \t2, \t2, 40
 .Lft4_next:
-	lw $3, 948($15)
-	addiu $17, $17, 28
-	bne $17, $3, .Lft4_loop
+	lw \v1, 948(\t7)
+	addiu \s1, \s1, 28
+	bne \s1, \v1, .Lft4_loop
 	nop
 .Lft4_save_prim:
-	sw $10, 104($15)
+	sw \t2, 104(\t7)
 /* Pass 7: Gouraud-shaded textured triangles (GT3) with 6-level affine subdivision. */
 .Lgt3_pass:
-	lhu $3, 16($18)
-	lw $16, 52($18)
-	beq $3, $0, .Lgt4_pass
-	lui $14, 0x1f80
-	addiu $2, $0, 1152
-	sh $2, 916($14)
-	sll $2, $3, 0x3
-	addu $2, $2, $3
-	sll $2, $2, 0x2
-	addu $19, $16, $2
-	lw $9, 104($14)
+	lhu \v1, 16(\s2)
+	lw \s0, 52(\s2)
+	beq \v1, \zero, .Lgt4_pass
+	lui \t6, SP_BASE_HI
+	addiu \v0, \zero, 1152
+	sh \v0, 916(\t6)
+	sll \v0, \v1, 0x3
+	addu \v0, \v0, \v1
+	sll \v0, \v0, 0x2
+	addu \s3, \s0, \v0
+	lw \t1, 104(\t6)
 .Lgt3_loop:
-	lw $4, 112($14)
-	lw $3, 0($16)
-	lw $15, 4($16)
-	sll $2, $3, 0x3
-	andi $2, $2, 0x7f8
-	addu $2, $2, $4
-	lw $7, 0($2)
-	lw $8, 4($2)
-	sra $2, $3, 0x5
-	andi $2, $2, 0x7f8
-	addu $2, $2, $4
-	lw $5, 0($2)
-	lw $6, 4($2)
-	sra $2, $3, 0xd
-	andi $2, $2, 0x7f8
-	addu $2, $2, $4
-	lw $3, 0($2)
-	lw $2, 4($2)
-	mtc2 $7, $0
-	mtc2 $8, $1
-	mtc2 $5, $4
-	mtc2 $6, $5
-	mtc2 $3, $2
-	mtc2 $2, $3
+	lw \a0, 112(\t6)
+	lw \v1, 0(\s0)
+	lw \t7, 4(\s0)
+	sll \v0, \v1, 0x3
+	andi \v0, \v0, 0x7f8
+	addu \v0, \v0, \a0
+	lw \a3, 0(\v0)
+	lw \t0, 4(\v0)
+	sra \v0, \v1, 0x5
+	andi \v0, \v0, 0x7f8
+	addu \v0, \v0, \a0
+	lw \a1, 0(\v0)
+	lw \a2, 4(\v0)
+	sra \v0, \v1, 0xd
+	andi \v0, \v0, 0x7f8
+	addu \v0, \v0, \a0
+	lw \v1, 0(\v0)
+	lw \v0, 4(\v0)
+	mtc2 \a3, \GTE_VXY0
+	mtc2 \t0, \GTE_VZ0
+	mtc2 \a1, \GTE_VXY2
+	mtc2 \a2, \GTE_VZ2
+	mtc2 \v1, \GTE_VXY1
+	mtc2 \v0, \GTE_VZ1
 	c2 GTE_RTPT
-	cfc2 $2, $31
-	mfc2 $5, $17
-	mfc2 $6, $18
-	mfc2 $7, $19
+	cfc2 \v0, \GTE_FLAG
+	mfc2 \a1, \GTE_SZ1
+	mfc2 \a2, \GTE_SZ2
+	mfc2 \a3, \GTE_SZ3
 	c2 GTE_NCLIP
-	mfc2 $12, $24
-	lb $3, 920($14)
-	bltz $2, .Lgt3_next
+	mfc2 \t4, \GTE_MAC0
+	lb \v1, 920(\t6)
+	bltz \v0, .Lgt3_next
 	nop
-	bgez $3, .Lgt3_cull_check
+	bgez \v1, .Lgt3_cull_check
 	nop
-	subu $12, $0, $12
+	subu \t4, \zero, \t4
 .Lgt3_cull_check:
-	blez $12, .Lgt3_next
+	blez \t4, .Lgt3_next
 	nop
-	lw $3, 152($14)
-	andi $2, $15, 0x1
-	lw $4, 100($14)
-	slt $1, $5, $6
-	bne $1, $2, .Lgt3_z_v01
+	lw \v1, 152(\t6)
+	andi \v0, \t7, 0x1
+	lw \a0, 100(\t6)
+	slt $at, \a1, \a2
+	bne $at, \v0, .Lgt3_z_v01
 	nop
-	addu $5, $6, $0
+	addu \a1, \a2, \zero
 .Lgt3_z_v01:
-	slt $1, $5, $7
-	bne $1, $2, .Lgt3_z_done
-	sra $5, $5, 0x0
-	sra $5, $7, 0x0
+	slt $at, \a1, \a3
+	bne $at, \v0, .Lgt3_z_done
+	sra \a1, \a1, 0x0
+	sra \a1, \a3, 0x0
 .Lgt3_z_done:
-	sllv $5, $5, $3
-	srl $5, $5, 0xd
-	slti $7, $5, 4096
-	bne $7, $0, .Lgt3_ot_clamped
-	sll $5, $5, 0x2
-	addiu $5, $0, 16380
+	sllv \a1, \a1, \v1
+	srl \a1, \a1, 0xd
+	slti \a3, \a1, 4096
+	bne \a3, \zero, .Lgt3_ot_clamped
+	sll \a1, \a1, 0x2
+	addiu \a1, \zero, 16380
 .Lgt3_ot_clamped:
-	addu $7, $4, $5
-	sll $2, $15, 0x1
-	andi $2, $2, 0x3c
-	addu $7, $7, $2
-	addiu $7, $7, -32
-	lb $2, 921($14)
+	addu \a3, \a0, \a1
+	sll \v0, \t7, 0x1
+	andi \v0, \v0, 0x3c
+	addu \a3, \a3, \v0
+	addiu \a3, \a3, -32
+	lb \v0, 921(\t6)
 	nop
-	and $2, $15, $2
-	bgez $2, .Lgt3_subdiv_check
+	and \v0, \t7, \v0
+	bgez \v0, .Lgt3_subdiv_check
 	nop
-	lw $3, 116($14)
-	lw $4, 8($16)
-	srl $2, $15, 0x4
-	andi $2, $2, 0x3fe
-	addu $2, $2, $3
-	lh $6, 0($2)
-	srl $2, $4, 0x0
-	andi $2, $2, 0x3fe
-	addu $2, $2, $3
-	lh $5, 0($2)
-	srl $2, $4, 0x9
-	andi $2, $2, 0x3fe
-	addu $2, $2, $3
-	lh $2, 0($2)
-	sh $6, 12($9)
-	sh $5, 20($9)
-	sh $2, 28($9)
-	swc2 $12, 8($9)
-	swc2 $14, 16($9)
-	swc2 $13, 24($9)
-	lw $2, 932($14)
-	lh $3, 940($14)
-	lh $4, 942($14)
-	sw $2, 4($9)
-	sh $3, 14($9)
-	sh $4, 22($9)
-	addiu $24, $0, 7
-	sb $24, 3($9)
-	sll $2, $9, 0x8
-	lwl $3, 2($7)
-	swl $2, 2($7)
-	swl $3, 2($9)
-	addiu $9, $9, 32
+	lw \v1, 116(\t6)
+	lw \a0, 8(\s0)
+	srl \v0, \t7, 0x4
+	andi \v0, \v0, 0x3fe
+	addu \v0, \v0, \v1
+	lh \a2, 0(\v0)
+	srl \v0, \a0, 0x0
+	andi \v0, \v0, 0x3fe
+	addu \v0, \v0, \v1
+	lh \a1, 0(\v0)
+	srl \v0, \a0, 0x9
+	andi \v0, \v0, 0x3fe
+	addu \v0, \v0, \v1
+	lh \v0, 0(\v0)
+	sh \a2, 12(\t1)
+	sh \a1, 20(\t1)
+	sh \v0, 28(\t1)
+	swc2 \GTE_SXY0, 8(\t1)
+	swc2 \GTE_SXY2, 16(\t1)
+	swc2 \GTE_SXY1, 24(\t1)
+	lw \v0, 932(\t6)
+	lh \v1, 940(\t6)
+	lh \a0, 942(\t6)
+	sw \v0, 4(\t1)
+	sh \v1, 14(\t1)
+	sh \a0, 22(\t1)
+	addiu \t8, \zero, 7
+	sb \t8, 3(\t1)
+	sll \v0, \t1, 0x8
+	lwl \v1, 2(\a3)
+	swl \v0, 2(\a3)
+	swl \v1, 2(\t1)
+	addiu \t1, \t1, 32
 .Lgt3_subdiv_check:
-	lw $6, 12($16)
-	lw $10, 16($16)
-	lw $11, 20($16)
-	lw $5, 24($16)
-	lw $8, 28($16)
-	lw $13, 32($16)
-	lw $4, 924($14)
-	lw $3, 928($14)
-	sra $2, $15, 0xe
-	and $2, $2, $3
-	addu $5, $5, $2
-	addu $5, $5, $4
-	slti $2, $12, 1153
-	bne $2, $0, .Lgt3_emit
+	lw \a2, 12(\s0)
+	lw \t2, 16(\s0)
+	lw \t3, 20(\s0)
+	lw \a1, 24(\s0)
+	lw \t0, 28(\s0)
+	lw \t5, 32(\s0)
+	lw \a0, 924(\t6)
+	lw \v1, 928(\t6)
+	sra \v0, \t7, 0xe
+	and \v0, \v0, \v1
+	addu \a1, \a1, \v0
+	addu \a1, \a1, \a0
+	slti \v0, \t4, 1153
+	bne \v0, \zero, .Lgt3_emit
 	nop
-	sw $9, 104($14)
-	sw $7, 156($14)
-	sw $8, 164($14)
-	swl $5, 165($14)
-	sw $6, 160($14)
-	sw $6, 180($14)
-	sw $10, 196($14)
-	sw $11, 212($14)
-	swc2 $0, 168($14)
-	swc2 $1, 172($14)
-	swc2 $4, 184($14)
-	swc2 $5, 188($14)
-	swc2 $2, 200($14)
-	swc2 $3, 204($14)
-	sh $5, 174($14)
-	sh $8, 190($14)
-	sh $13, 206($14)
-	swc2 $12, 176($14)
-	swc2 $14, 192($14)
-	swc2 $13, 208($14)
-	lui $3, 0x1f80
-	ori $3, $3, 0xa8
-	lui $10, 0x1f80
-	addu $13, $10, $0
-	lw $2, 104($13)
-	ori $10, $10, 0xe8
-	sw $3, 0($10)
-	lui $3, 0x1f80
-	ori $3, $3, 0xb8
-	sw $3, 4($10)
-	lui $3, 0x1f80
-	ori $3, $3, 0xc8
-	sw $3, 8($10)
-	sw $2, 904($13)
-	sw $2, 908($13)
-	sll $2, $2, 0x8
-	swl $2, 914($13)
-	addiu $24, $0, 9
-	sb $24, 915($13)
+	sw \t1, 104(\t6)
+	sw \a3, 156(\t6)
+	sw \t0, 164(\t6)
+	swl \a1, 165(\t6)
+	sw \a2, 160(\t6)
+	sw \a2, 180(\t6)
+	sw \t2, 196(\t6)
+	sw \t3, 212(\t6)
+	swc2 \GTE_VXY0, 168(\t6)
+	swc2 \GTE_VZ0, 172(\t6)
+	swc2 \GTE_VXY2, 184(\t6)
+	swc2 \GTE_VZ2, 188(\t6)
+	swc2 \GTE_VXY1, 200(\t6)
+	swc2 \GTE_VZ1, 204(\t6)
+	sh \a1, 174(\t6)
+	sh \t0, 190(\t6)
+	sh \t5, 206(\t6)
+	swc2 \GTE_SXY0, 176(\t6)
+	swc2 \GTE_SXY2, 192(\t6)
+	swc2 \GTE_SXY1, 208(\t6)
+	lui \v1, SP_BASE_HI
+	ori \v1, \v1, 0xa8
+	lui \t2, SP_BASE_HI
+	addu \t5, \t2, \zero
+	lw \v0, 104(\t5)
+	ori \t2, \t2, 0xe8
+	sw \v1, 0(\t2)
+	lui \v1, SP_BASE_HI
+	ori \v1, \v1, 0xb8
+	sw \v1, 4(\t2)
+	lui \v1, SP_BASE_HI
+	ori \v1, \v1, 0xc8
+	sw \v1, 8(\t2)
+	sw \v0, 904(\t5)
+	sw \v0, 908(\t5)
+	sll \v0, \v0, 0x8
+	swl \v0, 914(\t5)
+	addiu \t8, \zero, 9
+	sb \t8, 915(\t5)
 .Lgt3_subdiv_push:
-	addiu $9, $10, 16
-	lw $6, 0($10)
-	lw $7, 4($10)
-	lw $8, 8($10)
-	lh $5, 0($6)
-	lh $3, 0($7)
-	lh $4, 0($8)
-	addu $2, $5, $3
-	sra $2, $2, 0x1
-	sh $2, 16($10)
-	addu $2, $3, $4
-	sra $2, $2, 0x1
-	sh $2, 16($9)
-	addu $2, $4, $5
-	sra $2, $2, 0x1
-	sh $2, 32($9)
-	lh $5, 2($6)
-	lh $3, 2($7)
-	lh $4, 2($8)
-	addu $2, $5, $3
-	sra $2, $2, 0x1
-	sh $2, 2($9)
-	addu $2, $3, $4
-	sra $2, $2, 0x1
-	sh $2, 18($9)
-	addu $2, $4, $5
-	sra $2, $2, 0x1
-	sh $2, 34($9)
-	lh $5, 4($6)
-	lh $3, 4($7)
-	lh $4, 4($8)
-	addu $2, $5, $3
-	sra $2, $2, 0x1
-	sh $2, 4($9)
-	addu $2, $3, $4
-	sra $2, $2, 0x1
-	sh $2, 20($9)
-	addu $2, $4, $5
-	sra $2, $2, 0x1
-	sh $2, 36($9)
-	lw $5, 12($6)
-	lw $3, 12($7)
-	lui $1, 0xfe
-	ori $1, $1, 0xfefe
-	and $5, $5, $1
-	lw $4, 12($8)
-	lui $1, 0xfe
-	ori $1, $1, 0xfefe
-	and $3, $3, $1
-	addu $2, $5, $3
-	sra $2, $2, 0x1
-	sw $2, 12($9)
-	lui $1, 0xfe
-	ori $1, $1, 0xfefe
-	and $4, $4, $1
-	addu $2, $3, $4
-	sra $2, $2, 0x1
-	sw $2, 28($9)
-	addu $2, $4, $5
-	sra $2, $2, 0x1
-	sw $2, 44($9)
-	lwc2 $0, 0($9)
-	lwc2 $1, 4($9)
-	addiu $11, $9, 48
+	addiu \t1, \t2, 16
+	lw \a2, 0(\t2)
+	lw \a3, 4(\t2)
+	lw \t0, 8(\t2)
+	lh \a1, 0(\a2)
+	lh \v1, 0(\a3)
+	lh \a0, 0(\t0)
+	addu \v0, \a1, \v1
+	sra \v0, \v0, 0x1
+	sh \v0, 16(\t2)
+	addu \v0, \v1, \a0
+	sra \v0, \v0, 0x1
+	sh \v0, 16(\t1)
+	addu \v0, \a0, \a1
+	sra \v0, \v0, 0x1
+	sh \v0, 32(\t1)
+	lh \a1, 2(\a2)
+	lh \v1, 2(\a3)
+	lh \a0, 2(\t0)
+	addu \v0, \a1, \v1
+	sra \v0, \v0, 0x1
+	sh \v0, 2(\t1)
+	addu \v0, \v1, \a0
+	sra \v0, \v0, 0x1
+	sh \v0, 18(\t1)
+	addu \v0, \a0, \a1
+	sra \v0, \v0, 0x1
+	sh \v0, 34(\t1)
+	lh \a1, 4(\a2)
+	lh \v1, 4(\a3)
+	lh \a0, 4(\t0)
+	addu \v0, \a1, \v1
+	sra \v0, \v0, 0x1
+	sh \v0, 4(\t1)
+	addu \v0, \v1, \a0
+	sra \v0, \v0, 0x1
+	sh \v0, 20(\t1)
+	addu \v0, \a0, \a1
+	sra \v0, \v0, 0x1
+	sh \v0, 36(\t1)
+	lw \a1, 12(\a2)
+	lw \v1, 12(\a3)
+	lui $at, 0xfe
+	ori $at, $at, 0xfefe
+	and \a1, \a1, $at
+	lw \a0, 12(\t0)
+	lui $at, 0xfe
+	ori $at, $at, 0xfefe
+	and \v1, \v1, $at
+	addu \v0, \a1, \v1
+	sra \v0, \v0, 0x1
+	sw \v0, 12(\t1)
+	lui $at, 0xfe
+	ori $at, $at, 0xfefe
+	and \a0, \a0, $at
+	addu \v0, \v1, \a0
+	sra \v0, \v0, 0x1
+	sw \v0, 28(\t1)
+	addu \v0, \a0, \a1
+	sra \v0, \v0, 0x1
+	sw \v0, 44(\t1)
+	lwc2 \GTE_VXY0, 0(\t1)
+	lwc2 \GTE_VZ0, 4(\t1)
+	addiu \t3, \t1, 48
 	c2 GTE_RTPS
-	lbu $5, 6($6)
-	lbu $3, 6($7)
-	lbu $4, 6($8)
-	addu $2, $5, $3
-	sra $2, $2, 0x1
-	sb $2, 6($9)
-	addu $2, $3, $4
-	sra $2, $2, 0x1
-	sb $2, 22($9)
-	addu $2, $4, $5
-	sra $2, $2, 0x1
-	sb $2, 38($9)
-	lbu $5, 7($6)
-	lbu $3, 7($7)
-	lbu $4, 7($8)
-	addu $2, $5, $3
-	sra $2, $2, 0x1
-	sb $2, 7($9)
-	addu $2, $3, $4
-	sra $2, $2, 0x1
-	sb $2, 23($9)
-	addu $2, $4, $5
-	sra $2, $2, 0x1
-	sb $2, 39($9)
-	addiu $3, $10, 24
+	lbu \a1, 6(\a2)
+	lbu \v1, 6(\a3)
+	lbu \a0, 6(\t0)
+	addu \v0, \a1, \v1
+	sra \v0, \v0, 0x1
+	sb \v0, 6(\t1)
+	addu \v0, \v1, \a0
+	sra \v0, \v0, 0x1
+	sb \v0, 22(\t1)
+	addu \v0, \a0, \a1
+	sra \v0, \v0, 0x1
+	sb \v0, 38(\t1)
+	lbu \a1, 7(\a2)
+	lbu \v1, 7(\a3)
+	lbu \a0, 7(\t0)
+	addu \v0, \a1, \v1
+	sra \v0, \v0, 0x1
+	sb \v0, 7(\t1)
+	addu \v0, \v1, \a0
+	sra \v0, \v0, 0x1
+	sb \v0, 23(\t1)
+	addu \v0, \a0, \a1
+	sra \v0, \v0, 0x1
+	sb \v0, 39(\t1)
+	addiu \v1, \t2, 24
 .Lgt3_subdiv_proj_loop:
-	cfc2 $2, $31
-	lwc2 $0, 8($3)
-	lwc2 $1, 12($3)
-	swc2 $14, 0($3)
+	cfc2 \v0, \GTE_FLAG
+	lwc2 \GTE_VXY0, 8(\v1)
+	lwc2 \GTE_VZ0, 12(\v1)
+	swc2 \GTE_SXY2, 0(\v1)
 	c2 GTE_RTPS
-	addiu $9, $9, 16
-	bne $9, $11, .Lgt3_subdiv_proj_loop
-	addiu $3, $3, 16
-	lw $5, 104($13)
-	lbu $17, 163($13)
-	lwl $12, 165($13)
-	lw $11, 164($13)
-	lui $15, 0x7700
-	addiu $6, $0, 2
-	addiu $9, $10, 8
+	addiu \t1, \t1, 16
+	bne \t1, \t3, .Lgt3_subdiv_proj_loop
+	addiu \v1, \v1, 16
+	lw \a1, 104(\t5)
+	lbu \s1, 163(\t5)
+	lwl \t4, 165(\t5)
+	lw \t3, 164(\t5)
+	lui \t7, 0x7700
+	addiu \a2, \zero, 2
+	addiu \t1, \t2, 8
 .Lgt3_subdiv_seam_loop:
-	bne $6, $0, .Lgt3_subdiv_seam_wrap
-	addiu $3, $6, -1
-	addiu $3, $0, 2
+	bne \a2, \zero, .Lgt3_subdiv_seam_wrap
+	addiu \v1, \a2, -1
+	addiu \v1, \zero, 2
 .Lgt3_subdiv_seam_wrap:
-	sll $2, $3, 0x4
-	addiu $2, $2, 16
-	addu $8, $10, $2
-	sll $2, $3, 0x2
-	addu $2, $10, $2
-	lw $4, 0($9)
-	lw $7, 0($2)
-	addiu $3, $5, 40
-	lwc2 $12, 8($4)
-	lwc2 $13, 8($8)
-	lwc2 $14, 8($7)
-	swc2 $12, 8($5)
-	swc2 $13, 20($5)
+	sll \v0, \v1, 0x4
+	addiu \v0, \v0, 16
+	addu \t0, \t2, \v0
+	sll \v0, \v1, 0x2
+	addu \v0, \t2, \v0
+	lw \a0, 0(\t1)
+	lw \a3, 0(\v0)
+	addiu \v1, \a1, 40
+	lwc2 \GTE_SXY0, 8(\a0)
+	lwc2 \GTE_SXY1, 8(\t0)
+	lwc2 \GTE_SXY2, 8(\a3)
+	swc2 \GTE_SXY0, 8(\a1)
+	swc2 \GTE_SXY1, 20(\a1)
 	c2 GTE_NCLIP
-	lwr $12, 6($4)
-	lwr $11, 6($8)
-	sw $12, 12($5)
-	lwr $2, 6($7)
-	sw $11, 24($5)
-	subu $3, $3, $15
-	sw $2, 36($5)
-	sw $3, 0($5)
-	mfc2 $2, $24
-	lw $4, 12($4)
-	beq $2, $0, .Lgt3_subdiv_seam_next
-	swc2 $14, 32($5)
-	lw $3, 12($8)
-	sw $4, 4($5)
-	lw $2, 12($7)
-	sw $3, 16($5)
-	sw $2, 28($5)
-	sb $17, 7($5)
-	sw $5, 908($13)
-	addiu $5, $5, 40
+	lwr \t4, 6(\a0)
+	lwr \t3, 6(\t0)
+	sw \t4, 12(\a1)
+	lwr \v0, 6(\a3)
+	sw \t3, 24(\a1)
+	subu \v1, \v1, \t7
+	sw \v0, 36(\a1)
+	sw \v1, 0(\a1)
+	mfc2 \v0, \GTE_MAC0
+	lw \a0, 12(\a0)
+	beq \v0, \zero, .Lgt3_subdiv_seam_next
+	swc2 \GTE_SXY2, 32(\a1)
+	lw \v1, 12(\t0)
+	sw \a0, 4(\a1)
+	lw \v0, 12(\a3)
+	sw \v1, 16(\a1)
+	sw \v0, 28(\a1)
+	sb \s1, 7(\a1)
+	sw \a1, 908(\t5)
+	addiu \a1, \a1, 40
 .Lgt3_subdiv_seam_next:
-	addiu $9, $9, -4
-	addiu $6, $6, -1
-	bgez $6, .Lgt3_subdiv_seam_loop
-	sw $5, 104($13)
-	lw $3, 104($13)
-	lw $2, 108($13)
-	lw $4, 904($13)
-	sltu $2, $2, $3
-	beq $2, $0, .Lgt3_subdiv_child_init
-	addiu $6, $0, 3
+	addiu \t1, \t1, -4
+	addiu \a2, \a2, -1
+	bgez \a2, .Lgt3_subdiv_seam_loop
+	sw \a1, 104(\t5)
+	lw \v1, 104(\t5)
+	lw \v0, 108(\t5)
+	lw \a0, 904(\t5)
+	sltu \v0, \v0, \v1
+	beq \v0, \zero, .Lgt3_subdiv_child_init
+	addiu \a2, \zero, 3
 	j .Lgt3_subdiv_done
-	sw $4, 104($13)
+	sw \a0, 104(\t5)
 .Lgt3_subdiv_child_init:
-	addiu $2, $0, 3
+	addiu \v0, \zero, 3
 .Lgt3_subdiv_child_loop:
-	bne $6, $2, .Lgt3_subdiv_child_corner
-	sll $2, $6, 0x2
-	addiu $11, $10, 16
-	addiu $9, $10, 32
+	bne \a2, \v0, .Lgt3_subdiv_child_corner
+	sll \v0, \a2, 0x2
+	addiu \t3, \t2, 16
+	addiu \t1, \t2, 32
 	j .Lgt3_subdiv_child_area
-	addiu $8, $10, 48
+	addiu \t0, \t2, 48
 .Lgt3_subdiv_child_corner:
-	addu $2, $10, $2
-	lw $11, 0($2)
-	sll $2, $6, 0x4
-	addiu $2, $2, 16
-	addu $9, $10, $2
-	beq $6, $0, .Lgt3_subdiv_child_wrap
-	addiu $3, $10, 16
-	addiu $2, $6, -1
-	sll $2, $2, 0x4
+	addu \v0, \t2, \v0
+	lw \t3, 0(\v0)
+	sll \v0, \a2, 0x4
+	addiu \v0, \v0, 16
+	addu \t1, \t2, \v0
+	beq \a2, \zero, .Lgt3_subdiv_child_wrap
+	addiu \v1, \t2, 16
+	addiu \v0, \a2, -1
+	sll \v0, \v0, 0x4
 	j .Lgt3_subdiv_child_v2
-	addu $2, $3, $2
+	addu \v0, \v1, \v0
 .Lgt3_subdiv_child_wrap:
-	addiu $2, $10, 48
+	addiu \v0, \t2, 48
 .Lgt3_subdiv_child_v2:
-	addu $8, $2, $0
+	addu \t0, \v0, \zero
 .Lgt3_subdiv_child_area:
-	lw $4, 104($13)
-	lwc2 $12, 8($11)
-	lwc2 $13, 8($9)
-	lwc2 $14, 8($8)
-	swc2 $12, 8($4)
-	swc2 $13, 20($4)
+	lw \a0, 104(\t5)
+	lwc2 \GTE_SXY0, 8(\t3)
+	lwc2 \GTE_SXY1, 8(\t1)
+	lwc2 \GTE_SXY2, 8(\t0)
+	swc2 \GTE_SXY0, 8(\a0)
+	swc2 \GTE_SXY1, 20(\a0)
 	c2 GTE_NCLIP
-	addiu $7, $4, 40
-	lui $3, 0x7700
-	lhu $12, 916($13)
-	lwl $2, 165($13)
-	lwr $2, 6($11)
-	lw $5, 164($13)
-	lwr $5, 6($9)
-	sw $2, 12($4)
-	mfc2 $2, $24
-	swc2 $14, 32($4)
-	bgez $2, .Lgt3_subdiv_child_abs_area
-	subu $7, $7, $3
-	subu $2, $0, $2
+	addiu \a3, \a0, 40
+	lui \v1, 0x7700
+	lhu \t4, 916(\t5)
+	lwl \v0, 165(\t5)
+	lwr \v0, 6(\t3)
+	lw \a1, 164(\t5)
+	lwr \a1, 6(\t1)
+	sw \v0, 12(\a0)
+	mfc2 \v0, \GTE_MAC0
+	swc2 \GTE_SXY2, 32(\a0)
+	bgez \v0, .Lgt3_subdiv_child_abs_area
+	subu \a3, \a3, \v1
+	subu \v0, \zero, \v0
 .Lgt3_subdiv_child_abs_area:
-	sltu $2, $12, $2
-	sw $7, 0($4)
-	beq $2, $0, .Lgt3_subdiv_child_emit
-	addiu $2, $13, 808
-	beq $10, $2, .Lgt3_subdiv_child_next
-	sll $2, $6, 0x6
-	lbu $3, 31($10)
+	sltu \v0, \t4, \v0
+	sw \a3, 0(\a0)
+	beq \v0, \zero, .Lgt3_subdiv_child_emit
+	addiu \v0, \t5, 808
+	beq \t2, \v0, .Lgt3_subdiv_child_next
+	sll \v0, \a2, 0x6
+	lbu \v1, 31(\t2)
 	nop
-	andi $3, $3, 0x3f
-	or $3, $3, $2
-	sb $3, 31($10)
-	addiu $10, $10, 96
-	sw $11, 0($10)
-	sw $9, 4($10)
+	andi \v1, \v1, 0x3f
+	or \v1, \v1, \v0
+	sb \v1, 31(\t2)
+	addiu \t2, \t2, 96
+	sw \t3, 0(\t2)
+	sw \t1, 4(\t2)
 	j .Lgt3_subdiv_push
-	sw $8, 8($10)
+	sw \t0, 8(\t2)
 .Lgt3_subdiv_child_emit:
-	lwr $2, 6($8)
-	sw $5, 24($4)
-	lw $3, 12($11)
-	sw $2, 36($4)
-	lw $2, 12($9)
-	sw $3, 4($4)
-	lw $3, 12($8)
-	sw $2, 16($4)
-	lbu $2, 163($13)
-	sw $3, 28($4)
-	sb $2, 7($4)
-	sw $4, 908($13)
-	addiu $4, $4, 40
-	sw $4, 104($13)
+	lwr \v0, 6(\t0)
+	sw \a1, 24(\a0)
+	lw \v1, 12(\t3)
+	sw \v0, 36(\a0)
+	lw \v0, 12(\t1)
+	sw \v1, 4(\a0)
+	lw \v1, 12(\t0)
+	sw \v0, 16(\a0)
+	lbu \v0, 163(\t5)
+	sw \v1, 28(\a0)
+	sb \v0, 7(\a0)
+	sw \a0, 908(\t5)
+	addiu \a0, \a0, 40
+	sw \a0, 104(\t5)
 .Lgt3_subdiv_child_next:
-	addiu $6, $6, -1
-	bgez $6, .Lgt3_subdiv_child_loop
-	addiu $2, $0, 3
-	addiu $2, $13, 232
-	beq $10, $2, .Lgt3_subdiv_finish
+	addiu \a2, \a2, -1
+	bgez \a2, .Lgt3_subdiv_child_loop
+	addiu \v0, \zero, 3
+	addiu \v0, \t5, 232
+	beq \t2, \v0, .Lgt3_subdiv_finish
 	nop
-	lbu $6, -65($10)
-	addiu $10, $10, -96
+	lbu \a2, -65(\t2)
+	addiu \t2, \t2, -96
 	j .Lgt3_subdiv_child_next
-	srl $6, $6, 0x6
+	srl \a2, \a2, 0x6
 .Lgt3_subdiv_finish:
-	lw $6, 104($13)
-	lw $2, 108($13)
-	lw $3, 904($13)
-	sltu $2, $2, $6
-	beq $2, $0, .Lgt3_subdiv_splice
+	lw \a2, 104(\t5)
+	lw \v0, 108(\t5)
+	lw \v1, 904(\t5)
+	sltu \v0, \v0, \a2
+	beq \v0, \zero, .Lgt3_subdiv_splice
 	nop
 	j .Lgt3_subdiv_done
-	sw $3, 104($13)
+	sw \v1, 104(\t5)
 .Lgt3_subdiv_splice:
-	lw $4, 156($13)
-	beq $6, $3, .Lgt3_subdiv_done
-	sll $5, $3, 0x8
-	lw $3, 908($13)
-	lwl $2, 2($4)
-	swl $5, 2($4)
-	swl $2, 2($3)
+	lw \a0, 156(\t5)
+	beq \a2, \v1, .Lgt3_subdiv_done
+	sll \a1, \v1, 0x8
+	lw \v1, 908(\t5)
+	lwl \v0, 2(\a0)
+	swl \a1, 2(\a0)
+	swl \v0, 2(\v1)
 .Lgt3_subdiv_done:
-	lw $9, 104($14)
-	lw $4, 108($14)
+	lw \t1, 104(\t6)
+	lw \a0, 108(\t6)
 	nop
-	sltu $2, $9, $4
-	bne $2, $0, .Lgt3_next
+	sltu \v0, \t1, \a0
+	bne \v0, \zero, .Lgt3_next
 	nop
 	j .Lgt4_pass
-	sw $9, 104($14)
+	sw \t1, 104(\t6)
 .Lgt3_emit:
-	lw $4, 108($14)
-	lwl $3, 2($7)
-	sw $6, 4($9)
-	sw $10, 16($9)
-	sw $11, 28($9)
-	sw $5, 12($9)
-	sw $8, 24($9)
-	sw $13, 36($9)
-	sll $2, $9, 0x8
-	swl $2, 2($7)
-	swc2 $12, 8($9)
-	swc2 $13, 32($9)
-	swc2 $14, 20($9)
-	addiu $2, $0, 9
-	sb $2, 3($9)
-	sltu $2, $4, $9
-	swl $3, 2($9)
-	bne $2, $0, .Lgt3_save_prim
-	addiu $9, $9, 40
+	lw \a0, 108(\t6)
+	lwl \v1, 2(\a3)
+	sw \a2, 4(\t1)
+	sw \t2, 16(\t1)
+	sw \t3, 28(\t1)
+	sw \a1, 12(\t1)
+	sw \t0, 24(\t1)
+	sw \t5, 36(\t1)
+	sll \v0, \t1, 0x8
+	swl \v0, 2(\a3)
+	swc2 \GTE_SXY0, 8(\t1)
+	swc2 \GTE_SXY1, 32(\t1)
+	swc2 \GTE_SXY2, 20(\t1)
+	addiu \v0, \zero, 9
+	sb \v0, 3(\t1)
+	sltu \v0, \a0, \t1
+	swl \v1, 2(\t1)
+	bne \v0, \zero, .Lgt3_save_prim
+	addiu \t1, \t1, 40
 .Lgt3_next:
-	addiu $16, $16, 36
-	bne $16, $19, .Lgt3_loop
+	addiu \s0, \s0, 36
+	bne \s0, \s3, .Lgt3_loop
 	nop
 .Lgt3_save_prim:
-	sw $9, 104($14)
+	sw \t1, 104(\t6)
 /* Pass 8: Gouraud-shaded textured quads (GT4) with 6-level affine subdivision. */
 .Lgt4_pass:
-	lhu $4, 18($18)
-	lw $21, 56($18)
-	beq $4, $0, .Lreturn
-	lui $20, 0x1f80
-	sll $2, $4, 0x2
-	addu $2, $2, $4
-	sll $2, $2, 0x3
-	addu $3, $21, $2
-	addiu $2, $0, 2048
-	sh $2, 916($20)
-	lw $10, 104($20)
-	sw $3, 948($20)
+	lhu \a0, 18(\s2)
+	lw \s5, 56(\s2)
+	beq \a0, \zero, .Lreturn
+	lui \s4, SP_BASE_HI
+	sll \v0, \a0, 0x2
+	addu \v0, \v0, \a0
+	sll \v0, \v0, 0x3
+	addu \v1, \s5, \v0
+	addiu \v0, \zero, 2048
+	sh \v0, 916(\s4)
+	lw \t2, 104(\s4)
+	sw \v1, 948(\s4)
 .Lgt4_loop:
-	lw $5, 112($20)
-	lw $4, 0($21)
-	lw $15, 4($21)
-	sll $2, $4, 0x3
-	andi $2, $2, 0x7f8
-	addu $2, $2, $5
-	lw $8, 0($2)
-	lw $9, 4($2)
-	sra $2, $4, 0x5
-	andi $2, $2, 0x7f8
-	addu $2, $2, $5
-	lw $6, 0($2)
-	lw $7, 4($2)
-	sra $2, $4, 0xd
-	andi $2, $2, 0x7f8
-	addu $2, $2, $5
-	lw $3, 0($2)
-	lw $2, 4($2)
-	mtc2 $8, $4
-	mtc2 $9, $5
-	mtc2 $6, $0
-	mtc2 $7, $1
-	mtc2 $3, $2
-	mtc2 $2, $3
+	lw \a1, 112(\s4)
+	lw \a0, 0(\s5)
+	lw \t7, 4(\s5)
+	sll \v0, \a0, 0x3
+	andi \v0, \v0, 0x7f8
+	addu \v0, \v0, \a1
+	lw \t0, 0(\v0)
+	lw \t1, 4(\v0)
+	sra \v0, \a0, 0x5
+	andi \v0, \v0, 0x7f8
+	addu \v0, \v0, \a1
+	lw \a2, 0(\v0)
+	lw \a3, 4(\v0)
+	sra \v0, \a0, 0xd
+	andi \v0, \v0, 0x7f8
+	addu \v0, \v0, \a1
+	lw \v1, 0(\v0)
+	lw \v0, 4(\v0)
+	mtc2 \t0, \GTE_VXY2
+	mtc2 \t1, \GTE_VZ2
+	mtc2 \a2, \GTE_VXY0
+	mtc2 \a3, \GTE_VZ0
+	mtc2 \v1, \GTE_VXY1
+	mtc2 \v0, \GTE_VZ1
 	c2 GTE_RTPT
-	sw $6, 184($20)
-	sw $7, 188($20)
-	sra $2, $4, 0x15
-	andi $2, $2, 0x7f8
-	addu $2, $2, $5
-	lw $3, 0($2)
-	lw $2, 4($2)
-	cfc2 $4, $31
-	swc2 $12, 192($20)
-	mfc2 $5, $17
-	mfc2 $8, $18
-	mfc2 $9, $19
+	sw \a2, 184(\s4)
+	sw \a3, 188(\s4)
+	sra \v0, \a0, 0x15
+	andi \v0, \v0, 0x7f8
+	addu \v0, \v0, \a1
+	lw \v1, 0(\v0)
+	lw \v0, 4(\v0)
+	cfc2 \a0, \GTE_FLAG
+	swc2 \GTE_SXY0, 192(\s4)
+	mfc2 \a1, \GTE_SZ1
+	mfc2 \t0, \GTE_SZ2
+	mfc2 \t1, \GTE_SZ3
 	c2 GTE_NCLIP
-	mtc2 $3, $0
-	mtc2 $2, $1
-	mfc2 $3, $24
+	mtc2 \v1, \GTE_VXY0
+	mtc2 \v0, \GTE_VZ0
+	mfc2 \v1, \GTE_MAC0
 	c2 GTE_RTPS
-	cfc2 $2, $31
-	mfc2 $11, $19
+	cfc2 \v0, \GTE_FLAG
+	mfc2 \t3, \GTE_SZ3
 	c2 GTE_NCLIP
-	mfc2 $6, $24
-	or $2, $4, $2
-	bltz $2, .Lgt4_next
+	mfc2 \a2, \GTE_MAC0
+	or \v0, \a0, \v0
+	bltz \v0, .Lgt4_next
 	nop
-	subu $3, $0, $3
-	addiu $7, $3, -1
-	addu $14, $3, $6
-	or $2, $3, $6
-	lb $4, 920($20)
-	beq $2, $0, .Lgt4_next
-	addiu $3, $6, -1
-	bgez $4, .Lgt4_cull_check
-	and $2, $7, $3
-	nor $2, $7, $3
+	subu \v1, \zero, \v1
+	addiu \a3, \v1, -1
+	addu \t6, \v1, \a2
+	or \v0, \v1, \a2
+	lb \a0, 920(\s4)
+	beq \v0, \zero, .Lgt4_next
+	addiu \v1, \a2, -1
+	bgez \a0, .Lgt4_cull_check
+	and \v0, \a3, \v1
+	nor \v0, \a3, \v1
 .Lgt4_cull_check:
-	bltz $2, .Lgt4_next
+	bltz \v0, .Lgt4_next
 	nop
-	andi $2, $15, 0x1
-	slt $1, $5, $8
-	bne $1, $2, .Lgt4_z_v01
+	andi \v0, \t7, 0x1
+	slt $at, \a1, \t0
+	bne $at, \v0, .Lgt4_z_v01
 	nop
-	addu $5, $8, $0
+	addu \a1, \t0, \zero
 .Lgt4_z_v01:
-	slt $1, $5, $9
-	bne $1, $2, .Lgt4_z_v02
+	slt $at, \a1, \t1
+	bne $at, \v0, .Lgt4_z_v02
 	nop
-	addu $5, $9, $0
+	addu \a1, \t1, \zero
 .Lgt4_z_v02:
-	slt $1, $5, $11
-	bne $1, $2, .Lgt4_z_done
-	sra $5, $5, 0x0
-	sra $5, $11, 0x0
+	slt $at, \a1, \t3
+	bne $at, \v0, .Lgt4_z_done
+	sra \a1, \a1, 0x0
+	sra \a1, \t3, 0x0
 .Lgt4_z_done:
-	lw $2, 152($20)
-	lw $3, 100($20)
-	sllv $5, $5, $2
-	srl $5, $5, 0xd
-	slti $8, $5, 4096
-	bne $8, $0, .Lgt4_ot_clamped
-	sll $5, $5, 0x2
-	addiu $5, $0, 16380
+	lw \v0, 152(\s4)
+	lw \v1, 100(\s4)
+	sllv \a1, \a1, \v0
+	srl \a1, \a1, 0xd
+	slti \t0, \a1, 4096
+	bne \t0, \zero, .Lgt4_ot_clamped
+	sll \a1, \a1, 0x2
+	addiu \a1, \zero, 16380
 .Lgt4_ot_clamped:
-	addu $8, $3, $5
-	sll $2, $15, 0x1
-	andi $2, $2, 0x3c
-	addu $8, $8, $2
-	addiu $8, $8, -32
-	lb $2, 921($20)
+	addu \t0, \v1, \a1
+	sll \v0, \t7, 0x1
+	andi \v0, \v0, 0x3c
+	addu \t0, \t0, \v0
+	addiu \t0, \t0, -32
+	lb \v0, 921(\s4)
 	nop
-	and $2, $15, $2
-	bgez $2, .Lgt4_subdiv_check
+	and \v0, \t7, \v0
+	bgez \v0, .Lgt4_subdiv_check
 	nop
-	lw $3, 116($20)
-	lw $4, 8($21)
-	srl $2, $15, 0x4
-	andi $2, $2, 0x3fe
-	addu $2, $2, $3
-	lh $7, 0($2)
-	srl $2, $4, 0x0
-	andi $2, $2, 0x3fe
-	addu $2, $2, $3
-	lh $6, 0($2)
-	srl $2, $4, 0x9
-	andi $2, $2, 0x3fe
-	addu $2, $2, $3
-	lh $5, 0($2)
-	srl $2, $4, 0x12
-	andi $2, $2, 0x3fe
-	addu $2, $2, $3
-	lh $2, 0($2)
-	sh $7, 12($10)
-	sh $6, 20($10)
-	sh $5, 36($10)
-	sh $2, 28($10)
-	lw $3, 192($20)
-	swc2 $13, 8($10)
-	sw $3, 16($10)
-	swc2 $14, 24($10)
-	swc2 $12, 32($10)
-	lw $2, 936($20)
-	lh $3, 940($20)
-	lh $4, 942($20)
-	sw $2, 4($10)
-	sh $3, 14($10)
-	sh $4, 22($10)
-	addiu $24, $0, 9
-	sb $24, 3($10)
-	sll $2, $10, 0x8
-	lwl $3, 2($8)
-	swl $2, 2($8)
-	swl $3, 2($10)
-	addiu $10, $10, 40
+	lw \v1, 116(\s4)
+	lw \a0, 8(\s5)
+	srl \v0, \t7, 0x4
+	andi \v0, \v0, 0x3fe
+	addu \v0, \v0, \v1
+	lh \a3, 0(\v0)
+	srl \v0, \a0, 0x0
+	andi \v0, \v0, 0x3fe
+	addu \v0, \v0, \v1
+	lh \a2, 0(\v0)
+	srl \v0, \a0, 0x9
+	andi \v0, \v0, 0x3fe
+	addu \v0, \v0, \v1
+	lh \a1, 0(\v0)
+	srl \v0, \a0, 0x12
+	andi \v0, \v0, 0x3fe
+	addu \v0, \v0, \v1
+	lh \v0, 0(\v0)
+	sh \a3, 12(\t2)
+	sh \a2, 20(\t2)
+	sh \a1, 36(\t2)
+	sh \v0, 28(\t2)
+	lw \v1, 192(\s4)
+	swc2 \GTE_SXY1, 8(\t2)
+	sw \v1, 16(\t2)
+	swc2 \GTE_SXY2, 24(\t2)
+	swc2 \GTE_SXY0, 32(\t2)
+	lw \v0, 936(\s4)
+	lh \v1, 940(\s4)
+	lh \a0, 942(\s4)
+	sw \v0, 4(\t2)
+	sh \v1, 14(\t2)
+	sh \a0, 22(\t2)
+	addiu \t8, \zero, 9
+	sb \t8, 3(\t2)
+	sll \v0, \t2, 0x8
+	lwl \v1, 2(\t0)
+	swl \v0, 2(\t0)
+	swl \v1, 2(\t2)
+	addiu \t2, \t2, 40
 .Lgt4_subdiv_check:
-	lw $9, 12($21)
-	lw $11, 16($21)
-	lw $12, 20($21)
-	lw $13, 24($21)
-	lw $5, 28($21)
-	lw $7, 32($21)
-	lw $6, 36($21)
-	lw $4, 924($20)
-	lw $3, 928($20)
-	sra $2, $15, 0xe
-	and $2, $2, $3
-	addu $5, $5, $2
-	addu $5, $5, $4
-	bgez $14, .Lgt4_subdiv_test
-	slti $2, $14, 2049
-	subu $14, $0, $14
-	slti $2, $14, 2049
+	lw \t1, 12(\s5)
+	lw \t3, 16(\s5)
+	lw \t4, 20(\s5)
+	lw \t5, 24(\s5)
+	lw \a1, 28(\s5)
+	lw \a3, 32(\s5)
+	lw \a2, 36(\s5)
+	lw \a0, 924(\s4)
+	lw \v1, 928(\s4)
+	sra \v0, \t7, 0xe
+	and \v0, \v0, \v1
+	addu \a1, \a1, \v0
+	addu \a1, \a1, \a0
+	bgez \t6, .Lgt4_subdiv_test
+	slti \v0, \t6, 2049
+	subu \t6, \zero, \t6
+	slti \v0, \t6, 2049
 .Lgt4_subdiv_test:
-	bne $2, $0, .Lgt4_emit
+	bne \v0, \zero, .Lgt4_emit
 	nop
-	sw $10, 104($20)
-	sw $8, 156($20)
-	sw $9, 160($20)
-	sw $9, 180($20)
-	sw $11, 196($20)
-	sw $12, 212($20)
-	sw $13, 228($20)
-	swc2 $4, 168($20)
-	swc2 $5, 172($20)
-	swc2 $2, 200($20)
-	swc2 $3, 204($20)
-	swc2 $0, 216($20)
-	swc2 $1, 220($20)
-	swc2 $13, 176($20)
-	swc2 $12, 208($20)
-	swc2 $14, 224($20)
-	sw $7, 164($20)
-	swl $5, 165($20)
-	srl $2, $6, 0x10
-	sh $5, 174($20)
-	sh $7, 190($20)
-	sh $6, 206($20)
-	sh $2, 222($20)
-	sw $9, 180($20)
-	swc2 $20, 196($20)
-	swc2 $21, 212($20)
-	swc2 $22, 228($20)
-	lui $3, 0x1f80
-	ori $3, $3, 0xa8
-	lui $18, 0x1f80
-	addu $19, $18, $0
-	lw $2, 104($19)
-	ori $18, $18, 0xe8
-	sw $3, 0($18)
-	lui $3, 0x1f80
-	ori $3, $3, 0xb8
-	sw $3, 4($18)
-	lui $3, 0x1f80
-	ori $3, $3, 0xc8
-	sw $3, 8($18)
-	lui $3, 0x1f80
-	ori $3, $3, 0xd8
-	sw $3, 12($18)
-	sw $2, 904($19)
-	sw $2, 908($19)
-	sll $2, $2, 0x8
-	swl $2, 914($19)
-	addiu $24, $0, 12
-	sb $24, 915($19)
+	sw \t2, 104(\s4)
+	sw \t0, 156(\s4)
+	sw \t1, 160(\s4)
+	sw \t1, 180(\s4)
+	sw \t3, 196(\s4)
+	sw \t4, 212(\s4)
+	sw \t5, 228(\s4)
+	swc2 \GTE_VXY2, 168(\s4)
+	swc2 \GTE_VZ2, 172(\s4)
+	swc2 \GTE_VXY1, 200(\s4)
+	swc2 \GTE_VZ1, 204(\s4)
+	swc2 \GTE_VXY0, 216(\s4)
+	swc2 \GTE_VZ0, 220(\s4)
+	swc2 \GTE_SXY1, 176(\s4)
+	swc2 \GTE_SXY0, 208(\s4)
+	swc2 \GTE_SXY2, 224(\s4)
+	sw \a3, 164(\s4)
+	swl \a1, 165(\s4)
+	srl \v0, \a2, 0x10
+	sh \a1, 174(\s4)
+	sh \a3, 190(\s4)
+	sh \a2, 206(\s4)
+	sh \v0, 222(\s4)
+	sw \t1, 180(\s4)
+	swc2 \GTE_RGB0, 196(\s4)
+	swc2 \GTE_RGB1, 212(\s4)
+	swc2 \GTE_RGB2, 228(\s4)
+	lui \v1, SP_BASE_HI
+	ori \v1, \v1, 0xa8
+	lui \s2, SP_BASE_HI
+	addu \s3, \s2, \zero
+	lw \v0, 104(\s3)
+	ori \s2, \s2, 0xe8
+	sw \v1, 0(\s2)
+	lui \v1, SP_BASE_HI
+	ori \v1, \v1, 0xb8
+	sw \v1, 4(\s2)
+	lui \v1, SP_BASE_HI
+	ori \v1, \v1, 0xc8
+	sw \v1, 8(\s2)
+	lui \v1, SP_BASE_HI
+	ori \v1, \v1, 0xd8
+	sw \v1, 12(\s2)
+	sw \v0, 904(\s3)
+	sw \v0, 908(\s3)
+	sll \v0, \v0, 0x8
+	swl \v0, 914(\s3)
+	addiu \t8, \zero, 12
+	sb \t8, 915(\s3)
 .Lgt4_subdiv_push:
-	addiu $17, $18, 16
-	lw $8, 0($18)
-	lw $9, 4($18)
-	lw $10, 8($18)
-	lw $11, 12($18)
-	lh $6, 0($8)
-	lh $3, 0($9)
-	lh $5, 0($10)
-	addu $7, $6, $3
-	sra $2, $7, 0x1
-	sh $2, 16($17)
-	lh $4, 0($11)
-	addu $2, $3, $5
-	sra $2, $2, 0x1
-	sh $2, 32($17)
-	addu $3, $5, $4
-	sra $2, $3, 0x1
-	sh $2, 48($17)
-	addu $2, $4, $6
-	sra $2, $2, 0x1
-	sh $2, 64($17)
-	addu $2, $7, $3
-	sra $2, $2, 0x2
-	sh $2, 16($18)
-	lh $6, 2($8)
-	lh $3, 2($9)
-	lh $5, 2($10)
-	addu $7, $6, $3
-	sra $2, $7, 0x1
-	sh $2, 18($17)
-	lh $4, 2($11)
-	addu $2, $3, $5
-	sra $2, $2, 0x1
-	sh $2, 34($17)
-	addu $3, $5, $4
-	sra $2, $3, 0x1
-	sh $2, 50($17)
-	addu $2, $4, $6
-	sra $2, $2, 0x1
-	sh $2, 66($17)
-	addu $2, $7, $3
-	sra $2, $2, 0x2
-	sh $2, 2($17)
-	lh $6, 4($8)
-	lh $3, 4($9)
-	lh $5, 4($10)
-	addu $7, $6, $3
-	sra $2, $7, 0x1
-	sh $2, 20($17)
-	lh $4, 4($11)
-	addu $2, $3, $5
-	sra $2, $2, 0x1
-	sh $2, 36($17)
-	addu $3, $5, $4
-	sra $2, $3, 0x1
-	sh $2, 52($17)
-	addu $2, $4, $6
-	sra $2, $2, 0x1
-	sh $2, 68($17)
-	addu $2, $7, $3
-	sra $2, $2, 0x2
-	sh $2, 4($17)
-	lw $6, 12($8)
-	lw $2, 12($9)
-	lui $1, 0xfe
-	ori $1, $1, 0xfefe
-	and $6, $6, $1
-	lw $3, 12($10)
-	lui $1, 0xfe
-	ori $1, $1, 0xfefe
-	and $2, $2, $1
-	addu $5, $6, $2
-	sra $5, $5, 0x1
-	sw $5, 28($17)
-	lw $4, 12($11)
-	lui $1, 0xfe
-	ori $1, $1, 0xfefe
-	and $3, $3, $1
-	addu $2, $2, $3
-	sra $2, $2, 0x1
-	sw $2, 44($17)
-	lui $1, 0xfe
-	ori $1, $1, 0xfefe
-	and $4, $4, $1
-	addu $3, $3, $4
-	sra $3, $3, 0x1
-	sw $3, 60($17)
-	lui $1, 0xfe
-	ori $1, $1, 0xfefe
-	and $5, $5, $1
-	addu $2, $4, $6
-	sra $2, $2, 0x1
-	sw $2, 76($17)
-	lui $1, 0xfe
-	ori $1, $1, 0xfefe
-	and $3, $3, $1
-	addu $2, $5, $3
-	sra $2, $2, 0x1
-	sw $2, 12($17)
-	lwc2 $0, 0($17)
-	lwc2 $1, 4($17)
-	addiu $22, $17, 80
+	addiu \s1, \s2, 16
+	lw \t0, 0(\s2)
+	lw \t1, 4(\s2)
+	lw \t2, 8(\s2)
+	lw \t3, 12(\s2)
+	lh \a2, 0(\t0)
+	lh \v1, 0(\t1)
+	lh \a1, 0(\t2)
+	addu \a3, \a2, \v1
+	sra \v0, \a3, 0x1
+	sh \v0, 16(\s1)
+	lh \a0, 0(\t3)
+	addu \v0, \v1, \a1
+	sra \v0, \v0, 0x1
+	sh \v0, 32(\s1)
+	addu \v1, \a1, \a0
+	sra \v0, \v1, 0x1
+	sh \v0, 48(\s1)
+	addu \v0, \a0, \a2
+	sra \v0, \v0, 0x1
+	sh \v0, 64(\s1)
+	addu \v0, \a3, \v1
+	sra \v0, \v0, 0x2
+	sh \v0, 16(\s2)
+	lh \a2, 2(\t0)
+	lh \v1, 2(\t1)
+	lh \a1, 2(\t2)
+	addu \a3, \a2, \v1
+	sra \v0, \a3, 0x1
+	sh \v0, 18(\s1)
+	lh \a0, 2(\t3)
+	addu \v0, \v1, \a1
+	sra \v0, \v0, 0x1
+	sh \v0, 34(\s1)
+	addu \v1, \a1, \a0
+	sra \v0, \v1, 0x1
+	sh \v0, 50(\s1)
+	addu \v0, \a0, \a2
+	sra \v0, \v0, 0x1
+	sh \v0, 66(\s1)
+	addu \v0, \a3, \v1
+	sra \v0, \v0, 0x2
+	sh \v0, 2(\s1)
+	lh \a2, 4(\t0)
+	lh \v1, 4(\t1)
+	lh \a1, 4(\t2)
+	addu \a3, \a2, \v1
+	sra \v0, \a3, 0x1
+	sh \v0, 20(\s1)
+	lh \a0, 4(\t3)
+	addu \v0, \v1, \a1
+	sra \v0, \v0, 0x1
+	sh \v0, 36(\s1)
+	addu \v1, \a1, \a0
+	sra \v0, \v1, 0x1
+	sh \v0, 52(\s1)
+	addu \v0, \a0, \a2
+	sra \v0, \v0, 0x1
+	sh \v0, 68(\s1)
+	addu \v0, \a3, \v1
+	sra \v0, \v0, 0x2
+	sh \v0, 4(\s1)
+	lw \a2, 12(\t0)
+	lw \v0, 12(\t1)
+	lui $at, 0xfe
+	ori $at, $at, 0xfefe
+	and \a2, \a2, $at
+	lw \v1, 12(\t2)
+	lui $at, 0xfe
+	ori $at, $at, 0xfefe
+	and \v0, \v0, $at
+	addu \a1, \a2, \v0
+	sra \a1, \a1, 0x1
+	sw \a1, 28(\s1)
+	lw \a0, 12(\t3)
+	lui $at, 0xfe
+	ori $at, $at, 0xfefe
+	and \v1, \v1, $at
+	addu \v0, \v0, \v1
+	sra \v0, \v0, 0x1
+	sw \v0, 44(\s1)
+	lui $at, 0xfe
+	ori $at, $at, 0xfefe
+	and \a0, \a0, $at
+	addu \v1, \v1, \a0
+	sra \v1, \v1, 0x1
+	sw \v1, 60(\s1)
+	lui $at, 0xfe
+	ori $at, $at, 0xfefe
+	and \a1, \a1, $at
+	addu \v0, \a0, \a2
+	sra \v0, \v0, 0x1
+	sw \v0, 76(\s1)
+	lui $at, 0xfe
+	ori $at, $at, 0xfefe
+	and \v1, \v1, $at
+	addu \v0, \a1, \v1
+	sra \v0, \v0, 0x1
+	sw \v0, 12(\s1)
+	lwc2 \GTE_VXY0, 0(\s1)
+	lwc2 \GTE_VZ0, 4(\s1)
+	addiu \s6, \s1, 80
 	c2 GTE_RTPS
-	lbu $6, 6($8)
-	lbu $3, 6($9)
-	lbu $5, 6($10)
-	addu $7, $6, $3
-	sra $2, $7, 0x1
-	sb $2, 22($17)
-	lbu $4, 6($11)
-	addu $2, $3, $5
-	sra $2, $2, 0x1
-	sb $2, 38($17)
-	addu $3, $5, $4
-	sra $2, $3, 0x1
-	sb $2, 54($17)
-	addu $2, $4, $6
-	sra $2, $2, 0x1
-	sb $2, 70($17)
-	addu $2, $7, $3
-	sra $2, $2, 0x2
-	sb $2, 6($17)
-	lbu $6, 7($8)
-	lbu $3, 7($9)
-	lbu $5, 7($10)
-	addu $7, $6, $3
-	sra $2, $7, 0x1
-	sb $2, 23($17)
-	lbu $4, 7($11)
-	addu $2, $3, $5
-	sra $2, $2, 0x1
-	sb $2, 39($17)
-	addu $3, $5, $4
-	sra $2, $3, 0x1
-	sb $2, 55($17)
-	addu $2, $4, $6
-	sra $2, $2, 0x1
-	sb $2, 71($17)
-	addu $2, $7, $3
-	sra $2, $2, 0x2
-	sb $2, 7($17)
-	addiu $16, $18, 24
+	lbu \a2, 6(\t0)
+	lbu \v1, 6(\t1)
+	lbu \a1, 6(\t2)
+	addu \a3, \a2, \v1
+	sra \v0, \a3, 0x1
+	sb \v0, 22(\s1)
+	lbu \a0, 6(\t3)
+	addu \v0, \v1, \a1
+	sra \v0, \v0, 0x1
+	sb \v0, 38(\s1)
+	addu \v1, \a1, \a0
+	sra \v0, \v1, 0x1
+	sb \v0, 54(\s1)
+	addu \v0, \a0, \a2
+	sra \v0, \v0, 0x1
+	sb \v0, 70(\s1)
+	addu \v0, \a3, \v1
+	sra \v0, \v0, 0x2
+	sb \v0, 6(\s1)
+	lbu \a2, 7(\t0)
+	lbu \v1, 7(\t1)
+	lbu \a1, 7(\t2)
+	addu \a3, \a2, \v1
+	sra \v0, \a3, 0x1
+	sb \v0, 23(\s1)
+	lbu \a0, 7(\t3)
+	addu \v0, \v1, \a1
+	sra \v0, \v0, 0x1
+	sb \v0, 39(\s1)
+	addu \v1, \a1, \a0
+	sra \v0, \v1, 0x1
+	sb \v0, 55(\s1)
+	addu \v0, \a0, \a2
+	sra \v0, \v0, 0x1
+	sb \v0, 71(\s1)
+	addu \v0, \a3, \v1
+	sra \v0, \v0, 0x2
+	sb \v0, 7(\s1)
+	addiu \s0, \s2, 24
 .Lgt4_subdiv_proj_loop:
-	jal gpu_dma_sync			/* retail quirk: stray call instead of cfc2 $2, $31 */
+	jal gpu_dma_sync			/* retail quirk: stray call instead of cfc2 \v0, \ra */
 	nop
-	lwc2 $0, 8($16)
-	lwc2 $1, 12($16)
-	swc2 $14, 0($16)
+	lwc2 \GTE_VXY0, 8(\s0)
+	lwc2 \GTE_VZ0, 12(\s0)
+	swc2 \GTE_SXY2, 0(\s0)
 	c2 GTE_RTPS
-	addiu $17, $17, 16
-	bne $17, $22, .Lgt4_subdiv_proj_loop
-	addiu $16, $16, 16
-	lw $5, 104($19)
-	lbu $11, 163($19)
-	lwl $9, 165($19)
-	lw $8, 164($19)
-	lui $12, 0x7700
-	addiu $11, $11, -8
-	addiu $4, $0, 3
-	addiu $10, $4, -1
+	addiu \s1, \s1, 16
+	bne \s1, \s6, .Lgt4_subdiv_proj_loop
+	addiu \s0, \s0, 16
+	lw \a1, 104(\s3)
+	lbu \t3, 163(\s3)
+	lwl \t1, 165(\s3)
+	lw \t0, 164(\s3)
+	lui \t4, 0x7700
+	addiu \t3, \t3, -8
+	addiu \a0, \zero, 3
+	addiu \t2, \a0, -1
 .Lgt4_subdiv_seam_loop:
-	andi $3, $10, 0x3
-	sll $4, $4, 0x2
-	addu $4, $18, $4
-	sll $2, $3, 0x4
-	addiu $2, $2, 32
-	addu $7, $18, $2
-	sll $3, $3, 0x2
-	addu $3, $18, $3
-	lw $4, 0($4)
-	lw $6, 0($3)
-	addiu $3, $5, 40
-	lwc2 $12, 8($4)
-	lwc2 $13, 8($7)
-	lwc2 $14, 8($6)
-	swc2 $12, 8($5)
-	swc2 $13, 20($5)
+	andi \v1, \t2, 0x3
+	sll \a0, \a0, 0x2
+	addu \a0, \s2, \a0
+	sll \v0, \v1, 0x4
+	addiu \v0, \v0, 32
+	addu \a3, \s2, \v0
+	sll \v1, \v1, 0x2
+	addu \v1, \s2, \v1
+	lw \a0, 0(\a0)
+	lw \a2, 0(\v1)
+	addiu \v1, \a1, 40
+	lwc2 \GTE_SXY0, 8(\a0)
+	lwc2 \GTE_SXY1, 8(\a3)
+	lwc2 \GTE_SXY2, 8(\a2)
+	swc2 \GTE_SXY0, 8(\a1)
+	swc2 \GTE_SXY1, 20(\a1)
 	c2 GTE_NCLIP
-	lwr $9, 6($4)
-	lwr $8, 6($7)
-	sw $9, 12($5)
-	lwr $2, 6($6)
-	sw $8, 24($5)
-	subu $3, $3, $12
-	sw $2, 36($5)
-	sw $3, 0($5)
-	mfc2 $2, $24
-	lw $4, 12($4)
-	beq $2, $0, .Lgt4_subdiv_seam_next
-	swc2 $14, 32($5)
-	lw $3, 12($7)
-	sw $4, 4($5)
-	lw $2, 12($6)
-	sw $3, 16($5)
-	sw $2, 28($5)
-	sb $11, 7($5)
-	sw $5, 908($19)
-	addiu $5, $5, 40
+	lwr \t1, 6(\a0)
+	lwr \t0, 6(\a3)
+	sw \t1, 12(\a1)
+	lwr \v0, 6(\a2)
+	sw \t0, 24(\a1)
+	subu \v1, \v1, \t4
+	sw \v0, 36(\a1)
+	sw \v1, 0(\a1)
+	mfc2 \v0, \GTE_MAC0
+	lw \a0, 12(\a0)
+	beq \v0, \zero, .Lgt4_subdiv_seam_next
+	swc2 \GTE_SXY2, 32(\a1)
+	lw \v1, 12(\a3)
+	sw \a0, 4(\a1)
+	lw \v0, 12(\a2)
+	sw \v1, 16(\a1)
+	sw \v0, 28(\a1)
+	sb \t3, 7(\a1)
+	sw \a1, 908(\s3)
+	addiu \a1, \a1, 40
 .Lgt4_subdiv_seam_next:
-	addu $4, $10, $0
-	sw $5, 104($19)
-	bgez $4, .Lgt4_subdiv_seam_loop
-	addiu $10, $4, -1
-	lw $3, 104($19)
-	lw $2, 108($19)
-	lw $4, 904($19)
-	sltu $2, $2, $3
-	beq $2, $0, .Lgt4_subdiv_child_init
-	addiu $7, $0, 3
+	addu \a0, \t2, \zero
+	sw \a1, 104(\s3)
+	bgez \a0, .Lgt4_subdiv_seam_loop
+	addiu \t2, \a0, -1
+	lw \v1, 104(\s3)
+	lw \v0, 108(\s3)
+	lw \a0, 904(\s3)
+	sltu \v0, \v0, \v1
+	beq \v0, \zero, .Lgt4_subdiv_child_init
+	addiu \a3, \zero, 3
 	j .Lgt4_subdiv_done
-	sw $4, 104($19)
+	sw \a0, 104(\s3)
 .Lgt4_subdiv_push_even:
-	sw $10, 0($18)
-	sw $9, 4($18)
-	sw $11, 8($18)
+	sw \t2, 0(\s2)
+	sw \t1, 4(\s2)
+	sw \t3, 8(\s2)
 	j .Lgt4_subdiv_push
-	sw $8, 12($18)
+	sw \t0, 12(\s2)
 .Lgt4_subdiv_child_init:
-	addiu $2, $7, -1
+	addiu \v0, \a3, -1
 .Lgt4_subdiv_child_loop:
-	andi $4, $2, 0x3
-	sll $2, $7, 0x2
-	addu $2, $18, $2
-	lw $10, 0($2)
-	sll $2, $7, 0x4
-	addiu $2, $2, 32
-	addu $9, $18, $2
-	addiu $11, $18, 16
-	sll $2, $4, 0x4
-	addiu $2, $2, 32
-	addu $8, $18, $2
-	lw $6, 104($19)
-	lwc2 $12, 8($9)
-	lwc2 $13, 8($10)
-	lwc2 $14, 8($11)
-	swc2 $12, 20($6)
-	swc2 $13, 8($6)
+	andi \a0, \v0, 0x3
+	sll \v0, \a3, 0x2
+	addu \v0, \s2, \v0
+	lw \t2, 0(\v0)
+	sll \v0, \a3, 0x4
+	addiu \v0, \v0, 32
+	addu \t1, \s2, \v0
+	addiu \t3, \s2, 16
+	sll \v0, \a0, 0x4
+	addiu \v0, \v0, 32
+	addu \t0, \s2, \v0
+	lw \a2, 104(\s3)
+	lwc2 \GTE_SXY0, 8(\t1)
+	lwc2 \GTE_SXY1, 8(\t2)
+	lwc2 \GTE_SXY2, 8(\t3)
+	swc2 \GTE_SXY0, 20(\a2)
+	swc2 \GTE_SXY1, 8(\a2)
 	c2 GTE_NCLIP
-	lw $2, 12($10)
-	lw $3, 12($9)
-	sw $2, 4($6)
-	lw $4, 12($11)
-	sw $3, 16($6)
-	lw $2, 12($8)
-	sw $4, 28($6)
-	sw $2, 40($6)
-	mfc2 $5, $24
-	lwc2 $12, 8($8)
-	lwl $2, 165($19)
-	lw $3, 164($19)
+	lw \v0, 12(\t2)
+	lw \v1, 12(\t1)
+	sw \v0, 4(\a2)
+	lw \a0, 12(\t3)
+	sw \v1, 16(\a2)
+	lw \v0, 12(\t0)
+	sw \a0, 28(\a2)
+	sw \v0, 40(\a2)
+	mfc2 \a1, \GTE_MAC0
+	lwc2 \GTE_SXY0, 8(\t0)
+	lwl \v0, 165(\s3)
+	lw \v1, 164(\s3)
 	c2 GTE_NCLIP
-	lwr $2, 6($10)
-	lwr $3, 6($9)
-	sw $2, 12($6)
-	lwr $4, 6($11)
-	sw $3, 24($6)
-	lwr $2, 6($8)
-	sw $4, 48($6)
-	sw $2, 36($6)
-	mfc2 $2, $24
-	lhu $3, 916($19)
-	subu $2, $5, $2
-	bgez $2, .Lgt4_subdiv_child_abs_area
-	swc2 $12, 32($6)
-	subu $2, $0, $2
+	lwr \v0, 6(\t2)
+	lwr \v1, 6(\t1)
+	sw \v0, 12(\a2)
+	lwr \a0, 6(\t3)
+	sw \v1, 24(\a2)
+	lwr \v0, 6(\t0)
+	sw \a0, 48(\a2)
+	sw \v0, 36(\a2)
+	mfc2 \v0, \GTE_MAC0
+	lhu \v1, 916(\s3)
+	subu \v0, \a1, \v0
+	bgez \v0, .Lgt4_subdiv_child_abs_area
+	swc2 \GTE_SXY0, 32(\a2)
+	subu \v0, \zero, \v0
 .Lgt4_subdiv_child_abs_area:
-	sltu $2, $3, $2
-	swc2 $14, 44($6)
-	bne $2, $0, .Lgt4_subdiv_child_recurse
-	addiu $2, $19, 808
-	lbu $3, 163($19)
-	addiu $2, $6, 52
-	lui $4, 0x7400
-	subu $2, $2, $4
-	sw $2, 0($6)
-	sb $3, 7($6)
-	sw $6, 908($19)
-	addiu $6, $6, 52
-	sw $6, 104($19)
+	sltu \v0, \v1, \v0
+	swc2 \GTE_SXY2, 44(\a2)
+	bne \v0, \zero, .Lgt4_subdiv_child_recurse
+	addiu \v0, \s3, 808
+	lbu \v1, 163(\s3)
+	addiu \v0, \a2, 52
+	lui \a0, 0x7400
+	subu \v0, \v0, \a0
+	sw \v0, 0(\a2)
+	sb \v1, 7(\a2)
+	sw \a2, 908(\s3)
+	addiu \a2, \a2, 52
+	sw \a2, 104(\s3)
 	j .Lgt4_subdiv_child_next
-	addiu $7, $7, -1
+	addiu \a3, \a3, -1
 .Lgt4_subdiv_child_recurse:
-	beq $18, $2, .Lgt4_subdiv_child_dec
-	sll $2, $7, 0x6
-	lbu $4, 31($18)
+	beq \s2, \v0, .Lgt4_subdiv_child_dec
+	sll \v0, \a3, 0x6
+	lbu \a0, 31(\s2)
 	nop
-	andi $3, $4, 0x3f
-	or $4, $3, $2
-	sb $4, 31($18)
-	beq $4, $0, .Lgt4_subdiv_push_even
-	addiu $18, $18, 96
-	sw $8, 0($18)
-	sw $10, 4($18)
-	sw $9, 8($18)
+	andi \v1, \a0, 0x3f
+	or \a0, \v1, \v0
+	sb \a0, 31(\s2)
+	beq \a0, \zero, .Lgt4_subdiv_push_even
+	addiu \s2, \s2, 96
+	sw \t0, 0(\s2)
+	sw \t2, 4(\s2)
+	sw \t1, 8(\s2)
 	j .Lgt4_subdiv_push
-	sw $11, 12($18)
+	sw \t3, 12(\s2)
 .Lgt4_subdiv_child_dec:
-	addiu $7, $7, -1
+	addiu \a3, \a3, -1
 .Lgt4_subdiv_child_next:
-	bgez $7, .Lgt4_subdiv_child_loop
-	addiu $2, $7, -1
-	addiu $2, $19, 232
-	beq $18, $2, .Lgt4_subdiv_finish
+	bgez \a3, .Lgt4_subdiv_child_loop
+	addiu \v0, \a3, -1
+	addiu \v0, \s3, 232
+	beq \s2, \v0, .Lgt4_subdiv_finish
 	nop
-	lbu $7, -65($18)
-	addiu $18, $18, -96
+	lbu \a3, -65(\s2)
+	addiu \s2, \s2, -96
 	j .Lgt4_subdiv_child_dec
-	srl $7, $7, 0x6
+	srl \a3, \a3, 0x6
 .Lgt4_subdiv_finish:
-	lw $6, 104($19)
-	lw $2, 108($19)
-	lw $3, 904($19)
-	sltu $2, $2, $6
-	beq $2, $0, .Lgt4_subdiv_splice
+	lw \a2, 104(\s3)
+	lw \v0, 108(\s3)
+	lw \v1, 904(\s3)
+	sltu \v0, \v0, \a2
+	beq \v0, \zero, .Lgt4_subdiv_splice
 	nop
 	j .Lgt4_subdiv_done
-	sw $3, 104($19)
+	sw \v1, 104(\s3)
 .Lgt4_subdiv_splice:
-	lw $4, 156($19)
-	beq $6, $3, .Lgt4_subdiv_done
-	sll $5, $3, 0x8
-	lw $3, 908($19)
-	lwl $2, 2($4)
-	swl $5, 2($4)
-	swl $2, 2($3)
+	lw \a0, 156(\s3)
+	beq \a2, \v1, .Lgt4_subdiv_done
+	sll \a1, \v1, 0x8
+	lw \v1, 908(\s3)
+	lwl \v0, 2(\a0)
+	swl \a1, 2(\a0)
+	swl \v0, 2(\v1)
 .Lgt4_subdiv_done:
-	lw $10, 104($20)
-	lw $4, 108($20)
+	lw \t2, 104(\s4)
+	lw \a0, 108(\s4)
 	nop
-	sltu $2, $10, $4
-	bne $2, $0, .Lgt4_next
+	sltu \v0, \t2, \a0
+	bne \v0, \zero, .Lgt4_next
 	nop
 	j .Lreturn
-	sw $10, 104($20)
+	sw \t2, 104(\s4)
 .Lgt4_emit:
-	lw $4, 108($20)
-	sw $5, 12($10)
-	sw $7, 24($10)
-	sw $6, 48($10)
-	swl $6, 37($10)
-	sw $9, 4($10)
-	sw $11, 16($10)
-	sw $12, 40($10)
-	sw $13, 28($10)
-	lw $3, 192($20)
-	lwl $2, 2($8)
-	swc2 $13, 8($10)
-	sw $3, 20($10)
-	swc2 $14, 32($10)
-	swc2 $12, 44($10)
-	lui $3, 0xc00
-	srl $2, $2, 0x8
-	or $2, $2, $3
-	sw $2, 0($10)
-	sll $2, $10, 0x8
-	swl $2, 2($8)
-	sltu $2, $4, $10
-	bne $2, $0, .Lgt4_save_prim
-	addiu $10, $10, 52
+	lw \a0, 108(\s4)
+	sw \a1, 12(\t2)
+	sw \a3, 24(\t2)
+	sw \a2, 48(\t2)
+	swl \a2, 37(\t2)
+	sw \t1, 4(\t2)
+	sw \t3, 16(\t2)
+	sw \t4, 40(\t2)
+	sw \t5, 28(\t2)
+	lw \v1, 192(\s4)
+	lwl \v0, 2(\t0)
+	swc2 \GTE_SXY1, 8(\t2)
+	sw \v1, 20(\t2)
+	swc2 \GTE_SXY2, 32(\t2)
+	swc2 \GTE_SXY0, 44(\t2)
+	lui \v1, 0xc00
+	srl \v0, \v0, 0x8
+	or \v0, \v0, \v1
+	sw \v0, 0(\t2)
+	sll \v0, \t2, 0x8
+	swl \v0, 2(\t0)
+	sltu \v0, \a0, \t2
+	bne \v0, \zero, .Lgt4_save_prim
+	addiu \t2, \t2, 52
 .Lgt4_next:
-	lw $3, 948($20)
-	addiu $21, $21, 40
-	bne $21, $3, .Lgt4_loop
+	lw \v1, 948(\s4)
+	addiu \s5, \s5, 40
+	bne \s5, \v1, .Lgt4_loop
 	nop
 .Lgt4_save_prim:
-	sw $10, 104($20)
+	sw \t2, 104(\s4)
 .Lreturn:
-	lw $31, 1076($29)
-	lw $22, 1072($29)
-	lw $21, 1068($29)
-	lw $20, 1064($29)
-	lw $19, 1060($29)
-	lw $18, 1056($29)
-	lw $17, 1052($29)
-	lw $16, 1048($29)
-	jr $31
-	addiu $29, $29, 1080
+	lw \ra, 1076($sp)
+	lw \s6, 1072($sp)
+	lw \s5, 1068($sp)
+	lw \s4, 1064($sp)
+	lw \s3, 1060($sp)
+	lw \s2, 1056($sp)
+	lw \s1, 1052($sp)
+	lw \s0, 1048($sp)
+	jr \ra
+	addiu $sp, $sp, 1080
 .set at
 .set reorder
 	.end	render_packed_model_gte
+	.endm
+
+	render_with_registers

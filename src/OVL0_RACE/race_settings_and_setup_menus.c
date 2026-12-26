@@ -1966,8 +1966,8 @@ static void race_commit_car_settings(void)
 
     input.parts = *parts;
     build_selected_car_part_refs(work, &input);
-    buildCarSettingsTable((struct TableInput *)&input, (struct TableOutput *)parts);
-    copyTableValuesToRecord(work, &input);
+    buildCarSettingsTable((CarPartRows *)&input, (CarSettingsSpec *)parts);
+    copyCarValuesToDatabaseRecord(work, &input);
     current->record = work->record;
      {
         unsigned char *data = &g_race_block_base;
@@ -2177,7 +2177,7 @@ static unsigned int race_step_settings_preview_loader(char *state)
             }
         }
         if (loaded) {
-            buildCarSettingsTable((struct TableInput *)entry->data, (struct TableOutput *)(entry->data + 196));
+            buildCarSettingsTable((CarPartRows *)entry->data, (CarSettingsSpec *)(entry->data + 196));
             compute_car_max_power(entry->data + 196, (unsigned short *)(entry->data + 644));
             ResamplePairedRpmCurves(entry->power, entry->curves, entry->curves + 32,
                           entry->curves + 64, entry->curves + 96, entry->curves + 256);

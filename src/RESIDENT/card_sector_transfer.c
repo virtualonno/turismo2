@@ -1,18 +1,11 @@
+#include "psx_thunks.h"
 #include "card_sector_info.h"
 #include "crt_memcmp.h"
 #include "card_manager.h"
 #include "display_state.h"
 #include "runtime_hooks.h"
 
-__asm__(".text\n"
-        ".align 2\n"
-        ".globl cardHandleSectorTransferResult\n"
-        "cardHandleSectorTransferResult:\n"
-        "\tmove $7, $6\n"
-        "\tmove $6, $5\n"
-        "\tmove $5, $4\n"
-        "\tlui $4, %hi(g_card_op_state)\n"
-        "\taddiu $4, $4, %lo(g_card_op_state)\n");
+PSX_ENTRY_cardHandleSectorTransferResult();
 static int cardHandleSectorTransferResult(struct CardOpState *, int, int *, int *)
     __asm__(".L_cardHandleSectorTransferResult_body");
 static int cardHandleSectorTransferResult(struct CardOpState *op, int result, int *sector, int *buffer)

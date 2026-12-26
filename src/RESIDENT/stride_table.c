@@ -8,50 +8,47 @@ static char table_hook_mapping[36] = {
     4, 139, 205, 2, 4, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
 };
 
-struct TableInput {
-    unsigned char _unk_0x00[112];
-    unsigned char *entry;
-    unsigned char _unk_0x74[64];
-    unsigned char selector;
+struct AscSelectorRange {
+    int car_id, price;
+    unsigned char grade;
+    unsigned char step_count;
+    unsigned char wheel_limit_rate, default_selector;
+    unsigned char first_setting;
+    unsigned char last_setting;
 };
 
-struct TableHookEntry422 {
-    unsigned char pad_00[9];
-    unsigned char selectorInput3;
-    unsigned char pad_0a[2];
-    unsigned char selectorInput1;
-    unsigned char selectorInput2;
-};
-
-void table_hook_write_selected_byte_422(struct TableInput *input, unsigned char *out)
+void write_car_spec_asc_threshold(CarPartRows *input, unsigned char *out)
 {
-    struct TableHookEntry422 *entry = (struct TableHookEntry422 *)(input->entry);
+    struct AscSelectorRange *range = (struct AscSelectorRange *)input->tables[27];
 
-    out[422] = interpolateTableSetting(entry->selectorInput1, entry->selectorInput2, entry->selectorInput3, input->selector);
+    out[422] = interpolateTableSetting(range->first_setting, range->last_setting,
+                                       range->step_count, input->asc_selector);
 }
 
 typedef struct {
-    unsigned char pad_0x0[10];
-    unsigned char selectorInput3;
-    unsigned char pad_0xb[2];
-    unsigned char selectorInput1;
-    unsigned char selectorInput2;
-} TableHookEntry418;
+    int car_id, price;
+    unsigned char grade;
+    unsigned char reserved;
+    unsigned char step_count;
+    unsigned char traction_gain, default_selector;
+    unsigned char first_setting;
+    unsigned char last_setting;
+} TcsSelectorRange;
 
-void table_hook_write_selected_byte_418(TableByte418Input *input, unsigned int outputAddress)
+void write_car_spec_tcs_scale(CarPartRows *input, unsigned int outputAddress)
 {
-    TableHookEntry418 *entry;
+    TcsSelectorRange *entry;
     unsigned int selector;
     unsigned int selectorInput1;
     unsigned int selectorInput2;
     unsigned int selectorInput3;
     unsigned int selectedByte;
 
-    entry = (TableHookEntry418 *)input->entry;
-    selector = input->selector;
-    selectorInput1 = entry->selectorInput1;
-    selectorInput2 = entry->selectorInput2;
-    selectorInput3 = entry->selectorInput3;
+    entry = (TcsSelectorRange *)input->tables[28];
+    selector = input->tcs_selector;
+    selectorInput1 = entry->first_setting;
+    selectorInput2 = entry->last_setting;
+    selectorInput3 = entry->step_count;
     selectedByte = interpolateTableSetting(selectorInput1, selectorInput2, selectorInput3, selector);
     *(unsigned char *)(void *)(outputAddress + 418) = selectedByte;
 }

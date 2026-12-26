@@ -1,6 +1,6 @@
 #include "menu_race_data.h"
 
-extern "C" CarPrepEntry *GTMenuPreparePackedCarEntry(CarPrepList *list, int i, int type, int group, int flags, int id, int value, void *src)
+CarPrepEntry *GTMenuPreparePackedCarEntry(CarPrepList *list, int i, int type, int group, int flags, int id, int value, void *src)
 {
     CarPrepEntry *entry = &list->entries[i];
     if (type >= 0) {
@@ -18,7 +18,7 @@ extern "C" CarPrepEntry *GTMenuPreparePackedCarEntry(CarPrepList *list, int i, i
     return entry;
 }
 
-extern "C" CarPrepEntry *GTMenuPrepareGarageCarEntry(CarPrepEntryList *list, int i, int type, int group, int flags, CarPrepEntrySource *src, int a, int b)
+CarPrepEntry *GTMenuPrepareGarageCarEntry(CarPrepEntryList *list, int i, int type, int group, int flags, CarPrepEntrySource *src, int a, int b)
 {
     CarPrepEntry *entry = &list->entries[i];
     CarRecord *rec;

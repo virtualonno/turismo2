@@ -20,7 +20,7 @@ Every Gran Turismo 2 retail disc boots a single PlayStation executable (`t_addr 
 
 ## Custom ISO-9660 scanner and `GT2.VOL` / `GT2.OVL` indexing
 
-Gran Turismo 2 never links PsyQ `CdSearchFile`. `BOOT` embeds its own ISO-9660 reader (`src/BOOT/boot_iso_*.c`, `src/BOOT/boot_disc_index.cpp`) backed by `cd_stream_seek_sector` (`src/RESIDENT/cd_stream_seek.c`, falling through to `cd_stream_seek_bytes()`):
+Gran Turismo 2 never links PsyQ `CdSearchFile`. `BOOT` embeds its own ISO-9660 reader (`src/BOOT/boot_iso_*.c`, `src/BOOT/boot_disc_index.c`) backed by `cd_stream_seek_sector` (`src/RESIDENT/cd_stream_seek.c`, falling through to `cd_stream_seek_bytes()`):
 
 - `boot_init_disc_file_index("/")` scans volume descriptors from LBA 16 and records the disc LBAs of `gt2.vol` (`g_volume_base_lba`), `music.dat` (`cd_stream_set_track_table`), and `stream.dat` (`g_movie_base_lba`).
 - `boot_load_volume_directory()` (`src/BOOT/boot_volume_directory.c`) reads `GT2.VOL`'s `"GTFS    "` header and offset table into `RESIDENT`'s `g_volume_directory` (40 KiB on `japan/arcade`, 48 KiB on the other five discs, holding 9,987 to 11,581 packed file offsets), parses the temporary 768 KiB `BootEntry` filename tree in `g_boot_volume_work_entries`, resolves every entry in `g_archive_paths[]` (`src/RESIDENT/volume_paths.cpp`) into `g_volume_file_indices[]`, and builds lookup tables for `/carobj`, `/carlogo`, `/carwheel`, `/engine`, `/crsmap`, and `/.crsinfo` (`src/BOOT/boot_vehicle_resource_indices.c`, `src/BOOT/boot_course_resources.c`) before discarding the filename tree when `BOOT` exits.

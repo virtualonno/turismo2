@@ -1,3 +1,4 @@
+#include "psx_thunks.h"
 #include "texture_state.h"
 #include "card_manager.h"
 #include "gpu_ports.h"
@@ -210,15 +211,7 @@ void card_init_bad_sector_record(CardBadSectorRecord *record, unsigned int secto
     record->checksum = checksum;
 }
 
-__asm__(".text\n"
-        ".align 2\n"
-        ".globl card_format_slot_step\n"
-        "card_format_slot_step:\n"
-        "\tmove $7, $6\n"
-        "\tmove $6, $5\n"
-        "\tmove $5, $4\n"
-        "\tlui $4, %hi(g_card_op_state)\n"
-        "\taddiu $4, $4, %lo(g_card_op_state)\n");
+PSX_ENTRY_card_format_slot_step();
 static int card_format_step(struct CardOpState *, int, int *, int *)
     __asm__(".L_card_format_slot_step_body");
 static int card_format_step(struct CardOpState *op, int error, int *sector, int *data)

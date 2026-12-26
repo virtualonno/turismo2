@@ -1,6 +1,8 @@
 #ifndef RACE_MID_INTERNAL_H
 #define RACE_MID_INTERNAL_H
 
+#include "volume_directory.h"
+#include "table_hook.h"
 #include "menu_draw.h"
 #include "crt_string.h"
 #include "gt2_config.h"
@@ -483,7 +485,6 @@ struct RaceLicenseAwardFlags {
 struct PackedTableDirectory;
 struct TableDirectory;
 struct StrideTable;
-struct CarSpec;
 struct CarSetup;
 struct RaceEntries;
 
@@ -556,7 +557,6 @@ extern signed char *packed_directory_get_name_entry(struct PackedTableDirectory 
 extern char *stride_table_get_row(struct StrideTable *table, int index);
 extern void *resolve_packed_event_row(int model);
 extern void build_packed_car_record(void *source, int *paint);
-extern void buildCarSettingsFromRecord(int *paint, unsigned char *dst);
 extern void copy_string_to_second_16byte_field(struct RaceSessionConfig *config, signed char *text);
 extern void set_session_course_by_name(struct RaceSessionConfig *config, signed char *text);
 extern int crt_strcmp(const char *, const char *);
@@ -565,7 +565,6 @@ extern void resetTextureGlyphCache(void *);
 extern int texture_loader_rasterize_glyph_codes(void *, const unsigned char *);
 extern int menu_draw_gradient_box(unsigned long *, void *, int);
 extern unsigned int append_ranking_table(void *, void *);
-extern void volume_read_entry_alt(int, void *);
 extern void *volume_find_pair_by_key(unsigned int);
 extern void gpu_dma_sync(void);
 extern int processTextureRect(void *, void *, int);

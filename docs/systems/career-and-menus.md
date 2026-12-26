@@ -6,7 +6,7 @@
 
 `BaseMenu` (`include/base_menu.h`, `src/OVL1_TITLE/base_menu.cpp`) subclasses `psxViewLoopDoubleBuffer` with a 16-deep page stack (`m_page_stack[16]`) and vertical slide-and-fade transitions (16 frames on NTSC, 13 on PAL). Cross-overlay routing passes through the persistent 32-byte `g_overlay_transition_state` record (`src/RESIDENT/overlay_bss_clear.c`: `ready`, `mode`, `g_race_next_overlay`, `choice`, `action`).
 
-`title_run_main_menu()` (`src/OVL1_TITLE/title_race_setup_dispatch.cpp`) executes first-boot Memory Card autoload and the European 5-language flag selector (replacing `japan/arcade`'s `!GT2_HAS_LANGUAGE_SPRITES` plain-text `"TEST LANGUAGE SEL"` debug menu in `src/OVL1_TITLE/title_menu_controller.c`), then runs the 6-item main menu (idle attract timeout 15 s, or 900 NTSC / 750 PAL frames):
+`title_run_main_menu()` (`src/OVL1_TITLE/title_race_setup_dispatch.c`) executes first-boot Memory Card autoload and the European 5-language flag selector (replacing `japan/arcade`'s `!GT2_HAS_LANGUAGE_SPRITES` plain-text `"TEST LANGUAGE SEL"` debug menu in `src/OVL1_TITLE/title_menu_controller.c`), then runs the 6-item main menu (idle attract timeout 15 s, or 900 NTSC / 750 PAL frames):
 
 - 0 (Start Game): switches to `OVL2_ARCADE` (`overlay_return(2)`) on Arcade discs or `OVL4_GTMENU` (`overlay_return(4)`) on GT Mode discs.
 - 1 (Replay Theater): load, edit/rename/delete, copy Slot 1 to Slot 2 (`title_save_menu.c`, `title_state.c`), and demo replays.

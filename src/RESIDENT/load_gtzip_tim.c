@@ -1,3 +1,4 @@
+#include "psx_thunks.h"
 #include "gt2_config.h"
 #include "gt2_volume_ids.h"
 #include "gt2_race_config.h"
@@ -36,13 +37,7 @@ static __inline__ void stream_init(struct InflateState *s, InflateFn refill, uns
     s->pool_end = (struct InflateEntry *)(pool + pool_size);
 }
 
-__asm__(
-    ".text\n"
-    ".align 2\n"
-    ".globl cd_stream_inflate_sector_with_buffers\n"
-    "cd_stream_inflate_sector_with_buffers:\n"
-    "\tsll $5, $5, 11\n"
-);
+PSX_ENTRY_cd_stream_inflate_sector_with_buffers();
 
 static int InflateCdStreamWithBuffers(unsigned char *dest, int offset, unsigned size, unsigned char *window,
                   int windowSectors, char *inflatePool, int inflatePoolSize)
@@ -68,13 +63,7 @@ static int InflateCdStreamWithBuffers(unsigned char *dest, int offset, unsigned 
     return 1;
 }
 
-__asm__(
-    ".text\n"
-    ".align 2\n"
-    ".globl cd_stream_inflate_sector\n"
-    "cd_stream_inflate_sector:\n"
-    "\tsll $5, $5, 11\n"
-);
+PSX_ENTRY_cd_stream_inflate_sector();
 
 int InflateCdStream(unsigned char *dest, int offset, unsigned size)
 {

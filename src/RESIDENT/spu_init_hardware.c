@@ -1,3 +1,4 @@
+#include "psx_thunks.h"
 #include "psx_hw.h"
 #include "sound_driver.h"
 
@@ -6,12 +7,7 @@ int g_spu_hardware_context;
 void *DMACallback(int dma, void (*func)(void));
 void spu_dma_complete(void);
 
-__asm__(".text\n"
-        ".align 2\n"
-        ".globl spu_init_hardware\n"
-        "spu_init_hardware:\n"
-        "\tlui $4, %hi(g_spu_hardware_context)\n"
-        "\taddiu $4, $4, %lo(g_spu_hardware_context)\n");
+PSX_ENTRY_spu_init_hardware();
 static void spu_init_hardware_body(void *context)
     __asm__(".L_spu_init_hardware_body_body");
 static void spu_init_hardware_body(void *context)

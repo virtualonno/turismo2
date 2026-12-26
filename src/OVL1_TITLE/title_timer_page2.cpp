@@ -2,13 +2,6 @@
 #include "title_page_data.h"
 #include "title_timer_page.h"
 
-
-
-extern "C" {
-    void title_start_card_menu_transition(void);
-    unsigned int title_update_card_menu(unsigned int, unsigned int, unsigned int, unsigned int);
-    void title_draw_entry_transition_labels_and_items(struct TitleEntry *);
-}
 struct TitlePageData g_title_card_menu_page_data = {
     (void *)title_start_card_menu_transition, (void *)title_update_card_menu, (void *)title_draw_entry_transition_labels_and_items,
     0xf20000, TITLE_LABEL(0xe2d, 0xe52, 0xd96)

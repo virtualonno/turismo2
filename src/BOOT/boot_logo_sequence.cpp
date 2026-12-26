@@ -1,39 +1,10 @@
 #include "menu_draw.h"
+#include "boot_startup.h"
 #include <memory.h>
 #include "psx_view_loop_double_buffer.h"
 #include "gt2_timing.h"
-#include "boot_entry.h"
 #include "boot_clear_vram.h"
-#include "boot_logo_images.h"
 #include "boot_disc_index.h"
-
-extern "C" {
-
-extern BootEntry g_boot_volume_work_entries[];
-extern BootImage boot_images[];
-extern ViewRect boot_logo_framebuffer_rect;
-extern short boot_logo_clut_rect[], boot_logo_texture_rect[];
-unsigned int *menu_alloc_textured_sprite(unsigned int *, unsigned int);
-void load_overlay_with_callback(const char *src, char *dest);
-void *upload_tim_to_vram(void *, void *, void *);
-int processTextureRect(void *, unsigned short *, int);
-void disp_init(void);
-void sound_init(void);
-void sound_set_rate(int rate);
-void seq_driver_init(void);
-void seq_set_rate(int tick_rate);
-unsigned int spu_set_reverb_mode(int, ...);
-void spu_set_reverb_enable(int on);
-void install_sound_vsync_hook(void);
-int cd_stream_init_driver(void);
-void pad_ports_start(void);
-void card_manager_init(void);
-void call_Krom2RawAdd(void);
-void boot_load_volume_directory(void);
-void boot_load_global_overlay(void);
-void boot_init_resources_and_game_state(void);
-void spu_set_reverb_volume(int left, int right);
-}
 
 typedef ViewOtPool PacketPool;
 

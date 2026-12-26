@@ -1,6 +1,7 @@
 #include "gt2_config.h"
 #include "gt2_volume_ids.h"
 #include <memory.h>
+#include "volume_directory.h"
 #include "gtmenu_music.h"
 #include "gtmenu_state_accessor.h"
 #include "gtmenu_storage.h"
@@ -36,7 +37,6 @@ struct MenuItem {
     int data;
 };
 
-void volume_read_file_alt(int index, char *buffer);
 int is_car_available_in_current_region(int id);
 
 /* Selects a file section using number modulo 60. Compacts each of the 39 car lists in place, preserving the order of retained entries and updating its count. */
@@ -49,7 +49,7 @@ void gtmenu_load_and_filter_car_lists(unsigned int section_number, char *buffer)
 
     int file_index = GT2_VOL_GTMENU_ITEM_LIST;
 
-    volume_read_file_alt(file_index, buffer);
+    volume_inflate_file(file_index, buffer);
     bcopy(buffer + file->offsets[section_index], (char *)&g_gtmenu_car_list_table_buffer, file->offsets[section_index + 1] - file->offsets[section_index]);
     car_list_table = GTMenuGetItemTable();
     for (list_index = 0;; list_index++) {

@@ -1,3 +1,5 @@
+#include "pad_vibration.h"
+
 short pad_default_axis_range[2] = { -384, 384 };
 short pad_axis_ranges[4] = { -384, 384, -384, 384 };
 int pad_axis_update_counts[2] = { 0, 0 };
@@ -15,25 +17,21 @@ struct PadVibSource {
     unsigned short level1;
     unsigned short level0;
 };
-extern "C" { struct PadPorts; extern struct PadPorts g_pad_ports_state; }
 unsigned char pad_single_actuator_alignment[8] = { 0, 255, 255, 255, 255, 255, 0, 0 };
 unsigned char pad_dual_actuator_alignment[8] = { 0, 1, 255, 255, 255, 255, 0, 0 };
-extern "C" int PadGetState(int port);
-extern "C" int PadSetAct(int port, unsigned char *data, int len);
-extern "C" int PadSetActAlign(int port, unsigned char *data);
-extern "C" void pad_update_directional_force(PadVibSource *src)
+void pad_update_directional_force(struct PadVibSource *src)
 {
     int id = src->id;
     int port = id << 4;
 
     if (PadGetState(port) == 6) {
-        PadVibEntry *e;
+        struct PadVibEntry *e;
         int level = src->force;
         int dir = 16;
         char *base = (char *)&g_pad_ports_state;
         int ofs = id * 8 + 24;
 
-        e = (PadVibEntry *)(base + ofs);
+        e = (struct PadVibEntry *)(base + ofs);
         if (level < 0) {
             dir = 32;
             level = -level;
@@ -56,11 +54,6 @@ extern "C" void pad_update_directional_force(PadVibSource *src)
     }
 }
 
-extern "C" void pad_update_analog_levels();
-extern "C" void pad_update_vibration_levels(PadVibSource *src);
-struct PadAxisSource;
-extern "C" void pad_update_digital_buttons(PadAxisSource *src, int buttons);
-extern "C" void pad_update_buttons_and_axes();
 unsigned char pad_analog_button_bit_map[32] = {
     0x04, 0x00, 0x06, 0x01, 0x07, 0x02, 0x05, 0x03, 0x0a, 0x04, 0x08, 0x05, 0x01, 0x06, 0x0c, 0x08,
     0x0e, 0x09, 0x0f, 0x0a, 0x0d, 0x0b, 0x0b, 0x0c, 0x09, 0x0d, 0x02, 0x0e, 0x03, 0x10, 0x00, 0x11,
@@ -70,7 +63,7 @@ struct PadTypeHandler {
     void *fn1;
     void *fn2;
 };
-PadTypeHandler pad_type_handlers[8] = {
+struct PadTypeHandler pad_type_handlers[8] = {
     { 1, 0, 0 },
     { 2, (void *)pad_update_analog_levels, 0 },
     { 3, 0, 0 },
@@ -80,8 +73,6 @@ PadTypeHandler pad_type_handlers[8] = {
     { 7, (void *)pad_update_buttons_and_axes, (void *)pad_update_vibration_levels },
     { 0, 0, 0 },
 };
-extern "C" int pad_map_button_bits(int port, unsigned char *data, int len);
-extern "C" void pad_buttons_update(void *dst, int src);
 struct PadAxisSource {
     short id;
     unsigned char _unk_0x02[10];
@@ -89,7 +80,7 @@ struct PadAxisSource {
     unsigned short flags;
     short value;
 };
-extern "C" void pad_update_buttons_and_single_axis(PadAxisSource *src, int port, unsigned short *raw, int keep)
+void pad_update_buttons_and_single_axis(struct PadAxisSource *src, int port, unsigned short *raw, int keep)
 {
     char *state = src->state;
     int id;
@@ -121,18 +112,18 @@ extern "C" void pad_update_buttons_and_single_axis(PadAxisSource *src, int port,
     src->value = ((v - lo) * 255) / (hi - lo);
 }
 
-extern "C" void pad_set_port_value(int port, int value)
+void pad_set_port_value(int port, int value)
 {
     pad_port_values[port] = value;
 }
 
-extern "C" void pad_update_vibration_levels(PadVibSource *src)
+void pad_update_vibration_levels(struct PadVibSource *src)
 {
     int id = src->id;
     int port = id << 4;
     char *base = (char *)&g_pad_ports_state;
     int ofs = id * 8 + 24;
-    PadVibEntry *e = (PadVibEntry *)(base + ofs);
+    struct PadVibEntry *e = (struct PadVibEntry *)(base + ofs);
     int cnt = e->motor_count;
     int a = (short)src->level0;
     int b = (short)src->level1;
@@ -160,7 +151,7 @@ extern "C" void pad_update_vibration_levels(PadVibSource *src)
     }
 }
 
-extern "C" void pad_update_digital_buttons(PadAxisSource *src, int buttons)
+void pad_update_digital_buttons(struct PadAxisSource *src, int buttons)
 {
     char *state = src->state;
     pad_buttons_update(state, pad_map_button_bits(buttons, pad_analog_button_bit_map, 16));

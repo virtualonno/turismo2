@@ -4,10 +4,7 @@
  * (F3, F4, G3, G4, FT3, FT4, GT3, GT4) with 3D backface culling for overflowed
  * vertices, mip-level selection, polygon clipping via clip_and_emit_polygon /
  * ClipAndSubmitGouraudPolygon, and 6-level clipped affine midpoint subdivision
- * with LZCS vertex rescaling in Scratchpad 0x1f8000e8..0x1f800387.
- *
- * Uses numeric GPRs ($0-$31, $sp) and numeric COP2 registers ($0-$31);
- * COP2 $0 (VXY0 / RT11_RT12) is distinct from GPR $0 (zero). */
+ * with LZCS vertex rescaling in Scratchpad 0x1f8000e8..0x1f800387. */
 
 	.text
 	.set	noreorder
@@ -24,365 +21,374 @@
 	.equ	GTE_MVMVA_RT_V0_SF0,	0x406012	/* cmd=0x12 sf=0 mx=RT v=V0 cv=NONE: 3D quad dot product */
 	.equ	GTE_MVMVA_RT_V1_SF0,	0x40e012	/* cmd=0x12 sf=0 mx=RT v=V1 cv=NONE: 3D quad dot product */
 
-	.equ	Scratch,0x1f80
-	.equ	Width,94
-	.equ	Height,96
-	.equ	NearZ,98
-	.equ	Ot,100
-	.equ	Out,104
-	.equ	Limit,108
-	.equ	Vertices,112
-	.equ	Shift,154
-	.equ	Bucket,156
-	.equ	Color,160
-	.equ	Texture,164
-	.equ	Input,168
-	.equ	Stack,232
-	.equ	FrameSize,96
-	.equ	LastFrame,Stack+6*FrameSize
-	.equ	First,904
-	.equ	Last,908
-	.equ	Tag,912
-	.equ	MaxArea,916
-	.equ	TriArea,920
-	.equ	QuadArea,924
-	.equ	Mip,928
-	.equ	Mode,932
-	.equ	Current,936
-	.equ	EndFace,940
-	.equ	NextFace,944
+/* Scratchpad offsets from 0x1f800000. The depth shifts occupy adjoining
+ * halfwords. The temporary face data at +944 depends on the active pass. */
+	.equ	SP_BASE_HI,             0x1f80
+	.equ	SP_WIDTH,               94
+	.equ	SP_HEIGHT,              96
+	.equ	SP_NEAR_Z,              98
+	.equ	SP_OT,                  100
+	.equ	SP_PRIM_OUT,            104
+	.equ	SP_PRIM_LIMIT,          108
+	.equ	SP_VERT_CACHE,          112
+	.equ	SP_OBJECT_SHIFT,        152
+	.equ	SP_SECTOR_SHIFT,        154
+	.equ	SP_CLIP_BUCKET,         156
+	.equ	SP_CLIP_CODE,           160
+	.equ	SP_CLIP_TEX,            164
+	.equ	SP_CLIP_INPUT,          168
+	.equ	SP_SUBDIV_STACK,        232
+	.equ	SP_SUBDIV_FRAME_SIZE,   96
+	.equ	SP_SUBDIV_LAST_FRAME,   SP_SUBDIV_STACK + 6 * SP_SUBDIV_FRAME_SIZE
+	.equ	SP_SUBDIV_FIRST,        904
+	.equ	SP_SUBDIV_LAST,         908
+	.equ	SP_SUBDIV_TAG,          912
+	.equ	SP_SUBDIV_MAX_AREA,     916
+	.equ	SP_TRI_AREA,            920
+	.equ	SP_QUAD_AREA,           924
+	.equ	SP_MIP,                 928
+	.equ	SP_RENDER_MODE,         932
+	.equ	SP_SAVE_FACE,           936
+	.equ	SP_SAVE_END,            940
+	.equ	SP_NEXT_FACE,           944
+	.equ	SP_PREFETCH_W0,         944
+	.equ	SP_PREFETCH,            952
+
+/* GNU as 2.9.1 requires numeric operands for most registers. Bind the
+ * ABI names and the two independent COP2 banks once at assembly time. */
+	.macro	render_with_registers zero=$0,v0=$2,v1=$3,a0=$4,a1=$5,a2=$6,a3=$7,t0=$8,t1=$9,t2=$10,t3=$11,t4=$12,t5=$13,t6=$14,t7=$15,s0=$16,s1=$17,s2=$18,s3=$19,s4=$20,s5=$21,s6=$22,s7=$23,t8=$24,t9=$25,ra=$31,GTE_VXY0=$0,GTE_VZ0=$1,GTE_VXY1=$2,GTE_VZ1=$3,GTE_RGBC=$6,GTE_IR0=$8,GTE_IR1=$9,GTE_IR2=$10,GTE_IR3=$11,GTE_SXY0=$12,GTE_SXY1=$13,GTE_SXY2=$14,GTE_SXYP=$15,GTE_RGB0=$20,GTE_RGB1=$21,GTE_RGB2=$22,GTE_MAC0=$24,GTE_MAC1=$25,GTE_MAC2=$26,GTE_MAC3=$27,GTE_LZCS=$30,GTE_LZCR=$31,GTE_RT11_RT12=$0,GTE_RT13_RT21=$1,GTE_RT22_RT23=$2,GTE_RT31_RT32=$3,GTE_RT33=$4,GTE_TRX=$5,GTE_TRY=$6,GTE_TRZ=$7,GTE_FLAG=$31
 
 	.macro	tri_backface_cull base,skip
-	lh	$3,Input+16(\base)
-	lh	$7,Input+18(\base)
-	ctc2	$3,$0
-	lh	$8,Input+20(\base)
-	ctc2	$7,$2
-	lh	$2,Input+32(\base)
-	ctc2	$8,$4
-	lh	$3,Input+34(\base)
-	mtc2	$2,$9
-	lh	$2,Input+36(\base)
-	mtc2	$3,$10
-	mtc2	$2,$11
-	lh	$2,Input(\base)
-	lh	$5,Input+2(\base)
+	lh	\v1,SP_CLIP_INPUT+16(\base)
+	lh	\a3,SP_CLIP_INPUT+18(\base)
+	ctc2	\v1,\GTE_RT11_RT12
+	lh	\t0,SP_CLIP_INPUT+20(\base)
+	ctc2	\a3,\GTE_RT22_RT23
+	lh	\v0,SP_CLIP_INPUT+32(\base)
+	ctc2	\t0,\GTE_RT33
+	lh	\v1,SP_CLIP_INPUT+34(\base)
+	mtc2	\v0,\GTE_IR1
+	lh	\v0,SP_CLIP_INPUT+36(\base)
+	mtc2	\v1,\GTE_IR2
+	mtc2	\v0,\GTE_IR3
+	lh	\v0,SP_CLIP_INPUT(\base)
+	lh	\a1,SP_CLIP_INPUT+2(\base)
 	c2	GTE_OP
-	lh	$6,Input+4(\base)
-	mfc2	$3,$25
-	mfc2	$7,$26
-	mult	$2,$3
-	mflo	$4
-	mfhi	$3
-	mfc2	$8,$27
-	addiu	$2,$0,4096
-	mult	$5,$7
-	ctc2	$2,$0
-	ctc2	$2,$2
-	ctc2	$2,$4
-	mflo	$2
-	mfhi	$5
-	addu	$4,$4,$2
-	sltu	$2,$4,$2
-	mult	$6,$8
-	addu	$3,$3,$5
-	addu	$3,$3,$2
-	mflo	$2
-	mfhi	$5
-	addu	$4,$4,$2
-	sltu	$2,$4,$2
-	addu	$3,$3,$5
-	addu	$3,$3,$2
-	bgez	$3,\skip
+	lh	\a2,SP_CLIP_INPUT+4(\base)
+	mfc2	\v1,\GTE_MAC1
+	mfc2	\a3,\GTE_MAC2
+	mult	\v0,\v1
+	mflo	\a0
+	mfhi	\v1
+	mfc2	\t0,\GTE_MAC3
+	addiu	\v0,\zero,4096
+	mult	\a1,\a3
+	ctc2	\v0,\GTE_RT11_RT12
+	ctc2	\v0,\GTE_RT22_RT23
+	ctc2	\v0,\GTE_RT33
+	mflo	\v0
+	mfhi	\a1
+	addu	\a0,\a0,\v0
+	sltu	\v0,\a0,\v0
+	mult	\a2,\t0
+	addu	\v1,\v1,\a1
+	addu	\v1,\v1,\v0
+	mflo	\v0
+	mfhi	\a1
+	addu	\a0,\a0,\v0
+	sltu	\v0,\a0,\v0
+	addu	\v1,\v1,\a1
+	addu	\v1,\v1,\v0
+	bgez	\v1,\skip
 	.endm
 
 	.macro	quad_backface_cull base,skip
-	lh	$2,Input+16(\base)
-	lh	$3,Input+18(\base)
-	ctc2	$2,$0
-	lh	$2,Input+20(\base)
-	ctc2	$3,$2
-	lh	$3,Input+48(\base)
-	ctc2	$2,$4
-	lh	$4,Input+50(\base)
-	mtc2	$3,$9
-	lh	$2,Input+52(\base)
-	mtc2	$4,$10
-	mtc2	$2,$11
-	lwc2	$0,Input(\base)
-	lwc2	$1,Input+4(\base)
+	lh	\v0,SP_CLIP_INPUT+16(\base)
+	lh	\v1,SP_CLIP_INPUT+18(\base)
+	ctc2	\v0,\GTE_RT11_RT12
+	lh	\v0,SP_CLIP_INPUT+20(\base)
+	ctc2	\v1,\GTE_RT22_RT23
+	lh	\v1,SP_CLIP_INPUT+48(\base)
+	ctc2	\v0,\GTE_RT33
+	lh	\a0,SP_CLIP_INPUT+50(\base)
+	mtc2	\v1,\GTE_IR1
+	lh	\v0,SP_CLIP_INPUT+52(\base)
+	mtc2	\a0,\GTE_IR2
+	mtc2	\v0,\GTE_IR3
+	lwc2	\GTE_VXY0,SP_CLIP_INPUT(\base)
+	lwc2	\GTE_VZ0,SP_CLIP_INPUT+4(\base)
 	c2	GTE_OP
-	lwc2	$2,Input+32(\base)
-	lwc2	$3,Input+36(\base)
-	mfc2	$2,$25
-	mfc2	$3,$26
-	mfc2	$4,$27
-	sra	$6,$2,24
-	andi	$6,$6,0xffff
-	sra	$5,$3,24
-	sll	$5,$5,16
-	or	$6,$6,$5
-	ctc2	$6,$0
-	sra	$6,$4,24
-	andi	$6,$6,0xffff
-	sra	$5,$2,12
-	andi	$5,$5,0xfff
-	sll	$5,$5,16
-	or	$6,$6,$5
-	ctc2	$6,$1
-	sra	$6,$3,12
-	andi	$6,$6,0xfff
-	sra	$5,$4,12
-	andi	$5,$5,0xfff
-	sll	$5,$5,16
-	or	$6,$6,$5
-	ctc2	$6,$2
-	andi	$6,$2,0xfff
-	andi	$5,$3,0xfff
-	sll	$5,$5,16
-	or	$6,$6,$5
-	ctc2	$6,$3
-	andi	$6,$4,0xfff
-	ctc2	$6,$4
+	lwc2	\GTE_VXY1,SP_CLIP_INPUT+32(\base)
+	lwc2	\GTE_VZ1,SP_CLIP_INPUT+36(\base)
+	mfc2	\v0,\GTE_MAC1
+	mfc2	\v1,\GTE_MAC2
+	mfc2	\a0,\GTE_MAC3
+	sra	\a2,\v0,24
+	andi	\a2,\a2,0xffff
+	sra	\a1,\v1,24
+	sll	\a1,\a1,16
+	or	\a2,\a2,\a1
+	ctc2	\a2,\GTE_RT11_RT12
+	sra	\a2,\a0,24
+	andi	\a2,\a2,0xffff
+	sra	\a1,\v0,12
+	andi	\a1,\a1,0xfff
+	sll	\a1,\a1,16
+	or	\a2,\a2,\a1
+	ctc2	\a2,\GTE_RT13_RT21
+	sra	\a2,\v1,12
+	andi	\a2,\a2,0xfff
+	sra	\a1,\a0,12
+	andi	\a1,\a1,0xfff
+	sll	\a1,\a1,16
+	or	\a2,\a2,\a1
+	ctc2	\a2,\GTE_RT22_RT23
+	andi	\a2,\v0,0xfff
+	andi	\a1,\v1,0xfff
+	sll	\a1,\a1,16
+	or	\a2,\a2,\a1
+	ctc2	\a2,\GTE_RT31_RT32
+	andi	\a2,\a0,0xfff
+	ctc2	\a2,\GTE_RT33
 	c2	GTE_MVMVA_RT_V0_SF0
-	mfc2	$4,$27
-	mfc2	$2,$26
-	mfc2	$5,$25
+	mfc2	\a0,\GTE_MAC3
+	mfc2	\v0,\GTE_MAC2
+	mfc2	\a1,\GTE_MAC1
 	c2	GTE_MVMVA_RT_V1_SF0
-	sra	$4,$4,12
-	addu	$2,$2,$4
-	sra	$2,$2,12
-	addu	$3,$5,$2
-	mfc2	$4,$27
-	mfc2	$2,$26
-	mfc2	$5,$25
-	sra	$4,$4,12
-	addu	$2,$2,$4
-	sra	$2,$2,12
-	addu	$2,$5,$2
-	subu	$2,$0,$2
-	addiu	$1,$0,4096
-	ctc2	$1,$0
-	ctc2	$0,$1
-	ctc2	$1,$2
-	ctc2	$0,$3
-	ctc2	$1,$4
-	or	$3,$3,$2
-	bgez	$3,\skip
+	sra	\a0,\a0,12
+	addu	\v0,\v0,\a0
+	sra	\v0,\v0,12
+	addu	\v1,\a1,\v0
+	mfc2	\a0,\GTE_MAC3
+	mfc2	\v0,\GTE_MAC2
+	mfc2	\a1,\GTE_MAC1
+	sra	\a0,\a0,12
+	addu	\v0,\v0,\a0
+	sra	\v0,\v0,12
+	addu	\v0,\a1,\v0
+	subu	\v0,\zero,\v0
+	addiu	$at,\zero,4096
+	ctc2	$at,\GTE_RT11_RT12
+	ctc2	\zero,\GTE_RT13_RT21
+	ctc2	$at,\GTE_RT22_RT23
+	ctc2	\zero,\GTE_RT31_RT32
+	ctc2	$at,\GTE_RT33
+	or	\v1,\v1,\v0
+	bgez	\v1,\skip
 	.endm
 
 	.macro	rescale_vertex base,off
-	lh	$2,\off(\base)
-	lh	$3,\off+2(\base)
-	lh	$4,\off+4(\base)
-	sllv	$2,$2,$5
-	sllv	$3,$3,$5
-	sllv	$4,$4,$5
-	sh	$2,\off(\base)
-	sh	$3,\off+2(\base)
-	sh	$4,\off+4(\base)
+	lh	\v0,\off(\base)
+	lh	\v1,\off+2(\base)
+	lh	\a0,\off+4(\base)
+	sllv	\v0,\v0,\a1
+	sllv	\v1,\v1,\a1
+	sllv	\a0,\a0,\a1
+	sh	\v0,\off(\base)
+	sh	\v1,\off+2(\base)
+	sh	\a0,\off+4(\base)
 	.endm
 
 	.macro	rescale_verts base,quad,c0,c1,c2,c3,target
-	lw	\c0,Stack(\base)
-	lw	\c1,Stack+4(\base)
-	lw	\c2,Stack+8(\base)
+	lw	\c0,SP_SUBDIV_STACK(\base)
+	lw	\c1,SP_SUBDIV_STACK+4(\base)
+	lw	\c2,SP_SUBDIV_STACK+8(\base)
 	.if	\quad
-	lw	\c3,Stack+12(\base)
-	lh	$5,12(\c0)
-	lh	$3,12(\c1)
-	lh	$4,12(\c2)
-	lh	$2,12(\c3)
-	or	$3,$5,$3
-	or	$2,$4,$2
-	or	$5,$3,$2
+	lw	\c3,SP_SUBDIV_STACK+12(\base)
+	lh	\a1,12(\c0)
+	lh	\v1,12(\c1)
+	lh	\a0,12(\c2)
+	lh	\v0,12(\c3)
+	or	\v1,\a1,\v1
+	or	\v0,\a0,\v0
+	or	\a1,\v1,\v0
 	.else
-	lh	$2,12(\c0)
-	lh	$3,12(\c1)
-	lh	$4,12(\c2)
-	or	$5,$2,$3
-	or	$5,$5,$4
+	lh	\v0,12(\c0)
+	lh	\v1,12(\c1)
+	lh	\a0,12(\c2)
+	or	\a1,\v0,\v1
+	or	\a1,\a1,\a0
 	.endif
-	mtc2	$5,$30
+	mtc2	\a1,\GTE_LZCS
 	nop
 	nop
-	mfc2	$5,$31
+	mfc2	\a1,\GTE_LZCR
 	nop
-	addiu	$5,$5,-17
-	blez	$5,\target
+	addiu	\a1,\a1,-17
+	blez	\a1,\target
 	 nop
-	rescale_vertex \base,Input
-	rescale_vertex \base,Input+16
+	rescale_vertex \base,SP_CLIP_INPUT
+	rescale_vertex \base,SP_CLIP_INPUT+16
 	.if	\quad
-	rescale_vertex \base,Input+32
-	lh	$2,Input+48(\base)
-	lh	$3,Input+50(\base)
-	lh	$4,Input+52(\base)
-	sllv	$2,$2,$5
-	sllv	$3,$3,$5
-	sllv	$4,$4,$5
-	sh	$2,Input+48(\base)
-	sh	$3,Input+50(\base)
+	rescale_vertex \base,SP_CLIP_INPUT+32
+	lh	\v0,SP_CLIP_INPUT+48(\base)
+	lh	\v1,SP_CLIP_INPUT+50(\base)
+	lh	\a0,SP_CLIP_INPUT+52(\base)
+	sllv	\v0,\v0,\a1
+	sllv	\v1,\v1,\a1
+	sllv	\a0,\a0,\a1
+	sh	\v0,SP_CLIP_INPUT+48(\base)
+	sh	\v1,SP_CLIP_INPUT+50(\base)
 	j	\target
-	 sh	$4,Input+52(\base)
+	 sh	\a0,SP_CLIP_INPUT+52(\base)
 	.else
-	lh	$2,Input+32(\base)
-	lh	$3,Input+34(\base)
-	lh	$4,Input+36(\base)
-	sllv	$2,$2,$5
-	sllv	$3,$3,$5
-	sllv	$4,$4,$5
-	sh	$2,Input+32(\base)
-	sh	$3,Input+34(\base)
+	lh	\v0,SP_CLIP_INPUT+32(\base)
+	lh	\v1,SP_CLIP_INPUT+34(\base)
+	lh	\a0,SP_CLIP_INPUT+36(\base)
+	sllv	\v0,\v0,\a1
+	sllv	\v1,\v1,\a1
+	sllv	\a0,\a0,\a1
+	sh	\v0,SP_CLIP_INPUT+32(\base)
+	sh	\v1,SP_CLIP_INPUT+34(\base)
 	j	\target
-	 sh	$4,Input+36(\base)
+	 sh	\a0,SP_CLIP_INPUT+36(\base)
 	.endif
 	.endm
 
 	.macro	begin_clipped_split quad,base,frame,len
-	lui	$6,Scratch
-	ori	$6,$6,Input
-	lui	\base,Scratch
-	lw	$7,Out(\base)
+	lui	\a2,SP_BASE_HI
+	ori	\a2,\a2,SP_CLIP_INPUT
+	lui	\base,SP_BASE_HI
+	lw	\a3,SP_PRIM_OUT(\base)
 	move	\frame,\base
-	ori	\frame,\frame,Stack
-	move	$5,\base
-	ori	$5,$5,Stack
-	move	$8,\base
-	ori	$8,$8,Stack+12+4*\quad
-	move	$3,\base
-	ori	$3,$3,Input+15
+	ori	\frame,\frame,SP_SUBDIV_STACK
+	move	\a1,\base
+	ori	\a1,\a1,SP_SUBDIV_STACK
+	move	\t0,\base
+	ori	\t0,\t0,SP_SUBDIV_STACK+12+4*\quad
+	move	\v1,\base
+	ori	\v1,\v1,SP_CLIP_INPUT+15
 1:
-	lbu	$4,0($3)
-	sw	$6,0($5)
-	andi	$2,$4,0x20
-	beqz	$2,2f
-	 addiu	$5,$5,4
-	lwc2	$0,0($6)
-	lwc2	$1,-11($3)
+	lbu	\a0,0(\v1)
+	sw	\a2,0(\a1)
+	andi	\v0,\a0,0x20
+	beqz	\v0,2f
+	 addiu	\a1,\a1,4
+	lwc2	\GTE_VXY0,0(\a2)
+	lwc2	\GTE_VZ0,-11(\v1)
 	nop
 	c2	GTE_RTPS
-	cfc2	$2,$31
-	swc2	$14,-7($3)
-	bltz	$2,2f
-	 andi	$4,$4,0x1f
-	sb	$4,0($3)
+	cfc2	\v0,\GTE_FLAG
+	swc2	\GTE_SXY2,-7(\v1)
+	bltz	\v0,2f
+	 andi	\a0,\a0,0x1f
+	sb	\a0,0(\v1)
 2:
-	addiu	$3,$3,16
-	bne	$5,$8,1b
-	 addiu	$6,$6,16
-	sw	$7,First(\base)
-	sw	$7,Last(\base)
-	sll	$7,$7,8
-	swl	$7,Tag+2(\base)
-	addiu	$23,$0,\len
-	sb	$23,Tag+3(\base)
+	addiu	\v1,\v1,16
+	bne	\a1,\t0,1b
+	 addiu	\a2,\a2,16
+	sw	\a3,SP_SUBDIV_FIRST(\base)
+	sw	\a3,SP_SUBDIV_LAST(\base)
+	sll	\a3,\a3,8
+	swl	\a3,SP_SUBDIV_TAG+2(\base)
+	addiu	\s7,\zero,\len
+	sb	\s7,SP_SUBDIV_TAG+3(\base)
 	.endm
 
 	.macro	even_rgb rgb
-	lui	$1,0xfe
-	ori	$1,$1,0xfefe
-	and	\rgb,\rgb,$1
+	lui	$at,0xfe
+	ori	$at,$at,0xfefe
+	and	\rgb,\rgb,$at
 	.endm
 
 	.macro	tri_midpoints load,store,field
-	\load	$5,\field($6)
-	\load	$3,\field($7)
-	\load	$4,\field($8)
-	addu	$2,$5,$3
-	sra	$2,$2,1
+	\load	\a1,\field(\a2)
+	\load	\v1,\field(\a3)
+	\load	\a0,\field(\t0)
+	addu	\v0,\a1,\v1
+	sra	\v0,\v0,1
 	.if	\field
-	\store	$2,\field($9)
+	\store	\v0,\field(\t1)
 	.else
-	\store	$2,16($10)
+	\store	\v0,16(\t2)
 	.endif
-	addu	$2,$3,$4
-	sra	$2,$2,1
-	\store	$2,16+\field($9)
-	addu	$2,$4,$5
-	sra	$2,$2,1
-	\store	$2,32+\field($9)
+	addu	\v0,\v1,\a0
+	sra	\v0,\v0,1
+	\store	\v0,16+\field(\t1)
+	addu	\v0,\a0,\a1
+	sra	\v0,\v0,1
+	\store	\v0,32+\field(\t1)
 	.endm
 
 	.macro	quad_midpoints load,store,field
-	\load	$6,\field($8)
-	\load	$3,\field($9)
-	\load	$5,\field($10)
-	addu	$7,$6,$3
-	sra	$2,$7,1
-	\store	$2,16+\field($12)
-	\load	$4,\field($11)
-	addu	$2,$3,$5
-	sra	$2,$2,1
-	\store	$2,32+\field($12)
-	addu	$3,$5,$4
-	sra	$2,$3,1
-	\store	$2,48+\field($12)
-	addu	$2,$4,$6
-	sra	$2,$2,1
-	\store	$2,64+\field($12)
-	addu	$2,$7,$3
-	sra	$2,$2,2
+	\load	\a2,\field(\t0)
+	\load	\v1,\field(\t1)
+	\load	\a1,\field(\t2)
+	addu	\a3,\a2,\v1
+	sra	\v0,\a3,1
+	\store	\v0,16+\field(\t4)
+	\load	\a0,\field(\t3)
+	addu	\v0,\v1,\a1
+	sra	\v0,\v0,1
+	\store	\v0,32+\field(\t4)
+	addu	\v1,\a1,\a0
+	sra	\v0,\v1,1
+	\store	\v0,48+\field(\t4)
+	addu	\v0,\a0,\a2
+	sra	\v0,\v0,1
+	\store	\v0,64+\field(\t4)
+	addu	\v0,\a3,\v1
+	sra	\v0,\v0,2
 	.if	\field
-	\store	$2,\field($12)
+	\store	\v0,\field(\t4)
 	.else
-	\store	$2,16($13)
+	\store	\v0,16(\t5)
 	.endif
 	.endm
 
 	.macro	tri_colors
-	lw	$5,12($6)
-	lw	$3,12($7)
-	even_rgb $5
-	lw	$4,12($8)
-	even_rgb $3
-	addu	$2,$5,$3
-	sra	$2,$2,1
-	sw	$2,12($9)
-	even_rgb $4
-	addu	$2,$3,$4
-	sra	$2,$2,1
-	sw	$2,28($9)
-	addu	$2,$4,$5
-	sra	$2,$2,1
-	sw	$2,44($9)
+	lw	\a1,12(\a2)
+	lw	\v1,12(\a3)
+	even_rgb \a1
+	lw	\a0,12(\t0)
+	even_rgb \v1
+	addu	\v0,\a1,\v1
+	sra	\v0,\v0,1
+	sw	\v0,12(\t1)
+	even_rgb \a0
+	addu	\v0,\v1,\a0
+	sra	\v0,\v0,1
+	sw	\v0,28(\t1)
+	addu	\v0,\a0,\a1
+	sra	\v0,\v0,1
+	sw	\v0,44(\t1)
 	.endm
 
 	.macro	quad_colors
-	lw	$6,12($8)
-	lw	$2,12($9)
-	even_rgb $6
-	lw	$3,12($10)
-	even_rgb $2
-	addu	$5,$6,$2
-	sra	$5,$5,1
-	sw	$5,28($12)
-	lw	$4,12($11)
-	even_rgb $3
-	addu	$2,$2,$3
-	sra	$2,$2,1
-	sw	$2,44($12)
-	even_rgb $4
-	addu	$3,$3,$4
-	sra	$3,$3,1
-	sw	$3,60($12)
-	even_rgb $5
-	addu	$2,$4,$6
-	sra	$2,$2,1
-	sw	$2,76($12)
-	even_rgb $3
-	addu	$2,$5,$3
-	sra	$2,$2,1
-	sw	$2,12($12)
+	lw	\a2,12(\t0)
+	lw	\v0,12(\t1)
+	even_rgb \a2
+	lw	\v1,12(\t2)
+	even_rgb \v0
+	addu	\a1,\a2,\v0
+	sra	\a1,\a1,1
+	sw	\a1,28(\t4)
+	lw	\a0,12(\t3)
+	even_rgb \v1
+	addu	\v0,\v0,\v1
+	sra	\v0,\v0,1
+	sw	\v0,44(\t4)
+	even_rgb \a0
+	addu	\v1,\v1,\a0
+	sra	\v1,\v1,1
+	sw	\v1,60(\t4)
+	even_rgb \a1
+	addu	\v0,\a0,\a2
+	sra	\v0,\v0,1
+	sw	\v0,76(\t4)
+	even_rgb \v1
+	addu	\v0,\a1,\v1
+	sra	\v0,\v0,1
+	sw	\v0,12(\t4)
 	.endm
 
 	.macro	project_clipped_midpoints quad,gouraud,base,frame,mid,end
 	addiu	\mid,\frame,16
 	.if	\quad
-	lw	$8,0(\frame)
-	lw	$9,4(\frame)
-	lw	$10,8(\frame)
-	lw	$11,12(\frame)
+	lw	\t0,0(\frame)
+	lw	\t1,4(\frame)
+	lw	\t2,8(\frame)
+	lw	\t3,12(\frame)
 	quad_midpoints lh,sh,0
 	quad_midpoints lh,sh,2
 	quad_midpoints lh,sh,4
@@ -390,9 +396,9 @@
 	quad_colors
 	.endif
 	.else
-	lw	$6,0(\frame)
-	lw	$7,4(\frame)
-	lw	$8,8(\frame)
+	lw	\a2,0(\frame)
+	lw	\a3,4(\frame)
+	lw	\t0,8(\frame)
 	tri_midpoints lh,sh,0
 	tri_midpoints lh,sh,2
 	tri_midpoints lh,sh,4
@@ -400,8 +406,8 @@
 	tri_colors
 	.endif
 	.endif
-	lwc2	$0,0(\mid)
-	lwc2	$1,4(\mid)
+	lwc2	\GTE_VXY0,0(\mid)
+	lwc2	\GTE_VZ0,4(\mid)
 	addiu	\end,\mid,48+32*\quad
 	c2	GTE_RTPS
 	.if	\quad
@@ -411,1602 +417,1605 @@
 	tri_midpoints lbu,sb,6
 	tri_midpoints lbu,sb,7
 	.endif
-	lhu	$8,NearZ(\base)
-	lhu	$2,Width(\base)
-	lhu	$3,Height(\base)
-	addiu	$7,$2,-1
-	addiu	$3,$3,-1
+	lhu	\t0,SP_NEAR_Z(\base)
+	lhu	\v0,SP_WIDTH(\base)
+	lhu	\v1,SP_HEIGHT(\base)
+	addiu	\a3,\v0,-1
+	addiu	\v1,\v1,-1
 1:
-	cfc2	$6,$31
-	lwc2	$0,16(\mid)
-	lwc2	$1,20(\mid)
-	swc2	$14,8(\mid)
-	mfc2	$2,$11
+	cfc2	\a2,\GTE_FLAG
+	lwc2	\GTE_VXY0,16(\mid)
+	lwc2	\GTE_VZ0,20(\mid)
+	swc2	\GTE_SXY2,8(\mid)
+	mfc2	\v0,\GTE_IR3
 	c2	GTE_RTPS
-	slt	$4,$2,$8
-	lh	$2,8(\mid)
-	lh	$5,10(\mid)
-	bgez	$2,2f
+	slt	\a0,\v0,\t0
+	lh	\v0,8(\mid)
+	lh	\a1,10(\mid)
+	bgez	\v0,2f
 	 nop
-	ori	$4,$4,2
+	ori	\a0,\a0,2
 2:
-	slt	$2,$7,$2
-	sll	$2,$2,2
-	bgez	$5,3f
-	 or	$4,$4,$2
-	ori	$4,$4,8
+	slt	\v0,\a3,\v0
+	sll	\v0,\v0,2
+	bgez	\a1,3f
+	 or	\a0,\a0,\v0
+	ori	\a0,\a0,8
 3:
-	slt	$2,$3,$5
-	sll	$2,$2,4
-	bgez	$6,4f
-	 or	$4,$4,$2
-	ori	$4,$4,0x20
+	slt	\v0,\v1,\a1
+	sll	\v0,\v0,4
+	bgez	\a2,4f
+	 or	\a0,\a0,\v0
+	ori	\a0,\a0,0x20
 4:
 	addiu	\mid,\mid,16
 	bne	\mid,\end,1b
-	 sb	$4,-1(\mid)
+	 sb	\a0,-1(\mid)
 	.endm
 
 	.macro	draw_clipped_edges quad,gouraud,base,frame,color,clut,page,tag,ptr,step
-	lw	$5,Out(\base)
+	lw	\a1,SP_PRIM_OUT(\base)
 	.if	\gouraud
-	lbu	\color,Color+3(\base)
+	lbu	\color,SP_CLIP_CODE+3(\base)
 	.else
-	lw	\color,Color(\base)
+	lw	\color,SP_CLIP_CODE(\base)
 	.endif
-	lwl	\clut,Texture+1(\base)
-	lw	\page,Texture(\base)
+	lwl	\clut,SP_CLIP_TEX+1(\base)
+	lw	\page,SP_CLIP_TEX(\base)
 	lui	\tag,0x7900-0x200*\gouraud
 	.if	\quad
 	.if	\gouraud
 	addiu	\color,\color,-8
 	.else
-	lui	$2,0xf800
-	addu	\color,\color,$2
+	lui	\v0,0xf800
+	addu	\color,\color,\v0
 	.endif
-	addiu	$9,$0,3
+	addiu	\t1,\zero,3
 	addiu	\ptr,\frame,12
-	addiu	$3,$9,-1
+	addiu	\v1,\t1,-1
 1:
-	andi	$3,$3,3
-	sll	$2,$3,4
-	addiu	$2,$2,32
-	addu	$8,\frame,$2
-	sll	$3,$3,2
-	addu	$3,\frame,$3
-	lw	$6,0(\ptr)
-	lw	$7,0($3)
+	andi	\v1,\v1,3
+	sll	\v0,\v1,4
+	addiu	\v0,\v0,32
+	addu	\t0,\frame,\v0
+	sll	\v1,\v1,2
+	addu	\v1,\frame,\v1
+	lw	\a2,0(\ptr)
+	lw	\a3,0(\v1)
 	.else
-	addiu	$9,$0,2
+	addiu	\t1,\zero,2
 	addiu	\ptr,\frame,8
 1:
-	bnez	$9,2f
-	 addiu	$3,$9,-1
-	addiu	$3,$0,2
+	bnez	\t1,2f
+	 addiu	\v1,\t1,-1
+	addiu	\v1,\zero,2
 2:
-	sll	$2,$3,4
-	addiu	$2,$2,16
-	addu	$8,\frame,$2
-	sll	$2,$3,2
-	addu	$2,\frame,$2
-	lw	$6,0(\ptr)
-	lw	$7,0($2)
+	sll	\v0,\v1,4
+	addiu	\v0,\v0,16
+	addu	\t0,\frame,\v0
+	sll	\v0,\v1,2
+	addu	\v0,\frame,\v0
+	lw	\a2,0(\ptr)
+	lw	\a3,0(\v0)
 	.endif
-	lbu	$3,15($8)
-	lbu	$2,15($6)
-	lbu	$4,15($7)
-	or	$2,$2,$3
-	or	$2,$2,$4
-	andi	$2,$2,0x20
-	bnez	$2,3f
-	 addiu	$3,$5,32+8*\gouraud
-	lwc2	$12,8($6)
-	lwc2	$13,8($8)
-	lwc2	$14,8($7)
-	swc2	$12,8($5)
-	swc2	$13,8+\step($5)
+	lbu	\v1,15(\t0)
+	lbu	\v0,15(\a2)
+	lbu	\a0,15(\a3)
+	or	\v0,\v0,\v1
+	or	\v0,\v0,\a0
+	andi	\v0,\v0,0x20
+	bnez	\v0,3f
+	 addiu	\v1,\a1,32+8*\gouraud
+	lwc2	\GTE_SXY0,8(\a2)
+	lwc2	\GTE_SXY1,8(\t0)
+	lwc2	\GTE_SXY2,8(\a3)
+	swc2	\GTE_SXY0,8(\a1)
+	swc2	\GTE_SXY1,8+\step(\a1)
 	c2	GTE_NCLIP
-	lwr	\clut,6($6)
-	lwr	\page,6($8)
-	sw	\clut,12($5)
-	lwr	$2,6($7)
-	sw	\page,12+\step($5)
-	subu	$3,$3,\tag
-	sw	$2,12+2*\step($5)
-	sw	$3,0($5)
-	mfc2	$2,$24
+	lwr	\clut,6(\a2)
+	lwr	\page,6(\t0)
+	sw	\clut,12(\a1)
+	lwr	\v0,6(\a3)
+	sw	\page,12+\step(\a1)
+	subu	\v1,\v1,\tag
+	sw	\v0,12+2*\step(\a1)
+	sw	\v1,0(\a1)
+	mfc2	\v0,\GTE_MAC0
 	.if	\gouraud
-	lw	$4,12($6)
-	beqz	$2,3f
-	 swc2	$14,8+2*\step($5)
-	lw	$3,12($8)
-	sw	$4,4($5)
-	lw	$2,12($7)
-	sw	$3,16($5)
-	sw	$2,28($5)
-	sb	\color,7($5)
+	lw	\a0,12(\a2)
+	beqz	\v0,3f
+	 swc2	\GTE_SXY2,8+2*\step(\a1)
+	lw	\v1,12(\t0)
+	sw	\a0,4(\a1)
+	lw	\v0,12(\a3)
+	sw	\v1,16(\a1)
+	sw	\v0,28(\a1)
+	sb	\color,7(\a1)
 	.else
-	swc2	$14,8+2*\step($5)
-	beqz	$2,3f
-	 sw	\color,4($5)
+	swc2	\GTE_SXY2,8+2*\step(\a1)
+	beqz	\v0,3f
+	 sw	\color,4(\a1)
 	.endif
-	sw	$5,Last(\base)
-	addiu	$5,$5,32+8*\gouraud
+	sw	\a1,SP_SUBDIV_LAST(\base)
+	addiu	\a1,\a1,32+8*\gouraud
 3:
 	addiu	\ptr,\ptr,-4
-	addiu	$9,$9,-1
+	addiu	\t1,\t1,-1
 	.if	\quad
-	sw	$5,Out(\base)
-	bgez	$9,1b
-	 addiu	$3,$9,-1
+	sw	\a1,SP_PRIM_OUT(\base)
+	bgez	\t1,1b
+	 addiu	\v1,\t1,-1
 	.else
-	bgez	$9,1b
-	 sw	$5,Out(\base)
+	bgez	\t1,1b
+	 sw	\a1,SP_PRIM_OUT(\base)
 	.endif
 	.endm
 
 	.macro	finish_split base,done
-	lw	$6,Out(\base)
-	lw	$2,Limit(\base)
-	lw	$3,First(\base)
-	sltu	$2,$2,$6
-	beqz	$2,1f
+	lw	\a2,SP_PRIM_OUT(\base)
+	lw	\v0,SP_PRIM_LIMIT(\base)
+	lw	\v1,SP_SUBDIV_FIRST(\base)
+	sltu	\v0,\v0,\a2
+	beqz	\v0,1f
 	 nop
 	j	\done
-	 sw	$3,Out(\base)
+	 sw	\v1,SP_PRIM_OUT(\base)
 1:
-	lw	$4,Bucket(\base)
-	beq	$6,$3,\done
-	 sll	$5,$3,8
-	lw	$3,Last(\base)
-	lwl	$2,2($4)
-	swl	$5,2($4)
-	swl	$2,2($3)
+	lw	\a0,SP_CLIP_BUCKET(\base)
+	beq	\a2,\v1,\done
+	 sll	\a1,\v1,8
+	lw	\v1,SP_SUBDIV_LAST(\base)
+	lwl	\v0,2(\a0)
+	swl	\a1,2(\a0)
+	swl	\v0,2(\v1)
 	.endm
 
-	.macro	plain_triangles index,gouraud,out,v0,v1,v2,f0,ot,stride,len,callee,next
-	lhu	$3,48+2*\index($22)
-	lw	$17,4+4*\index($22)
-	beqz	$3,\next
-	 lui	$16,Scratch
-	lw	\out,Out($16)
+	.macro	plain_triangles index,gouraud,out,vert0,vert1,v2,f0,ot,stride,len,callee,next
+	lhu	\v1,48+2*\index(\s6)
+	lw	\s1,4+4*\index(\s6)
+	beqz	\v1,\next
+	 lui	\s0,SP_BASE_HI
+	lw	\out,SP_PRIM_OUT(\s0)
 	.if	\gouraud
-	sll	$2,$3,2
+	sll	\v0,\v1,2
 	.else
-	sll	$2,$3,1
+	sll	\v0,\v1,1
 	.endif
-	addu	$2,$2,$3
-	sll	$2,$2,2
-	addu	$18,$17,$2
-$Ltri_loop\@:
-	lw	$2,Vertices($16)
-	lw	$14,0($17)
-	lw	$13,4($17)
-	sll	\v0,$14,4
-	andi	\v0,\v0,0x1ff0
-	addu	\v0,\v0,$2
-	sra	\v1,$14,5
-	andi	\v1,\v1,0x1ff0
-	addu	\v1,\v1,$2
-	sra	\v2,$14,14
+	addu	\v0,\v0,\v1
+	sll	\v0,\v0,2
+	addu	\s2,\s1,\v0
+$Ltri_loop_\index:
+	lw	\v0,SP_VERT_CACHE(\s0)
+	lw	\t6,0(\s1)
+	lw	\t5,4(\s1)
+	sll	\vert0,\t6,4
+	andi	\vert0,\vert0,0x1ff0
+	addu	\vert0,\vert0,\v0
+	sra	\vert1,\t6,5
+	andi	\vert1,\vert1,0x1ff0
+	addu	\vert1,\vert1,\v0
+	sra	\v2,\t6,14
 	andi	\v2,\v2,0x1ff0
-	addu	\v2,\v2,$2
-	lw	\f0,4(\v0)
-	lw	$9,4(\v1)
-	lw	$10,4(\v2)
-	sw	\v0,Stack($16)
-	sw	\v1,Stack+4($16)
-	sw	\v2,Stack+8($16)
-	swl	\f0,Input+5($16)
-	sb	\f0,Input+15($16)
-	swl	$9,Input+21($16)
-	sb	$9,Input+31($16)
-	swl	$10,Input+37($16)
-	sb	$10,Input+47($16)
-	and	$2,\f0,$9
-	and	$2,$2,$10
-	andi	$2,$2,0x1f
-	bnez	$2,$Ltri_next\@
+	addu	\v2,\v2,\v0
+	lw	\f0,4(\vert0)
+	lw	\t1,4(\vert1)
+	lw	\t2,4(\v2)
+	sw	\vert0,SP_SUBDIV_STACK(\s0)
+	sw	\vert1,SP_SUBDIV_STACK+4(\s0)
+	sw	\v2,SP_SUBDIV_STACK+8(\s0)
+	swl	\f0,SP_CLIP_INPUT+5(\s0)
+	sb	\f0,SP_CLIP_INPUT+15(\s0)
+	swl	\t1,SP_CLIP_INPUT+21(\s0)
+	sb	\t1,SP_CLIP_INPUT+31(\s0)
+	swl	\t2,SP_CLIP_INPUT+37(\s0)
+	sb	\t2,SP_CLIP_INPUT+47(\s0)
+	and	\v0,\f0,\t1
+	and	\v0,\v0,\t2
+	andi	\v0,\v0,0x1f
+	bnez	\v0,$Ltri_next_\index
 	 nop
-	lw	$3,8(\v0)
-	lw	$4,8(\v1)
-	lw	$2,8(\v2)
-	mtc2	$3,$12
-	mtc2	$2,$13
-	mtc2	$4,$14
-	or	$15,\f0,$9
-	or	$15,$15,$10
+	lw	\v1,8(\vert0)
+	lw	\a0,8(\vert1)
+	lw	\v0,8(\v2)
+	mtc2	\v1,\GTE_SXY0
+	mtc2	\v0,\GTE_SXY1
+	mtc2	\a0,\GTE_SXY2
+	or	\t7,\f0,\t1
+	or	\t7,\t7,\t2
 	c2	GTE_NCLIP
-	lw	\ot,Ot($16)
-	srl	$2,$14,21
-	andi	$2,$2,0xc0
-	addu	\ot,\ot,$2
-	lw	$2,Mode($16)
-	lui	$2,0x800
-	and	$2,$13,$2
-	mfc2	$3,$24
-	andi	$13,$15,0x20
-	addiu	$4,$13,-32
-	or	$2,$3,$13
-	beqz	$2,$Ltri_next\@
+	lw	\ot,SP_OT(\s0)
+	srl	\v0,\t6,21
+	andi	\v0,\v0,0xc0
+	addu	\ot,\ot,\v0
+	lw	\v0,SP_RENDER_MODE(\s0)
+	lui	\v0,0x800
+	and	\v0,\t5,\v0
+	mfc2	\v1,\GTE_MAC0
+	andi	\t5,\t7,0x20
+	addiu	\a0,\t5,-32
+	or	\v0,\v1,\t5
+	beqz	\v0,$Ltri_next_\index
 	 nop
-	and	$2,$3,$14
-	and	$2,$2,$4
-	bltz	$2,$Ltri_next\@
+	and	\v0,\v1,\t6
+	and	\v0,\v0,\a0
+	bltz	\v0,$Ltri_next_\index
 	 nop
-	lhu	$3,Shift($16)
-	slt	$1,\f0,$9
-	beqz	$1,1f
-	 move	$2,\f0
-	move	$2,$9
+	lhu	\v1,SP_SECTOR_SHIFT(\s0)
+	slt	$at,\f0,\t1
+	beqz	$at,1f
+	 move	\v0,\f0
+	move	\v0,\t1
 1:
-	slt	$1,$2,$10
-	beqz	$1,2f
-	 sra	$2,$2,19
-	sra	$2,$10,19
+	slt	$at,\v0,\t2
+	beqz	$at,2f
+	 sra	\v0,\v0,19
+	sra	\v0,\t2,19
 2:
-	srav	$2,$2,$3
-	slti	$9,$2,4096
-	bnez	$9,3f
-	 sll	$2,$2,2
-	addiu	$2,$0,16380
+	srav	\v0,\v0,\v1
+	slti	\t1,\v0,4096
+	bnez	\t1,3f
+	 sll	\v0,\v0,2
+	addiu	\v0,\zero,16380
 3:
-	addu	$9,\ot,$2
-	addiu	$2,$0,0
+	addu	\t1,\ot,\v0
+	addiu	\v0,\zero,0
 	.if	\gouraud
-	lw	$5,8($17)
-	lw	$3,12($17)
-	lw	$4,16($17)
-	mtc2	$2,$8
-	mtc2	$5,$6
-	mtc2	$5,$20
-	mtc2	$3,$21
-	mtc2	$4,$22
+	lw	\a1,8(\s1)
+	lw	\v1,12(\s1)
+	lw	\a0,16(\s1)
+	mtc2	\v0,\GTE_IR0
+	mtc2	\a1,\GTE_RGBC
+	mtc2	\a1,\GTE_RGB0
+	mtc2	\v1,\GTE_RGB1
+	mtc2	\a0,\GTE_RGB2
 	nop
 	nop
 	c2	GTE_DPCT
-	mfc2	$5,$22
+	mfc2	\a1,\GTE_RGB2
 	.else
-	lw	$3,8($17)
-	mtc2	$2,$8
-	mtc2	$3,$6
+	lw	\v1,8(\s1)
+	mtc2	\v0,\GTE_IR0
+	mtc2	\v1,\GTE_RGBC
 	nop
 	nop
 	c2	GTE_DPCS
 	.endif
-	lw	$2,0(\v0)
-	lw	$3,0(\v1)
-	lw	$4,0(\v2)
-	sw	$2,Input($16)
-	sw	$3,Input+16($16)
-	sw	$4,Input+32($16)
-	beqz	$13,$Ltri_clip_check\@
-	 andi	$2,$15,0x3f
-	bgez	$14,$Ltri_clip_check\@
+	lw	\v0,0(\vert0)
+	lw	\v1,0(\vert1)
+	lw	\a0,0(\v2)
+	sw	\v0,SP_CLIP_INPUT(\s0)
+	sw	\v1,SP_CLIP_INPUT+16(\s0)
+	sw	\a0,SP_CLIP_INPUT+32(\s0)
+	beqz	\t5,$Ltri_clip_check_\index
+	 andi	\v0,\t7,0x3f
+	bgez	\t6,$Ltri_clip_check_\index
 	 nop
-	tri_backface_cull $16,$Ltri_next\@
-	 andi	$2,$15,0x3f
-$Ltri_clip_check\@:
-	beqz	$2,$Ltri_emit\@
+	tri_backface_cull \s0,$Ltri_next_\index
+	 andi	\v0,\t7,0x3f
+$Ltri_clip_check_\index:
+	beqz	\v0,$Ltri_emit_\index
 	 nop
-	sw	\out,Out($16)
-	sw	$9,Bucket($16)
+	sw	\out,SP_PRIM_OUT(\s0)
+	sw	\t1,SP_CLIP_BUCKET(\s0)
 	.if	\gouraud
-	swc2	$20,Color($16)
-	swc2	$20,Input+12($16)
-	swc2	$21,Input+28($16)
-	swc2	$22,Input+44($16)
+	swc2	\GTE_RGB0,SP_CLIP_CODE(\s0)
+	swc2	\GTE_RGB0,SP_CLIP_INPUT+12(\s0)
+	swc2	\GTE_RGB1,SP_CLIP_INPUT+28(\s0)
+	swc2	\GTE_RGB2,SP_CLIP_INPUT+44(\s0)
 	.else
-	swc2	$22,Color($16)
+	swc2	\GTE_RGB2,SP_CLIP_CODE(\s0)
 	.endif
-	lw	\v0,Stack($16)
-	lw	\v1,Stack+4($16)
-	lw	\v2,Stack+8($16)
-	lh	$2,12(\v0)
-	lh	$3,12(\v1)
-	sh	$2,Input+6($16)
-	lh	$2,12(\v2)
-	sh	$3,Input+22($16)
-	sh	$2,Input+38($16)
-	swc2	$12,Input+8($16)
-	swc2	$13,Input+40($16)
-	swc2	$14,Input+24($16)
-	move	$4,$16
+	lw	\vert0,SP_SUBDIV_STACK(\s0)
+	lw	\vert1,SP_SUBDIV_STACK+4(\s0)
+	lw	\v2,SP_SUBDIV_STACK+8(\s0)
+	lh	\v0,12(\vert0)
+	lh	\v1,12(\vert1)
+	sh	\v0,SP_CLIP_INPUT+6(\s0)
+	lh	\v0,12(\v2)
+	sh	\v1,SP_CLIP_INPUT+22(\s0)
+	sh	\v0,SP_CLIP_INPUT+38(\s0)
+	swc2	\GTE_SXY0,SP_CLIP_INPUT+8(\s0)
+	swc2	\GTE_SXY1,SP_CLIP_INPUT+40(\s0)
+	swc2	\GTE_SXY2,SP_CLIP_INPUT+24(\s0)
+	move	\a0,\s0
 	jal	\callee
-	 addiu	$5,$0,3
-	lw	\out,Out($16)
-	lw	$3,Limit($16)
+	 addiu	\a1,\zero,3
+	lw	\out,SP_PRIM_OUT(\s0)
+	lw	\v1,SP_PRIM_LIMIT(\s0)
 	nop
-	sltu	$2,\out,$3
-	bnez	$2,$Ltri_next\@
+	sltu	\v0,\out,\v1
+	bnez	\v0,$Ltri_next_\index
 	 nop
 	j	\next
-	 sw	\out,Out($16)
-$Ltri_emit\@:
-	lw	$3,Limit($16)
-	lwl	$2,2($9)
+	 sw	\out,SP_PRIM_OUT(\s0)
+$Ltri_emit_\index:
+	lw	\v1,SP_PRIM_LIMIT(\s0)
+	lwl	\v0,2(\t1)
 	.if	\gouraud
-	swc2	$20,4(\out)
-	swc2	$21,12(\out)
-	swc2	$22,20(\out)
-	sltu	$5,$3,\out
-	swc2	$12,8(\out)
-	swc2	$13,24(\out)
-	swc2	$14,16(\out)
+	swc2	\GTE_RGB0,4(\out)
+	swc2	\GTE_RGB1,12(\out)
+	swc2	\GTE_RGB2,20(\out)
+	sltu	\a1,\v1,\out
+	swc2	\GTE_SXY0,8(\out)
+	swc2	\GTE_SXY1,24(\out)
+	swc2	\GTE_SXY2,16(\out)
 	.else
-	swc2	$22,4(\out)
-	sltu	$5,$3,\out
-	swc2	$12,8(\out)
-	swc2	$13,16(\out)
-	swc2	$14,12(\out)
+	swc2	\GTE_RGB2,4(\out)
+	sltu	\a1,\v1,\out
+	swc2	\GTE_SXY0,8(\out)
+	swc2	\GTE_SXY1,16(\out)
+	swc2	\GTE_SXY2,12(\out)
 	.endif
-	lui	$3,\len<<8
-	sll	$4,\out,8
-	srl	$2,$2,8
-	or	$2,$2,$3
-	sw	$2,0(\out)
+	lui	\v1,\len<<8
+	sll	\a0,\out,8
+	srl	\v0,\v0,8
+	or	\v0,\v0,\v1
+	sw	\v0,0(\out)
 	addiu	\out,\out,4*(\len+1)
-	bnez	$5,$Ltri_end\@
-	 swl	$4,2($9)
-$Ltri_next\@:
-	addiu	$17,$17,\stride
-	bne	$17,$18,$Ltri_loop\@
+	bnez	\a1,$Ltri_end_\index
+	 swl	\a0,2(\t1)
+$Ltri_next_\index:
+	addiu	\s1,\s1,\stride
+	bne	\s1,\s2,$Ltri_loop_\index
 	 nop
-$Ltri_end\@:
-	sw	\out,Out($16)
+$Ltri_end_\index:
+	sw	\out,SP_PRIM_OUT(\s0)
 	.endm
 
-	.macro	plain_quads index,gouraud,face,w1,out,v0,v1,v2,v3,f2,f3,col,lim,prev,stride,len,callee,next
-	lhu	$3,48+2*\index($22)
-	lw	\face,4+4*\index($22)
-	beqz	$3,\next
-	 lui	$16,Scratch
-	lw	\out,Out($16)
-	lw	$5,0(\face)
-	sll	$2,$3,1
-	addu	$2,$2,$3
-	sll	$2,$2,2+\gouraud
-	addu	$2,\face,$2
-	sw	$5,NextFace($16)
-	sw	$2,EndFace($16)
-$Lquad_loop\@:
-	lw	$4,Vertices($16)
-	lw	$17,NextFace($16)
-	lw	$5,\stride(\face)
-	sll	\v0,$17,4
-	andi	\v0,\v0,0x1ff0
-	addu	\v0,\v0,$4
-	sw	\v0,Stack($16)
-	sra	\v1,$17,5
+	.macro	plain_quads index,gouraud,face,w1,out,vert0,vert1,v2,v3,f2,f3,col,lim,prev,stride,len,callee,next
+	lhu	\v1,48+2*\index(\s6)
+	lw	\face,4+4*\index(\s6)
+	beqz	\v1,\next
+	 lui	\s0,SP_BASE_HI
+	lw	\out,SP_PRIM_OUT(\s0)
+	lw	\a1,0(\face)
+	sll	\v0,\v1,1
+	addu	\v0,\v0,\v1
+	sll	\v0,\v0,2+\gouraud
+	addu	\v0,\face,\v0
+	sw	\a1,SP_NEXT_FACE(\s0)
+	sw	\v0,SP_SAVE_END(\s0)
+$Lquad_loop_\index:
+	lw	\a0,SP_VERT_CACHE(\s0)
+	lw	\s1,SP_NEXT_FACE(\s0)
+	lw	\a1,\stride(\face)
+	sll	\vert0,\s1,4
+	andi	\vert0,\vert0,0x1ff0
+	addu	\vert0,\vert0,\a0
+	sw	\vert0,SP_SUBDIV_STACK(\s0)
+	sra	\vert1,\s1,5
 	lw	\w1,4(\face)
-	sw	$5,NextFace($16)
-	andi	\v1,\v1,0x1ff0
-	addu	\v1,\v1,$4
-	sw	\v1,Stack+4($16)
-	sra	\v2,$17,14
-	lw	$3,4(\v0)
+	sw	\a1,SP_NEXT_FACE(\s0)
+	andi	\vert1,\vert1,0x1ff0
+	addu	\vert1,\vert1,\a0
+	sw	\vert1,SP_SUBDIV_STACK+4(\s0)
+	sra	\v2,\s1,14
+	lw	\v1,4(\vert0)
 	andi	\v2,\v2,0x1ff0
-	addu	\v2,\v2,$4
-	sw	\v2,Stack+8($16)
+	addu	\v2,\v2,\a0
+	sw	\v2,SP_SUBDIV_STACK+8(\s0)
 	sll	\v3,\w1,4
 	andi	\v3,\v3,0x1ff0
-	lw	$2,4(\v1)
-	swl	$3,Input+5($16)
-	sb	$3,Input+15($16)
-	addu	\v3,\v3,$4
-	sw	\v3,Stack+12($16)
-	srl	$4,$17,21
+	lw	\v0,4(\vert1)
+	swl	\v1,SP_CLIP_INPUT+5(\s0)
+	sb	\v1,SP_CLIP_INPUT+15(\s0)
+	addu	\v3,\v3,\a0
+	sw	\v3,SP_SUBDIV_STACK+12(\s0)
+	srl	\a0,\s1,21
 	lw	\f2,4(\v2)
-	swl	$2,Input+21($16)
-	sb	$2,Input+31($16)
-	and	$5,$3,$2
-	or	$6,$3,$2
-	andi	$4,$4,0xc0
+	swl	\v0,SP_CLIP_INPUT+21(\s0)
+	sb	\v0,SP_CLIP_INPUT+31(\s0)
+	and	\a1,\v1,\v0
+	or	\a2,\v1,\v0
+	andi	\a0,\a0,0xc0
 	lw	\f3,4(\v3)
-	swl	\f2,Input+37($16)
-	sb	\f2,Input+47($16)
-	slt	$1,$3,$2
-	beqz	$1,1f
-	 move	$7,$3
-	move	$7,$2
+	swl	\f2,SP_CLIP_INPUT+37(\s0)
+	sb	\f2,SP_CLIP_INPUT+47(\s0)
+	slt	$at,\v1,\v0
+	beqz	$at,1f
+	 move	\a3,\v1
+	move	\a3,\v0
 1:
-	lw	$15,Ot($16)
+	lw	\t7,SP_OT(\s0)
 	lw	\col,8(\face)
-	swl	\f3,Input+53($16)
-	sb	\f3,Input+63($16)
-	and	$2,\f2,\f3
-	or	$3,\f2,\f3
-	addu	$15,$15,$4
-	lw	$25,8(\v0)
-	mtc2	\col,$6
-	and	$2,$5,$2
-	andi	$2,$2,0x1f
-	bnez	$2,$Lquad_next\@
-	 or	$21,$6,$3
-	lw	$20,8(\v1)
-	mtc2	$25,$14
-	lui	$2,0x800
-	slt	$1,$7,\f2
-	beqz	$1,2f
-	 and	$2,\w1,$2
-	move	$7,\f2
+	swl	\f3,SP_CLIP_INPUT+53(\s0)
+	sb	\f3,SP_CLIP_INPUT+63(\s0)
+	and	\v0,\f2,\f3
+	or	\v1,\f2,\f3
+	addu	\t7,\t7,\a0
+	lw	\t9,8(\vert0)
+	mtc2	\col,\GTE_RGBC
+	and	\v0,\a1,\v0
+	andi	\v0,\v0,0x1f
+	bnez	\v0,$Lquad_next_\index
+	 or	\s5,\a2,\v1
+	lw	\s4,8(\vert1)
+	mtc2	\t9,\GTE_SXY2
+	lui	\v0,0x800
+	slt	$at,\a3,\f2
+	beqz	$at,2f
+	 and	\v0,\w1,\v0
+	move	\a3,\f2
 2:
-	slt	$1,$7,\f3
-	lhu	$3,Shift($16)
-	lw	$2,Mode($16)
-	lw	$5,8(\v2)
-	mtc2	$20,$12
-	sw	$20,Input+24($16)
-	beqz	$1,3f
-	 sra	$7,$7,19
-	sra	$7,\f3,19
+	slt	$at,\a3,\f3
+	lhu	\v1,SP_SECTOR_SHIFT(\s0)
+	lw	\v0,SP_RENDER_MODE(\s0)
+	lw	\a1,8(\v2)
+	mtc2	\s4,\GTE_SXY0
+	sw	\s4,SP_CLIP_INPUT+24(\s0)
+	beqz	$at,3f
+	 sra	\a3,\a3,19
+	sra	\a3,\f3,19
 3:
-	srav	$7,$7,$3
-	lw	$4,8(\v3)
-	mtc2	$5,$13
-	slti	\f3,$7,4096
+	srav	\a3,\a3,\v1
+	lw	\a0,8(\v3)
+	mtc2	\a1,\GTE_SXY1
+	slti	\f3,\a3,4096
 	bnez	\f3,4f
-	 sll	$7,$7,2
-	addiu	$7,$0,16380
+	 sll	\a3,\a3,2
+	addiu	\a3,\zero,16380
 4:
 	c2	GTE_NCLIP
-	lw	\w1,0(\v0)
-	addu	\f3,$15,$7
-	addiu	$3,$0,0
-	mfc2	$2,$24
-	mtc2	$4,$15
-	subu	$2,$0,$2
-	addiu	$9,$2,-1
+	lw	\w1,0(\vert0)
+	addu	\f3,\t7,\a3
+	addiu	\v1,\zero,0
+	mfc2	\v0,\GTE_MAC0
+	mtc2	\a0,\GTE_SXYP
+	subu	\v0,\zero,\v0
+	addiu	\t1,\v0,-1
 	c2	GTE_NCLIP
 	.if	\gouraud
-	lw	$8,12(\face)
-	mtc2	$3,$8
-	sw	$25,Input+8($16)
-	sw	$5,Input+40($16)
-	sw	$4,Input+56($16)
-	mfc2	$3,$24
-	lw	$6,16(\face)
+	lw	\t0,12(\face)
+	mtc2	\v1,\GTE_IR0
+	sw	\t9,SP_CLIP_INPUT+8(\s0)
+	sw	\a1,SP_CLIP_INPUT+40(\s0)
+	sw	\a0,SP_CLIP_INPUT+56(\s0)
+	mfc2	\v1,\GTE_MAC0
+	lw	\a2,16(\face)
 	c2	GTE_DPCS
-	or	$2,$2,$3
-	andi	$4,$21,0x20
-	or	$2,$2,$4
-	addiu	$7,$4,-32
-	lw	$5,20(\face)
-	beqz	$2,$Lquad_next\@
-	 addiu	$3,$3,-1
-	mfc2	\col,$22
-	mtc2	$8,$20
-	mtc2	$6,$21
-	lw	$6,0(\v1)
-	mtc2	$5,$22
-	and	$2,$9,$3
-	and	$2,$2,$17
+	or	\v0,\v0,\v1
+	andi	\a0,\s5,0x20
+	or	\v0,\v0,\a0
+	addiu	\a3,\a0,-32
+	lw	\a1,20(\face)
+	beqz	\v0,$Lquad_next_\index
+	 addiu	\v1,\v1,-1
+	mfc2	\col,\GTE_RGB2
+	mtc2	\t0,\GTE_RGB0
+	mtc2	\a2,\GTE_RGB1
+	lw	\a2,0(\vert1)
+	mtc2	\a1,\GTE_RGB2
+	and	\v0,\t1,\v1
+	and	\v0,\v0,\s1
 	c2	GTE_DPCT
-	and	$2,$2,$7
-	lw	$3,0(\v2)
-	bltz	$2,$Lquad_next\@
+	and	\v0,\v0,\a3
+	lw	\v1,0(\v2)
+	bltz	\v0,$Lquad_next_\index
 	 nop
-	lw	$2,0(\v3)
-	sw	\w1,Input($16)
-	sw	$6,Input+16($16)
-	sw	$3,Input+32($16)
-	sw	$2,Input+48($16)
+	lw	\v0,0(\v3)
+	sw	\w1,SP_CLIP_INPUT(\s0)
+	sw	\a2,SP_CLIP_INPUT+16(\s0)
+	sw	\v1,SP_CLIP_INPUT+32(\s0)
+	sw	\v0,SP_CLIP_INPUT+48(\s0)
 	.else
-	lw	\v0,0(\v1)
-	mtc2	$3,$8
-	sw	$25,Input+8($16)
-	sw	$5,Input+40($16)
-	sw	$4,Input+56($16)
-	mfc2	$3,$24
-	lw	$7,0(\v2)
+	lw	\vert0,0(\vert1)
+	mtc2	\v1,\GTE_IR0
+	sw	\t9,SP_CLIP_INPUT+8(\s0)
+	sw	\a1,SP_CLIP_INPUT+40(\s0)
+	sw	\a0,SP_CLIP_INPUT+56(\s0)
+	mfc2	\v1,\GTE_MAC0
+	lw	\a3,0(\v2)
 	c2	GTE_DPCS
-	or	$2,$2,$3
-	andi	$4,$21,0x20
-	or	$2,$2,$4
-	addiu	$5,$4,-32
-	lw	$6,0(\v3)
-	beqz	$2,$Lquad_next\@
-	 addiu	$3,$3,-1
-	mfc2	\col,$22
-	and	$2,$9,$3
-	and	$2,$2,$17
-	and	$2,$2,$5
-	bltz	$2,$Lquad_next\@
+	or	\v0,\v0,\v1
+	andi	\a0,\s5,0x20
+	or	\v0,\v0,\a0
+	addiu	\a1,\a0,-32
+	lw	\a2,0(\v3)
+	beqz	\v0,$Lquad_next_\index
+	 addiu	\v1,\v1,-1
+	mfc2	\col,\GTE_RGB2
+	and	\v0,\t1,\v1
+	and	\v0,\v0,\s1
+	and	\v0,\v0,\a1
+	bltz	\v0,$Lquad_next_\index
 	 nop
-	sw	\w1,Input($16)
-	sw	\v0,Input+16($16)
-	sw	$7,Input+32($16)
-	sw	$6,Input+48($16)
+	sw	\w1,SP_CLIP_INPUT(\s0)
+	sw	\vert0,SP_CLIP_INPUT+16(\s0)
+	sw	\a3,SP_CLIP_INPUT+32(\s0)
+	sw	\a2,SP_CLIP_INPUT+48(\s0)
 	.endif
-	beqz	$4,$Lquad_clip_check\@
-	 andi	$2,$21,0x3f
-	bgez	$17,$Lquad_clip_check\@
+	beqz	\a0,$Lquad_clip_check_\index
+	 andi	\v0,\s5,0x3f
+	bgez	\s1,$Lquad_clip_check_\index
 	 nop
-	quad_backface_cull $16,$Lquad_next\@
-	 andi	$2,$21,0x3f
-$Lquad_clip_check\@:
-	beqz	$2,$Lquad_emit\@
+	quad_backface_cull \s0,$Lquad_next_\index
+	 andi	\v0,\s5,0x3f
+$Lquad_clip_check_\index:
+	beqz	\v0,$Lquad_emit_\index
 	 nop
-	sw	\out,Out($16)
-	sw	\f3,Bucket($16)
+	sw	\out,SP_PRIM_OUT(\s0)
+	sw	\f3,SP_CLIP_BUCKET(\s0)
 	.if	\gouraud
-	sw	\col,Color($16)
-	sw	\col,Input+12($16)
-	swc2	$20,Input+28($16)
-	swc2	$21,Input+44($16)
-	swc2	$22,Input+60($16)
+	sw	\col,SP_CLIP_CODE(\s0)
+	sw	\col,SP_CLIP_INPUT+12(\s0)
+	swc2	\GTE_RGB0,SP_CLIP_INPUT+28(\s0)
+	swc2	\GTE_RGB1,SP_CLIP_INPUT+44(\s0)
+	swc2	\GTE_RGB2,SP_CLIP_INPUT+60(\s0)
 	.else
-	swc2	$22,Color($16)
+	swc2	\GTE_RGB2,SP_CLIP_CODE(\s0)
 	.endif
-	lw	\v0,Stack($16)
-	lw	\v1,Stack+4($16)
-	lw	\v2,Stack+8($16)
-	lw	\v3,Stack+12($16)
-	lh	$2,12(\v0)
-	lh	$3,12(\v1)
-	sh	$2,Input+6($16)
-	lh	$4,12(\v2)
-	sh	$3,Input+22($16)
-	lh	$2,12(\v3)
-	sh	$4,Input+38($16)
-	sh	$2,Input+54($16)
-	move	$4,$16
+	lw	\vert0,SP_SUBDIV_STACK(\s0)
+	lw	\vert1,SP_SUBDIV_STACK+4(\s0)
+	lw	\v2,SP_SUBDIV_STACK+8(\s0)
+	lw	\v3,SP_SUBDIV_STACK+12(\s0)
+	lh	\v0,12(\vert0)
+	lh	\v1,12(\vert1)
+	sh	\v0,SP_CLIP_INPUT+6(\s0)
+	lh	\a0,12(\v2)
+	sh	\v1,SP_CLIP_INPUT+22(\s0)
+	lh	\v0,12(\v3)
+	sh	\a0,SP_CLIP_INPUT+38(\s0)
+	sh	\v0,SP_CLIP_INPUT+54(\s0)
+	move	\a0,\s0
 	jal	\callee
-	 addiu	$5,$0,4
-	lw	\out,Out($16)
-	lw	\lim,Limit($16)
+	 addiu	\a1,\zero,4
+	lw	\out,SP_PRIM_OUT(\s0)
+	lw	\lim,SP_PRIM_LIMIT(\s0)
 	nop
-	sltu	$2,\out,\lim
-	bnez	$2,$Lquad_next\@
+	sltu	\v0,\out,\lim
+	bnez	\v0,$Lquad_next_\index
 	 nop
 	j	\next
-	 sw	\out,Out($16)
-$Lquad_emit\@:
-	lw	\lim,Limit($16)
+	 sw	\out,SP_PRIM_OUT(\s0)
+$Lquad_emit_\index:
+	lw	\lim,SP_PRIM_LIMIT(\s0)
 	lwl	\prev,2(\f3)
 	.if	\gouraud
 	sw	\col,4(\out)
-	sltu	$4,\lim,\out
-	swc2	$20,12(\out)
-	swc2	$21,28(\out)
-	swc2	$22,20(\out)
+	sltu	\a0,\lim,\out
+	swc2	\GTE_RGB0,12(\out)
+	swc2	\GTE_RGB1,28(\out)
+	swc2	\GTE_RGB2,20(\out)
 	lui	\lim,\len<<8
-	swc2	$12,32(\out)
-	swc2	$13,8(\out)
+	swc2	\GTE_SXY0,32(\out)
+	swc2	\GTE_SXY1,8(\out)
 	srl	\prev,\prev,8
-	sw	$20,16(\out)
+	sw	\s4,16(\out)
 	or	\prev,\prev,\lim
-	swc2	$14,24(\out)
+	swc2	\GTE_SXY2,24(\out)
 	.else
-	swc2	$22,4(\out)
-	sltu	$4,\lim,\out
+	swc2	\GTE_RGB2,4(\out)
+	sltu	\a0,\lim,\out
 	lui	\lim,\len<<8
-	swc2	$12,20(\out)
-	swc2	$13,8(\out)
+	swc2	\GTE_SXY0,20(\out)
+	swc2	\GTE_SXY1,8(\out)
 	srl	\prev,\prev,8
-	sw	$20,12(\out)
+	sw	\s4,12(\out)
 	or	\prev,\prev,\lim
-	swc2	$14,16(\out)
+	swc2	\GTE_SXY2,16(\out)
 	.endif
 	sll	\lim,\out,8
 	sw	\prev,0(\out)
 	addiu	\out,\out,4*(\len+1)
-	bnez	$4,$Lquad_end\@
+	bnez	\a0,$Lquad_end_\index
 	 swl	\lim,2(\f3)
-$Lquad_next\@:
-	lw	$2,EndFace($16)
+$Lquad_next_\index:
+	lw	\v0,SP_SAVE_END(\s0)
 	addiu	\face,\face,\stride
-	bne	\face,$2,$Lquad_loop\@
+	bne	\face,\v0,$Lquad_loop_\index
 	 nop
-$Lquad_end\@:
-	sw	\out,Out($16)
+$Lquad_end_\index:
+	sw	\out,SP_PRIM_OUT(\s0)
 	.endm
 
-	.macro	textured_triangles index,gouraud,base,out,end_reg,w0,v0,v1,f0,f2,area,flag20,bucket,tex0,tex1,tex2,sub_base,sub_page,sub_idx,sub_p2,lim,prev,stride,len,step,next
-	lhu	$3,48+2*\index($22)
-	lw	$16,4+4*\index($22)
-	beqz	$3,\next
-	 lui	\base,Scratch
-	lhu	$2,TriArea(\base)
+	.macro	textured_triangles index,gouraud,base,out,end_reg,w0,vert0,vert1,f0,f2,area,flag20,bucket,tex0,tex1,tex2,sub_base,sub_page,sub_idx,sub_p2,lim,prev,stride,len,step,next
+	lhu	\v1,48+2*\index(\s6)
+	lw	\s0,4+4*\index(\s6)
+	beqz	\v1,\next
+	 lui	\base,SP_BASE_HI
+	lhu	\v0,SP_TRI_AREA(\base)
 	nop
-	sh	$2,MaxArea(\base)
-	lw	\out,Out(\base)
+	sh	\v0,SP_SUBDIV_MAX_AREA(\base)
+	lw	\out,SP_PRIM_OUT(\base)
 	.if	\gouraud
-	sll	$2,$3,2
+	sll	\v0,\v1,2
 	.else
-	sll	$2,$3,1
+	sll	\v0,\v1,1
 	.endif
-	addu	$2,$2,$3
-	sll	$2,$2,2
-	addu	\end_reg,$16,$2
-$Lttri_loop\@:
-	lw	$2,Vertices(\base)
-	lw	\w0,0($16)
-	lw	$17,4($16)
-	sll	\v0,\w0,4
-	andi	\v0,\v0,0x1ff0
-	addu	\v0,\v0,$2
-	sra	\v1,\w0,5
-	andi	\v1,\v1,0x1ff0
-	addu	\v1,\v1,$2
-	sra	$5,\w0,14
-	andi	$5,$5,0x1ff0
-	addu	$5,$5,$2
-	lw	\f0,4(\v0)
-	lw	$9,4(\v1)
-	lw	\f2,4($5)
-	sw	\v0,Stack(\base)
-	sw	\v1,Stack+4(\base)
-	sw	$5,Stack+8(\base)
-	swl	\f0,Input+5(\base)
-	sb	\f0,Input+15(\base)
-	swl	$9,Input+21(\base)
-	sb	$9,Input+31(\base)
-	swl	\f2,Input+37(\base)
-	sb	\f2,Input+47(\base)
-	and	$2,\f0,$9
-	and	$2,$2,\f2
-	andi	$2,$2,0x1f
-	bnez	$2,$Lttri_next\@
+	addu	\v0,\v0,\v1
+	sll	\v0,\v0,2
+	addu	\end_reg,\s0,\v0
+$Lttri_loop_\index:
+	lw	\v0,SP_VERT_CACHE(\base)
+	lw	\w0,0(\s0)
+	lw	\s1,4(\s0)
+	sll	\vert0,\w0,4
+	andi	\vert0,\vert0,0x1ff0
+	addu	\vert0,\vert0,\v0
+	sra	\vert1,\w0,5
+	andi	\vert1,\vert1,0x1ff0
+	addu	\vert1,\vert1,\v0
+	sra	\a1,\w0,14
+	andi	\a1,\a1,0x1ff0
+	addu	\a1,\a1,\v0
+	lw	\f0,4(\vert0)
+	lw	\t1,4(\vert1)
+	lw	\f2,4(\a1)
+	sw	\vert0,SP_SUBDIV_STACK(\base)
+	sw	\vert1,SP_SUBDIV_STACK+4(\base)
+	sw	\a1,SP_SUBDIV_STACK+8(\base)
+	swl	\f0,SP_CLIP_INPUT+5(\base)
+	sb	\f0,SP_CLIP_INPUT+15(\base)
+	swl	\t1,SP_CLIP_INPUT+21(\base)
+	sb	\t1,SP_CLIP_INPUT+31(\base)
+	swl	\f2,SP_CLIP_INPUT+37(\base)
+	sb	\f2,SP_CLIP_INPUT+47(\base)
+	and	\v0,\f0,\t1
+	and	\v0,\v0,\f2
+	andi	\v0,\v0,0x1f
+	bnez	\v0,$Lttri_next_\index
 	 nop
-	lw	$3,8(\v0)
-	lw	$4,8(\v1)
-	lw	$2,8($5)
-	mtc2	$3,$12
-	mtc2	$2,$13
-	mtc2	$4,$14
-	or	$3,\f0,$9
-	or	$3,$3,\f2
+	lw	\v1,8(\vert0)
+	lw	\a0,8(\vert1)
+	lw	\v0,8(\a1)
+	mtc2	\v1,\GTE_SXY0
+	mtc2	\v0,\GTE_SXY1
+	mtc2	\a0,\GTE_SXY2
+	or	\v1,\f0,\t1
+	or	\v1,\v1,\f2
 	c2	GTE_NCLIP
-	lw	$4,Ot(\base)
-	srl	$2,\w0,21
-	andi	$2,$2,0xc0
-	addu	$4,$4,$2
-	lw	$2,Mode(\base)
-	lui	$2,0x800
-	and	$2,$17,$2
-	mfc2	\area,$24
-	andi	\flag20,$3,0x20
-	addiu	$3,\flag20,-32
-	or	$2,\area,\flag20
-	beqz	$2,$Lttri_next\@
+	lw	\a0,SP_OT(\base)
+	srl	\v0,\w0,21
+	andi	\v0,\v0,0xc0
+	addu	\a0,\a0,\v0
+	lw	\v0,SP_RENDER_MODE(\base)
+	lui	\v0,0x800
+	and	\v0,\s1,\v0
+	mfc2	\area,\GTE_MAC0
+	andi	\flag20,\v1,0x20
+	addiu	\v1,\flag20,-32
+	or	\v0,\area,\flag20
+	beqz	\v0,$Lttri_next_\index
 	 nop
-	and	$2,\area,\w0
-	and	$2,$2,$3
-	bltz	$2,$Lttri_next\@
+	and	\v0,\area,\w0
+	and	\v0,\v0,\v1
+	bltz	\v0,$Lttri_next_\index
 	 nop
-	lhu	$3,Shift(\base)
-	slt	$1,\f0,$9
-	beqz	$1,1f
-	 move	$2,\f0
-	move	$2,$9
+	lhu	\v1,SP_SECTOR_SHIFT(\base)
+	slt	$at,\f0,\t1
+	beqz	$at,1f
+	 move	\v0,\f0
+	move	\v0,\t1
 1:
-	slt	$1,$2,\f2
-	beqz	$1,2f
-	 sra	$2,$2,19
-	sra	$2,\f2,19
+	slt	$at,\v0,\f2
+	beqz	$at,2f
+	 sra	\v0,\v0,19
+	sra	\v0,\f2,19
 2:
-	srav	$2,$2,$3
-	slti	\bucket,$2,4096
+	srav	\v0,\v0,\v1
+	slti	\bucket,\v0,4096
 	bnez	\bucket,3f
-	 sll	$2,$2,2
-	addiu	$2,$0,16380
+	 sll	\v0,\v0,2
+	addiu	\v0,\zero,16380
 3:
-	addu	\bucket,$4,$2
-	addiu	$2,$0,0
+	addu	\bucket,\a0,\v0
+	addiu	\v0,\zero,0
 	.if	\gouraud
-	lw	$9,8($16)
-	lw	$4,12($16)
-	lw	$3,16($16)
-	mtc2	$2,$8
-	mtc2	$9,$6
-	mtc2	$9,$20
-	mtc2	$4,$21
-	mtc2	$3,$22
+	lw	\t1,8(\s0)
+	lw	\a0,12(\s0)
+	lw	\v1,16(\s0)
+	mtc2	\v0,\GTE_IR0
+	mtc2	\t1,\GTE_RGBC
+	mtc2	\t1,\GTE_RGB0
+	mtc2	\a0,\GTE_RGB1
+	mtc2	\v1,\GTE_RGB2
 	nop
 	nop
 	c2	GTE_DPCT
 	.else
-	lw	$3,8($16)
-	mtc2	$2,$8
-	mtc2	$3,$6
+	lw	\v1,8(\s0)
+	mtc2	\v0,\GTE_IR0
+	mtc2	\v1,\GTE_RGBC
 	nop
 	nop
 	c2	GTE_DPCS
 	.endif
-	lw	$4,Mip(\base)
-	lui	$3,7
-	ori	$3,$3,0xffe0
-	sra	$2,$17,4
-	and	$2,$2,$3
-	addu	$2,$2,$4
-	lhu	$3,12($2)
+	lw	\a0,SP_MIP(\base)
+	lui	\v1,7
+	ori	\v1,\v1,0xffe0
+	sra	\v0,\s1,4
+	and	\v0,\v0,\v1
+	addu	\v0,\v0,\a0
+	lhu	\v1,12(\v0)
 	nop
-	sltu	$1,$3,\area
-	bnez	$1,4f
+	sltu	$at,\v1,\area
+	bnez	$at,4f
 	 nop
-	addi	$2,$2,16
+	addi	\v0,\v0,16
 4:
 	.if	\gouraud
-	mfc2	$9,$22
+	mfc2	\t1,\GTE_RGB2
 	.endif
-	lw	\tex0,0($2)
-	lw	\tex1,4($2)
-	lw	\tex2,8($2)
-	lw	$2,0(\v0)
-	lw	$3,0(\v1)
-	lw	$4,0($5)
-	sw	$2,Input(\base)
-	sw	$3,Input+16(\base)
-	beqz	\flag20,$Lttri_area_check\@
-	 sw	$4,Input+32(\base)
-	bgez	\w0,$Lttri_rescale\@
+	lw	\tex0,0(\v0)
+	lw	\tex1,4(\v0)
+	lw	\tex2,8(\v0)
+	lw	\v0,0(\vert0)
+	lw	\v1,0(\vert1)
+	lw	\a0,0(\a1)
+	sw	\v0,SP_CLIP_INPUT(\base)
+	sw	\v1,SP_CLIP_INPUT+16(\base)
+	beqz	\flag20,$Lttri_area_check_\index
+	 sw	\a0,SP_CLIP_INPUT+32(\base)
+	bgez	\w0,$Lttri_rescale_\index
 	 nop
-	tri_backface_cull \base,$Lttri_next\@
+	tri_backface_cull \base,$Lttri_next_\index
 	 nop
-$Lttri_rescale\@:
-	rescale_verts \base,0,\v0,\v1,$5,$0,$Lttri_subdiv\@
-$Lttri_push\@:
+$Lttri_rescale_\index:
+	rescale_verts \base,0,\vert0,\vert1,\a1,\zero,$Lttri_subdiv_\index
+$Lttri_push_\index:
 	.if	\gouraud
-	lbu	$3,31($10)
+	lbu	\v1,31(\t2)
 	nop
-	andi	$3,$3,0x3f
-	or	$3,$3,$2
-	sb	$3,31($10)
+	andi	\v1,\v1,0x3f
+	or	\v1,\v1,\v0
+	sb	\v1,31(\t2)
 	.else
-	sb	\sub_idx,28($10)
+	sb	\sub_idx,28(\t2)
 	.endif
-	addiu	$10,$10,FrameSize
-	sw	$11,0($10)
-	sw	$9,4($10)
-	j	$Lttri_midpoints\@
-	 sw	\sub_p2,8($10)
-$Lttri_area_check\@:
-	lw	$2,TriArea(\base)
+	addiu	\t2,\t2,SP_SUBDIV_FRAME_SIZE
+	sw	\t3,0(\t2)
+	sw	\t1,4(\t2)
+	j	$Lttri_midpoints_\index
+	 sw	\sub_p2,8(\t2)
+$Lttri_area_check_\index:
+	lw	\v0,SP_TRI_AREA(\base)
 	bgez	\area,5f
-	 subu	$3,$2,\area
-	addu	$3,$2,\area
+	 subu	\v1,\v0,\area
+	addu	\v1,\v0,\area
 5:
-	bgez	$3,$Lttri_emit\@
+	bgez	\v1,$Lttri_emit_\index
 	 nop
-$Lttri_subdiv\@:
-	sw	\out,Out(\base)
-	sw	$16,Current(\base)
-	sw	\bucket,Bucket(\base)
+$Lttri_subdiv_\index:
+	sw	\out,SP_PRIM_OUT(\base)
+	sw	\s0,SP_SAVE_FACE(\base)
+	sw	\bucket,SP_CLIP_BUCKET(\base)
 	.if	\gouraud
-	sw	$9,Color(\base)
-	sw	\tex1,Texture(\base)
-	swl	\tex0,Texture+1(\base)
-	mfc2	$4,$20
-	sll	$9,$9,8
-	swl	$9,Input+14(\base)
-	mfc2	$3,$21
-	sll	$4,$4,8
-	swl	$4,Input+30(\base)
-	sll	$3,$3,8
-	swl	$3,Input+46(\base)
+	sw	\t1,SP_CLIP_CODE(\base)
+	sw	\tex1,SP_CLIP_TEX(\base)
+	swl	\tex0,SP_CLIP_TEX+1(\base)
+	mfc2	\a0,\GTE_RGB0
+	sll	\t1,\t1,8
+	swl	\t1,SP_CLIP_INPUT+14(\base)
+	mfc2	\v1,\GTE_RGB1
+	sll	\a0,\a0,8
+	swl	\a0,SP_CLIP_INPUT+30(\base)
+	sll	\v1,\v1,8
+	swl	\v1,SP_CLIP_INPUT+46(\base)
 	.else
-	swc2	$22,Color(\base)
-	sw	\tex1,Texture(\base)
-	swl	\tex0,Texture+1(\base)
+	swc2	\GTE_RGB2,SP_CLIP_CODE(\base)
+	sw	\tex1,SP_CLIP_TEX(\base)
+	swl	\tex0,SP_CLIP_TEX+1(\base)
 	.endif
-	sh	\tex0,Input+6(\base)
-	sh	\tex1,Input+22(\base)
-	sh	\tex2,Input+38(\base)
-	swc2	$12,Input+8(\base)
-	swc2	$13,Input+40(\base)
-	swc2	$14,Input+24(\base)
-	begin_clipped_split 0,\sub_base,$10,\len
-$Lttri_midpoints\@:
-	project_clipped_midpoints 0,\gouraud,\sub_base,$10,$9,$11
-	draw_clipped_edges 0,\gouraud,\sub_base,$10,$17,$15,\sub_page,$16,$11,\step
-	lw	$3,Out(\sub_base)
-	lw	$2,Limit(\sub_base)
-	lw	$4,First(\sub_base)
-	sltu	$2,$2,$3
-	beqz	$2,$Lttri_child_start\@
-	 addiu	\sub_idx,$0,3
-	j	$Lttri_after_subdiv\@
-	 sw	$4,Out(\sub_base)
-$Lttri_child_start\@:
-	addiu	$2,$0,3
-$Lttri_child_body\@:
-	bne	\sub_idx,$2,6f
-	 sll	$2,\sub_idx,2
-	addiu	$11,$10,16
-	addiu	$9,$10,32
+	sh	\tex0,SP_CLIP_INPUT+6(\base)
+	sh	\tex1,SP_CLIP_INPUT+22(\base)
+	sh	\tex2,SP_CLIP_INPUT+38(\base)
+	swc2	\GTE_SXY0,SP_CLIP_INPUT+8(\base)
+	swc2	\GTE_SXY1,SP_CLIP_INPUT+40(\base)
+	swc2	\GTE_SXY2,SP_CLIP_INPUT+24(\base)
+	begin_clipped_split 0,\sub_base,\t2,\len
+$Lttri_midpoints_\index:
+	project_clipped_midpoints 0,\gouraud,\sub_base,\t2,\t1,\t3
+	draw_clipped_edges 0,\gouraud,\sub_base,\t2,\s1,\t7,\sub_page,\s0,\t3,\step
+	lw	\v1,SP_PRIM_OUT(\sub_base)
+	lw	\v0,SP_PRIM_LIMIT(\sub_base)
+	lw	\a0,SP_SUBDIV_FIRST(\sub_base)
+	sltu	\v0,\v0,\v1
+	beqz	\v0,$Lttri_child_start_\index
+	 addiu	\sub_idx,\zero,3
+	j	$Lttri_after_subdiv_\index
+	 sw	\a0,SP_PRIM_OUT(\sub_base)
+$Lttri_child_start_\index:
+	addiu	\v0,\zero,3
+$Lttri_child_body_\index:
+	bne	\sub_idx,\v0,6f
+	 sll	\v0,\sub_idx,2
+	addiu	\t3,\t2,16
+	addiu	\t1,\t2,32
 	j	8f
-	 addiu	\sub_p2,$10,48
+	 addiu	\sub_p2,\t2,48
 6:
-	addu	$2,$10,$2
-	lw	$11,0($2)
-	sll	$2,\sub_idx,4
-	addiu	$2,$2,16
-	addu	$9,$10,$2
+	addu	\v0,\t2,\v0
+	lw	\t3,0(\v0)
+	sll	\v0,\sub_idx,4
+	addiu	\v0,\v0,16
+	addu	\t1,\t2,\v0
 	beqz	\sub_idx,7f
-	 addiu	$3,$10,16
-	addiu	$2,\sub_idx,-1
-	sll	$2,$2,4
+	 addiu	\v1,\t2,16
+	addiu	\v0,\sub_idx,-1
+	sll	\v0,\v0,4
 	j	9f
-	 addu	$2,$3,$2
+	 addu	\v0,\v1,\v0
 7:
-	addiu	$2,$10,48
+	addiu	\v0,\t2,48
 9:
-	move	\sub_p2,$2
+	move	\sub_p2,\v0
 8:
-	lbu	$5,15($11)
-	lbu	$3,15($9)
-	lbu	$4,15(\sub_p2)
-	and	$2,$5,$3
-	and	$2,$2,$4
-	andi	$2,$2,0x1f
-	bnez	$2,$Lttri_child_dec\@
-	 or	$2,$5,$3
-	or	$2,$2,$4
-	andi	$2,$2,0x20
-	bnez	$2,$Lttri_child_recurse\@
-	 addiu	$2,\sub_base,LastFrame
-	lw	$4,Out(\sub_base)
-	lwc2	$12,8($11)
-	lwc2	$13,8($9)
-	lwc2	$14,8(\sub_p2)
-	swc2	$12,8($4)
-	swc2	$13,8+\step($4)
+	lbu	\a1,15(\t3)
+	lbu	\v1,15(\t1)
+	lbu	\a0,15(\sub_p2)
+	and	\v0,\a1,\v1
+	and	\v0,\v0,\a0
+	andi	\v0,\v0,0x1f
+	bnez	\v0,$Lttri_child_dec_\index
+	 or	\v0,\a1,\v1
+	or	\v0,\v0,\a0
+	andi	\v0,\v0,0x20
+	bnez	\v0,$Lttri_child_recurse_\index
+	 addiu	\v0,\sub_base,SP_SUBDIV_LAST_FRAME
+	lw	\a0,SP_PRIM_OUT(\sub_base)
+	lwc2	\GTE_SXY0,8(\t3)
+	lwc2	\GTE_SXY1,8(\t1)
+	lwc2	\GTE_SXY2,8(\sub_p2)
+	swc2	\GTE_SXY0,8(\a0)
+	swc2	\GTE_SXY1,8+\step(\a0)
 	c2	GTE_NCLIP
 	.if	\gouraud
-	addiu	$6,$4,40
-	lui	$3,0x7700
-	lhu	$12,MaxArea(\sub_base)
-	lwl	$2,Texture+1(\sub_base)
-	lwr	$2,6($11)
-	lw	$5,Texture(\sub_base)
-	lwr	$5,6($9)
-	sw	$2,12($4)
-	mfc2	$2,$24
-	swc2	$14,32($4)
-	bgez	$2,10f
-	 subu	$6,$6,$3
-	subu	$2,$0,$2
+	addiu	\a2,\a0,40
+	lui	\v1,0x7700
+	lhu	\t4,SP_SUBDIV_MAX_AREA(\sub_base)
+	lwl	\v0,SP_CLIP_TEX+1(\sub_base)
+	lwr	\v0,6(\t3)
+	lw	\a1,SP_CLIP_TEX(\sub_base)
+	lwr	\a1,6(\t1)
+	sw	\v0,12(\a0)
+	mfc2	\v0,\GTE_MAC0
+	swc2	\GTE_SXY2,32(\a0)
+	bgez	\v0,10f
+	 subu	\a2,\a2,\v1
+	subu	\v0,\zero,\v0
 10:
-	sltu	$2,$12,$2
-	sw	$6,0($4)
-	bnez	$2,$Lttri_child_recurse\@
-	 addiu	$2,\sub_base,LastFrame
-	lwr	$2,6(\sub_p2)
-	sw	$5,24($4)
-	lw	$3,12($11)
-	sw	$2,36($4)
-	lw	$2,12($9)
-	sw	$3,4($4)
-	lw	$3,12(\sub_p2)
-	sw	$2,16($4)
-	lbu	$2,Color+3(\sub_base)
-	sw	$3,28($4)
-	sb	$2,7($4)
-	sw	$4,Last(\sub_base)
-	addiu	$4,$4,40
-	sw	$4,Out(\sub_base)
+	sltu	\v0,\t4,\v0
+	sw	\a2,0(\a0)
+	bnez	\v0,$Lttri_child_recurse_\index
+	 addiu	\v0,\sub_base,SP_SUBDIV_LAST_FRAME
+	lwr	\v0,6(\sub_p2)
+	sw	\a1,24(\a0)
+	lw	\v1,12(\t3)
+	sw	\v0,36(\a0)
+	lw	\v0,12(\t1)
+	sw	\v1,4(\a0)
+	lw	\v1,12(\sub_p2)
+	sw	\v0,16(\a0)
+	lbu	\v0,SP_CLIP_CODE+3(\sub_base)
+	sw	\v1,28(\a0)
+	sb	\v0,7(\a0)
+	sw	\a0,SP_SUBDIV_LAST(\sub_base)
+	addiu	\a0,\a0,40
+	sw	\a0,SP_PRIM_OUT(\sub_base)
 	.else
-	lw	$14,Color(\sub_base)
-	addiu	$2,$4,32
-	lui	$3,0x7900
-	subu	$2,$2,$3
-	sw	$2,0($4)
-	lhu	$8,MaxArea(\sub_base)
-	lwl	$5,Texture+1(\sub_base)
-	lwr	$5,6($11)
-	mfc2	$2,$24
-	lw	$3,Texture(\sub_base)
-	bgez	$2,10f
-	 swc2	$14,24($4)
-	subu	$2,$0,$2
+	lw	\t6,SP_CLIP_CODE(\sub_base)
+	addiu	\v0,\a0,32
+	lui	\v1,0x7900
+	subu	\v0,\v0,\v1
+	sw	\v0,0(\a0)
+	lhu	\t0,SP_SUBDIV_MAX_AREA(\sub_base)
+	lwl	\a1,SP_CLIP_TEX+1(\sub_base)
+	lwr	\a1,6(\t3)
+	mfc2	\v0,\GTE_MAC0
+	lw	\v1,SP_CLIP_TEX(\sub_base)
+	bgez	\v0,10f
+	 swc2	\GTE_SXY2,24(\a0)
+	subu	\v0,\zero,\v0
 10:
-	sltu	$2,$8,$2
-	sw	$14,4($4)
-	bnez	$2,$Lttri_child_recurse\@
-	 addiu	$2,\sub_base,LastFrame
-	lwr	$3,6($9)
-	sw	$5,12($4)
-	lwr	$2,6(\sub_p2)
-	sw	$3,20($4)
-	sw	$2,28($4)
-	sw	$4,Last(\sub_base)
-	addiu	$4,$4,32
-	sw	$4,Out(\sub_base)
+	sltu	\v0,\t0,\v0
+	sw	\t6,4(\a0)
+	bnez	\v0,$Lttri_child_recurse_\index
+	 addiu	\v0,\sub_base,SP_SUBDIV_LAST_FRAME
+	lwr	\v1,6(\t1)
+	sw	\a1,12(\a0)
+	lwr	\v0,6(\sub_p2)
+	sw	\v1,20(\a0)
+	sw	\v0,28(\a0)
+	sw	\a0,SP_SUBDIV_LAST(\sub_base)
+	addiu	\a0,\a0,32
+	sw	\a0,SP_PRIM_OUT(\sub_base)
 	.endif
-	j	$Lttri_child_loop\@
+	j	$Lttri_child_loop_\index
 	 addiu	\sub_idx,\sub_idx,-1
-$Lttri_child_recurse\@:
+$Lttri_child_recurse_\index:
 	.if	\gouraud
-	bne	$10,$2,$Lttri_push\@
-	 sll	$2,\sub_idx,6
+	bne	\t2,\v0,$Lttri_push_\index
+	 sll	\v0,\sub_idx,6
 	.else
-	bne	$10,$2,$Lttri_push\@
+	bne	\t2,\v0,$Lttri_push_\index
 	 nop
 	.endif
-$Lttri_child_dec\@:
+$Lttri_child_dec_\index:
 	addiu	\sub_idx,\sub_idx,-1
-$Lttri_child_loop\@:
-	bgez	\sub_idx,$Lttri_child_body\@
-	 addiu	$2,$0,3
-	addiu	$2,\sub_base,Stack
-	beq	$10,$2,$Lttri_finish\@
+$Lttri_child_loop_\index:
+	bgez	\sub_idx,$Lttri_child_body_\index
+	 addiu	\v0,\zero,3
+	addiu	\v0,\sub_base,SP_SUBDIV_STACK
+	beq	\t2,\v0,$Lttri_finish_\index
 	 nop
 	.if	\gouraud
-	lbu	\sub_idx,-65($10)
-	addiu	$10,$10,-FrameSize
-	j	$Lttri_child_dec\@
+	lbu	\sub_idx,-65(\t2)
+	addiu	\t2,\t2,-SP_SUBDIV_FRAME_SIZE
+	j	$Lttri_child_dec_\index
 	 srl	\sub_idx,\sub_idx,6
 	.else
-	lbu	\sub_idx,-68($10)
-	j	$Lttri_child_dec\@
-	 addiu	$10,$10,-FrameSize
+	lbu	\sub_idx,-68(\t2)
+	j	$Lttri_child_dec_\index
+	 addiu	\t2,\t2,-SP_SUBDIV_FRAME_SIZE
 	.endif
-$Lttri_finish\@:
-	finish_split \sub_base,$Lttri_after_subdiv\@
-$Lttri_after_subdiv\@:
-	lw	\out,Out(\base)
-	lw	\lim,Limit(\base)
-	lw	$16,Current(\base)
-	sltu	$2,\out,\lim
-	bnez	$2,$Lttri_next\@
+$Lttri_finish_\index:
+	finish_split \sub_base,$Lttri_after_subdiv_\index
+$Lttri_after_subdiv_\index:
+	lw	\out,SP_PRIM_OUT(\base)
+	lw	\lim,SP_PRIM_LIMIT(\base)
+	lw	\s0,SP_SAVE_FACE(\base)
+	sltu	\v0,\out,\lim
+	bnez	\v0,$Lttri_next_\index
 	 nop
 	j	\next
-	 sw	\out,Out(\base)
-$Lttri_emit\@:
-	lw	\lim,Limit(\base)
+	 sw	\out,SP_PRIM_OUT(\base)
+$Lttri_emit_\index:
+	lw	\lim,SP_PRIM_LIMIT(\base)
 	lwl	\prev,2(\bucket)
 	.if	\gouraud
-	swc2	$20,4(\out)
-	swc2	$21,16(\out)
-	swc2	$22,28(\out)
+	swc2	\GTE_RGB0,4(\out)
+	swc2	\GTE_RGB1,16(\out)
+	swc2	\GTE_RGB2,28(\out)
 	sw	\tex0,12(\out)
 	sw	\tex1,24(\out)
 	sw	\tex2,36(\out)
-	sltu	$5,\lim,\out
-	swc2	$12,8(\out)
-	swc2	$13,32(\out)
-	swc2	$14,20(\out)
+	sltu	\a1,\lim,\out
+	swc2	\GTE_SXY0,8(\out)
+	swc2	\GTE_SXY1,32(\out)
+	swc2	\GTE_SXY2,20(\out)
 	.else
-	swc2	$22,4(\out)
+	swc2	\GTE_RGB2,4(\out)
 	sw	\tex0,12(\out)
 	sw	\tex1,20(\out)
 	sw	\tex2,28(\out)
-	sltu	$5,\lim,\out
-	swc2	$12,8(\out)
-	swc2	$13,24(\out)
-	swc2	$14,16(\out)
+	sltu	\a1,\lim,\out
+	swc2	\GTE_SXY0,8(\out)
+	swc2	\GTE_SXY1,24(\out)
+	swc2	\GTE_SXY2,16(\out)
 	.endif
 	lui	\lim,\len<<8
-	sll	$4,\out,8
+	sll	\a0,\out,8
 	srl	\prev,\prev,8
 	or	\prev,\prev,\lim
 	sw	\prev,0(\out)
 	addiu	\out,\out,4*(\len+1)
-	bnez	$5,$Lttri_end\@
-	 swl	$4,2(\bucket)
-$Lttri_next\@:
-	addiu	$16,$16,\stride
-	bne	$16,\end_reg,$Lttri_loop\@
+	bnez	\a1,$Lttri_end_\index
+	 swl	\a0,2(\bucket)
+$Lttri_next_\index:
+	addiu	\s0,\s0,\stride
+	bne	\s0,\end_reg,$Lttri_loop_\index
 	 nop
-$Lttri_end\@:
-	sw	\out,Out(\base)
+$Lttri_end_\index:
+	sw	\out,SP_PRIM_OUT(\base)
 	.endm
 
-	.macro	textured_quads index,gouraud,cnt,face,w0,w1,out,v0,f2,f3,ot,col,s_v0,v0_pos,area1,area2,flag20,flag20m,t1_neg,tex0,tex1,tex2,mip_ptr,mip_area,stride,len,step,next
-	lhu	\cnt,48+2*\index($22)
-	lw	\face,4+4*\index($22)
+	.macro	textured_quads index,gouraud,cnt,face,w0,w1,out,vert0,f2,f3,ot,col,s_v0,v0_pos,area1,area2,flag20,flag20m,t1_neg,tex0,tex1,tex2,mip_ptr,mip_area,stride,len,step,next
+	lhu	\cnt,48+2*\index(\s6)
+	lw	\face,4+4*\index(\s6)
 	beqz	\cnt,\next
-	 lui	$14,Scratch
-	lhu	$2,QuadArea($14)
+	 lui	\t6,SP_BASE_HI
+	lhu	\v0,SP_QUAD_AREA(\t6)
 	nop
-	sh	$2,MaxArea($14)
-	lw	\out,Out($14)
+	sh	\v0,SP_SUBDIV_MAX_AREA(\t6)
+	lw	\out,SP_PRIM_OUT(\t6)
 	.if	\gouraud
-	lw	$3,0(\face)
+	lw	\v1,0(\face)
 	.else
-	lw	$5,0(\face)
+	lw	\a1,0(\face)
 	.endif
-	sll	$2,\cnt,1
-	addu	$2,$2,\cnt
-	sll	$2,$2,2+\gouraud
-	addu	$2,\face,$2
+	sll	\v0,\cnt,1
+	addu	\v0,\v0,\cnt
+	sll	\v0,\v0,2+\gouraud
+	addu	\v0,\face,\v0
 	.if	\gouraud
-	sw	$3,NextFace($14)
+	sw	\v1,SP_NEXT_FACE(\t6)
 	.else
-	sw	$5,NextFace($14)
+	sw	\a1,SP_NEXT_FACE(\t6)
 	.endif
-	sw	$2,EndFace($14)
-$Ltquad_loop\@:
-	lw	$4,Vertices($14)
-	lw	\w0,NextFace($14)
+	sw	\v0,SP_SAVE_END(\t6)
+$Ltquad_loop_\index:
+	lw	\a0,SP_VERT_CACHE(\t6)
+	lw	\w0,SP_NEXT_FACE(\t6)
 	.if	\gouraud
-	lw	$3,\stride(\face)
+	lw	\v1,\stride(\face)
 	.else
-	lw	$5,\stride(\face)
+	lw	\a1,\stride(\face)
 	.endif
-	sll	\v0,\w0,4
-	andi	\v0,\v0,0x1ff0
-	addu	\v0,\v0,$4
-	sw	\v0,Stack($14)
-	sra	$11,\w0,5
+	sll	\vert0,\w0,4
+	andi	\vert0,\vert0,0x1ff0
+	addu	\vert0,\vert0,\a0
+	sw	\vert0,SP_SUBDIV_STACK(\t6)
+	sra	\t3,\w0,5
 	lw	\w1,4(\face)
 	.if	\gouraud
-	sw	$3,NextFace($14)
+	sw	\v1,SP_NEXT_FACE(\t6)
 	.else
-	sw	$5,NextFace($14)
+	sw	\a1,SP_NEXT_FACE(\t6)
 	.endif
-	andi	$11,$11,0x1ff0
-	addu	$11,$11,$4
-	sw	$11,Stack+4($14)
-	sra	$12,\w0,14
-	lw	$3,4(\v0)
-	andi	$12,$12,0x1ff0
-	addu	$12,$12,$4
-	sw	$12,Stack+8($14)
-	sll	$13,\w1,4
-	andi	$13,$13,0x1ff0
-	lw	$2,4($11)
-	swl	$3,Input+5($14)
-	sb	$3,Input+15($14)
-	addu	$13,$13,$4
-	sw	$13,Stack+12($14)
-	srl	$4,\w0,21
-	lw	\f2,4($12)
-	swl	$2,Input+21($14)
-	sb	$2,Input+31($14)
-	and	$5,$3,$2
-	or	$6,$3,$2
-	andi	$4,$4,0xc0
-	lw	\f3,4($13)
-	swl	\f2,Input+37($14)
-	sb	\f2,Input+47($14)
-	slt	$1,$3,$2
-	beqz	$1,1f
-	 move	$7,$3
-	move	$7,$2
+	andi	\t3,\t3,0x1ff0
+	addu	\t3,\t3,\a0
+	sw	\t3,SP_SUBDIV_STACK+4(\t6)
+	sra	\t4,\w0,14
+	lw	\v1,4(\vert0)
+	andi	\t4,\t4,0x1ff0
+	addu	\t4,\t4,\a0
+	sw	\t4,SP_SUBDIV_STACK+8(\t6)
+	sll	\t5,\w1,4
+	andi	\t5,\t5,0x1ff0
+	lw	\v0,4(\t3)
+	swl	\v1,SP_CLIP_INPUT+5(\t6)
+	sb	\v1,SP_CLIP_INPUT+15(\t6)
+	addu	\t5,\t5,\a0
+	sw	\t5,SP_SUBDIV_STACK+12(\t6)
+	srl	\a0,\w0,21
+	lw	\f2,4(\t4)
+	swl	\v0,SP_CLIP_INPUT+21(\t6)
+	sb	\v0,SP_CLIP_INPUT+31(\t6)
+	and	\a1,\v1,\v0
+	or	\a2,\v1,\v0
+	andi	\a0,\a0,0xc0
+	lw	\f3,4(\t5)
+	swl	\f2,SP_CLIP_INPUT+37(\t6)
+	sb	\f2,SP_CLIP_INPUT+47(\t6)
+	slt	$at,\v1,\v0
+	beqz	$at,1f
+	 move	\a3,\v1
+	move	\a3,\v0
 1:
-	lw	\ot,Ot($14)
+	lw	\ot,SP_OT(\t6)
 	lw	\col,8(\face)
-	swl	\f3,Input+53($14)
-	sb	\f3,Input+63($14)
-	and	$2,\f2,\f3
-	or	$3,\f2,\f3
-	addu	\ot,\ot,$4
-	lw	\s_v0,8(\v0)
-	mtc2	\col,$6
-	and	$2,$5,$2
-	andi	$2,$2,0x1f
-	bnez	$2,$Ltquad_next\@
+	swl	\f3,SP_CLIP_INPUT+53(\t6)
+	sb	\f3,SP_CLIP_INPUT+63(\t6)
+	and	\v0,\f2,\f3
+	or	\v1,\f2,\f3
+	addu	\ot,\ot,\a0
+	lw	\s_v0,8(\vert0)
+	mtc2	\col,\GTE_RGBC
+	and	\v0,\a1,\v0
+	andi	\v0,\v0,0x1f
+	bnez	\v0,$Ltquad_next_\index
 	.if	\gouraud
-	 or	$6,$6,$3
+	 or	\a2,\a2,\v1
 	.else
-	 or	$8,$6,$3
+	 or	\t0,\a2,\v1
 	.endif
-	lw	$5,8($11)
-	mtc2	\s_v0,$14
-	lui	$2,0x800
-	slt	$1,$7,\f2
-	beqz	$1,2f
-	 and	$2,\w1,$2
-	move	$7,\f2
+	lw	\a1,8(\t3)
+	mtc2	\s_v0,\GTE_SXY2
+	lui	\v0,0x800
+	slt	$at,\a3,\f2
+	beqz	$at,2f
+	 and	\v0,\w1,\v0
+	move	\a3,\f2
 2:
-	slt	$1,$7,\f3
-	lhu	$3,Shift($14)
-	lw	$2,Mode($14)
-	lw	$4,8($12)
-	mtc2	$5,$12
-	sw	$5,Input+24($14)
-	beqz	$1,3f
-	 sra	$7,$7,19
-	sra	$7,\f3,19
+	slt	$at,\a3,\f3
+	lhu	\v1,SP_SECTOR_SHIFT(\t6)
+	lw	\v0,SP_RENDER_MODE(\t6)
+	lw	\a0,8(\t4)
+	mtc2	\a1,\GTE_SXY0
+	sw	\a1,SP_CLIP_INPUT+24(\t6)
+	beqz	$at,3f
+	 sra	\a3,\a3,19
+	sra	\a3,\f3,19
 3:
-	srav	$7,$7,$3
-	lw	$3,8($13)
-	mtc2	$4,$13
-	slti	$21,$7,4096
-	bnez	$21,4f
-	 sll	$7,$7,2
-	addiu	$7,$0,16380
+	srav	\a3,\a3,\v1
+	lw	\v1,8(\t5)
+	mtc2	\a0,\GTE_SXY1
+	slti	\s5,\a3,4096
+	bnez	\s5,4f
+	 sll	\a3,\a3,2
+	addiu	\a3,\zero,16380
 4:
 	c2	GTE_NCLIP
-	lw	\v0_pos,0(\v0)
-	addu	$21,\ot,$7
-	addiu	$2,$0,0
-	mfc2	\area1,$24
-	mtc2	$3,$15
-	subu	\area1,$0,\area1
+	lw	\v0_pos,0(\vert0)
+	addu	\s5,\ot,\a3
+	addiu	\v0,\zero,0
+	mfc2	\area1,\GTE_MAC0
+	mtc2	\v1,\GTE_SXYP
+	subu	\area1,\zero,\area1
 	addiu	\t1_neg,\area1,-1
 	c2	GTE_NCLIP
 	.if	\gouraud
-	lw	$5,12(\face)
-	mtc2	$2,$8
-	sw	\s_v0,Input+8($14)
-	sw	$4,Input+40($14)
-	sw	$3,Input+56($14)
-	mfc2	\area2,$24
-	lw	$4,16(\face)
+	lw	\a1,12(\face)
+	mtc2	\v0,\GTE_IR0
+	sw	\s_v0,SP_CLIP_INPUT+8(\t6)
+	sw	\a0,SP_CLIP_INPUT+40(\t6)
+	sw	\v1,SP_CLIP_INPUT+56(\t6)
+	mfc2	\area2,\GTE_MAC0
+	lw	\a0,16(\face)
 	c2	GTE_DPCS
-	or	$2,\area1,\area2
-	andi	\flag20,$6,0x20
-	or	$2,$2,\flag20
+	or	\v0,\area1,\area2
+	andi	\flag20,\a2,0x20
+	or	\v0,\v0,\flag20
 	addiu	\flag20m,\flag20,-32
-	lw	$3,20(\face)
-	beqz	$2,$Ltquad_next\@
-	 addiu	$6,\area2,-1
-	mfc2	\col,$22
-	mtc2	$5,$20
-	mtc2	$4,$21
-	lw	$11,0($11)
-	mtc2	$3,$22
-	and	$2,\t1_neg,$6
-	and	$2,$2,\w0
+	lw	\v1,20(\face)
+	beqz	\v0,$Ltquad_next_\index
+	 addiu	\a2,\area2,-1
+	mfc2	\col,\GTE_RGB2
+	mtc2	\a1,\GTE_RGB0
+	mtc2	\a0,\GTE_RGB1
+	lw	\t3,0(\t3)
+	mtc2	\v1,\GTE_RGB2
+	and	\v0,\t1_neg,\a2
+	and	\v0,\v0,\w0
 	c2	GTE_DPCT
-	and	$2,$2,\flag20m
-	lw	$5,Mip($14)
-	lw	$6,0($12)
-	lui	$4,7
-	bltz	$2,$Ltquad_next\@
-	 ori	$4,$4,0xffe0
+	and	\v0,\v0,\flag20m
+	lw	\a1,SP_MIP(\t6)
+	lw	\a2,0(\t4)
+	lui	\a0,7
+	bltz	\v0,$Ltquad_next_\index
+	 ori	\a0,\a0,0xffe0
 	sra	\mip_ptr,\w1,4
-	and	\mip_ptr,\mip_ptr,$4
-	addu	\mip_ptr,\mip_ptr,$5
-	lw	$2,0($13)
-	lhu	$5,12(\mip_ptr)
-	sw	\v0_pos,Input($14)
-	sw	$11,Input+16($14)
-	sw	$6,Input+32($14)
+	and	\mip_ptr,\mip_ptr,\a0
+	addu	\mip_ptr,\mip_ptr,\a1
+	lw	\v0,0(\t5)
+	lhu	\a1,12(\mip_ptr)
+	sw	\v0_pos,SP_CLIP_INPUT(\t6)
+	sw	\t3,SP_CLIP_INPUT+16(\t6)
+	sw	\a2,SP_CLIP_INPUT+32(\t6)
 	addu	\mip_area,\area1,\area2
 	bgez	\mip_area,5f
-	 sw	$2,Input+48($14)
-	subu	\mip_area,$0,\mip_area
+	 sw	\v0,SP_CLIP_INPUT+48(\t6)
+	subu	\mip_area,\zero,\mip_area
 5:
-	sltu	$1,$5,\mip_area
+	sltu	$at,\a1,\mip_area
 	.else
-	lw	$15,0($11)
-	mtc2	$2,$8
-	sw	\s_v0,Input+8($14)
-	sw	$4,Input+40($14)
-	sw	$3,Input+56($14)
-	mfc2	\area2,$24
-	lw	$11,0($12)
+	lw	\t7,0(\t3)
+	mtc2	\v0,\GTE_IR0
+	sw	\s_v0,SP_CLIP_INPUT+8(\t6)
+	sw	\a0,SP_CLIP_INPUT+40(\t6)
+	sw	\v1,SP_CLIP_INPUT+56(\t6)
+	mfc2	\area2,\GTE_MAC0
+	lw	\t3,0(\t4)
 	c2	GTE_DPCS
-	or	$2,\area1,\area2
-	andi	\flag20,$8,0x20
-	or	$2,$2,\flag20
+	or	\v0,\area1,\area2
+	andi	\flag20,\t0,0x20
+	or	\v0,\v0,\flag20
 	addiu	\flag20m,\flag20,-32
-	lw	$10,0($13)
-	beqz	$2,$Ltquad_next\@
-	 addiu	$3,\area2,-1
-	mfc2	\col,$22
-	and	$2,\t1_neg,$3
-	and	$2,$2,\w0
-	and	$2,$2,\flag20m
-	lw	$4,Mip($14)
-	lui	$3,7
-	bltz	$2,$Ltquad_next\@
-	 ori	$3,$3,0xffe0
+	lw	\t2,0(\t5)
+	beqz	\v0,$Ltquad_next_\index
+	 addiu	\v1,\area2,-1
+	mfc2	\col,\GTE_RGB2
+	and	\v0,\t1_neg,\v1
+	and	\v0,\v0,\w0
+	and	\v0,\v0,\flag20m
+	lw	\a0,SP_MIP(\t6)
+	lui	\v1,7
+	bltz	\v0,$Ltquad_next_\index
+	 ori	\v1,\v1,0xffe0
 	sra	\mip_ptr,\w1,4
-	and	\mip_ptr,\mip_ptr,$3
-	addu	\mip_ptr,\mip_ptr,$4
-	lhu	$4,12(\mip_ptr)
-	sw	\v0_pos,Input($14)
-	sw	$15,Input+16($14)
-	sw	$11,Input+32($14)
+	and	\mip_ptr,\mip_ptr,\v1
+	addu	\mip_ptr,\mip_ptr,\a0
+	lhu	\a0,12(\mip_ptr)
+	sw	\v0_pos,SP_CLIP_INPUT(\t6)
+	sw	\t7,SP_CLIP_INPUT+16(\t6)
+	sw	\t3,SP_CLIP_INPUT+32(\t6)
 	addu	\mip_area,\area1,\area2
 	bgez	\mip_area,5f
-	 sw	$10,Input+48($14)
-	subu	\mip_area,$0,\mip_area
+	 sw	\t2,SP_CLIP_INPUT+48(\t6)
+	subu	\mip_area,\zero,\mip_area
 5:
-	sltu	$1,$4,\mip_area
+	sltu	$at,\a0,\mip_area
 	.endif
-	bnez	$1,6f
+	bnez	$at,6f
 	 nop
 	addi	\mip_ptr,\mip_ptr,16
 6:
 	lw	\tex0,0(\mip_ptr)
 	lw	\tex1,4(\mip_ptr)
 	lw	\tex2,8(\mip_ptr)
-	beqz	\flag20,$Ltquad_area_check\@
+	beqz	\flag20,$Ltquad_area_check_\index
 	 nop
-	bgez	\w0,$Ltquad_rescale\@
+	bgez	\w0,$Ltquad_rescale_\index
 	 nop
-	quad_backface_cull $14,$Ltquad_next\@
+	quad_backface_cull \t6,$Ltquad_next_\index
 	 nop
-$Ltquad_rescale\@:
-	rescale_verts $14,1,\v0,$11,$12,$13,$Ltquad_subdiv\@
-$Ltquad_push_even\@:
-	sw	$9,0($13)
-	sw	$10,4($13)
-	sw	$11,8($13)
-	j	$Ltquad_midpoints\@
-	 sw	$8,12($13)
-$Ltquad_area_check\@:
-	lw	$2,QuadArea($14)
+$Ltquad_rescale_\index:
+	rescale_verts \t6,1,\vert0,\t3,\t4,\t5,$Ltquad_subdiv_\index
+$Ltquad_push_even_\index:
+	sw	\t1,0(\t5)
+	sw	\t2,4(\t5)
+	sw	\t3,8(\t5)
+	j	$Ltquad_midpoints_\index
+	 sw	\t0,12(\t5)
+$Ltquad_area_check_\index:
+	lw	\v0,SP_QUAD_AREA(\t6)
 	nop
-	slt	$2,$2,\mip_area
-	beqz	$2,$Ltquad_emit\@
+	slt	\v0,\v0,\mip_area
+	beqz	\v0,$Ltquad_emit_\index
 	 nop
-$Ltquad_subdiv\@:
-	sw	\out,Out($14)
-	sw	\face,Current($14)
-	sw	$21,Bucket($14)
+$Ltquad_subdiv_\index:
+	sw	\out,SP_PRIM_OUT(\t6)
+	sw	\face,SP_SAVE_FACE(\t6)
+	sw	\s5,SP_CLIP_BUCKET(\t6)
 	.if	\gouraud
-	sw	\col,Color($14)
-	mfc2	$5,$20
+	sw	\col,SP_CLIP_CODE(\t6)
+	mfc2	\a1,\GTE_RGB0
 	sll	\col,\col,8
-	swl	\col,Input+14($14)
-	mfc2	$4,$21
-	sll	$5,$5,8
-	swl	$5,Input+30($14)
-	mfc2	$3,$22
-	sll	$4,$4,8
-	swl	$4,Input+46($14)
-	sll	$3,$3,8
-	swl	$3,Input+62($14)
+	swl	\col,SP_CLIP_INPUT+14(\t6)
+	mfc2	\a0,\GTE_RGB1
+	sll	\a1,\a1,8
+	swl	\a1,SP_CLIP_INPUT+30(\t6)
+	mfc2	\v1,\GTE_RGB2
+	sll	\a0,\a0,8
+	swl	\a0,SP_CLIP_INPUT+46(\t6)
+	sll	\v1,\v1,8
+	swl	\v1,SP_CLIP_INPUT+62(\t6)
 	.else
-	swc2	$22,Color($14)
+	swc2	\GTE_RGB2,SP_CLIP_CODE(\t6)
 	.endif
-	sw	\tex1,Texture($14)
-	swl	\tex0,Texture+1($14)
-	srl	$2,\tex2,16
-	sh	\tex0,Input+6($14)
-	sh	\tex1,Input+22($14)
-	sh	\tex2,Input+38($14)
-	sh	$2,Input+54($14)
-	begin_clipped_split 1,$15,$13,\len
-$Ltquad_midpoints\@:
-	project_clipped_midpoints 1,\gouraud,$15,$13,$12,$16
-	draw_clipped_edges 1,\gouraud,$15,$13,$16,$12,$11,$17,$10,\step
-	lw	$3,Out($15)
-	lw	$2,Limit($15)
-	lw	$4,First($15)
-	sltu	$2,$2,$3
-	beqz	$2,$Ltquad_child_start\@
-	 addiu	$7,$0,3
-	j	$Ltquad_after_subdiv\@
-	 sw	$4,Out($15)
-$Ltquad_child_start\@:
-	addiu	$2,$7,-1
-$Ltquad_child_body\@:
-	andi	$4,$2,3
-	sll	$3,$7,2
-	addu	$3,$13,$3
-	sll	$2,$7,4
-	addiu	$2,$2,32
-	addu	$10,$13,$2
-	addiu	$11,$13,16
-	sll	$2,$4,4
-	addiu	$2,$2,32
-	addu	$8,$13,$2
-	lw	$9,0($3)
-	lbu	$5,15($10)
-	lbu	$3,15($11)
-	lbu	$6,15($9)
-	lbu	$4,15($8)
-	and	$2,$6,$5
-	and	$2,$2,$3
-	and	$2,$2,$4
-	andi	$2,$2,0x1f
-	bnez	$2,$Ltquad_child_dec\@
-	 or	$2,$6,$5
-	or	$2,$2,$3
-	or	$2,$2,$4
-	andi	$2,$2,0x20
-	bnez	$2,$Ltquad_child_recurse\@
-	 addiu	$2,$15,LastFrame
-	lw	$6,Out($15)
-	lwc2	$12,8($10)
-	lwc2	$13,8($9)
-	lwc2	$14,8($11)
-	swc2	$12,8+\step($6)
-	swc2	$13,8($6)
+	sw	\tex1,SP_CLIP_TEX(\t6)
+	swl	\tex0,SP_CLIP_TEX+1(\t6)
+	srl	\v0,\tex2,16
+	sh	\tex0,SP_CLIP_INPUT+6(\t6)
+	sh	\tex1,SP_CLIP_INPUT+22(\t6)
+	sh	\tex2,SP_CLIP_INPUT+38(\t6)
+	sh	\v0,SP_CLIP_INPUT+54(\t6)
+	begin_clipped_split 1,\t7,\t5,\len
+$Ltquad_midpoints_\index:
+	project_clipped_midpoints 1,\gouraud,\t7,\t5,\t4,\s0
+	draw_clipped_edges 1,\gouraud,\t7,\t5,\s0,\t4,\t3,\s1,\t2,\step
+	lw	\v1,SP_PRIM_OUT(\t7)
+	lw	\v0,SP_PRIM_LIMIT(\t7)
+	lw	\a0,SP_SUBDIV_FIRST(\t7)
+	sltu	\v0,\v0,\v1
+	beqz	\v0,$Ltquad_child_start_\index
+	 addiu	\a3,\zero,3
+	j	$Ltquad_after_subdiv_\index
+	 sw	\a0,SP_PRIM_OUT(\t7)
+$Ltquad_child_start_\index:
+	addiu	\v0,\a3,-1
+$Ltquad_child_body_\index:
+	andi	\a0,\v0,3
+	sll	\v1,\a3,2
+	addu	\v1,\t5,\v1
+	sll	\v0,\a3,4
+	addiu	\v0,\v0,32
+	addu	\t2,\t5,\v0
+	addiu	\t3,\t5,16
+	sll	\v0,\a0,4
+	addiu	\v0,\v0,32
+	addu	\t0,\t5,\v0
+	lw	\t1,0(\v1)
+	lbu	\a1,15(\t2)
+	lbu	\v1,15(\t3)
+	lbu	\a2,15(\t1)
+	lbu	\a0,15(\t0)
+	and	\v0,\a2,\a1
+	and	\v0,\v0,\v1
+	and	\v0,\v0,\a0
+	andi	\v0,\v0,0x1f
+	bnez	\v0,$Ltquad_child_dec_\index
+	 or	\v0,\a2,\a1
+	or	\v0,\v0,\v1
+	or	\v0,\v0,\a0
+	andi	\v0,\v0,0x20
+	bnez	\v0,$Ltquad_child_recurse_\index
+	 addiu	\v0,\t7,SP_SUBDIV_LAST_FRAME
+	lw	\a2,SP_PRIM_OUT(\t7)
+	lwc2	\GTE_SXY0,8(\t2)
+	lwc2	\GTE_SXY1,8(\t1)
+	lwc2	\GTE_SXY2,8(\t3)
+	swc2	\GTE_SXY0,8+\step(\a2)
+	swc2	\GTE_SXY1,8(\a2)
 	c2	GTE_NCLIP
 	.if	\gouraud
-	lw	$2,12($9)
-	lw	$3,12($10)
-	sw	$2,4($6)
-	lw	$4,12($11)
-	sw	$3,16($6)
-	lw	$2,12($8)
-	sw	$4,40($6)
-	sw	$2,28($6)
+	lw	\v0,12(\t1)
+	lw	\v1,12(\t2)
+	sw	\v0,4(\a2)
+	lw	\a0,12(\t3)
+	sw	\v1,16(\a2)
+	lw	\v0,12(\t0)
+	sw	\a0,40(\a2)
+	sw	\v0,28(\a2)
 	.else
-	lw	$3,Color($15)
-	addiu	$2,$6,40
-	lui	$4,0x7700
-	subu	$2,$2,$4
-	sw	$2,0($6)
-	sw	$3,4($6)
-	lhu	$12,MaxArea($15)
+	lw	\v1,SP_CLIP_CODE(\t7)
+	addiu	\v0,\a2,40
+	lui	\a0,0x7700
+	subu	\v0,\v0,\a0
+	sw	\v0,0(\a2)
+	sw	\v1,4(\a2)
+	lhu	\t4,SP_SUBDIV_MAX_AREA(\t7)
 	.endif
-	mfc2	$5,$24
-	lwc2	$12,8($8)
-	lwl	$2,Texture+1($15)
-	lw	$3,Texture($15)
+	mfc2	\a1,\GTE_MAC0
+	lwc2	\GTE_SXY0,8(\t0)
+	lwl	\v0,SP_CLIP_TEX+1(\t7)
+	lw	\v1,SP_CLIP_TEX(\t7)
 	c2	GTE_NCLIP
-	lwr	$2,6($9)
-	lwr	$3,6($10)
-	sw	$2,12($6)
-	lwr	$4,6($11)
-	sw	$3,12+\step($6)
-	lwr	$2,6($8)
-	sw	$4,12+3*\step($6)
-	sw	$2,12+2*\step($6)
-	mfc2	$2,$24
+	lwr	\v0,6(\t1)
+	lwr	\v1,6(\t2)
+	sw	\v0,12(\a2)
+	lwr	\a0,6(\t3)
+	sw	\v1,12+\step(\a2)
+	lwr	\v0,6(\t0)
+	sw	\a0,12+3*\step(\a2)
+	sw	\v0,12+2*\step(\a2)
+	mfc2	\v0,\GTE_MAC0
 	.if	\gouraud
-	lhu	$3,MaxArea($15)
-	subu	$2,$5,$2
-	bgez	$2,7f
-	 swc2	$12,32($6)
-	subu	$2,$0,$2
+	lhu	\v1,SP_SUBDIV_MAX_AREA(\t7)
+	subu	\v0,\a1,\v0
+	bgez	\v0,7f
+	 swc2	\GTE_SXY0,32(\a2)
+	subu	\v0,\zero,\v0
 7:
-	sltu	$2,$3,$2
-	swc2	$14,44($6)
-	bnez	$2,$Ltquad_child_recurse\@
-	 addiu	$2,$15,LastFrame
-	lbu	$3,Color+3($15)
-	addiu	$2,$6,52
-	lui	$4,0x7400
-	subu	$2,$2,$4
-	sw	$2,0($6)
-	sb	$3,7($6)
+	sltu	\v0,\v1,\v0
+	swc2	\GTE_SXY2,44(\a2)
+	bnez	\v0,$Ltquad_child_recurse_\index
+	 addiu	\v0,\t7,SP_SUBDIV_LAST_FRAME
+	lbu	\v1,SP_CLIP_CODE+3(\t7)
+	addiu	\v0,\a2,52
+	lui	\a0,0x7400
+	subu	\v0,\v0,\a0
+	sw	\v0,0(\a2)
+	sb	\v1,7(\a2)
 	.else
-	swc2	$12,24($6)
-	subu	$2,$5,$2
-	bgez	$2,7f
-	 swc2	$14,32($6)
-	subu	$2,$0,$2
+	swc2	\GTE_SXY0,24(\a2)
+	subu	\v0,\a1,\v0
+	bgez	\v0,7f
+	 swc2	\GTE_SXY2,32(\a2)
+	subu	\v0,\zero,\v0
 7:
-	sltu	$2,$12,$2
-	bnez	$2,$Ltquad_child_recurse\@
-	 addiu	$2,$15,LastFrame
+	sltu	\v0,\t4,\v0
+	bnez	\v0,$Ltquad_child_recurse_\index
+	 addiu	\v0,\t7,SP_SUBDIV_LAST_FRAME
 	.endif
-	sw	$6,Last($15)
-	addiu	$6,$6,40+12*\gouraud
-	sw	$6,Out($15)
-	j	$Ltquad_child_loop\@
-	 addiu	$7,$7,-1
-$Ltquad_child_recurse\@:
+	sw	\a2,SP_SUBDIV_LAST(\t7)
+	addiu	\a2,\a2,40+12*\gouraud
+	sw	\a2,SP_PRIM_OUT(\t7)
+	j	$Ltquad_child_loop_\index
+	 addiu	\a3,\a3,-1
+$Ltquad_child_recurse_\index:
 	.if	\gouraud
-	beq	$13,$2,$Ltquad_child_dec\@
-	 sll	$2,$7,6
-	lbu	$4,31($13)
+	beq	\t5,\v0,$Ltquad_child_dec_\index
+	 sll	\v0,\a3,6
+	lbu	\a0,31(\t5)
 	nop
-	andi	$3,$4,0x3f
-	or	$4,$3,$2
-	sb	$4,31($13)
-	beqz	$4,$Ltquad_push_even\@
-	 addiu	$13,$13,FrameSize
+	andi	\v1,\a0,0x3f
+	or	\a0,\v1,\v0
+	sb	\a0,31(\t5)
+	beqz	\a0,$Ltquad_push_even_\index
+	 addiu	\t5,\t5,SP_SUBDIV_FRAME_SIZE
 	.else
-	beq	$13,$2,$Ltquad_child_dec\@
-	 andi	$4,$7,1
-	sb	$7,28($13)
-	beqz	$4,$Ltquad_push_even\@
-	 addiu	$13,$13,FrameSize
+	beq	\t5,\v0,$Ltquad_child_dec_\index
+	 andi	\a0,\a3,1
+	sb	\a3,28(\t5)
+	beqz	\a0,$Ltquad_push_even_\index
+	 addiu	\t5,\t5,SP_SUBDIV_FRAME_SIZE
 	.endif
-	sw	$8,0($13)
-	sw	$9,4($13)
-	sw	$10,8($13)
-	j	$Ltquad_midpoints\@
-	 sw	$11,12($13)
-$Ltquad_child_dec\@:
-	addiu	$7,$7,-1
-$Ltquad_child_loop\@:
-	bgez	$7,$Ltquad_child_body\@
-	 addiu	$2,$7,-1
-	addiu	$2,$15,Stack
-	beq	$13,$2,$Ltquad_finish\@
+	sw	\t0,0(\t5)
+	sw	\t1,4(\t5)
+	sw	\t2,8(\t5)
+	j	$Ltquad_midpoints_\index
+	 sw	\t3,12(\t5)
+$Ltquad_child_dec_\index:
+	addiu	\a3,\a3,-1
+$Ltquad_child_loop_\index:
+	bgez	\a3,$Ltquad_child_body_\index
+	 addiu	\v0,\a3,-1
+	addiu	\v0,\t7,SP_SUBDIV_STACK
+	beq	\t5,\v0,$Ltquad_finish_\index
 	 nop
 	.if	\gouraud
-	lbu	$7,-65($13)
-	addiu	$13,$13,-FrameSize
-	j	$Ltquad_child_dec\@
-	 srl	$7,$7,6
+	lbu	\a3,-65(\t5)
+	addiu	\t5,\t5,-SP_SUBDIV_FRAME_SIZE
+	j	$Ltquad_child_dec_\index
+	 srl	\a3,\a3,6
 	.else
-	lbu	$7,-68($13)
-	j	$Ltquad_child_dec\@
-	 addiu	$13,$13,-FrameSize
+	lbu	\a3,-68(\t5)
+	j	$Ltquad_child_dec_\index
+	 addiu	\t5,\t5,-SP_SUBDIV_FRAME_SIZE
 	.endif
-$Ltquad_finish\@:
-	finish_split $15,$Ltquad_after_subdiv\@
-$Ltquad_after_subdiv\@:
-	lw	\out,Out($14)
-	lw	$2,Limit($14)
-	lw	\face,Current($14)
-	sltu	$2,\out,$2
-	bnez	$2,$Ltquad_next\@
+$Ltquad_finish_\index:
+	finish_split \t7,$Ltquad_after_subdiv_\index
+$Ltquad_after_subdiv_\index:
+	lw	\out,SP_PRIM_OUT(\t6)
+	lw	\v0,SP_PRIM_LIMIT(\t6)
+	lw	\face,SP_SAVE_FACE(\t6)
+	sltu	\v0,\out,\v0
+	bnez	\v0,$Ltquad_next_\index
 	 nop
 	j	\next
-	 sw	\out,Out($14)
-$Ltquad_emit\@:
-	lw	$2,Limit($14)
-	lwl	$3,2($21)
+	 sw	\out,SP_PRIM_OUT(\t6)
+$Ltquad_emit_\index:
+	lw	\v0,SP_PRIM_LIMIT(\t6)
+	lwl	\v1,2(\s5)
 	.if	\gouraud
 	sw	\col,4(\out)
-	sltu	$4,$2,\out
+	sltu	\a0,\v0,\out
 	sw	\tex0,12(\out)
 	sw	\tex1,24(\out)
 	sw	\tex2,48(\out)
 	swl	\tex2,37(\out)
-	swc2	$20,16(\out)
-	swc2	$21,40(\out)
-	swc2	$22,28(\out)
-	lui	$2,\len<<8
-	swc2	$12,44(\out)
-	lw	$5,Input+24($14)
-	swc2	$13,8(\out)
-	srl	$3,$3,8
-	sw	$5,20(\out)
-	or	$3,$3,$2
-	swc2	$14,32(\out)
+	swc2	\GTE_RGB0,16(\out)
+	swc2	\GTE_RGB1,40(\out)
+	swc2	\GTE_RGB2,28(\out)
+	lui	\v0,\len<<8
+	swc2	\GTE_SXY0,44(\out)
+	lw	\a1,SP_CLIP_INPUT+24(\t6)
+	swc2	\GTE_SXY1,8(\out)
+	srl	\v1,\v1,8
+	sw	\a1,20(\out)
+	or	\v1,\v1,\v0
+	swc2	\GTE_SXY2,32(\out)
 	.else
-	swc2	$22,4(\out)
-	sltu	$4,$2,\out
+	swc2	\GTE_RGB2,4(\out)
+	sltu	\a0,\v0,\out
 	sw	\tex0,12(\out)
 	sw	\tex1,20(\out)
 	sw	\tex2,36(\out)
 	swl	\tex2,29(\out)
-	lui	$2,\len<<8
-	swc2	$12,32(\out)
-	lw	$5,Input+24($14)
-	swc2	$13,8(\out)
-	srl	$3,$3,8
-	sw	$5,16(\out)
-	or	$3,$3,$2
-	swc2	$14,24(\out)
+	lui	\v0,\len<<8
+	swc2	\GTE_SXY0,32(\out)
+	lw	\a1,SP_CLIP_INPUT+24(\t6)
+	swc2	\GTE_SXY1,8(\out)
+	srl	\v1,\v1,8
+	sw	\a1,16(\out)
+	or	\v1,\v1,\v0
+	swc2	\GTE_SXY2,24(\out)
 	.endif
-	sll	$2,\out,8
-	sw	$3,0(\out)
+	sll	\v0,\out,8
+	sw	\v1,0(\out)
 	addiu	\out,\out,4*(\len+1)
-	bnez	$4,$Ltquad_end\@
-	 swl	$2,2($21)
-$Ltquad_next\@:
-	lw	$2,EndFace($14)
+	bnez	\a0,$Ltquad_end_\index
+	 swl	\v0,2(\s5)
+$Ltquad_next_\index:
+	lw	\v0,SP_SAVE_END(\t6)
 	addiu	\face,\face,\stride
-	bne	\face,$2,$Ltquad_loop\@
+	bne	\face,\v0,$Ltquad_loop_\index
 	 nop
-$Ltquad_end\@:
-	sw	\out,Out($14)
+$Ltquad_end_\index:
+	sw	\out,SP_PRIM_OUT(\t6)
 	.endm
 
 /* race_render_clipped_sector_part(const void *sector_part)
- *   In:        $4 (a0) = track sector geometry part header (vertex table ptr
+ *   In:        $a0 = track sector geometry part header (vertex table ptr
  *                        @ +0; F3..GT4 stream ptrs @ +4..+32; u32 vert_count
  *                        @ +44; u16 counts @ +48..+62); Scratchpad camera,
- *                        frustum, OT, prim, sector depth-shift (Shift=154),
+ *                        frustum, OT, prim, sector depth-shift (SP_SECTOR_SHIFT=154),
  *                        and COP2 RT/TR/LLM/LCM/fog state loaded by caller
- *   Out:       updates Scratchpad Out (104) and links clipped/subdivided
- *              sector primitives into Ot (100)
- *   Clobbers:  $1-$15, $24-$25, hi/lo; Scratchpad Vertices (112) and clip/
+ *   Out:       updates Scratchpad SP_PRIM_OUT (104) and links clipped/subdivided
+ *              sector primitives into SP_OT (100)
+ *   Clobbers:  $at, $v0-$v1, $a0-$a3, $t0-$t9, hi/lo; Scratchpad SP_VERT_CACHE (112) and clip/
  *              subdivision/mip workspace (156..944); COP2 RT reset to Q12
  *              identity (4096), TR zeroed, COP2 data V0-V1/RGBC/IR0-IR3/
  *              SXY0-SXYP/RGB0-RGB2/MAC0-MAC3/LZCS/LZCR and ctrl FLAG
- *   Preserves: $16-$23, $28-$31 */
+ *   Preserves: $s0-$s7, $gp, $sp, $fp, $ra */
 	.globl	race_render_clipped_sector_part
 	.ent	race_render_clipped_sector_part
 race_render_clipped_sector_part:
 	addiu	$sp,$sp,-8264
-	sw	$22,8248($sp)
-	move	$22,$4
-	sw	$31,8256($sp)
-	sw	$23,8252($sp)
-	sw	$21,8244($sp)
-	sw	$20,8240($sp)
-	sw	$19,8236($sp)
-	sw	$18,8232($sp)
-	sw	$17,8228($sp)
-	sw	$16,8224($sp)
-	lw	$2,44($22)
+	sw	\s6,8248($sp)
+	move	\s6,\a0
+	sw	\ra,8256($sp)
+	sw	\s7,8252($sp)
+	sw	\s5,8244($sp)
+	sw	\s4,8240($sp)
+	sw	\s3,8236($sp)
+	sw	\s2,8232($sp)
+	sw	\s1,8228($sp)
+	sw	\s0,8224($sp)
+	lw	\v0,44(\s6)
 	nop
-	beqz	$2,$Ldone
-	 addiu	$7,$sp,16
-	lw	$10,0($22)
-	addiu	$2,$sp,32
-	lui	$1,Scratch
-	sw	$2,Vertices($1)
-	lw	$2,44($22)
-	addiu	$17,$0,1
-	sll	$2,$2,3
-	addu	$2,$10,$2
-	addiu	$16,$2,8
-	lwc2	$0,0($10)
-	lwc2	$1,4($10)
-	lw	$13,12($10)
+	beqz	\v0,$Ldone
+	 addiu	\a3,$sp,16
+	lw	\t2,0(\s6)
+	addiu	\v0,$sp,32
+	lui	$at,SP_BASE_HI
+	sw	\v0,SP_VERT_CACHE($at)
+	lw	\v0,44(\s6)
+	addiu	\s1,\zero,1
+	sll	\v0,\v0,3
+	addu	\v0,\t2,\v0
+	addiu	\s0,\v0,8
+	lwc2	\GTE_VXY0,0(\t2)
+	lwc2	\GTE_VZ0,4(\t2)
+	lw	\t5,12(\t2)
 	c2	GTE_RTPS
 $Lproject:
-	bgez	$8,1f
-	 sh	$8,0($7)
-	subu	$8,$0,$8
+	bgez	\t0,1f
+	 sh	\t0,0(\a3)
+	subu	\t0,\zero,\t0
 1:
-	bgez	$3,2f
-	 move	$2,$8
-	ori	$5,$5,2
+	bgez	\v1,2f
+	 move	\v0,\t0
+	ori	\a1,\a1,2
 2:
-	bgez	$9,3f
-	 sh	$9,2($7)
-	subu	$9,$0,$9
+	bgez	\t1,3f
+	 sh	\t1,2(\a3)
+	subu	\t1,\zero,\t1
 3:
-	bgez	$12,4f
-	 or	$2,$2,$9
-	ori	$5,$5,4
+	bgez	\t4,4f
+	 or	\v0,\v0,\t1
+	ori	\a1,\a1,4
 4:
-	bgez	$6,5f
-	 sh	$6,6($7)
-	subu	$6,$0,$6
+	bgez	\a2,5f
+	 sh	\a2,6(\a3)
+	subu	\a2,\zero,\a2
 5:
-	bgez	$4,6f
-	 or	$2,$2,$6
-	ori	$5,$5,8
+	bgez	\a0,6f
+	 or	\v0,\v0,\a2
+	ori	\a1,\a1,8
 6:
-	bgez	$11,7f
-	 sw	$2,12($7)
-	ori	$5,$5,0x10
+	bgez	\t3,7f
+	 sw	\v0,12(\a3)
+	ori	\a1,\a1,0x10
 7:
-	bgez	$15,8f
-	 sw	$14,8($7)
-	ori	$5,$5,0x20
+	bgez	\t7,8f
+	 sw	\t6,8(\a3)
+	ori	\a1,\a1,0x20
 8:
-	mfc2	$8,$9
-	mfc2	$9,$10
-	mfc2	$6,$11
-	cfc2	$15,$31
-	mfc2	$14,$14
+	mfc2	\t0,\GTE_IR1
+	mfc2	\t1,\GTE_IR2
+	mfc2	\a2,\GTE_IR3
+	cfc2	\t7,\GTE_FLAG
+	mfc2	\t6,\GTE_SXY2
 	c2	GTE_MVMVA_LLM_IR_SF1
-	andi	$2,$8,0xffff
-	lw	$4,8($10)
-	sll	$3,$9,16
-	or	$2,$2,$3
-	mtc2	$2,$2
-	mtc2	$6,$3
-	mfc2	$3,$9
-	mfc2	$12,$10
+	andi	\v0,\t0,0xffff
+	lw	\a0,8(\t2)
+	sll	\v1,\t1,16
+	or	\v0,\v0,\v1
+	mtc2	\v0,\GTE_VXY1
+	mtc2	\a2,\GTE_VZ1
+	mfc2	\v1,\GTE_IR1
+	mfc2	\t4,\GTE_IR2
 	c2	GTE_MVMVA_LCM_V1_SF1
-	sh	$5,4($7)
-	mtc2	$4,$0
-	mtc2	$13,$1
-	addiu	$10,$10,8
-	addiu	$7,$7,16
-	lw	$13,12($10)
-	mfc2	$4,$9
-	mfc2	$11,$10
+	sh	\a1,4(\a3)
+	mtc2	\a0,\GTE_VXY0
+	mtc2	\t5,\GTE_VZ0
+	addiu	\t2,\t2,8
+	addiu	\a3,\a3,16
+	lw	\t5,12(\t2)
+	mfc2	\a0,\GTE_IR1
+	mfc2	\t3,\GTE_IR2
 	c2	GTE_RTPS
-	bne	$10,$16,$Lproject
-	 slt	$5,$6,$17
-	ctc2	$0,$5
-	ctc2	$0,$6
-	ctc2	$0,$7
-	addiu	$1,$0,4096
-	ctc2	$1,$0
-	ctc2	$0,$1
-	ctc2	$1,$2
-	ctc2	$0,$3
-	ctc2	$1,$4
-	plain_triangles 0,0,$12,$7,$6,$5,$8,$11,12,4,clip_and_emit_polygon,$Lf4
+	bne	\t2,\s0,$Lproject
+	 slt	\a1,\a2,\s1
+	ctc2	\zero,\GTE_TRX
+	ctc2	\zero,\GTE_TRY
+	ctc2	\zero,\GTE_TRZ
+	addiu	$at,\zero,4096
+	ctc2	$at,\GTE_RT11_RT12
+	ctc2	\zero,\GTE_RT13_RT21
+	ctc2	$at,\GTE_RT22_RT23
+	ctc2	\zero,\GTE_RT31_RT32
+	ctc2	$at,\GTE_RT33
+	plain_triangles 0,0,\t4,\a3,\a2,\a1,\t0,\t3,12,4,clip_and_emit_polygon,$Lf4
 $Lf4:
-	plain_quads 1,0,$19,$18,$24,$10,$11,$12,$13,$9,$14,$8,$3,$2,12,5,clip_and_emit_polygon,$Lg3
+	plain_quads 1,0,\s3,\s2,\t8,\t2,\t3,\t4,\t5,\t1,\t6,\t0,\v1,\v0,12,5,clip_and_emit_polygon,$Lg3
 $Lg3:
-	plain_triangles 2,1,$11,$8,$7,$6,$5,$12,20,6,ClipAndSubmitGouraudPolygon,$Lg4
+	plain_triangles 2,1,\t3,\t0,\a3,\a2,\a1,\t4,20,6,ClipAndSubmitGouraudPolygon,$Lg4
 $Lg4:
-	plain_quads 3,1,$18,$19,$14,$9,$12,$13,$11,$8,$10,$24,$2,$3,24,8,ClipAndSubmitGouraudPolygon,$Lft3
+	plain_quads 3,1,\s2,\s3,\t6,\t1,\t4,\t5,\t3,\t0,\t2,\t8,\v0,\v1,24,8,ClipAndSubmitGouraudPolygon,$Lft3
 $Lft3:
-	textured_triangles 4,0,$12,$11,$19,$15,$7,$6,$8,$10,$13,$14,$9,$10,$17,$18,$13,$14,$6,$7,$3,$2,12,7,8,$Lft4
+	textured_triangles 4,0,\t4,\t3,\s3,\t7,\a3,\a2,\t0,\t2,\t5,\t6,\t1,\t2,\s1,\s2,\t5,\t6,\a2,\a3,\v1,\v0,12,7,8,$Lft4
 $Lft4:
-	textured_quads 5,0,$3,$25,$17,$20,$16,$10,$9,$15,$24,$8,$18,$19,$5,$6,$7,$4,$9,$9,$15,$8,$2,$3,12,9,8,$Lgt3
+	textured_quads 5,0,\v1,\t9,\s1,\s4,\s0,\t2,\t1,\t7,\t8,\t0,\s2,\s3,\a1,\a2,\a3,\a0,\t1,\t1,\t7,\t0,\v0,\v1,12,9,8,$Lgt3
 $Lgt3:
-	textured_triangles 6,1,$13,$10,$20,$14,$8,$7,$6,$11,$12,$15,$11,$17,$18,$19,$14,$12,$7,$8,$2,$3,20,9,12,$Lgt4
+	textured_triangles 6,1,\t5,\t2,\s4,\t6,\t0,\a3,\a2,\t3,\t4,\t7,\t3,\s1,\s2,\s3,\t6,\t4,\a3,\t0,\v0,\v1,20,9,12,$Lgt4
 $Lgt4:
-	textured_quads 7,1,$4,$18,$24,$19,$15,$9,$8,$10,$16,$17,$25,$20,$7,$8,$10,$9,$16,$8,$16,$7,$3,$4,24,12,12,$Ldone
+	textured_quads 7,1,\a0,\s2,\t8,\s3,\t7,\t1,\t0,\t2,\s0,\s1,\t9,\s4,\a3,\t0,\t2,\t1,\s0,\t0,\s0,\a3,\v1,\a0,24,12,12,$Ldone
 $Ldone:
-	lw	$31,8256($sp)
-	lw	$23,8252($sp)
-	lw	$22,8248($sp)
-	lw	$21,8244($sp)
-	lw	$20,8240($sp)
-	lw	$19,8236($sp)
-	lw	$18,8232($sp)
-	lw	$17,8228($sp)
-	lw	$16,8224($sp)
-	jr	$31
+	lw	\ra,8256($sp)
+	lw	\s7,8252($sp)
+	lw	\s6,8248($sp)
+	lw	\s5,8244($sp)
+	lw	\s4,8240($sp)
+	lw	\s3,8236($sp)
+	lw	\s2,8232($sp)
+	lw	\s1,8228($sp)
+	lw	\s0,8224($sp)
+	jr	\ra
 	 addiu	$sp,$sp,8264
 	.end	race_render_clipped_sector_part
+	.endm
+
+	render_with_registers

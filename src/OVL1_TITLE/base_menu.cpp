@@ -3,6 +3,9 @@
  * and CD stream teardown helper (backing buffers live in title_buffers_data.c).
  */
 #include "cd_stream.h"
+#include "movie_pad_table.h"
+#include "menu_assets.h"
+#include "view_clip.h"
 #include "menu_draw.h"
 #include "title_storage.h"
 #include "title_context.h"
@@ -10,16 +13,10 @@
 #include "gt2_volume_ids.h"
 #include "base_menu.h"
 
-extern "C" {
 TitleOverlayHead g_title_overlay_head TITLE_BSS;
 unsigned char g_title_ctx_state[4] TITLE_BSS;
 BaseMenu *g_title_menu_ptr TITLE_BSS;
 unsigned char *g_title_font_end TITLE_BSS;
-}
-
-extern "C" unsigned char g_movie_pad_table[];
-extern "C" int arcade_load_asset_pack(unsigned int *, int);
-extern "C" void ot_layer_set_clip(MenuOtLayer *layer, ViewRect *rect);
 
 void BaseMenu::draw_page(BaseMenuPage *page, MenuOtLayer *layer, int alpha)
 {
@@ -250,10 +247,10 @@ void BaseMenu::on_draw()
     alpha = (m_trans_timer << 7) / MENU_TRANS_FRAMES;
     if (m_trans_timer > 0) {
         draw_page(m_prev_page, &m_ot_layer[3], alpha);
-        ot_layer_set_clip(&m_ot_layer[3], &prev_rect);
+        ot_layer_set_clip((ViewOtLayer *)&m_ot_layer[3], &prev_rect);
     }
     draw_page(m_page_stack[m_page_sp], &m_ot_layer[2], 128 - alpha);
-    ot_layer_set_clip(&m_ot_layer[2], &cur_rect);
+    ot_layer_set_clip((ViewOtLayer *)&m_ot_layer[2], &cur_rect);
     {
         ViewRect *r = (ViewRect *)menu_alloc_clip(m_ot_layer[1].ot, 0);
         r->x = 0;

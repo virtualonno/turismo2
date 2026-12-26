@@ -1,3 +1,4 @@
+#include "psx_thunks.h"
 #include "gt2_config.h"
 #include "compiler.h"
 #include "vsync_list.h"
@@ -29,12 +30,7 @@ extern long card_event_flag_handlers(void);
 void vsync_list_add(void *, void *);
 extern void card_vsync_entry(struct CardManagerState *) __asm__("card_manager_vsync_update");
 
-__asm__(".text\n"
-        ".align 2\n"
-        ".globl card_manager_init\n"
-        "card_manager_init:\n"
-        "\tlui $4, %hi(g_card_manager_state)\n"
-        "\taddiu $4, $4, %lo(g_card_manager_state)\n");
+PSX_ENTRY_card_manager_init();
 static void card_manager_init(struct CardManagerState *mc)
     __asm__(".L_card_manager_init_body");
 static void card_manager_init(struct CardManagerState *mc)
@@ -77,12 +73,7 @@ static void card_manager_init(struct CardManagerState *mc)
     vsync_list_add(&g_display_vsync_state.list, &mc->hook);
 }
 
-__asm__(".text\n"
-        ".align 2\n"
-        ".globl card_manager_shutdown\n"
-        "card_manager_shutdown:\n"
-        "\tlui $4, %hi(g_card_manager_state)\n"
-        "\taddiu $4, $4, %lo(g_card_manager_state)\n");
+PSX_ENTRY_card_manager_shutdown();
 static void card_manager_shutdown(struct CardManagerState *mc)
     __asm__(".L_card_manager_shutdown_body");
 static void card_manager_shutdown(struct CardManagerState *mc)

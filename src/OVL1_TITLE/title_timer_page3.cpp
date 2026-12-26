@@ -2,9 +2,6 @@
 #include "base_menu.h"
 #include "title_timer_page.h"
 
-
-extern struct TitlePageData g_title_menu_labeled_page;
-
 extern "C" int title_choice5_root_update(int active)
 {
     BaseMenu *menu = g_title_menu_ptr;

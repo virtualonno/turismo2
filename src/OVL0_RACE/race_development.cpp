@@ -22,16 +22,6 @@ void race_run_development(int mode)
     loop.run_race(mode);
 }
 
-
-extern RaceContext g_race_context;
-void race_ctx_clear_reset_flags(RaceContext *ctx);
-extern "C" int run_gran_turismo_race_loop(int mode);
-
-extern "C" void race_load_selected_record(void);
-extern "C" void loadFontTexturePage(int);
-extern "C" void race_start_sound_bank_once(RaceContext *, int);
-extern "C" void restore_sequence_buffer_state(void *);
-extern "C" void overlay_switch_to_default_entry(int);
 static inline unsigned int *race_aligned(void *base, unsigned long offset)
 {
     return (unsigned int *)(((unsigned long)base + offset + 3) & ~3UL);

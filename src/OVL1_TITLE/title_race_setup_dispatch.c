@@ -1,18 +1,14 @@
 #include "gt2_config.h"
 #include "gt2_race_config.h"
 #include "gt2_volume_ids.h"
-#include "menu_race_data.h"
+#include "volume_directory.h"
+#include "title_race_setup.h"
 #include "overlay_transition_state.h"
 
 /* The font pack reuses the race data and TIM work area. */
 u_long g_title_font_pack[0xc8000 / sizeof(u_long)] __attribute__((common));
 
-extern "C" RaceSetup *title_prepare_event_race_setup(void);
-extern "C" RaceSetup *title_prepare_license_race_setup(void);
-extern "C" int title_prepare_arcade_race_setup(void);
-extern "C" void title_prepare_garage_race_entries(void);
-
-extern "C" void title_dispatch_race_setup(void)
+void title_dispatch_race_setup(void)
 {
     unsigned long base = (unsigned long)&g_game_state;
     RaceSetup *setup = (RaceSetup *)(base + 0xbf7c);
@@ -44,7 +40,7 @@ extern "C" void title_dispatch_race_setup(void)
 #if !GT2_COMPRESSED_LICENSE_FILES
                 volume_read_file(GTMenuLookupValueByName(setup->name), g_title_race_table_buffer);
 #else
-                volume_read_file_alt(GTMenuLookupValueByName(setup->name), (signed char *)g_title_race_table_buffer);
+                volume_inflate_file(GTMenuLookupValueByName(setup->name), (signed char *)g_title_race_table_buffer);
 #endif
                 copy_replay_data_to_second_slot(g_title_race_table_buffer);
                 g_gtmenu_event_directory = load_gtmenu_event_directory(g_title_race_table_buffer, 0x30000);
@@ -70,16 +66,13 @@ extern "C" void title_dispatch_race_setup(void)
     }
 }
 
-extern "C" void title_read_asset_pack(void *data, int index)
+void title_read_asset_pack(void *data, int index)
 {
     volume_read_file(index, data);
     get_asset_pack_size(index);
 }
 
-extern "C" void gpu_upload_tim_block_to_rect(u_long *p, RECT *r);
-extern "C" void gpu_dma_sync(void);
-
-extern "C" void title_upload_tim_to_texture_page(u_long *tim, int tpage)
+void title_upload_tim_to_texture_page(u_long *tim, int tpage)
 {
     u_long *p = tim + 2;
     RECT rect;
@@ -94,8 +87,6 @@ extern "C" void title_upload_tim_to_texture_page(u_long *tim, int tpage)
     gpu_upload_tim_block_to_rect(p, &rect);
     gpu_dma_sync();
 }
-
-extern "C" void initialize_regional_car_table(void *, int);
 
 #if GT2_DISC_ARCADE
 short g_title_tpage14_tim_indices[8] = GT2_VOL_TITLE_PAGE14;
@@ -116,16 +107,16 @@ int g_title_tpage6_tim_indices[7] = { 60, 61, 60, 60, 60, 60, 60 };
 
 unsigned char g_title_regional_car_table_buffer[0xc800] = { 0 };
 
-extern "C" void title_initialize_textures_and_car_table(void)
+void title_initialize_textures_and_car_table(void)
 {
 #if !GT2_HAS_LOCALIZED_TITLE_FILES
     u_long *tim = g_title_font_pack;
     u_long *clut, *image;
     RECT rect;
 
-    volume_read_file_alt(35, (signed char *)tim);
+    volume_inflate_file(35, (signed char *)tim);
     title_upload_tim_to_texture_page(tim, 13);
-    volume_read_file_alt(33, (signed char *)tim);
+    volume_inflate_file(33, (signed char *)tim);
 
     clut = tim + 2;
     rect.x = 384;
@@ -156,7 +147,7 @@ extern "C" void title_initialize_textures_and_car_table(void)
 }
 
 #if !GT2_HAS_LOCALIZED_TITLE_FILES
-extern "C" void title_load_localized_textures(void)
+void title_load_localized_textures(void)
 {
     u_long *tim = g_title_font_pack;
     int index = *(unsigned char *)&g_game_state;
@@ -165,9 +156,8 @@ extern "C" void title_load_localized_textures(void)
     title_upload_tim_to_texture_page(tim, 14);
 }
 #else
-extern "C" void volume_read_file_alt(int, signed char *);
 
-extern "C" void title_load_localized_textures(void)
+void title_load_localized_textures(void)
 {
     u_long *tim = g_title_font_pack;
     u_long *clut, *image;
@@ -176,9 +166,9 @@ extern "C" void title_load_localized_textures(void)
 
     title_read_asset_pack(tim, g_title_tpage14_tim_indices[index]);
     title_upload_tim_to_texture_page(tim, 14);
-    volume_read_file_alt(GT2_VOL_TITLE_PAGE12, (signed char *)tim);
+    volume_inflate_file(GT2_VOL_TITLE_PAGE12, (signed char *)tim);
     title_upload_tim_to_texture_page(tim, 12);
-    volume_read_file_alt(g_title_tpage6_tim_indices[index], (signed char *)tim);
+    volume_inflate_file(g_title_tpage6_tim_indices[index], (signed char *)tim);
 
     clut = tim + 2;
     rect.x = 384;
@@ -195,15 +185,13 @@ extern "C" void title_load_localized_textures(void)
     gpu_upload_tim_block_to_rect(image, &rect);
 }
 
-extern "C" void volume_read_file_alt(int, signed char *);
-
-extern "C" void title_load_language_menu_textures(void)
+void title_load_language_menu_textures(void)
 {
     u_long *tim = g_title_font_pack;
     u_long *clut, *image;
     RECT rect;
 
-    volume_read_file_alt(GT2_VOL_TITLE_CLUT_IMAGE, (signed char *)tim);
+    volume_inflate_file(GT2_VOL_TITLE_CLUT_IMAGE, (signed char *)tim);
     clut = tim + 2;
     rect.x = 384;
     rect.y = 511;
@@ -218,47 +206,24 @@ extern "C" void title_load_language_menu_textures(void)
     rect.h = ((u_short *)image)[5];
     gpu_upload_tim_block_to_rect(image, &rect);
 
-    volume_read_file_alt(GT2_VOL_TITLE_PAGE28, (signed char *)tim);
+    volume_inflate_file(GT2_VOL_TITLE_PAGE28, (signed char *)tim);
     title_upload_tim_to_texture_page(tim, 28);
 }
 #endif
 
-extern "C" void title_load_active_record();
-extern "C" void __8BaseMenu(void *);
-extern "C" void set_root_page__8BaseMenuP12BaseMenuPage(void *, void *);
-extern "C" void destroy_base_menu(void *, int) __asm__("_._8BaseMenu");
-extern "C" int exec__14ScreenViewLoop(void *);
-extern "C" void title_apply_pad_level_calibrations(const unsigned char *);
-extern "C" void overlay_switch_to_entry(int, ...);
-extern "C" void title_load_next_car_and_switch_overlay();
-extern "C" void race_session_overlay_entry(int);
-extern "C" void gpu_set_display_disable(int);
-extern "C" void overlay_return(int);
-extern "C" int title_load_read_selected_file(void *);
-extern "C" void title_unpack_replay_from_entry_blocks(void *, void *, int);
-struct TitleFade;
-extern unsigned char g_overlay_transition_state[];
-extern struct TitlePageData g_title_load_and_language_pages[];
-extern struct TitlePageData g_title_menu_list_page;
-extern struct TitlePageData g_title_choice3_root_page;
-extern struct TitlePageData g_title_choice4_root_page;
-extern struct TitlePageData g_title_selection_transition_pages[];
-extern struct TitlePageData g_title_menu_page_pair[];
-extern struct TitlePageData g_title_hook_menu_entry_page_data;
-
-extern "C" void title_run_main_menu(int unused_entry_param)
+void title_run_main_menu(int unused_entry_param)
 {
     char task[544];
     int result;
 
     /* Run top-level BaseMenu loop and dispatch overlay switches into game modes. */
     title_initialize_textures_and_car_table();
-    if (!((OverlayTransitionState *)&g_overlay_transition_state)->ready) {
+    if (!((struct OverlayTransitionState *)&g_overlay_transition_state)->ready) {
         title_load_active_record();
 #if GT2_LOCALE_EU
         title_load_language_menu_textures();
 #endif
-        ((OverlayTransitionState *)&g_overlay_transition_state)->ready = 1;
+        ((struct OverlayTransitionState *)&g_overlay_transition_state)->ready = 1;
         __8BaseMenu(task);
         set_root_page__8BaseMenuP12BaseMenuPage(task, g_title_load_and_language_pages);
         do {
@@ -273,13 +238,14 @@ extern "C" void title_run_main_menu(int unused_entry_param)
     title_load_active_record();
     {
         unsigned char *base = (unsigned char *)&g_game_state;
+        short *p;
         title_apply_pad_level_calibrations(base);
         title_load_localized_textures();
-        short *p = (short *)(base + 184);
+        p = (short *)(base + 184);
         p[34] = 0;
         p[35] = 0;
     }
-    switch (((OverlayTransitionState *)&g_overlay_transition_state)->flag) {
+    switch (((struct OverlayTransitionState *)&g_overlay_transition_state)->flag) {
     case 2: goto resume;
     case 0: break;
     case 3:
@@ -297,15 +263,15 @@ menu:
     } while (1);
     destroy_base_menu(task, 2);
     gpu_set_display_disable(1);
-    switch (((OverlayTransitionState *)&g_overlay_transition_state)->choice) {
+    switch (((struct OverlayTransitionState *)&g_overlay_transition_state)->choice) {
     case 0:
-        ((OverlayTransitionState *)&g_overlay_transition_state)->mode = GT2_TITLE_START_MODE;
-        ((OverlayTransitionState *)&g_overlay_transition_state)->flag = GT2_TITLE_START_FLAG;
+        ((struct OverlayTransitionState *)&g_overlay_transition_state)->mode = GT2_TITLE_START_MODE;
+        ((struct OverlayTransitionState *)&g_overlay_transition_state)->flag = GT2_TITLE_START_FLAG;
         overlay_return(GT2_TITLE_START_OVERLAY);
         goto first;
     case 1:
-        ((OverlayTransitionState *)&g_overlay_transition_state)->mode = 2;
-        ((OverlayTransitionState *)&g_overlay_transition_state)->flag = 2;
+        ((struct OverlayTransitionState *)&g_overlay_transition_state)->mode = 2;
+        ((struct OverlayTransitionState *)&g_overlay_transition_state)->flag = 2;
         goto resume;
     default:
     case 3:
@@ -359,7 +325,8 @@ first:
         destroy_base_menu(task, 2);
         goto menu;
     case 6: {
-        OverlayTransitionState *s = (OverlayTransitionState *)&g_overlay_transition_state;
+        int n, total;
+        struct OverlayTransitionState *s = (struct OverlayTransitionState *)&g_overlay_transition_state;
 #if GT2_DISC_ARCADE
         int cycle = s->cycle;
         s->mode = 0;
@@ -369,13 +336,13 @@ first:
         s->cycle = cycle;
         if (!cycle)
             overlay_return(5);
-        int n = s->count;
+        n = s->count;
 #else
-        int n = s->count;
+        n = s->count;
         s->mode = 0;
         s->flag = 0;
 #endif
-        int total = title_load_read_selected_file(g_title_font_pack);
+        total = title_load_read_selected_file(g_title_font_pack);
         title_unpack_replay_from_entry_blocks(g_title_font_pack, (char *)g_title_font_pack + 0x24000, n);
         if (++n >= total)
             n = 0;
@@ -396,8 +363,8 @@ resume:
     {
         char *current = task;
         if (!current[540]) {
-            ((OverlayTransitionState *)&g_overlay_transition_state)->mode = 0;
-            ((OverlayTransitionState *)&g_overlay_transition_state)->flag = 0;
+            ((struct OverlayTransitionState *)&g_overlay_transition_state)->mode = 0;
+            ((struct OverlayTransitionState *)&g_overlay_transition_state)->flag = 0;
             destroy_base_menu(task, 2);
             goto menu;
         }
@@ -419,15 +386,10 @@ struct TitleFade {
     unsigned char pad_03[11];
     short count;
 };
-extern unsigned char g_overlay_transition_state[];
-extern "C" int load_mode1_combined_table_directory(void *buffer, int size);
-extern "C" void load_car_info_by_index(int count);
-extern "C" void overlay_switch_to_entry(int, ...);
-extern "C" void race_session_overlay_entry(int);
 
-extern "C" void title_load_next_car_and_switch_overlay(void)
+void title_load_next_car_and_switch_overlay(void)
 {
-    TitleFade *fade = (TitleFade *)g_overlay_transition_state;
+    struct TitleFade *fade = (struct TitleFade *)g_overlay_transition_state;
 
     fade->flag = 0;
     fade->count++;
@@ -437,10 +399,8 @@ extern "C" void title_load_next_car_and_switch_overlay(void)
     overlay_switch_to_entry(0, race_session_overlay_entry, 1);
 }
 
-extern struct LevelCalibration { unsigned char data[20]; } pad_level_calibrations[2];
-
-extern "C" void title_apply_pad_level_calibrations(const unsigned char *settings)
+void title_apply_pad_level_calibrations(const unsigned char *settings)
 {
-    pad_level_calibrations[0] = *(const LevelCalibration *)(72 + settings);
-    pad_level_calibrations[1] = *(const LevelCalibration *)(settings + 154);
+    pad_level_calibrations[0] = *(const struct LevelCalibration *)(72 + settings);
+    pad_level_calibrations[1] = *(const struct LevelCalibration *)(settings + 154);
 }

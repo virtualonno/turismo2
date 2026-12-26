@@ -1,10 +1,12 @@
 #include "gt2_config.h"
+#include "gtmenu_panel_io.h"
+#include "menu_assets.h"
+#include "view_clip.h"
 #include "gt2_volume_ids.h"
 #include "gt2_timing.h"
 #include "gtmenu_actions.h"
 #include "gtmenu_storage.h"
 #include <string.h>
-#include "gt_menu.h"
 #include "gt_loading_menu.h"
 #include "cursor_image.h"
 
@@ -19,8 +21,6 @@ unsigned short g_gtmenu_wheel_prefixes[10] = {
     0x6262, 0x7262, 0x7564, 0x6e65, 0x6166,
     0x7a6f, 0x6172, 0x7073, 0x6f79, 0
 };
-extern unsigned char g_gtmenu_ot_mem[];
-extern GTMenu *g_current_gt_menu;
 
 struct GTMenuTexHeader {
     unsigned int clut_header;
@@ -64,42 +64,6 @@ struct GTGameState {
     unsigned char before_garage[15475];
     GTGarage garage;
 };
-
-extern "C" {
-extern GTGameState g_game_state;
-extern GTMenuStateBox g_gtmenu_box_a;
-extern GTMenuStateBox g_gtmenu_box_b;
-extern unsigned char g_gtmenu_work_a[];
-extern unsigned char g_gtmenu_work_b[];
-extern unsigned char g_gtmenu_cursor_mem[];
-#if GT2_HAS_GTMENU_LANGUAGE_TIM
-extern short g_gtmenu_lang_tim[];
-#endif
-
-void ot_pool_bind_layers(ViewOtPool *);
-void arcade_load_asset_pack(void *, int);
-void GTMenuUploadTexturePage(void *, int);
-void gtmenu_init_lookup_tables(void);
-void load_packed_text_table(void *, int);
-void gtmenu_init_cursor(void *);
-void gtmenu_init_garage_list(void *, int);
-void GTMenuInitItemPanel(void *, int);
-void GTMenuLoadGarageCarByRow(int, int);
-void GTMenuInitMusicPlayback(void);
-void GTMenuInitEventPanelState(void *, GTMenuInitA *, GTMenuInitB *);
-void gtmenu_refresh_cursor_target(void *);
-void GTMenuUpdatePanelAnimation(void *);
-void gtmenu_update_cursor(void *, GTMenu *, int);
-int GTMenuHandleEntryPanelInput(void *, void *, int);
-int GTMenuHandleItemPanelInput(void *, void *, int);
-unsigned int gtmenu_handle_panel_action(unsigned char *, unsigned int *, int);
-void GTMenuStopActiveMusic(void);
-void GTMenuUpdateMusicChange(void);
-void gtmenu_draw_cursor(void *, void *);
-void ot_layer_set_clip(ViewOtLayer *, ViewRect *);
-void GTMenuDrawDynamicPanelContent(void *, void *, int, void *, ViewOtLayer *);
-int PlayMenuSound(int);
-}
 
 GTMenu::GTMenu()
 {
@@ -320,16 +284,6 @@ void GTMenu::on_end()
 }
 
 extern "C" {
-unsigned int GTMenuHasSetting16Upgrades(void);
-unsigned int GTMenu_SelectFirstUpgradeValue(void);
-unsigned int GTMenu_SelectNextUpgradeValue(void);
-unsigned int GTMenu_HasAtLeast50RacePrizes(void);
-unsigned int GTMenuHasLEventPrefix(unsigned int);
-unsigned int GTMenuGetSelectedItemCarId(short *);
-unsigned int GTMenuGetSelectedItemCarVariant(short *);
-unsigned int GTMenuGetSelectedRecordValue24(short *);
-unsigned int GTMenuGetCarTable29Value(unsigned int, unsigned int);
-int GTMenuCheckEventEntryEligibility(char *, unsigned int *);
 
 void gtmenu_action_noop(void)
 {
@@ -393,12 +347,6 @@ static void gtmenu_queue_car_preview(GTMenuCarPreviewView *view, unsigned int pr
     view->garageCarValue = saved_car_value;
 }
 
-extern RowGarage g_gtmenu_garage;
-extern int g_gtmenu_panel_flags;
-extern unsigned char g_gtmenu_action_record[], g_overlay_transition_state[];
-extern char g_gtmenu_selected_event_name[];
-extern unsigned int GTMenuGetWheelFilenameKey(char *);
-extern unsigned int GetCarPartOwnershipStatus(unsigned int, int);
 #define MENU_TRANSITION_FRAMES GT2_REPLAY_TIMER_TICKS
 
 /* Dispatches GT Mode UI panel actions (car purchases, part installs, garage
@@ -809,7 +757,6 @@ void GTLoadingMenu::on_draw()
     r->h = 480;
     gpu_alloc_draw_mode(m_ot_layer.ot, 64);
 }
-
 
 struct CursorImage g_gtmenu_cursor_images[2] = {
     { 0x26250080, 0x00200018, 0x00000009 },

@@ -1,16 +1,13 @@
+#include "bgm_table.h"
+#include "cd_stream.h"
 #include "resident_boot_common.h"
 #include "gt2_config.h"
 #include "gt2_timing.h"
-struct TableEntry {
-    int key;
-    int start_sector_offset;
-    int end_sector_offset;
-};
 
-TableEntry *g_cd_stream_track_table = 0;
+struct BgmTrack *g_cd_stream_track_table = 0;
 int g_cd_stream_base_sector = 0;
 
-extern "C" void cd_stream_set_track_table(TableEntry *table, int base)
+void cd_stream_set_track_table(struct BgmTrack *table, int base)
 {
     g_cd_stream_track_table = table;
     g_cd_stream_base_sector = base;
@@ -18,7 +15,7 @@ extern "C" void cd_stream_set_track_table(TableEntry *table, int base)
 
 int cd_stream_get_track_key(int index)
 {
-    return g_cd_stream_track_table[index].key;
+    return (int)g_cd_stream_track_table[index].name;
 }
 
 struct StreamCtl {
@@ -32,41 +29,35 @@ struct StreamRequest {
     unsigned char pad0[0x18];
     short volume;
     unsigned char pad1a[6];
-    StreamCtl ctl;
+    struct StreamCtl ctl;
     int start;
     int end;
     int pos;
 };
 
-struct StreamDriver;
-extern struct StreamDriver g_cd_stream_state;
-
-extern "C" {
-void cd_stream_reset();
-int cd_stream_cmd(int);
-}
-
-extern "C" int cd_stream_play_track(int index, int loop)
+int cd_stream_play_track(int index, int loop)
 {
     int base = g_cd_stream_base_sector;
-    TableEntry *entry;
-    StreamRequest *req;
-    StreamCtl *ctl;
+    struct BgmTrack *entry;
+    struct StreamRequest *req;
+    struct StreamCtl *ctl;
     int start;
     int end;
     int level;
     long long scaled;
+    unsigned char mode;
+    unsigned kind;
 
     if (base == 0)
         return 0;
     entry = &g_cd_stream_track_table[index];
-    start = entry->start_sector_offset + base;
-    end = entry->end_sector_offset + base;
+    start = entry->start + base;
+    end = entry->end + base;
     cd_stream_reset();
-    unsigned char mode = GT2_CD_TRACK_MODE;
-    unsigned kind = 1;
+    mode = GT2_CD_TRACK_MODE;
+    kind = 1;
     level = ((int)(g_race_block_base)[0xB3] << 15) / 255;
-    req = (StreamRequest *)&g_cd_stream_state;
+    req = (struct StreamRequest *)&g_cd_stream_state;
     scaled = (long long)level * 2252;
     req->ctl.mode = mode;
     ctl = &req->ctl;
@@ -82,9 +73,9 @@ extern "C" int cd_stream_play_track(int index, int loop)
 
 unsigned int cd_stream_get_track_duration_seconds(int index)
 {
-    TableEntry *entry = &g_cd_stream_track_table[index];
-    int start = entry->start_sector_offset;
-    unsigned int count = (unsigned int)(entry->end_sector_offset - start + 74) / 75;
+    struct BgmTrack *entry = &g_cd_stream_track_table[index];
+    int start = entry->start;
+    unsigned int count = (unsigned int)(entry->end - start + 74) / 75;
 #if GT2_CD_DOUBLE_SPEED
     count = (count + 1) / 2;
 #endif

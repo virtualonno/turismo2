@@ -1,3 +1,4 @@
+#include "psx_thunks.h"
 #include "gt2_config.h"
 #include "vsync_list.h"
 #include "card_manager.h"
@@ -11,12 +12,7 @@
 
 unsigned int card_sector_checksum(const unsigned int *words);
 
-__asm__(".text\n"
-        ".align 2\n"
-        ".globl card_manager_vsync_update\n"
-        "card_manager_vsync_update:\n"
-        "\tlui $4, %hi(g_card_manager_state)\n"
-        "\taddiu $4, $4, %lo(g_card_manager_state)\n");
+PSX_ENTRY_card_manager_vsync_update();
 static void card_manager_vsync_update(struct CardManagerState *mc)
     __asm__(".L_card_manager_vsync_update_body");
 static inline unsigned char *card_slot_entry(struct CardSlotState *slot, int index)

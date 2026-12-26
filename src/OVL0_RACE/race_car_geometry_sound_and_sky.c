@@ -1,3 +1,4 @@
+#include "psx_thunks.h"
 #include "race_block.h"
 #include "psx_scratchpad.h"
 #include "gt2_config.h"
@@ -371,11 +372,7 @@ static void race_update_row_reveal_task(struct RaceRowRevealTask *reveal_task);
 int draw_task_register(struct RaceRowRevealTask *);
 int draw_task_submit_gpu_commands(unsigned int *, int);
 
-__asm__(".text\n"
-        ".align 2\n"
-        ".globl race_init_row_reveal_task\n"
-        "race_init_row_reveal_task:\n"
-        "\tla $4, g_race_row_reveal_task\n");
+PSX_ENTRY_race_init_row_reveal_task();
 static void race_init_row_reveal_task(struct RaceRowRevealTask *task) __asm__(".L_race_init_row_reveal_task_body");
 /* Register the row reveal callback, reset its timer and initialize the GPU drawing environment. */
 static void race_init_row_reveal_task(struct RaceRowRevealTask *task)
@@ -392,11 +389,7 @@ static void race_init_row_reveal_task(struct RaceRowRevealTask *task)
     draw_task_submit_gpu_commands(draw_env_commands, 4);
 }
 
-__asm__(".text\n"
-        ".align 2\n"
-        ".globl race_remove_row_reveal_task\n"
-        "race_remove_row_reveal_task:\n"
-        "\tla $4, g_race_row_reveal_task\n");
+PSX_ENTRY_race_remove_row_reveal_task();
 static void race_remove_row_reveal_task(unsigned int task) __asm__(".L_race_remove_row_reveal_task_body");
 static void race_remove_row_reveal_task(unsigned int task)
 {
@@ -405,12 +398,7 @@ static void race_remove_row_reveal_task(unsigned int task)
 
 void play_menu_sfx(int);
 
-__asm__(".text\n"
-        ".align 2\n"
-        ".globl race_update_row_reveal_task\n"
-        "race_update_row_reveal_task:\n"
-        "\tlui $4, %hi(g_race_row_reveal_task)\n"
-        "\taddiu $4, $4, %lo(g_race_row_reveal_task)\n");
+PSX_ENTRY_race_update_row_reveal_task();
 static void race_update_row_reveal_task(struct RaceRowRevealTask *reveal_task)
     __asm__(".L_race_update_row_reveal_task_body");
 /* Reveal six rows at 40-frame intervals using VRAM copies and fading quads. Pause the timer while the reveal is blocked. */

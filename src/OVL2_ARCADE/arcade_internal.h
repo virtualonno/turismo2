@@ -1,6 +1,7 @@
 #ifndef OVL2_ARCADE_INTERNAL_H
 #define OVL2_ARCADE_INTERNAL_H
 
+#include "table_hook.h"
 #include "vector_copy.h"
 #include "rect.h"
 #include "gradient_rect.h"
@@ -1029,7 +1030,6 @@ unsigned int compute_name_key(const unsigned char *s);
 unsigned int find_wheel_volume_file_index(unsigned int key);
 unsigned int initialize_car_record_from_id(unsigned int key, unsigned int dest);
 void build_packed_car_record(void *source, void *paint);
-void buildCarSettingsFromRecord(void *model, void *display);
 void on_pre_update__11psxViewLoop(void *loop);
 int __23psxViewLoopDoubleBuffer(void *menu);
 int arcade_try_register_callback(ArcadeCallbackSlot *slot, int callback_address, int callback_arg);

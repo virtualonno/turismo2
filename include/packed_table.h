@@ -15,8 +15,6 @@ void PackedTable_CopyCarSettingsInputFields(int dest, int source);
 void PackedTable_BuildCarSettingsInput(unsigned short **dest, unsigned short *source);
 int packed_table_lookup_key_by_name(unsigned short *table, const char *name);
 
-struct PackedPartSettingsDest;
-
 extern unsigned int packed_table_words[19];
 
 typedef struct PackedDirectoryRecord { unsigned int offset; union { unsigned int size; struct { unsigned short stride, count; } info; } data; } PackedDirectoryRecord;
@@ -30,7 +28,7 @@ typedef struct PackedDirectoryLayout { unsigned int header[2]; struct PackedDire
 typedef struct PackedFileIndexRow { unsigned short field[4]; } PackedFileIndexRow;
 
 struct TableDirectory;
-extern struct TableMapping car_settings_filter_mappings[25];
+extern struct CarSpecTableMapping car_settings_filter_mappings[25];
 extern struct TableDirectory *g_car_data_table_directory;
 
 #endif

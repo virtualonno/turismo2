@@ -1,6 +1,7 @@
 /*
  * License-test pre-run briefing, demo/replay controls, and retry menu pages.
  */
+#include "volume_directory.h"
 #include "race_late_internal.h"
 #include "race_result_state.h"
 
@@ -51,7 +52,7 @@ static int race_license_test_load_update(void)
 #if !GT2_COMPRESSED_LICENSE_FILES
         volume_read_entry(((unsigned int (*)())race_get_license_test_archive_entry)(setup[11], value), setup);
 #else
-        volume_read_entry_alt(((unsigned int (*)())race_get_license_test_archive_entry)(setup[11], value), setup);
+        volume_inflate_entry(((unsigned int (*)())race_get_license_test_archive_entry)(setup[11], value), setup);
 #endif
         copy_second_replay_slot_to_first_player_record(setup);
         crt_memcpy(work, (void *)g_license_prize_texture_buffer, 4080);

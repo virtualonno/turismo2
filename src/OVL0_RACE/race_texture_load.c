@@ -1,6 +1,7 @@
 #include "gt2_config.h"
 #include "gt2_volume_ids.h"
 #include <sys/types.h>
+#include "volume_directory.h"
 #include <libgte.h>
 #include <libgpu.h>
 #include <memory.h>
@@ -13,16 +14,16 @@ static void race_load_auxiliary_course_pack(char *state, int auxiliary_pack_inde
 {
     int data_file_index = race_auxiliary_course_pack_base_entry_index + auxiliary_pack_index * 2;
     unsigned char *tim_pack_buffer = (unsigned char *)(state + 0xe5700);
-    volume_read_entry_alt(data_file_index + 1, tim_pack_buffer);
+    volume_inflate_entry(data_file_index + 1, tim_pack_buffer);
     race_load_tim_pack((int *)tim_pack_buffer);
-    volume_read_entry_alt(data_file_index, (unsigned char *)(state + 0x5d34));
+    volume_inflate_entry(data_file_index, (unsigned char *)(state + 0x5d34));
 }
 
 static void race_load_course_code_texture(char *state, int course_index)
 {
     int texture_file_index = find_asset_file_index_by_code(((struct CourseEntryRecord *)get_course_entry(course_index))->code);
     unsigned char *course_code_tim = (unsigned char *)(state + 0xe5700);
-    volume_read_entry_alt(texture_file_index, course_code_tim);
+    volume_inflate_entry(texture_file_index, course_code_tim);
     upload_tim_to_vram(course_code_tim, &race_course_code_clut_rect, &race_course_code_image_rect);
 }
 
@@ -37,9 +38,9 @@ static void race_load_course_assets(char *state, int course_index)
     course_entry = (struct CourseEntryRecord *)get_course_entry(course_index);
     course_pack_addr = (unsigned char *)(state + 0xb534);
     course_file_index = (unsigned int)race_course_pack_base_entry_index + ((unsigned int)course_index << 1);
-    volume_read_entry_alt(course_file_index + 1, course_pack_addr);
+    volume_inflate_entry(course_file_index + 1, course_pack_addr);
     race_load_tim_pack((int *)course_pack_addr);
-    volume_read_entry_alt(course_file_index, course_pack_addr);
+    volume_inflate_entry(course_file_index, course_pack_addr);
     race_relocate_course_pack((struct CoursePack *)course_pack_addr);
     auxiliary_pack_index = course_entry->auxiliary_pack_index;
     race_load_auxiliary_course_pack(state, auxiliary_pack_index);
@@ -113,7 +114,7 @@ static void race_load_randomized_course_textures(char *state, int course_index)
     if (!*profile_name)
         return;
     texture_pack_buffer = state + 0xe5700;
-    volume_read_file_alt(GT2_VOL_RACE_TEXTURES, (unsigned char *)texture_pack_buffer);
+    volume_inflate_file(GT2_VOL_RACE_TEXTURES, (unsigned char *)texture_pack_buffer);
     texture_pack_header = (unsigned short *)texture_pack_buffer;
     profile_cursor = (char *)texture_pack_header + 16;
     matched_profile = 0;

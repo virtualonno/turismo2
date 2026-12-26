@@ -3,21 +3,6 @@
 #include "gt2_race_config.h"
 #include "gran_turismo_race_loop.h"
 
-extern RaceGameState g_game_state;
-extern signed char g_race_next_overlay;
-extern unsigned char g_race_quit_flag;
-extern signed char g_race_exit_reason;
-extern RaceContext g_race_context;
-extern struct RacePage g_gt_post_race_prize_entry_page;
-extern struct RaceResultPage g_race_result_page;
-extern "C" {
-void set_session_course_by_key(RaceSessionConfig *cfg, int course);
-void copy_string_to_second_16byte_field(RaceSessionConfig *cfg, signed char *name);
-void loadFontTexturePage(int mode);
-void rank_record_values_descending(RaceSeriesGrid *grid, signed char *ranks);
-void update_best_record_nibble(void *career, int value, int rank);
-}
-
 void GranTurismoRaceLoop::save_config()
 {
     RaceSessionConfig *cfg = g_game_state.get_config();
@@ -83,13 +68,6 @@ static inline RaceSeriesGrid *get_series_grid(RaceGameState *state)
 {
     return &state->grid;
 }
-
-extern struct RacePage g_race_result_menu_dispatch_page;
-extern struct RacePage g_race_results_menu_page;
-extern struct RacePage g_gt_alternate_result_prize_entry_page;
-extern struct RacePage g_gt_result_prize_entry_page;
-extern struct RacePage g_menu_arc_result;
-extern struct RacePage g_menu_arc_rally;
 
 void GranTurismoRaceLoop::show_result_menu(int has_record)
 {
@@ -198,10 +176,6 @@ GranTurismoRaceLoop::~GranTurismoRaceLoop()
 {
 }
 
-extern short g_rally_intro_archive_indices[];
-extern unsigned int g_license_test_table_directory;
-extern "C" void volume_read_file(int, void *);
-extern "C" unsigned int load_mode3_combined_table_directory(void *, int);
 int GranTurismoRaceLoop::step_intro()
 {
     struct Records { int words[1530]; };

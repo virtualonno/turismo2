@@ -1,6 +1,7 @@
 #ifndef RACE_LATE_INTERNAL_H
 #define RACE_LATE_INTERNAL_H
 
+#include "volume_directory.h"
 #include "menu_draw.h"
 #include "gt2_config.h"
 #include "gt2_volume_ids.h"
@@ -675,7 +676,6 @@ extern void race_init_prize_result_state(int, int, int);
 extern int append_ranking_table(void *, void *);
 extern void volume_read_file(int, void *);
 extern void volume_read_entry(int, void *);
-extern void volume_read_entry_alt(int, void *);
 extern void *gpu_upload_tim_block_to_rect(void *, void *);
 extern void gpu_dma_sync(void);
 extern int processTextureRect(void *, void *, int);

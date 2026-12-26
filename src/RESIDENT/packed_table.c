@@ -1,13 +1,17 @@
 #include "resident_boot_common.h"
 #include "gt2_config.h"
 #include "gt2_volume_ids.h"
+#include "volume_directory.h"
 #include "packed_table.h"
+#include "car_parts.h"
 #include "stride_table.h"
 #include "table_hook.h"
 #include <memory.h>
 #include "table_mapping.h"
 
 struct TableDirectory;
+
+/* Row widths in CarPartTable order, followed by paint variants and the final directory entry. */
 static unsigned int car_data_table_strides[31] = {
     12, 16, 24, 20, 12, 28, 76, 12, 12, 12, 12, 12, 20, 16, 12, 16,
     12, 36, 76, 12, 12, 32, 16, 12, 4, 64, 8, 16, 16, 8, 72,
@@ -121,7 +125,7 @@ static unsigned int packed_car_settings_override_ops[32] = {
     67187812, 67188837, 67189862, 67190887, 67191912, 67192937, 67193962, 67194987, 67196012,
     67197037, 67198068, 67199093, 68251706, 0,
 };
-struct TableMapping car_settings_filter_mappings[25] = {
+struct CarSpecTableMapping car_settings_filter_mappings[25] = {
     { 0x0000, 0x0004, &packed_table_filters[0] },
     { 0x0001, 0x0008, &packed_table_filters[4] },
     { 0x0002, 0x000c, &packed_table_filters[6] },
@@ -249,7 +253,7 @@ void PackedTable_CopyCarSettingsInputFields(int dest, int source)
 
 static void init_expanded_car_record(unsigned int);
 
-/* Expand packed car settings into row pointers, resolving the additional references in tables 22 and 23 through tables 2426. */
+/* Expand packed car settings into row pointers, resolving the tire rows in tables 22 and 23 via tables 24 to 26. */
 void PackedTable_BuildCarSettingsInput(unsigned short **dest, unsigned short *source)
 {
     int i;
@@ -264,13 +268,13 @@ void PackedTable_BuildCarSettingsInput(unsigned short **dest, unsigned short *so
         field = (char *)dest + car_settings_row_lookup_map[i].dest;
         *(void **)field = table_lookup_row(table, key);
     }
-    row = table_lookup_row(22, source[11]);
-    dest[10] = table_lookup_row(24, row[5]);
-    dest[11] = table_lookup_row(25, row[6]);
-    dest[12] = table_lookup_row(26, row[7]);
-    row = table_lookup_row(23, source[12]);
-    dest[13] = table_lookup_row(24, row[3]);
-    dest[14] = table_lookup_row(25, row[4]);
+    row = table_lookup_row(CAR_TABLE_FRONT_TIRE, source[11]);
+    dest[10] = table_lookup_row(CAR_TABLE_TIRE_PARAMS, row[5]);
+    dest[11] = table_lookup_row(CAR_TABLE_TIRE_CURVE, row[6]);
+    dest[12] = table_lookup_row(CAR_TABLE_TIRE_PAIR, row[7]);
+    row = table_lookup_row(CAR_TABLE_REAR_TIRE, source[12]);
+    dest[13] = table_lookup_row(CAR_TABLE_TIRE_PARAMS, row[3]);
+    dest[14] = table_lookup_row(CAR_TABLE_TIRE_CURVE, row[4]);
 }
 
 static unsigned int find_car_table_row_by_key_and_index(unsigned int, int, int, unsigned int);
@@ -287,7 +291,7 @@ unsigned int find_car_table5_row_by_variant(unsigned int carKey, unsigned int va
         if (rowIndex == 0xffffffff) {
             *(unsigned int *)(void *)priceOutAddress = 0;
         } else {
-            rowAddress = table_lookup_row(5, rowIndex);
+            rowAddress = table_lookup_row(CAR_TABLE_RACING_MOD, rowIndex);
             partPrice = *(unsigned int *)(void *)(rowAddress + 4);
             *(unsigned int *)(void *)priceOutAddress = partPrice;
         }
@@ -553,7 +557,6 @@ static void init_expanded_car_record(unsigned int recordAddress)
     *(unsigned char *)(void *)(recordAddress + 185) = 255;
 }
 
-extern void volume_read_file_alt(unsigned int arg1, unsigned int arg2);
 
 extern unsigned short packed_table_file_indices[][5];
 struct PackedTableFileSetRow { unsigned short field[4]; };
@@ -563,11 +566,11 @@ unsigned int load_packed_text_table(unsigned int textTableBuffer)
 {
 #if !GT2_HAS_LOCALIZED_CAR_TABLES
     struct PackedTableFileSetRow *rows = (struct PackedTableFileSetRow *)packed_table_file_indices;
-    volume_read_file_alt(rows[g_packed_table_file_set_index].field[3], textTableBuffer);
+    volume_inflate_file(rows[g_packed_table_file_set_index].field[3], (void *)textTableBuffer);
 #else
     int index = g_race_block_base[0];
     g_packed_table_file_set_index = index;
-    volume_read_file_alt(packed_table_file_indices[index][3], textTableBuffer);
+    volume_inflate_file(packed_table_file_indices[index][3], (void *)textTableBuffer);
 #endif
     g_packed_lookup_table_base = textTableBuffer;
     return *(unsigned int *)textTableBuffer;
@@ -675,11 +678,11 @@ static int last_loaded_directory_header_word2;
 unsigned int load_gtmenu_event_directory(unsigned int directoryBuffer)
 {
 #if !GT2_HAS_LOCALIZED_CAR_TABLES
-    volume_read_file_alt(47, directoryBuffer);
+    volume_inflate_file(47, (void *)directoryBuffer);
 #else
     int index = g_race_block_base[0];
     g_packed_table_file_set_index = index;
-    volume_read_file_alt(packed_table_file_indices[index][4], directoryBuffer);
+    volume_inflate_file(packed_table_file_indices[index][4], (void *)directoryBuffer);
 #endif
     override_table_directory = (struct TableDirectory *)directoryBuffer;
     relocate_table_directory(directoryBuffer, gtmenu_event_table_strides);
@@ -693,13 +696,13 @@ unsigned int load_car_data_table_directory(unsigned int directoryBuffer)
 #if !GT2_HAS_LOCALIZED_CAR_TABLES
     struct PackedTableFileSetRow *rows = (struct PackedTableFileSetRow *)packed_table_file_indices;
     table_directory_mode = 2;
-    volume_read_file_alt(rows[g_packed_table_file_set_index].field[0], directoryBuffer);
+    volume_inflate_file(rows[g_packed_table_file_set_index].field[0], (void *)directoryBuffer);
 #else
     int index;
     table_directory_mode = 2;
     index = g_race_block_base[0];
     g_packed_table_file_set_index = index;
-    volume_read_file_alt(packed_table_file_indices[index][0], directoryBuffer);
+    volume_inflate_file(packed_table_file_indices[index][0], (void *)directoryBuffer);
 #endif
     g_car_data_table_directory = (struct TableDirectory *)directoryBuffer;
     g_active_table_directory = (struct TableDirectory *)directoryBuffer;
@@ -714,13 +717,13 @@ unsigned int load_mode1_combined_table_directory(unsigned int directoryBuffer)
 #if !GT2_HAS_LOCALIZED_CAR_TABLES
     struct PackedTableFileSetRow *rows = (struct PackedTableFileSetRow *)packed_table_file_indices;
     table_directory_mode = 1;
-    volume_read_file_alt(rows[g_packed_table_file_set_index].field[1], directoryBuffer);
+    volume_inflate_file(rows[g_packed_table_file_set_index].field[1], (void *)directoryBuffer);
 #else
     int index;
     table_directory_mode = 1;
     index = g_race_block_base[0];
     g_packed_table_file_set_index = index;
-    volume_read_file_alt(packed_table_file_indices[index][1], directoryBuffer);
+    volume_inflate_file(packed_table_file_indices[index][1], (void *)directoryBuffer);
 #endif
     g_combined_table_directory = (void *)directoryBuffer;
     g_active_table_directory = (struct TableDirectory *)directoryBuffer;
@@ -734,13 +737,13 @@ unsigned int load_mode3_combined_table_directory(unsigned int directoryBuffer)
 #if !GT2_HAS_LOCALIZED_CAR_TABLES
     struct PackedTableFileSetRow *rows = (struct PackedTableFileSetRow *)packed_table_file_indices;
     table_directory_mode = 3;
-    volume_read_file_alt(rows[g_packed_table_file_set_index].field[2], directoryBuffer);
+    volume_inflate_file(rows[g_packed_table_file_set_index].field[2], (void *)directoryBuffer);
 #else
     int index;
     table_directory_mode = 3;
     index = g_race_block_base[0];
     g_packed_table_file_set_index = index;
-    volume_read_file_alt(packed_table_file_indices[index][2], directoryBuffer);
+    volume_inflate_file(packed_table_file_indices[index][2], (void *)directoryBuffer);
 #endif
     g_combined_table_directory = (void *)directoryBuffer;
     g_active_table_directory = (struct TableDirectory *)directoryBuffer;
@@ -785,9 +788,10 @@ struct PackedCarRecord {
     unsigned char color;
     unsigned char flags;
 };
+enum { CAR_TABLE_PAINT_VARIANT = 29 };
 struct PackedPaintRow {
     int value;
-    unsigned char _unk_0x04[3];
+    unsigned char reserved[3];
     unsigned char variant;
 };
 
@@ -801,17 +805,17 @@ void build_packed_car_record(void *source, int *paint)
         ((struct PackedCarRecord *)paint)->color = ((unsigned char *)source)[58];
     }
     applyPackedTableOperations(packed_car_row_index_ops, (int)source, (int)paint);
-    applyPackedTableOperations(part_entry_ops_kind17, (int)table_lookup_row(17, ((struct PackedCarRecord *)paint)->rows[6]), (int)paint);
-    applyPackedTableOperations(part_entry_ops_kind5, (int)table_lookup_row(5, ((struct PackedCarRecord *)paint)->rows[12]), (int)paint);
-    applyPackedTableOperations(part_entry_ops_kind12, (int)table_lookup_row(12, ((struct PackedCarRecord *)paint)->rows[18]), (int)paint);
-    applyPackedTableOperations(packed_part_entry_ops_18, (int)table_lookup_row(18, ((struct PackedCarRecord *)paint)->rows[7]), (int)paint);
+    applyPackedTableOperations(part_entry_ops_kind17, (int)table_lookup_row(CAR_TABLE_TRANSMISSION, ((struct PackedCarRecord *)paint)->rows[6]), (int)paint);
+    applyPackedTableOperations(part_entry_ops_kind5, (int)table_lookup_row(CAR_TABLE_RACING_MOD, ((struct PackedCarRecord *)paint)->rows[12]), (int)paint);
+    applyPackedTableOperations(part_entry_ops_kind12, (int)table_lookup_row(CAR_TABLE_TURBO, ((struct PackedCarRecord *)paint)->rows[18]), (int)paint);
+    applyPackedTableOperations(packed_part_entry_ops_18, (int)table_lookup_row(CAR_TABLE_SUSPENSION, ((struct PackedCarRecord *)paint)->rows[7]), (int)paint);
     ((struct PackedCarRecord *)paint)->balance[0] = 128;
     ((struct PackedCarRecord *)paint)->balance[1] = 128;
-    applyPackedTableOperations(part_entry_ops_kind1, (int)table_lookup_row(1, ((struct PackedCarRecord *)paint)->rows[1]), (int)paint);
-    applyPackedTableOperations(packed_part_entry_ops_21, (int)table_lookup_row(21, ((struct PackedCarRecord *)paint)->rows[8]), (int)paint);
-    applyPackedTableOperations(part_entry_ops_kind13, (int)table_lookup_row(13, ((struct PackedCarRecord *)paint)->rows[5]), (int)paint);
-    applyPackedTableOperations(part_entry_ops_kind27, (int)table_lookup_row(27, ((struct PackedCarRecord *)paint)->rows[24]), (int)paint);
-    applyPackedTableOperations(part_entry_ops_kind28, (int)table_lookup_row(28, ((struct PackedCarRecord *)paint)->rows[25]), (int)paint);
-    row = table_lookup_row(29, ((struct PackedCarRecord *)paint)->rows[26]);
+    applyPackedTableOperations(part_entry_ops_kind1, (int)table_lookup_row(CAR_TABLE_BRAKE_CONTROLLER, ((struct PackedCarRecord *)paint)->rows[1]), (int)paint);
+    applyPackedTableOperations(packed_part_entry_ops_21, (int)table_lookup_row(CAR_TABLE_LSD, ((struct PackedCarRecord *)paint)->rows[8]), (int)paint);
+    applyPackedTableOperations(part_entry_ops_kind13, (int)table_lookup_row(CAR_TABLE_DRIVETRAIN, ((struct PackedCarRecord *)paint)->rows[5]), (int)paint);
+    applyPackedTableOperations(part_entry_ops_kind27, (int)table_lookup_row(CAR_TABLE_ASC, ((struct PackedCarRecord *)paint)->rows[24]), (int)paint);
+    applyPackedTableOperations(part_entry_ops_kind28, (int)table_lookup_row(CAR_TABLE_TCS, ((struct PackedCarRecord *)paint)->rows[25]), (int)paint);
+    row = table_lookup_row(CAR_TABLE_PAINT_VARIANT, ((struct PackedCarRecord *)paint)->rows[26]);
     *paint = row->value | ((row->variant & 31) << 8);
 }

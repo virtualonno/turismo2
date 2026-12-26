@@ -129,7 +129,18 @@ public:
     virtual int step_finish_replay();
 };
 
+void race_ctx_clear_reset_flags(RaceContext *ctx);
+
 extern "C" {
+extern RaceContext g_race_context;
+extern RaceGameState g_game_state;
+extern int g_race_tick_offset;
+extern RaceViewLoop *g_current_race_view_loop;
+extern RaceOtLayer g_race_ot_layer;
+extern unsigned char g_race_quit_flag;
+extern short g_race_pause_lock;
+extern int g_race_reset_request;
+
 void movie_pad_close(void *pad);
 void race_ctx_bind_view(RaceContext *ctx, RaceViewLoop *view);
 void race_sim_init_once(RaceSimState *sim, int replay);

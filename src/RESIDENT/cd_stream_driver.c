@@ -1,3 +1,4 @@
+#include "psx_thunks.h"
 /*
  * Interrupt-driven CD-ROM XA/DA audio streaming and sector-read state machine,
  * driven from LibCD CdSync/CdReady callbacks and the VSync callback chain.
@@ -19,12 +20,7 @@ CdStreamDriverContext g_cd_stream_state;
 static int cd_stream_dispatch_sequence(CdStreamDriverContext *, int);
 static void cd_stream_apply_audio_volume(CdStreamDriverContext *);
 
-__asm__(".text\n"
-        ".align 2\n"
-        ".globl cd_stream_init_driver\n"
-        "cd_stream_init_driver:\n"
-        "\tlui $4, %hi(g_cd_stream_state)\n"
-        "\taddiu $4, $4, %lo(g_cd_stream_state)\n");
+PSX_ENTRY_cd_stream_init_driver();
 static int cd_stream_init_driver(CdStreamDriverContext *driver)
     __asm__(".L_cd_stream_init_driver_body");
 static int cd_stream_init_driver(CdStreamDriverContext *driver)
@@ -50,13 +46,7 @@ static int cd_stream_init_driver(CdStreamDriverContext *driver)
 }
 
 int cd_stream_cmd(int command);
-__asm__(".text\n"
-        ".align 2\n"
-        ".globl cd_stream_cmd\n"
-        "cd_stream_cmd:\n"
-        "\tmove $5, $4\n"
-        "\tlui $4, %hi(g_cd_stream_state)\n"
-        "\taddiu $4, $4, %lo(g_cd_stream_state)\n");
+PSX_ENTRY_cd_stream_cmd();
 int cd_stream_request_sequence(CdStreamDriverContext *driver, int index)
 {
     int old = irq_critical_lock(0);
@@ -67,12 +57,7 @@ int cd_stream_request_sequence(CdStreamDriverContext *driver, int index)
     return ret;
 }
 
-__asm__(".text\n"
-        ".align 2\n"
-        ".globl cd_stream_wait_idle\n"
-        "cd_stream_wait_idle:\n"
-        "\tlui $4, %hi(g_cd_stream_state)\n"
-        "\taddiu $4, $4, %lo(g_cd_stream_state)\n");
+PSX_ENTRY_cd_stream_wait_idle();
 static void cd_stream_wait_idle(volatile CdStreamDriverContext *driver)
     __asm__(".L_cd_stream_wait_idle_body");
 static void cd_stream_wait_idle(volatile CdStreamDriverContext *driver)
@@ -81,12 +66,7 @@ static void cd_stream_wait_idle(volatile CdStreamDriverContext *driver)
         ;
 }
 
-__asm__(".text\n"
-        ".align 2\n"
-        ".globl cd_stream_poll_completion\n"
-        "cd_stream_poll_completion:\n"
-        "\tlui $4, %hi(g_cd_stream_state)\n"
-        "\taddiu $4, $4, %lo(g_cd_stream_state)\n");
+PSX_ENTRY_cd_stream_poll_completion();
 static void cd_stream_poll_completion(CdStreamDriverContext *driver)
     __asm__(".L_cd_stream_poll_completion_body");
 static void cd_stream_poll_completion(CdStreamDriverContext *driver)
@@ -316,13 +296,7 @@ static void cd_stream_prepare_error_recovery(CdStreamDriverContext *driver)
     driver->mode_flags = 0;
 }
 
-__asm__(".text\n"
-        ".align 2\n"
-        "cd_stream_sync_callback:\n"
-        "\tmove $6, $5\n"
-        "\tmove $5, $4\n"
-        "\tlui $4, %hi(g_cd_stream_state)\n"
-        "\taddiu $4, $4, %lo(g_cd_stream_state)\n");
+PSX_ENTRY_cd_stream_sync_callback();
 static void cd_stream_sync_callback(CdStreamDriverContext *, unsigned char, unsigned char *) __asm__(".L_cd_stream_sync_callback_body");
 /* CD-ROM controller sync interrupt handler dispatching command completions,
  * LBA seek continuations, and automatic error recovery for queued stream reads. */
@@ -460,13 +434,7 @@ dispatch:
     cd_stream_run_sequence(driver, next);
 }
 
-__asm__(".text\n"
-        ".align 2\n"
-        "cd_stream_ready_callback:\n"
-        "\tmove $6, $5\n"
-        "\tmove $5, $4\n"
-        "\tlui $4, %hi(g_cd_stream_state)\n"
-        "\taddiu $4, $4, %lo(g_cd_stream_state)\n");
+PSX_ENTRY_cd_stream_ready_callback();
 static void cd_stream_ready_callback(CdStreamDriverContext *, unsigned char, volatile unsigned int *)
     __asm__(".L_cd_stream_ready_callback_body");
 static void cd_stream_ready_callback(CdStreamDriverContext *driver, unsigned char event, volatile unsigned int *result)
@@ -507,7 +475,7 @@ static void cd_stream_ready_callback(CdStreamDriverContext *driver, unsigned cha
         cd_stream_set_continuation(driver, driver->continuation);
 }
 
-__asm__(".text\n.align 2\ncd_stream_vsync_update:\n\tlui $4, %hi(g_cd_stream_state)\n\taddiu $4, $4, %lo(g_cd_stream_state)\n");
+PSX_ENTRY_cd_stream_vsync_update();
 static unsigned int cd_stream_vsync_update(CdStreamDriverContext *s) __asm__(".L_cd_stream_vsync_update_body");
 static unsigned int cd_stream_vsync_update(CdStreamDriverContext *s)
 {

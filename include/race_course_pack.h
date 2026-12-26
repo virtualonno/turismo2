@@ -1,6 +1,7 @@
 #ifndef RACE_COURSE_PACK_H
 #define RACE_COURSE_PACK_H
 
+#include "volume_directory.h"
 #include <sys/types.h>
 #include <libgte.h>
 #include <libgpu.h>
@@ -70,9 +71,7 @@ extern unsigned short race_course_pack_base_entry_index;
 extern struct RaceTextureGroup race_texture_groups[5];
 
 unsigned int find_asset_file_index_by_code(unsigned int code);
-void volume_read_entry_alt(int index, unsigned char *dst);
 void volume_read_file(int index, unsigned char *dst);
-void volume_read_file_alt(int index, unsigned char *dst);
 u_long *upload_tim_to_vram(unsigned char *tim, RECT *clut, RECT *image);
 int crt_strcmp(const char *lhs, const char *rhs);
 unsigned int next_seeded_random(unsigned int *seed);

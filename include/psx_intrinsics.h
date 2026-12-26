@@ -9,6 +9,16 @@
 #define PSX_READ_SP(dst) \
     __asm__ volatile ("move %0, $29" : "=r"(dst))
 
+/* Save the old stack pointer in $v1 ($3) and install the coroutine stack in
+ * the instruction immediately after jal. The callee must longjmp to the caller
+ * context; a normal return would leave $sp on the coroutine stack. */
+#define PSX_START_INFLATE(new_sp) \
+    __asm__ volatile (".set noreorder\n\t" \
+                      "addu $3, $sp, $0\n\t" \
+                      "jal inflate_stream_worker\n\t" \
+                      "addu $sp, %0, $0\n\t" \
+                      ".set reorder" : : "r"(new_sp) : "$3")
+
 /* Asynchronous 32-bit MIPS hardware multiply/divide overlapped with CPU or GTE
  * work; collect results with MIPS_MFLO / MIPS_MFHI.
  * - `div $0, a, b` uses the 3-operand form to suppress the divide-by-zero

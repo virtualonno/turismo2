@@ -5,75 +5,25 @@
 #include "table_hook.h"
 #include "table_mapping.h"
 
-struct TableValues {
-    unsigned short value;
-    unsigned char first;
-    unsigned char reserved;
-    unsigned char flags;
-};
-
-struct TableInput {
-    unsigned char *rows[30];
-    unsigned char _unk_0x78[2];
-    unsigned short override;
-    unsigned char _unk_0x7c[22];
-    unsigned char pair[2];
-    unsigned char _unk_0x94[34];
-    struct TableValues values;
-};
-
-struct TableOutput {
-    unsigned char reserved[68];
-    unsigned char defaultSlotCount;
-    unsigned char _unk_0x45[18];
-    unsigned char scaledChassisSetting;
-    unsigned char _unk_0x58[2];
-    short carWeight;
-    unsigned char _unk_0x5c[20];
-    unsigned char settings[2][12];
-    unsigned char pair[2];
-    unsigned char _unk_0x8a[4];
-    unsigned char blocks17[2][17];
-    unsigned char blocks19[4][19];
-    unsigned char _unk_0xfc[28];
-    unsigned char defaultTireSetting;
-    unsigned char _unk_0x119[1];
-    unsigned char blocks9[4][9];
-    unsigned char _unk_0x13e[108];
-    unsigned char overrideClearSetting;
-    unsigned char _unk_0x1ab[3];
-    unsigned short scaledOverrideSetting;
-    unsigned short scale;
-    unsigned char _unk_0x1b2[14];
-};
-
-struct TableRecord {
-    unsigned char reserved[118];
-    struct TableValues values;
-};
-
-/* Copy the derived value, first byte and flags without replacing the record's reserved byte. */
-void copyTableValuesToRecord(struct TableRecord *record, const struct TableInput *in)
+/* Copy the derived value, first setting and status flags without touching the rest of the database record. */
+void copyCarValuesToDatabaseRecord(CarDatabaseRecord *record, const CarPartRows *rows)
 {
-    record->values.value = in->values.value;
-    record->values.first = in->values.first;
-    record->values.flags = in->values.flags;
+    record->derived.selected_value = rows->derived.selected_value;
+    record->derived.first_setting = rows->derived.first_setting;
+    record->derived.status_flags = rows->derived.status_flags;
 }
 
-/* Expand the packed record, build its car settings and write the derived values back to the record. */
-int buildCarSettingsFromRecord(struct TableRecord *record, struct TableOutput *out)
+/* Expand the packed database record, build its 448-byte CarSettingsSpec and write derived values back. */
+int buildCarSettingsFromRecord(CarDatabaseRecord *record, CarSettingsSpec *spec)
 {
-    struct TableBuildWork {
-        struct TableInput in;
-        unsigned char reserved[12];
-    } work;
+    CarPartRows rows;
     int result;
 
-    PackedTable_BuildCarSettingsInput((void **)&work.in, (unsigned short *)record);
-    result = buildCarSettingsTable(&work.in, out);
-    record->values.value = work.in.values.value;
-    record->values.first = work.in.values.first;
-    record->values.flags = work.in.values.flags;
+    PackedTable_BuildCarSettingsInput((unsigned short **)&rows, (unsigned short *)record);
+    result = buildCarSettingsTable(&rows, spec);
+    record->derived.selected_value = rows.derived.selected_value;
+    record->derived.first_setting = rows.derived.first_setting;
+    record->derived.status_flags = rows.derived.status_flags;
     return result;
 }
 
@@ -87,15 +37,15 @@ struct GroupedSettingsOutput;
 struct PairedSettingsInput;
 struct PairedSettingsOutput;
 static void applyGroupedTableSettings(struct GroupedSettingsInput *, struct GroupedSettingsOutput *);
-static unsigned int applyTableInputByteMap(struct TableInput *, struct TableOutput *);
-static void copyTableSettingPair(const struct TableInput *, struct TableOutput *);
+static unsigned int applyCarPartByteMap(CarPartRows *, CarSettingsSpec *);
+static void copyCarSettingPair(const CarPartRows *, CarSettingsSpec *);
 static void copyTableWordSettings(unsigned int, unsigned int);
 static void interpolatePairedTableSettings(struct PairedSettingsInput *, struct PairedSettingsOutput *);
 
 /* Apply the part mappings and selector ranges, accumulate the bonus scale and install the fixed settings defaults. Types 14 and 16 apply extra scaling; type 11 adds before sharing type 8's bonus. */
-int buildCarSettingsTable(struct TableInput *in, struct TableOutput *out)
+int buildCarSettingsTable(CarPartRows *in, CarSettingsSpec *out)
 {
-    struct TableMapping *entry = car_settings_filter_mappings;
+    struct CarSpecTableMapping *entry = car_settings_filter_mappings;
     int scale = 1000;
     unsigned char *base = (unsigned char *)in;
     unsigned char *row;
@@ -104,21 +54,21 @@ int buildCarSettingsTable(struct TableInput *in, struct TableOutput *out)
     for (; ; entry++) {
         int bonus;
 
-        if (!entry->table)
+        if (!entry->filter_operations)
             break;
-        row = *(unsigned char **)(base + entry->offset);
+        row = *(unsigned char **)(base + entry->source_offset);
 
-        applyPackedTableOperations(entry->table, (int)row, (int)out);
+        applyPackedTableOperations(entry->filter_operations, (int)row, (int)out);
         bonus = 0;
-        switch (entry->type) {
+        switch (entry->table_type) {
         case 16:
-            applyPackedTableOperations(gTableType16ScaleMap, (int)in->rows[25], (int)out);
+            applyPackedTableOperations(gTableType16ScaleMap, (int)in->tables[24], (int)out);
             break;
         case 14:
-            applyPackedTableOperations(gTableType14ScaleMap, (int)in->rows[23], (int)out);
+            applyPackedTableOperations(gTableType14ScaleMap, (int)in->tables[22], (int)out);
             break;
         case 11:
-            applyPackedTableOperations(gTableType11AddMap, (int)in->rows[21], (int)out);
+            applyPackedTableOperations(gTableType11AddMap, (int)in->tables[20], (int)out);
         case 8:
             bonus = row[11];
             break;
@@ -136,81 +86,81 @@ int buildCarSettingsTable(struct TableInput *in, struct TableOutput *out)
         scale = scale * bonus / 100;
     }
     {
-        int value = out->scaledChassisSetting;
-        int factor = *(unsigned short *)(in->rows[15] + 8);
-        out->scaledChassisSetting = value * factor / 1000;
-        value = out->carWeight;
-        factor = in->rows[16][12];
-        out->carWeight = value * factor / 100;
+        int value = out->yaw_inertia;
+        int factor = *(unsigned short *)(in->tables[14] + 8);
+        out->yaw_inertia = value * factor / 1000;
+        value = out->mass_kg;
+        factor = in->tables[15][12];
+        out->mass_kg = value * factor / 100;
     }
-    row = in->rows[10];
+    row = in->tables[9];
     applyPackedTableOperations(gTableRow10CopyMap, (int)row, (int)out);
-    row = in->rows[11];
+    row = in->tables[10];
     applyPackedTableOperations(gTableRow11BlockCopyMap, (int)row, (int)out);
-    row = in->rows[12];
+    row = in->tables[11];
     applyPackedTableOperations(packed_table_words, (int)row, (int)out);
-    row = in->rows[13];
+    row = in->tables[12];
     applyPackedTableOperations(gTableRow13CopyMap, (int)row, (int)out);
-    row = in->rows[14];
+    row = in->tables[13];
     applyPackedTableOperations(gTableRow14BlockCopyMap, (int)row, (int)out);
     applyGroupedTableSettings((void *)in, (void *)out);
-    applyTableInputByteMap(in, out);
-    copyTableSettingPair(in, out);
+    applyCarPartByteMap(in, out);
+    copyCarSettingPair(in, out);
     copyTableWordSettings((unsigned int)in, (unsigned int)out);
     interpolatePairedTableSettings((void *)in, (void *)out);
     carSettingsTableNoOpHook(in, out);
     table_hook_apply_mapping((int)in, (int)out);
-    table_hook_write_selected_byte_418(in, (unsigned int)out);
-    table_hook_write_selected_byte_422(in, (unsigned char *)out);
-    if (in->values.flags & 1)
-        out->scaledOverrideSetting = in->override;
-    in->values.value = *(unsigned short *)(in->rows[5] + 10);
-    in->values.first = in->rows[26][8];
-    if (in->rows[22][9]) {
-        in->values.flags |= 2;
-        in->values.first += 4;
+    write_car_spec_tcs_scale(in, (unsigned int)out);
+    write_car_spec_asc_threshold(in, (unsigned char *)out);
+    if (in->derived.status_flags & 1)
+        out->scaled_override_setting = in->override_setting;
+    in->derived.selected_value = *(unsigned short *)(in->tables[4] + 10);
+    in->derived.first_setting = in->tables[25][8];
+    if (in->tables[21][9]) {
+        in->derived.status_flags |= 2;
+        in->derived.first_setting += 4;
     }
-    out->scale = scale;
-    out->scaledOverrideSetting *= 10;
-    if (in->values.flags & 128)
-        out->overrideClearSetting = 0;
-    out->blocks9[2][1] = 0;
-    out->blocks9[2][2] = 130;
-    out->blocks9[2][3] = 164;
-    out->blocks9[2][4] = 255;
-    out->blocks9[2][5] = 200;
-    out->blocks9[2][6] = 172;
-    out->blocks9[2][7] = 166;
-    out->blocks9[2][8] = 148;
-    out->blocks9[3][1] = 0;
-    out->blocks9[3][2] = 130;
-    out->blocks9[3][3] = 164;
-    out->blocks9[3][4] = 255;
-    out->blocks9[3][5] = 200;
-    out->blocks9[3][6] = 172;
-    out->blocks9[3][7] = 166;
-    out->blocks9[3][8] = 148;
-    out->settings[1][1] = out->settings[0][1] = 40;
-    out->settings[0][2] = 30;
-    out->settings[0][4] = 70;
-    out->settings[0][6] = 30;
-    out->settings[0][8] = 70;
-    out->settings[1][2] = 30;
-    out->settings[1][4] = 70;
-    out->settings[1][6] = 30;
-    out->settings[1][8] = 70;
-    out->defaultSlotCount = 6;
-    out->blocks17[0][0] = 8;
-    out->blocks17[1][0] = 8;
-    out->blocks19[0][0] = 6;
-    out->blocks19[1][0] = 6;
-    out->blocks19[2][0] = 6;
-    out->blocks19[3][0] = 6;
-    out->blocks9[0][0] = 4;
-    out->blocks9[1][0] = 4;
-    out->blocks9[2][0] = 4;
-    out->blocks9[3][0] = 4;
-    out->defaultTireSetting = 9;
+    out->performance_scale = scale;
+    out->scaled_override_setting *= 10;
+    if (in->derived.status_flags & 128)
+        out->auto_gearing_enabled = 0;
+    out->tire_grip[2].axis[0] = 0;
+    out->tire_grip[2].axis[1] = 130;
+    out->tire_grip[2].axis[2] = 164;
+    out->tire_grip[2].axis[3] = 255;
+    out->tire_grip[2].grip[0] = 200;
+    out->tire_grip[2].grip[1] = 172;
+    out->tire_grip[2].grip[2] = 166;
+    out->tire_grip[2].grip[3] = 148;
+    out->tire_grip[3].axis[0] = 0;
+    out->tire_grip[3].axis[1] = 130;
+    out->tire_grip[3].axis[2] = 164;
+    out->tire_grip[3].axis[3] = 255;
+    out->tire_grip[3].grip[0] = 200;
+    out->tire_grip[3].grip[1] = 172;
+    out->tire_grip[3].grip[2] = 166;
+    out->tire_grip[3].grip[3] = 148;
+    out->suspension[1][1] = out->suspension[0][1] = 40;
+    out->suspension[0][2] = 30;
+    out->suspension[0][4] = 70;
+    out->suspension[0][6] = 30;
+    out->suspension[0][8] = 70;
+    out->suspension[1][2] = 30;
+    out->suspension[1][4] = 70;
+    out->suspension[1][6] = 30;
+    out->suspension[1][8] = 70;
+    out->steering_point_count = 6;
+    out->axle_grip[0].count = 8;
+    out->axle_grip[1].count = 8;
+    out->slip_grip[0].count = 6;
+    out->slip_grip[1].count = 6;
+    out->slip_grip[2].count = 6;
+    out->slip_grip[3].count = 6;
+    out->tire_grip[0].count = 4;
+    out->tire_grip[1].count = 4;
+    out->tire_grip[2].count = 4;
+    out->tire_grip[3].count = 4;
+    out->steering_rate_tens = 9;
     return 1;
 }
 
@@ -340,7 +290,7 @@ typedef struct PairedSettingsRangeRow {
     unsigned char firstStepCount;
     unsigned char firstRangeStart;
     unsigned char firstRangeEnd;
-    unsigned char _unk_0x0c[1];
+    unsigned char second_default;
     unsigned char secondStepCount;
     unsigned char secondRangeStart;
     unsigned char secondRangeEnd;
@@ -403,18 +353,18 @@ static void copyTableWordSettings(unsigned int inputAddress, unsigned int output
 }
 
 /* Copy both setting bytes in their original order. */
-static void copyTableSettingPair(const struct TableInput *in, struct TableOutput *out)
+static void copyCarSettingPair(const CarPartRows *in, CarSettingsSpec *out)
 {
-    out->pair[0] = in->pair[0];
-    out->pair[1] = in->pair[1];
+    out->axle_grip_scale[0] = in->setting_pair[0];
+    out->axle_grip_scale[1] = in->setting_pair[1];
 }
 
-static unsigned int sTableInputByteMap[7];
+static unsigned int sCarPartByteMap[7];
 
 /* Copy six selected input bytes into the output using the packed byte map. */
-static unsigned int applyTableInputByteMap(struct TableInput *in, struct TableOutput *out)
+static unsigned int applyCarPartByteMap(CarPartRows *in, CarSettingsSpec *out)
 {
-    return applyPackedTableOperations(sTableInputByteMap, (int)in, (int)out);
+    return applyPackedTableOperations(sCarPartByteMap, (int)in, (int)out);
 }
 
 typedef struct GroupedSettingsInput {
@@ -459,35 +409,35 @@ typedef struct GroupedSettingsRangeRow {
     unsigned char group0StepCount;
     unsigned char group0FirstStart;
     unsigned char group0FirstEnd;
-    unsigned char _unk_0x2a[1];
+    unsigned char group0SecondDefault;
     unsigned char group0SecondStart;
     unsigned char group0SecondEnd;
-    unsigned char _unk_0x2d[1];
+    unsigned char group1FirstDefault;
     unsigned char group1StepCount;
     unsigned char group1FirstStart;
     unsigned char group1FirstEnd;
-    unsigned char _unk_0x31[1];
+    unsigned char group1SecondDefault;
     unsigned char group1SecondStart;
     unsigned char group1SecondEnd;
-    unsigned char _unk_0x34[1];
+    unsigned char group2FirstDefault;
     unsigned char group2StepCount;
     unsigned char group2FirstStart;
     unsigned char group2FirstEnd;
-    unsigned char _unk_0x38[1];
+    unsigned char group2SecondDefault;
     unsigned char group2SecondStart;
     unsigned char group2SecondEnd;
-    unsigned char _unk_0x3b[1];
+    unsigned char group3FirstDefault;
     unsigned char group3StepCount;
     unsigned char group3FirstStart;
     unsigned char group3FirstEnd;
-    unsigned char _unk_0x3f[1];
+    unsigned char group3SecondDefault;
     unsigned char group3SecondStart;
     unsigned char group3SecondEnd;
-    unsigned char _unk_0x42[1];
+    unsigned char firstExtraDefault;
     unsigned char firstExtraStepCount;
     unsigned char firstExtraStart;
     unsigned char firstExtraEnd;
-    unsigned char _unk_0x46[1];
+    unsigned char secondExtraDefault;
     unsigned char secondExtraStepCount;
     unsigned char secondExtraStart;
     unsigned char secondExtraEnd;
@@ -528,7 +478,7 @@ static void applyGroupedTableSettings(GroupedSettingsInputView *in, GroupedSetti
 }
 
 /* Leave both settings tables unchanged at the post-interpolation hook. */
-void carSettingsTableNoOpHook(struct TableInput *in, struct TableOutput *out)
+void carSettingsTableNoOpHook(CarPartRows *in, CarSettingsSpec *out)
 {
 }
 unsigned int gTableRow10CopyMap[4] = { 67108966, 67109992, 67111018, 0 };
@@ -544,7 +494,7 @@ unsigned int gTableRow14BlockCopyMap[12] = {
 unsigned int gTableType11AddMap[2] = { 50341937, 0 };
 unsigned int gTableType14ScaleMap[2] = { 11365, 0 };
 unsigned int gTableType16ScaleMap[3] = { 10626, 10627, 0 };
-static unsigned int sTableInputByteMap[7] = { 67260793, 67261816, 67262842, 67263868, 67264891, 67265917, 0 };
+static unsigned int sCarPartByteMap[7] = { 67260793, 67261816, 67262842, 67263868, 67264891, 67265917, 0 };
 static unsigned int sGroupedSettingsByteMap[11] = {
     67266668, 67267693, 67268886, 67269911, 67271054, 67272079, 67272814, 67273850, 67275148,
     67276173, 0,

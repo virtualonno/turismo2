@@ -1,6 +1,8 @@
 #ifndef GTMENU_HOOKS_INTERNAL_H
 #define GTMENU_HOOKS_INTERNAL_H
 
+#include "volume_directory.h"
+#include "table_hook.h"
 #include "menu_draw.h"
 #include "crt_string.h"
 #include "gt2_config.h"
@@ -562,8 +564,6 @@ int get_car_data_table_directory(void);
 unsigned int *table_directory_find_entry_by_key(struct TableDirectory *table, int kind, unsigned int id);
 unsigned int next_seeded_random(unsigned int *state);
 int crt_sprintf_gtos_alias(char *buffer, const char *format, ...);
-int buildCarSettingsFromRecord(void *record, void *out);
-int buildCarSettingsTable(void *input, void *out);
 unsigned int GetCarPartOwnershipStatus(unsigned int car, int part);
 char *get_car_variant_trailing_data(int id);
 int get_car_variant_value_by_code(int, int);
@@ -593,7 +593,6 @@ void render_vehicle_model_lod(void *, void *, int);
 void drawArcadeRing(void *, unsigned long *, void *, int, unsigned long);
 unsigned short *volume_find_pair_by_key(unsigned int);
 void volume_read_entry(int, void *);
-void volume_read_entry_alt(int, void *);
 void *tim_upload_clut_to_rect(void *, void *);
 void *tim_upload_pixels_to_rect(void *, void *);
 void relocate_car_model_and_set_texture_page(void *, int);
@@ -616,7 +615,6 @@ int format_lap_record_time(char *out, unsigned int time);
 int ot_layer_set_clip(void *layer, void *rect);
 void load_overlay_with_callback(const void *src, void *dst);
 int race_load_arc_data(int file, unsigned int buffer);
-void volume_read_file_alt(int, char *);
 void gpu_dma_sync(void);
 void gpu_load_image(void *rect, void *pixels, int flags);
 int cd_stream_cmd(int);

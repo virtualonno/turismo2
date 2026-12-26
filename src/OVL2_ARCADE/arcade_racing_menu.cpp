@@ -1,36 +1,13 @@
 #include "menu_draw.h"
+#include "arcade_render_io.h"
 #include "gt2_config.h"
 #include "gt2_text_layout.h"
 #include "gt2_race_config.h"
 #include "arcade_racing_menu.h"
 #include "psx_scratchpad.h"
 
-extern "C" unsigned char g_arcade_racing_prim_buffer[];
-extern "C" unsigned char g_arcade_table_dir_buffer[];
-extern "C" unsigned char g_arcade_car_shadow_model_buffer[];
-extern "C" unsigned char g_arcade_racing_texture_data[];
-extern "C" struct ArcadeRacingState g_arcadeRaceRoster;
-extern "C" void loadFontTexturePage(int);
-extern "C" void relocate_car_model_and_set_texture_page(void *, int);
-extern "C" void processTextureRect(ViewRect *, void *, int);
-extern "C" void gpu_dma_sync(void);
-extern "C" void blend_masked_clut_256(void *, void *, int, int);
-extern "C" void transfer_texture_page_clut_bank(void *, int, int);
-extern "C" void tim_upload_clut_to_rect(void *, ViewRect *);
-extern "C" void tim_upload_pixels_to_rect(void *, ViewRect *);
-
 struct ArcadeRacingView;
 struct ArcadeRacingModel;
-
-extern "C" {
-extern unsigned long *g_prim_buf_ptr;
-extern unsigned int *g_prim_buf_end;
-void matrix_postmultiply_transform(void *, void *);
-void MultiplyRotationMatrices3x3(void *, void *, void *);
-void SetupModelClipParameters(void *, int, int, int);
-unsigned int TestModelBoundsClip(void *, void *, void *);
-void render_visible_model_part(void *, void *);
-}
 
 struct ShadowScratchCopy {
     unsigned int words[26];
@@ -254,14 +231,6 @@ int ArcadeRacingMenu::on_update()
     return 1;
 }
 
-extern "C" void matrix_set_identity(struct ArcadeRacingMatrix *);
-extern "C" void matrix_translate_local(struct ArcadeRacingMatrix *, struct ArcadeRacingVector *);
-extern "C" void matrix_rotate_local_z(struct ArcadeRacingMatrix *, int);
-extern "C" void matrix_rotate_local_x(struct ArcadeRacingMatrix *, int);
-extern "C" void matrix_rotate_local_y(struct ArcadeRacingMatrix *, int);
-extern "C" void projection_set_bounds(void *, int, int, int, int, int, int);
-extern "C" int abs(int);
-
 extern "C" void arcade_setup_car_preview_transform(void *view, ArcadeRacingMatrix *m, int car, int x, int y, int w, int h)
 {
     long offset[3];
@@ -401,30 +370,6 @@ struct ArcadeRacingLayout {
     short rot_x[2];
     short rot_y[2];
 };
-
-extern "C" {
-extern ArcadeRacingVector race_pause_font_style;
-extern ArcadeRacingVector g_arcade_caption_font_table;
-extern ArcadeRacingState g_arcadeRaceRoster;
-extern ArcadeRacingImage g_arcade_car_load_parameters;
-extern unsigned char g_arcade_car_load_buffers_0[][0x6000];
-extern unsigned char g_arcade_car_shadow_model_buffer[];
-extern char g_arcade_pair_car_selection_heading[];
-
-void initKeyText(ArcadeRacingText *text, int style);
-void applyFontStyle(ArcadeRacingVector *dst, ArcadeRacingVector *src);
-char *get_car_variant_trailing_data(int car);
-void menu_draw_gradient_box(unsigned long *draw, ArcadeRacingBox *box, int alpha);
-unsigned long *gpu_alloc_draw_mode(unsigned long *draw, int mode);
-void DrawRoundedEndBox(unsigned long *draw, ArcadeRacingRect *rect, int alpha);
-void matrix_set_identity(ArcadeRacingMatrix *m);
-void camera_setup_render_target(ArcadeRacingView *view, ArcadeRacingMatrix *m, void *ot, int depth);
-int compute_scaled_front_wheel_height_delta(unsigned char *data);
-void matrix_translate_local(ArcadeRacingMatrix *m, ArcadeRacingVector *v);
-void initialize_four_wheel_transforms(ArcadeRacingModel *model);
-void render_vehicle_model_lod(ArcadeRacingView *view, ArcadeRacingModel *model, int mode);
-void arcade_render_car_shadow(ArcadeRacingView *view, ArcadeRacingModel *model);
-}
 
 struct RacingText : ArcadeRacingText {
     void set_color(unsigned int c) {

@@ -1,3 +1,4 @@
+#include "psx_thunks.h"
 #include "save_block.h"
 #include "cd_stream.h"
 #include "menu_draw.h"
@@ -162,14 +163,7 @@ struct VolumeStream {
 static struct VolumeStream s_sound_bank_stream;
 
 extern int sound_bank_stream_sector_callback(unsigned int sector, unsigned int *header);
-__asm__(".text\n"
-        ".align 2\n"
-        ".globl sound_bank_stream_sector_callback\n"
-        "sound_bank_stream_sector_callback:\n"
-        "\tmove $6, $5\n"
-        "\tmove $5, $4\n"
-        "\tlui $4, %hi(g_cd_stream_state)\n"
-        "\taddiu $4, $4, %lo(g_cd_stream_state)\n");
+PSX_ENTRY_sound_bank_stream_sector_callback();
 static unsigned int sound_bank_stream_callback_body(CdStreamDriverContext *, unsigned int, unsigned int)
     __asm__(".L_sound_bank_stream_callback_body_body");
 /* Consume only the expected CD sector and stop streaming when the sound bank transfer completes. */
@@ -203,13 +197,7 @@ static void reset_sound_bank_stream(void)
     stream->remaining = stream->length;
 }
 
-__asm__(
-    ".text\n"
-    ".align 2\n"
-    ".globl stream_volume_sound_bank_by_index\n"
-    "stream_volume_sound_bank_by_index:\n"
-    "\tsub $4, $0, $4\n"
-);
+PSX_ENTRY_stream_volume_sound_bank_by_index();
 
 /* Read a volume sound bank through the sector callback and return its header size. */
 int stream_volume_sound_bank(int id, unsigned char *dst, unsigned int length, int mode)

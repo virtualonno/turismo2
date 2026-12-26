@@ -1,3 +1,4 @@
+#include "psx_thunks.h"
 /*
  * Resident GPU draw-mode packet allocation, kerned/fixed-advance font rendering,
  * formatted font printf, and 2D sprite/primitive emission helpers.
@@ -41,16 +42,7 @@ void applyFontStyle(Vec3 *destination, Vec3 *source)
 
 extern int font_vprintf_put_char(int c);
 
-__asm__(
-    ".text\n"
-    ".align 2\n"
-    ".globl font_vprintf_put_char\n"
-    "font_vprintf_put_char:\n"
-    "\taddu $5, $4, $0\n"
-    "\tlui $4, %hi(activeFormatFont)\n"
-    "\tlw $4, %lo(activeFormatFont)($4)\n"
-    "\tnop\n"
-);
+PSX_ENTRY_font_vprintf_put_char();
 
 static int drawFixedAdvanceGlyph(void *font, int character)
 {
@@ -347,13 +339,7 @@ static struct FontTextureUpload {
 
 int processTextureRect(RECT *rect, unsigned short *pixels, int read);
 static int font_texture_stream_callback(unsigned int sector, unsigned int *header);
-__asm__(".text\n"
-        ".align 2\n"
-        "font_texture_stream_callback:\n"
-        "\tmove $6, $5\n"
-        "\tmove $5, $4\n"
-        "\tlui $4, %hi(g_cd_stream_state)\n"
-        "\taddiu $4, $4, %lo(g_cd_stream_state)\n");
+PSX_ENTRY_font_texture_stream_callback();
 static unsigned int fontTextureStreamCallbackBody(CdStreamDriverContext *driver, unsigned int sector, unsigned int unused)
     __asm__(".L_fontTextureStreamCallbackBody_body");
 static unsigned int fontTextureStreamCallbackBody(CdStreamDriverContext *driver, unsigned int sector, unsigned int unused)

@@ -2,7 +2,7 @@
 #include "inflate_resume.h"
 
 extern jmp_buf g_inflate_worker_jmpbuf, g_inflate_caller_jmpbuf;
-extern struct InflateState *g_inflate_stream_state __attribute__((section(".bss")));
+extern struct InflateState *g_inflate_stream_state;
 
 int inflate_stream_step(void)
 {

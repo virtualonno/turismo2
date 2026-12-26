@@ -1,4 +1,6 @@
-extern "C" int GTMenuMaxOfThree(int a, int b, int c)
+#include "menu_color.h"
+
+int GTMenuMaxOfThree(int a, int b, int c)
 {
     if (a > b) {
         if (c > a)
@@ -11,7 +13,7 @@ extern "C" int GTMenuMaxOfThree(int a, int b, int c)
     return a;
 }
 
-extern "C" int GTMenuMinOfThree(int a, int b, int c)
+int GTMenuMinOfThree(int a, int b, int c)
 {
     if (a < b) {
         if (c < a)

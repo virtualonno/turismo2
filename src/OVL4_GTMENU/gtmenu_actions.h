@@ -1,6 +1,8 @@
 #ifndef GTMENU_ACTIONS_H
 #define GTMENU_ACTIONS_H
 
+#include "gtmenu_garage_rows.h"
+
 /* Preview state at panel + 40. Palette records start with a 32-byte
  * header, followed by one 576-byte CLUT record per available paint. */
 typedef struct {
@@ -28,8 +30,7 @@ typedef struct {
     unsigned char _unk_0x553[1];
     unsigned short panel_animation_value;
 } GTMenuActionByteShortView;
-typedef struct { int id, variant; int mods; char rest[117]; unsigned char type; unsigned char _unk_0x82[10]; int paint; unsigned char _unk_0x94[8]; unsigned short flags; char tail[8]; unsigned short value; } RowCar;
-typedef struct { int count; RowCar cars[100]; int extra; short current; char tail[14]; } RowGarage;
+
 
 struct GtMenuPanel;
 

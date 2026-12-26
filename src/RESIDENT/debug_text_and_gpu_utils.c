@@ -1,3 +1,4 @@
+#include "psx_thunks.h"
 #include <sys/types.h>
 #include <libgte.h>
 #include "inflate.h"
@@ -701,14 +702,7 @@ short rotation_atan2(short sy, short sx)
 }
 
 extern int cd_get_sector(void *, int);
-__asm__(".text\n"
-        ".align 2\n"
-        ".globl cd_stream_ring_sector_callback\n"
-        "cd_stream_ring_sector_callback:\n"
-        "\tmove $6, $5\n"
-        "\tmove $5, $4\n"
-        "\tlui $4, %hi(g_cd_stream_state)\n"
-        "\taddiu $4, $4, %lo(g_cd_stream_state)\n");
+PSX_ENTRY_cd_stream_ring_sector_callback();
 static unsigned int bufferCdStreamSector(CdStreamDriverContext *, unsigned int, unsigned int)
     __asm__(".L_bufferCdStreamSector_body");
 static unsigned int bufferCdStreamSector(CdStreamDriverContext *driver, unsigned int sector, unsigned int unused)

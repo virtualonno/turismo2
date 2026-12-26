@@ -1,3 +1,4 @@
+#include "psx_thunks.h"
 #include "resident_boot_common.h"
 #include "gt2_config.h"
 #include "gt2_volume_ids.h"
@@ -28,7 +29,6 @@ unsigned int volume_entry_sector(int index)
     return g_volume_directory.offsets[index] >> 11;
 }
 
-#define VOLUME_DIRECTORY_SIZE GT2_VOLUME_DIRECTORY_SIZE
 unsigned int get_asset_pack_size(int id)
 {
     return volume_entry_size(g_volume_file_indices[id]);
@@ -41,35 +41,25 @@ unsigned int volume_entry_size(int index)
     return (end & ~2047U) - offset;
 }
 
-void resident_read_volume_data(void *arg1, unsigned int arg2, unsigned int arg3);
-void resident_inflate_volume_data(void *arg1, unsigned int arg2, unsigned int arg3);
+void resident_read_volume_data(void *dest, unsigned int sector, unsigned int size);
+void resident_inflate_volume_data(void *dest, unsigned int sector, unsigned int size);
 
-__asm__(
-    ".text\n"
-    ".align 2\n"
-    ".globl resident_read_volume_data\n"
-    "resident_read_volume_data:\n"
-    "\tsll $5, $5, 11\n"
-);
+/* Sector arguments are widened in place before falling into the byte-offset reader. */
+PSX_ENTRY_resident_read_volume_data();
 
-int volume_read_at_offset(int file, int offset, int mode)
+int volume_read_at_offset(void *dest, unsigned int byte_offset, unsigned int size)
 {
-    unsigned int sector = g_volume_base_lba + (offset >> 11);
-    return cd_stream_seek_bytes(file, (sector << 11) | (offset & 0x7ff), mode);
+    unsigned int sector = g_volume_base_lba + ((int)byte_offset >> 11);
+    return cd_stream_seek_bytes((int)dest, (sector << 11) | (byte_offset & 0x7ff), size);
 }
 
-__asm__(
-    ".text\n"
-    ".align 2\n"
-    ".globl resident_inflate_volume_data\n"
-    "resident_inflate_volume_data:\n"
-    "\tsll $5, $5, 11\n"
-);
+/* Sector arguments are widened in place before falling into the gzip reader. */
+PSX_ENTRY_resident_inflate_volume_data();
 
-int volume_read_at_offset_alt(unsigned char *dest, int offset, unsigned int size)
+int volume_inflate_at_offset(void *dest, unsigned int byte_offset, unsigned int size)
 {
-    unsigned int sector = g_volume_base_lba + (offset >> 11);
-    return InflateCdStream(dest, (sector << 11) | (offset & 0x7ff), size);
+    unsigned int sector = g_volume_base_lba + ((int)byte_offset >> 11);
+    return InflateCdStream(dest, (sector << 11) | (byte_offset & 0x7ff), size);
 }
 
 static void volume_dispatch_entry_read(int index, void *read_context, void (*read_callback)(void *, unsigned int, unsigned int))
@@ -79,24 +69,24 @@ static void volume_dispatch_entry_read(int index, void *read_context, void (*rea
     read_callback(read_context, offset >> 11, (end & ~2047U) - offset);
 }
 
-void volume_read_file(unsigned int file_id, unsigned int destination)
+void volume_read_file(unsigned int file_id, void *dest)
 {
-    volume_read_entry(g_volume_file_indices[file_id], (void *)destination);
+    volume_read_entry(g_volume_file_indices[file_id], dest);
 }
 
-void volume_read_file_alt(unsigned int file_id, unsigned int destination)
+void volume_inflate_file(unsigned int file_id, void *dest)
 {
-    volume_read_entry_alt(g_volume_file_indices[file_id], (void *)destination);
+    volume_inflate_entry(g_volume_file_indices[file_id], dest);
 }
 
-void volume_read_entry(int index, void *destination)
+void volume_read_entry(int index, void *dest)
 {
-    volume_dispatch_entry_read(index, destination, resident_read_volume_data);
+    volume_dispatch_entry_read(index, dest, resident_read_volume_data);
 }
 
-void volume_read_entry_alt(int index, void *destination)
+void volume_inflate_entry(int index, void *dest)
 {
-    volume_dispatch_entry_read(index, destination, resident_inflate_volume_data);
+    volume_dispatch_entry_read(index, dest, resident_inflate_volume_data);
 }
 
 short g_volume_range_table_count;

@@ -4,12 +4,6 @@
 #include "arcade_race_loop.h"
 #include "quick_menu_state.h"
 
-
-extern QuickMenu *g_race_tail_menu;
-extern BaseMenuPage g_race_champion_page;
-
-extern "C" void call_cd_stream_play_track(int);
-
 extern "C" void race_result_page_enter(void)
 {
     g_race_tail_menu->m_state->countdown = GT2_FADE_OUT_FRAMES;

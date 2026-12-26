@@ -2,16 +2,6 @@
 #include "gt2_volume_ids.h"
 #include "arcade_race_loop.h"
 
-extern RaceContext g_race_context;
-extern RaceGameState g_game_state;
-extern void *g_arcade_dispatch_ctx;
-extern signed char g_race_exit_reason;
-extern signed char g_race_next_overlay;
-extern struct RacePage g_race_results_menu_page;
-extern struct RacePage g_menu_arc_result;
-extern struct RacePage g_menu_arc_tt;
-extern struct RacePage g_menu_arc_rally;
-
 ArcadeRaceLoop::ArcadeRaceLoop(int mode)
     : RaceMenuLoop(&m_race_view, mode)
 {

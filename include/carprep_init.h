@@ -1,6 +1,7 @@
 #ifndef CARPREP_INIT_H
 #define CARPREP_INIT_H
 
+#include "table_hook.h"
 #include "game_state.h"
 #include "carprep_setup.h"
 
@@ -15,7 +16,6 @@ extern RaceOpts g_race_options;
 void carprep_clear_work_buffer(void *dst);
 char *get_car_variant_trailing_data(int id);
 void build_packed_car_record(void *src, CarRecord *dst);
-void buildCarSettingsFromRecord(CarRecord *rec, void *data);
 unsigned short get_car_variant_value_by_code(int car_id, int color_id);
 int get_car_variant_values_and_codes(int car_id, unsigned short **out_colors, unsigned char **out_ids);
 unsigned int next_seeded_random(int seed);
