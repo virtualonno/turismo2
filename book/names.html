@@ -31,9 +31,9 @@
 <p>Gran Turismo 2&#39;s retail executables are stripped of debugging symbols, yet four direct sources of original identifiers survive inside the binaries alongside descriptive names chosen across this decompilation.</p>
 <h2 id="original-names-preserved-in-the-binaries">Original names preserved in the binaries</h2>
 <ol>
-<li><strong>GNU C++ 2.8.1 RTTI (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/include/rtti_cast.h#L8"><code>type_info</code></a>) class names:</strong> Compiling the 40 C++ units with <code>-frtti</code> embeds the original authors&#39; exact class names as null-terminated strings inside <code>BOOT</code>, <code>RESIDENT</code>, and the overlays. All 18 polymorphic game view-loop and menu classes carry their verified retail names (matching <a href="systems--view-loops-and-rendering.html">systems/view-loops-and-rendering.md</a>):
+<li><strong>GNU C++ 2.8.1 RTTI (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/include/rtti_cast.h#L8"><code>type_info</code></a>) class names:</strong> Compiling the 29 C++ units with <code>-frtti</code> embeds the original authors&#39; exact class names as null-terminated strings inside <code>BOOT</code>, <code>RESIDENT</code>, and the overlays. All 18 polymorphic game view-loop and menu classes carry their verified retail names (matching <a href="systems--view-loops-and-rendering.html">systems/view-loops-and-rendering.md</a>):
 <ul>
-<li><a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/BOOT/boot_logo_sequence.cpp#L42"><code>VendorBootLogo</code></a> (<code>BOOT</code>)</li>
+<li><a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/BOOT/boot_logo_sequence.cpp#L13"><code>VendorBootLogo</code></a> (<code>BOOT</code>)</li>
 <li><code>ScreenViewLoop</code>, <code>psxViewLoop</code>, <code>psxViewLoopDoubleBuffer</code> (<code>RESIDENT</code>)</li>
 <li><code>RaceViewLoop</code>, <code>RaceDevelopment</code>, <code>QuickMenu</code>, <code>PreQuickMenuIO</code>, <code>RaceMenuLoop</code>, <code>ArcadeRaceLoop</code>, <code>GranTurismoRaceLoop</code> (<code>OVL0_RACE</code>)</li>
 <li><code>BaseMenu</code> (<code>OVL1_TITLE</code>)</li>
@@ -52,14 +52,14 @@
 <li>Program prefixes: functions and globals scoped to one overlay generally begin with its domain prefix (<code>boot_*</code>, <code>race_*</code>, <code>car_*</code>, <code>title_*</code>, <code>arcade_*</code>, <code>GTMenu*</code>/<code>gtmenu_*</code>, <code>movie_*</code>, <code>sound_*</code>/<code>voice_*</code>/<code>seq_*</code>, <code>card_*</code>, <code>cd_stream_*</code>, <code>pad_*</code>, <code>disp_*</code>, <code>ot_pool_*</code>, <code>prim_buf_*</code>).</li>
 <li>Global variables: prefixed with <code>g_</code> (file-local statics with <code>s_</code> where appropriate), such as <code>g_game_state</code>, <code>g_race_context</code>, <code>g_overlay_archive_table</code>, <code>g_overlay_transition_state</code>, <code>g_display_vsync_state</code>, <code>g_card_manager_state</code>, <code>g_pad_ports_state</code>, <code>g_prim_buf_ptr</code>, <code>g_prim_buf_end</code>, <code>g_volume_base_lba</code>, and <code>g_gtmenu_sorted_event_names</code>.</li>
 <li>C++ methods and RTTI classes: member variables follow <code>m_</code> (<code>m_prim_buf</code>, <code>m_ot_pool</code>, <code>m_cur_page</code>, <code>m_unskippable</code>) and retain their verified RTTI class names.</li>
-<li>Placeholders and offset tags: no address-only names (<code>func_&lt;addr&gt;</code>, <code>sub_&lt;addr&gt;</code>, <code>D_&lt;addr&gt;</code>, <code>data_&lt;addr&gt;</code>) remain in <code>src/</code> or <code>include/</code>. Partially decoded struct fields (<code>field_*</code>), spec/table offset helpers (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/race_car_performance.c#L60"><code>race_adjust_low_spec_f5a</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/stride_table.c#L41"><code>table_hook_write_selected_byte_418</code></a>), and internal branch labels inside the hand-written GTE <code>.s</code> renderers keep compact offset tags where full structure meaning is still being refined.</li>
+<li>Placeholders and offset tags: no address-only names (<code>func_&lt;addr&gt;</code>, <code>sub_&lt;addr&gt;</code>, <code>D_&lt;addr&gt;</code>, <code>data_&lt;addr&gt;</code>) remain in <code>src/</code> or <code>include/</code>. Partially decoded struct fields (<code>field_*</code>), spec/table offset helpers (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/race_car_performance.c#L60"><code>race_adjust_low_spec_f5a</code></a>, <code>table_hook_write_selected_byte_418</code>), and internal branch labels inside the hand-written GTE <code>.s</code> renderers keep compact offset tags where full structure meaning is still being refined.</li>
 <li>Boundary on original spelling: descriptive names document verified behavior and layout; they are not claims of Polyphony Digital&#39;s lost internal identifier spellings except where backed by RTTI, Sony SDK headers, or embedded strings.</li>
 </ul>
 </article>
 <footer class="running-foot">
 <a class="foot-prev" href="build-identities.html">&larr; B. Build identities</a>
 <a class="foot-center" href="../index.html">Contents</a>
-<a class="foot-next" href="assembly.html">D. Assembly units and hardware-operation headers &rarr;</a>
+<a class="foot-next" href="assembly.html">D. Where GT2 uses assembly &rarr;</a>
 </footer>
 </main>
 </body>
