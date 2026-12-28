@@ -18,14 +18,15 @@ RENDER_WORK unsigned char ARCADE_TEXT_DST[(GT2_ARCADE_RECORD_BYTES + 15) & ~15];
 RENDER_WORK unsigned char g_arcade_table_dir_buffer[0xb000];
 RENDER_WORK unsigned char g_arcade_movie_stream_buffer[0x20000];
 
-/* GNU C++ emits a 12-byte common for each single-inheritance type.
- * __rtti_si constructs the descriptor in this storage on first use. */
-struct ArcadeTypeInfo {
+/* GNU C++ emits a 12-byte common for each single-inheritance type.  These
+ * declarations reserve the compiler-owned RTTI objects; the assembler labels
+ * retain the ABI spellings without making them game-level aliases. */
+struct ArcadeSingleInheritanceTypeInfo {
     const void *vtable;
     const char *name;
     const void *base;
 };
-RENDER_WORK struct ArcadeTypeInfo __ti10ArcadeMenu;
+RENDER_WORK struct ArcadeSingleInheritanceTypeInfo arcade_menu_type_info __asm__("__ti10ArcadeMenu");
 
 struct ArcadeFontTable {
     char *data, *offsets;
@@ -52,4 +53,4 @@ RENDER_WORK unsigned char g_arcade_racing_prim_buffer[RACING_PRIM_BYTES];
 RENDER_WORK unsigned char g_arcade_menu_ot_pool_buffer[0x85e0];
 RENDER_WORK unsigned char g_arcade_car_shadow_texture_buffer[0xb3a0];
 RENDER_WORK unsigned char g_arcade_menu_prim_buffer[0x20000];
-RENDER_WORK struct ArcadeTypeInfo __ti16ArcadeRacingMenu;
+RENDER_WORK struct ArcadeSingleInheritanceTypeInfo arcade_racing_menu_type_info __asm__("__ti16ArcadeRacingMenu");
