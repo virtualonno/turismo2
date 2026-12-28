@@ -1,4 +1,4 @@
-# Constructs the original's bytes need
+# Kept compiler constructs
 
 Across all 16,913 routines in Gran Turismo 2, zero `register` variable pins remain. All
 compiled-unit COP2/GTE (`mfc2`/`mtc2`/`ctc2`/`cfc2`/`lwc2`/`swc2`/`c2`) operations live in

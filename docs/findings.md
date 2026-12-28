@@ -1,4 +1,4 @@
-# What the program holds that play does not reach
+# Preservation findings
 
 Every finding below is a measured fact about Gran Turismo 2's six retail discs (`SCPS-10116`, `SCUS-94455` Rev 1, `SCPS-10117` Rev 1, `SCES-02380`, `SCES-12380`, and `SCUS-94488` Rev 2, covering 47 distinct executables), anchored directly to the matched source, binary bytes, and retail archives.
 
