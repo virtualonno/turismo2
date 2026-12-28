@@ -2,6 +2,7 @@
 #include "runtime_hooks.h"
 #include <memory.h>
 #include "level_mapping.h"
+#include "title_selection_types.h"
 struct PadRepeat { char delay, limit; };
 static struct PadRepeat s_default_pad_repeat = { 30, 37 };
 
@@ -57,9 +58,8 @@ static void pad_buttons_clear_events(struct PadButtons *pad)
 
 void *pad_buttons_consume_events(struct PadButtons *pad, void *out)
 {
-    struct Snapshot { unsigned held, pressed, released, repeat; };
     unsigned state = irq_critical_lock(0);
-    *(struct Snapshot *)out = *(struct Snapshot *)&pad->held;
+    *(TitleSlotButtons *)out = *(TitleSlotButtons *)&pad->held;
     pad_buttons_clear_events(pad);
     irq_critical_lock(state);
     return out;

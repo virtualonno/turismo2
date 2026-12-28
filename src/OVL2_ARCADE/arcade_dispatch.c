@@ -284,7 +284,7 @@ void arcade_run_menu_and_dispatch(void)
         if (loopStatus >= 0)
             break;
     }
-    destroy_arcade_menu(menu, 2);
+    arcade_delete_menu(menu, 2);
     switch (g_arcade_menu_exit_action) {
     case 4:
         overlay_switch_to_entry(1, ovl1_title_entry, 0);
@@ -307,7 +307,7 @@ void arcade_run_menu_and_dispatch(void)
     case 1:
         seed = disp_wait_vsync(0);
         arcade_build_race_setup(next_seeded_random(&seed), next_seeded_random(&seed), &g_arcade_race_menu_snapshot);
-        __16ArcadeRacingMenu(menu);
+        arcade_construct_racing_menu(menu);
         for (;;) {
             loopStatus = exec__14ScreenViewLoop(menu);
             if (loopStatus >= 2)
@@ -315,7 +315,7 @@ void arcade_run_menu_and_dispatch(void)
             if (loopStatus >= 0)
                 break;
         }
-        destroy_arcade_racing_menu(menu, 2);
+        arcade_delete_racing_menu(menu, 2);
         g_overlay_transition_state[1] = 1;
         g_overlay_transition_state[2] = 1;
         raceBlockBase = &g_race_block_base;

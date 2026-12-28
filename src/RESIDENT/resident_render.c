@@ -36,17 +36,7 @@ extern void render_shaded_quad_strip_gte(void *context, const unsigned int *stre
  * geometry stream, and emits GTE-projected textured quad strips for tire and rim. */
 static void render_vehicle_wheel(unsigned char *view, MATRIX *transform, short *pose, unsigned char *model, int wheel_lod, int wheel_index)
 {
-    struct WheelScratch {
-        struct draw_state state;
-        struct quad *next, *limit;
-        unsigned char _unk_0x60[40];
-        unsigned short shift;
-        unsigned char _unk_0x8a[2];
-        MATRIX matrix;
-        unsigned char _unk_0xac[732];
-        signed char mode;
-        unsigned int texture;
-    } *sp = PSX_SCRATCH(struct WheelScratch);
+    VehicleWheelScratch *sp = PSX_SCRATCH(VehicleWheelScratch);
     int axle_index, mirror_wheel, wheel_angle, mode;
     const unsigned int *wheel_geometry_stream;
     unsigned int *face_vertices_xy;
@@ -164,18 +154,7 @@ extern unsigned int TestModelBoundsClip(void *, SVECTOR *, SVECTOR *);
 /* Selects the vehicle body LOD, clips its bounds, and renders visible geometry and eligible wheels. Returns the selected LOD or -1 if no distance threshold matches. */
 int render_vehicle_model_lod(unsigned char *view, unsigned char *vehicle, int flag)
 {
-    struct VehicleLodScratch {
-        struct draw_state state;
-        unsigned long *next;
-        unsigned int *limit;
-        unsigned int data[2];
-        unsigned char _unk_0x68[800];
-        signed char mode, lit;
-        unsigned int texture, shade, tri, quad;
-        unsigned short clut, page;
-        unsigned int material;
-    } *sp = PSX_SCRATCH(struct VehicleLodScratch);
-    struct levels { int count; struct level_entry entries[1]; };
+    VehicleModelScratch *sp = PSX_SCRATCH(VehicleModelScratch);
     struct level_entry *lod_entry;
     struct ModelRotationState { short m[3][3]; unsigned char _unk_0x12[6]; unsigned char *model; } rotation;
     unsigned char *model, *vehicle_model_data, *table;
@@ -213,7 +192,7 @@ int render_vehicle_model_lod(unsigned char *view, unsigned char *vehicle, int fl
         body_lod--;
     }
     MultiplyRotationMatrices3x3(rotation.m, view + 124, vehicle + 16);
-    lod_entry = &((struct levels *)table)->entries[body_lod];
+    lod_entry = &((VehicleLodTable *)table)->entries[body_lod];
     model = lod_entry->model;
     SetupModelClipParameters((unsigned int)sp, *(unsigned short *)(model + 78), *(unsigned short *)(model + 76), 12);
     sp->data[0] = *(unsigned int *)(model + 20);

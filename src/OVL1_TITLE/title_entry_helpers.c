@@ -83,7 +83,7 @@ void title_draw_labeled_selection(void *context, void *draw, int x, int y, int a
 }
 
 /* Display the center relative to 128 and both radii as stored. A negative selection gives all three rows the same scale. */
-static void title_draw_range_value_rows(int *values, void *draw, int x, int y, int alpha, int selection, char *label)
+static void title_draw_range_value_rows(int *values, void *draw, int x, int y, int alpha, int selection, const char *label)
 {
     TitleText storage;
     TitleText *text;

@@ -17,6 +17,7 @@
 #include "arcade_pair_state.h"
 #include "arcade_record_flags.h"
 #include "carprep_setup.h"
+#include "arcade_cpp_abi.h"
 
 struct ArcadeFontTable;
 struct ArcadeCallback;
@@ -27,6 +28,7 @@ struct TextureState;
 struct SpriteTile;
 struct PanelSprite;
 struct VolumeKey;
+struct BitSet;
 
 typedef struct ArcadeCallbackSlot {
     unsigned char _unk_0x00[0x70];
@@ -85,23 +87,35 @@ struct ArcadeRecordMenuPanel {
     short panelState;
 };
 
+struct ArcadeRecordCardMenuSlot {
+    /* opaque-witness: slot_menu receives this 153-byte card-page stride as a
+     * byte address; no nested field access is present in OVL2 callers. */
+    unsigned char opaque_storage[153];
+};
+
+struct ArcadeRecordCardTransferSlot {
+    /* opaque-witness: card transfer code passes each 181-byte stride through
+     * resident card helpers; no nested field access is present in OVL2 callers. */
+    unsigned char opaque_storage[181];
+};
+
 struct ArcadeRecordCardState {
-    unsigned char _unk_0x00[12];
+    unsigned char reserved_prefix[12];
     short *cardPortStatuses;
     short selectedPort;
-    unsigned char _unk_0x12[18];
+    unsigned char reserved_selection_context[18];
     unsigned char *errorMessage;
     unsigned char *primaryPrompt;
     unsigned char *secondaryPrompt;
-    unsigned char _unk_0x30[28];
+    unsigned char reserved_prompt_context[28];
     short panelState;
-    unsigned char _unk_0x4e[153];
-    unsigned char _unk_0xe7[153];
+    struct ArcadeRecordCardMenuSlot recordMenus[2];
     unsigned char unavailableCardMenu;
-    unsigned char _unk_0x181[147];
+    /* opaque-witness: this card-page gap is not read or written by OVL2's
+     * compiled callers; its retail stride is fixed by unavailableCardSelection. */
+    unsigned char reserved_before_unavailable_selection[147];
     short unavailableCardSelection;
-    unsigned char _unk_0x216[181];
-    unsigned char _unk_0x2cb[181];
+    struct ArcadeRecordCardTransferSlot transferSlots[2];
     void *cardBlock;
 };
 
@@ -218,6 +232,12 @@ struct ArcadeCarLoaderBuffers {
     void *scratch;
 };
 
+struct ArcadeCarLoaderScratchSlot {
+    /* opaque-witness: each 251-byte decode scratch slot is passed to the
+     * loader as a byte buffer; no field access exists in any owning build. */
+    unsigned char opaque_data[251];
+};
+
 struct ArcadeCarLoaderCtx {
     unsigned char _unk_0x00[12];
     char page;
@@ -235,10 +255,7 @@ struct ArcadeCarLoaderCtx {
     unsigned char _unk_0x34[8];
     unsigned int offset;
     struct ArcadeCarLoaderBuffers buffers;
-    unsigned char _unk_0x58[251];
-    unsigned char _unk_0x153[251];
-    unsigned char _unk_0x24e[251];
-    unsigned char _unk_0x349[251];
+    struct ArcadeCarLoaderScratchSlot scratchSlots[4];
     short index;
 };
 
@@ -376,27 +393,10 @@ struct ArcadeGroupSaveEntry {
 };
 
 struct ArcadeCourseGroupSaveData {
-    unsigned char _unk_0x00[250];
-    unsigned char _unk_0xfa[250];
-    unsigned char _unk_0x1f4[250];
-    unsigned char _unk_0x2ee[250];
-    unsigned char _unk_0x3e8[250];
-    unsigned char _unk_0x4e2[250];
-    unsigned char _unk_0x5dc[250];
-    unsigned char _unk_0x6d6[250];
-    unsigned char _unk_0x7d0[250];
-    unsigned char _unk_0x8ca[250];
-    unsigned char _unk_0x9c4[250];
-    unsigned char _unk_0xabe[250];
-    unsigned char _unk_0xbb8[250];
-    unsigned char _unk_0xcb2[250];
-    unsigned char _unk_0xdac[250];
-    unsigned char _unk_0xea6[250];
-    unsigned char _unk_0xfa0[250];
-    unsigned char _unk_0x109a[250];
-    unsigned char _unk_0x1194[250];
-    unsigned char _unk_0x128e[250];
-    unsigned char _unk_0x1388[144];
+    /* opaque-witness: the preceding save sections are addressed only through
+     * the fixed group-table base at 0x1418 by OVL2's compiled callers. */
+    unsigned char reserved_prefix[0x1388];
+    unsigned char reserved_group_header[144];
     struct ArcadeGroupSaveEntry groups[1][10];
 };
 
@@ -1078,9 +1078,6 @@ int arcade_record_handle_load_result(int phase);
 void *arcade_construct_menu(void *menu);
 void arcade_menu_set_root_page(ArcadeMenuPageSetup *setup, unsigned int root_pages);
 int exec__14ScreenViewLoop(void *loop);
-void destroy_arcade_menu(void *menu, int flags) __asm__("_._10ArcadeMenu");
-void __16ArcadeRacingMenu(void *menu);
-void destroy_arcade_racing_menu(void *menu, int flags) __asm__("_._16ArcadeRacingMenu");
 void overlay_return(int id);
 int disp_wait_vsync(int mode);
 unsigned int next_seeded_random(int *seed);
@@ -1107,7 +1104,7 @@ void arcade_hide_graph_panel_item(unsigned int arg1);
 void arcade_start_graph_panel_item(struct ArcadeGraph *item);
 void arcade_format_power_text(char *dst, int val);
 void arcade_record_set_entries(ArcadeRecord *rec, int count, const short *entries);
-int GetCarPartOwnershipStatus(void *data, int part);
+int GetCarPartOwnershipStatus(struct BitSet *data, int part);
 void arcade_draw_gradient(unsigned long *ot, void *grad);
 void drawFontGlyph(void *font, int c, int x, int y);
 int getGlyphAdvance(void *font, int c, int next);

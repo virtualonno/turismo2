@@ -14,7 +14,7 @@ void boot_set_default_byte_to_96(void)
 
 void boot_reset_indexed_state(void)
 {
-    struct BootOverlayTransitionState *state = (void *)g_overlay_transition_state;
+    struct BootOverlayTransitionState *state = (struct BootOverlayTransitionState *)g_overlay_transition_state;
     state->a = 0;
     state->b = 0;
     state->c = 0;

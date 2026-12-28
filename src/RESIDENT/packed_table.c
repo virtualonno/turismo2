@@ -595,15 +595,7 @@ static unsigned int relocate_table_directory(unsigned int table, unsigned int *e
 static unsigned int relocate_table_record_pair(unsigned int table, int i, unsigned int stride)
 {
     int index = i;
-    struct Record {
-        unsigned int offset;
-        union {
-            unsigned int size;
-            struct PackedRecordInfo { unsigned short stride, count; } info;
-        } data;
-    };
-    struct Table { unsigned int header[2]; struct Record record[1]; };
-    struct Table *entry = (struct Table *)(index * 8 + table);
+    PackedDirectoryImage *entry = (PackedDirectoryImage *)(index * 8 + table);
     unsigned int size = entry->record[0].data.size;
     unsigned int count, extra;
     unsigned int *offset;
@@ -616,7 +608,7 @@ static unsigned int relocate_table_record_pair(unsigned int table, int i, unsign
     extra = 0;
     if (*offset) {
         *offset += table;
-        extra = ((struct Table *)(index * 8 + table))->record[0].data.size;
+        extra = ((PackedDirectoryImage *)(index * 8 + table))->record[0].data.size;
     }
     return size + extra;
 }

@@ -52,16 +52,16 @@ static inline int is_course_index(unsigned int index, unsigned int count)
 /* After indexing course maps, load the resource table and convert each record's first word from a relative offset to an address based at the table header. */
 void boot_init_course_resources(void)
 {
-    struct BootCourseTableHeader *hdr;
+    struct BootCourseTable *hdr;
     unsigned int base;
     unsigned int i;
 
     boot_build_course_map_index();
     base = (unsigned int)&g_course_table;
-    hdr = (void *)base;
+    hdr = (struct BootCourseTable *)base;
     volume_read_file(GT2_VOL_COURSE_TABLE, (void *)base);
     for (i = 0; is_course_index(i, hdr->count); ++i) {
-        unsigned int *p = (unsigned int *)((char *)hdr + 8 + i * 24);
+        unsigned int *p = (unsigned int *)&hdr->entries[i];
         *p += base;
     }
 }

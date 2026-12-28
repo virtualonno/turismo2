@@ -15,16 +15,9 @@ struct Overlay {
     char header[48];
 };
 
-struct Record {
-    unsigned char length, ext;
-    unsigned sector;
-    unsigned sectorBE;
-    unsigned size;
-} __attribute__((packed));
-
 static inline void open_file(struct FilePos *pos, char *name)
 {
-    struct Record *record = boot_find_disc_file_record(name);
+    struct BootIsoDirRecord *record = boot_find_disc_file_record(name);
     unsigned extent;
 
     PSX_READ_U32_UNALIGNED_OFF_V(extent, record, 5, 2, *record);
@@ -35,7 +28,7 @@ static inline void open_file(struct FilePos *pos, char *name)
 /* Loads the GT2 overlay during boot. */
 void boot_load_gt2_overlay(struct Overlay *overlay)
 {
-    struct Record *record = boot_find_disc_file_record("gt2.ovl");
+    struct BootIsoDirRecord *record = boot_find_disc_file_record("gt2.ovl");
     unsigned extent;
     unsigned sector;
 
@@ -56,5 +49,5 @@ void boot_load_gt2_overlay(struct Overlay *overlay)
 
 void boot_load_global_overlay(void)
 {
-    boot_load_gt2_overlay((char *)&g_overlay_archive_table);
+    boot_load_gt2_overlay((struct Overlay *)&g_overlay_archive_table);
 }

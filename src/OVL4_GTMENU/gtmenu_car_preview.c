@@ -262,7 +262,7 @@ void gtmenu_ensure_current_garage_car_preview(void *data)
     }
 }
 
-static void gtmenu_build_stock_car_preview_info(void *, unsigned int);
+static void gtmenu_build_stock_car_preview_info(struct GTMenuCarInfo *, unsigned int);
 static void gtmenu_build_garage_car_preview_info(unsigned int, unsigned int, GTMenuPreviewGarageSetupView *, unsigned int, GTMenuPreviewSpecRecordView *);
 
 void GTMenuLoadCarPreview(void *data, unsigned int id, int color, int index, int use_source, unsigned int source, int arg)
@@ -362,7 +362,7 @@ static void gtmenu_update_preview_wheels(void *preview_ptr, unsigned int source,
     build_front_and_rear_wheel_geometry(palette + 16, front, rear);
 }
 
-static void gtmenu_build_stock_car_preview_info(void *dest, unsigned int car_id)
+static void gtmenu_build_stock_car_preview_info(struct GTMenuCarInfo *dest, unsigned int car_id)
 {
     struct GTMenuCarInfo *info = dest;
     unsigned short settings[66];

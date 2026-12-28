@@ -962,14 +962,13 @@ void prepare_single_car_replay_card_entry(void)
 void card_menu_init_controls(void)
 {
     struct SlotSet { unsigned int words[14]; };
-    struct List { unsigned char _unk_0x00[30]; short max_characters, width; unsigned char _unk_0x22[2]; unsigned char *buffer; };
     extern struct McDialogDesc g_mc_retry_or_change_slot_dialog, g_mc_error_change_slot_or_exit_dialog, g_mc_success_change_slot_or_exit_dialog, g_mc_confirm_overwrite_dialog, g_mc_confirm_save_dialog, g_mc_confirm_load_dialog, g_mc_confirm_cancel_dialog;
     extern void slot_menu_init(void *, void *, int);
     extern void resetMenuSlider(void *);
     extern int replay_menu_row_callback(int, void *, int);
     extern void initMenuChoiceList(void *, void *);
     ScreenTransitionState *state = g_screen_transition_state;
-    struct List *list;
+    CardMenuChoiceList *list;
 
     *(struct CursorData *)&state->cursor = g_menu_cursor_data;
     state->cursor.timer = -1;
@@ -987,7 +986,7 @@ void card_menu_init_controls(void)
     slot_menu_init(&state->slots[8], &g_mc_confirm_save_dialog, 0);
     slot_menu_init(&state->slots[9], &g_mc_confirm_load_dialog, 0);
     slot_menu_init(&state->slots[10], &g_mc_confirm_cancel_dialog, 0);
-    list = (struct List *)state->list;
+    list = (CardMenuChoiceList *)state->list;
     g_mc_choice_list_config.text_style = state->textStyle;
     initMenuChoiceList(list, &g_mc_choice_list_config);
     list->buffer = state->choiceListBuffer;

@@ -75,7 +75,7 @@ int replay_menu_row_callback(int phase, struct MenuDrawArgs *args, int index)
     KeyText *style;
     char enabled;
     char *row;
-    struct Pair { char slot, mode, enabled, spaceError; } *slots;
+    ReplayMenuRow *slots;
     initKeyText(&text, state->textStyle);
     enabled = 1;
     style = &text;
@@ -95,7 +95,7 @@ int replay_menu_row_callback(int phase, struct MenuDrawArgs *args, int index)
                 if (offset < 0) offset = 0;
                 offset = (offset * 176) >> 7;
                 value = index * 4;
-                slots = (struct Pair *)(value + ((unsigned)state + 2192));
+                slots = (ReplayMenuRow *)(value + ((unsigned)state + 2192));
                 row = (char *)(value + (unsigned)state);
                 mode = slots->mode;
                 slot = row[2192];
@@ -1076,27 +1076,24 @@ static inline int get_menu_byte(char *field)
 /* Filter type-1 replays by current identifier and map confirmed rows back to directory indices. Choice -2 waits, -1 cancels, and -3 or -4 only plays feedback. */
 unsigned int handle_single_car_replay_selection(int phase)
 {
-    struct Record { unsigned char _unk_0x00[66]; unsigned char type; unsigned char _unk_0x43[1]; int id; char tail[20]; };
-    struct Data { unsigned char _unk_0x00[512]; char count; char rest[1927]; struct Record records[40]; };
     struct SingleCarReplayMenuState {
         unsigned char _unk_0x00[2192];
         struct ReplayListEntry entries[40];
         short selected;
         unsigned char _unk_0x932[6];
-        struct Data data;
+        ReplaySelectionDirectory data;
     };
     ScreenTransitionState *state = g_screen_transition_state;
     int choice = state->replayListChoice;
-    struct Data *data = &((struct SingleCarReplayMenuState *)state)->data;
+    ReplaySelectionDirectory *data = &((struct SingleCarReplayMenuState *)state)->data;
     int count = data->count;
-    struct Current { unsigned char _unk_0x00[64]; int id; };
     unsigned char *base = g_race_block_base;
     int offset = 0xbf7c;
-    struct Current *current = (struct Current *)(base + offset);
+    ReplayCurrentIdentifier *current = (ReplayCurrentIdentifier *)(base + offset);
     int id = current->id;
     int i, n, pos, enabled, selected;
     short *slots;
-    struct Data *source;
+    ReplaySelectionDirectory *source;
     int next = -1;
 
     switch (phase) {
@@ -1108,11 +1105,11 @@ unsigned int handle_single_car_replay_selection(int phase)
         enabled = 1;
         pos = 2440;
         for (;;) {
-            struct Record *r;
+            ReplayMatchRecord *r;
 
             if (i >= count)
                 break;
-            r = (struct Record *)((char *)source + pos);
+            r = (ReplayMatchRecord *)((char *)source + pos);
             if ((r->type == 1) & (r->id == id)) {
                 set_menu_byte(&((struct SingleCarReplayMenuState *)state)->entries[n].index, i);
                 set_menu_byte(&((struct SingleCarReplayMenuState *)state)->entries[n].rowMode, 0);

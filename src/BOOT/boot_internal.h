@@ -4,11 +4,8 @@
 #include "gt2_config.h"
 #include "gt2_volume_ids.h"
 #include "game_state.h"
-
-struct BootCourseTableHeader {
-    unsigned char _unk_0x00[6];
-    unsigned short count;
-};
+#include "boot_course_table.h"
+#include "boot_iso_record.h"
 
 struct BootControllerBinding {
     char bytes[11];
@@ -32,13 +29,6 @@ struct BootOverlayTransitionState {
     char flag;
 };
 
-struct BootIsoDirRecord {
-    unsigned char length, attrLength;
-    unsigned int extent;
-    unsigned char _unk_0x06[19];
-    unsigned char flags;
-} __attribute__((packed));
-
 struct PadPorts;
 struct OverlayArchive;
 struct VolumeKey;
@@ -51,7 +41,7 @@ extern unsigned char g_car_code_ascii_lookup[96];
 extern unsigned short g_course_map_base_file_index;
 extern unsigned short g_course_map_entry_count;
 extern unsigned int g_asset_file_codes[];
-extern struct BootCourseTableHeader g_course_table;
+extern struct BootCourseTable g_course_table;
 extern GameState g_game_state;
 extern struct BootControllerBinding g_title_default_bindings_kind0;
 extern struct BootControllerBinding g_title_default_bindings_kind1;

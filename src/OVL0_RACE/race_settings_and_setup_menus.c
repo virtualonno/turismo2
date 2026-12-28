@@ -64,27 +64,27 @@ static unsigned int race_apply_settings_part_choice(int part_group, unsigned int
 }
 
 /* Count consecutive labeled settings rows, stopping at the first empty slot or eight rows. */
-static int race_settings_count_rows(unsigned int page)
+static int race_settings_count_rows(const SettingsPage *page)
 {
     int i;
 
     for (i = 0; i < 8; i++) {
-        if (*(void **)(void *)(page + 16 + i * 16) == 0)
+        if (page->items[i].label == 0)
             return i;
     }
     return 8;
 }
 
 /* Count the selected row's part choices up to the null label terminator. */
-static int race_settings_count_choices(unsigned int page, int row)
+static int race_settings_count_choices(const SettingsPage *page, int row)
 {
     int n = 0;
-    void **p = *(void ***)(void *)(page + ((row << 4) + 24));
+    RaceSettingsPartChoice *p = (RaceSettingsPartChoice *)page->items[row].choices;
 
     for (;;) {
-        if (*p == 0)
+        if (p->label == 0)
             return n;
-        p += 3;
+        p++;
         n++;
     }
 }
@@ -95,7 +95,7 @@ static void race_settings_draw_rows(void *menu, void *draw, int selected, int x,
     enum { HIGHLIGHT_FRAMES = GT2_REPLAY_TIMER_TICKS };
     KeyText buf, *text;
     unsigned int color;
-    int n = race_settings_count_rows((unsigned)menu);
+    int n = race_settings_count_rows((const SettingsPage *)menu);
     int i, shade;
 
     initKeyText(&buf, 6);
@@ -550,7 +550,7 @@ static int race_settings_update_menu(RaceSettingsMenuState *menu, TailPadInput *
                 set_short_val(&g_race_settings_row_index, menu->item_sel);
                 page = (RaceSettingsPage *)race_settings_get_category_page(g_race_settings_category_index);
                 id = page->rows[g_race_settings_row_index].id;
-                count = race_settings_count_choices((unsigned int)page, g_race_settings_row_index);
+                count = race_settings_count_choices((const SettingsPage *)page, g_race_settings_row_index);
                 g_race_settings_power_preview_enabled = page->rows[g_race_settings_row_index].flags >> 7;
                 if (((page->rows[g_race_settings_row_index].flags >> 6) ^ 1) & 1) {
                     unsigned int mode = *(unsigned int *)(get_race_setup_block() + 1416) >> 1;
@@ -597,7 +597,7 @@ static int race_settings_update_menu(RaceSettingsMenuState *menu, TailPadInput *
                     if (--sel < 0)
                         sel = 0;
                 }
-                n = race_settings_count_rows((unsigned int)race_settings_get_category_page(g_race_settings_category_index));
+                n = race_settings_count_rows(race_settings_get_category_page(g_race_settings_category_index));
                 if (btn & 2) {
                     if (++sel >= n)
                         sel = n - 1;

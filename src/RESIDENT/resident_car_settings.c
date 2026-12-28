@@ -23,6 +23,7 @@
 #include "table_hook.h"
 #include "car_parts.h"
 #include "resident_internal.h"
+#include "boot_course_table.h"
 
 void car_settings_noop(void)
 {
@@ -58,7 +59,7 @@ unsigned int has_fully_adjustable_suspension(unsigned int car_state)
 {
     unsigned int fully_adjustable;
 
-    fully_adjustable = *(short *)(void *)(car_state + 0x17b0) == 3;
+    fully_adjustable = *(short *)(car_state + 0x17b0) == 3;
     return fully_adjustable;
 }
 
@@ -66,7 +67,7 @@ unsigned int has_brake_balance_controller(unsigned int car_state)
 {
     unsigned int controller_installed;
 
-    controller_installed = (int)*(short *)(void *)(car_state + 0x17b4) > 0;
+    controller_installed = (int)*(short *)(car_state + 0x17b4) > 0;
     return controller_installed;
 }
 
@@ -74,7 +75,7 @@ unsigned int has_fully_adjustable_transmission(unsigned int car_state)
 {
     unsigned int fully_adjustable;
 
-    fully_adjustable = *(short *)(void *)(car_state + 0x17bc) == 3;
+    fully_adjustable = *(short *)(car_state + 0x17bc) == 3;
     return fully_adjustable;
 }
 
@@ -131,7 +132,7 @@ unsigned int has_type_five_differential(unsigned int car_state)
 {
     unsigned int is_type_five;
 
-    is_type_five = *(short *)(void *)(car_state + 0x17dc) == 5;
+    is_type_five = *(short *)(car_state + 0x17dc) == 5;
     return is_type_five;
 }
 
@@ -139,7 +140,7 @@ unsigned int has_setting_14_controller(unsigned int car_state)
 {
     unsigned int controller_installed;
 
-    controller_installed = *(short *)(void *)(car_state + 0x17d8) == 1;
+    controller_installed = *(short *)(car_state + 0x17d8) == 1;
     return controller_installed;
 }
 
@@ -147,7 +148,7 @@ unsigned int has_setting_15_controller(unsigned int car_state)
 {
     unsigned int controller_installed;
 
-    controller_installed = *(short *)(void *)(car_state + 0x17da) == 1;
+    controller_installed = *(short *)(car_state + 0x17da) == 1;
     return controller_installed;
 }
 
@@ -698,11 +699,11 @@ unsigned int find_car_table_entry_index(unsigned int car_code)
     int low;
 
     table_base = *(unsigned int *)&g_regional_car_table_ptr;
-    high = *(unsigned short *)(void *)(table_base + 4);
+    high = *(unsigned short *)(table_base + 4);
     low = 0;
     for (;;) {
         int mid = (low + high) >> 1;
-        unsigned int entry_code = *(unsigned int *)(void *)(table_base + (mid << 3) + 8);
+        unsigned int entry_code = *(unsigned int *)(table_base + (mid << 3) + 8);
         if (car_code == entry_code) {
             return mid;
         }
@@ -727,7 +728,7 @@ static unsigned int get_car_variant_block(unsigned int car_code, unsigned int *b
 
     table_base = *(unsigned int *)&g_regional_car_table_ptr;
     entry_index = find_car_table_entry_index(car_code);
-    packed_offset = *(unsigned int *)(void *)(table_base + (entry_index << 3) + 12);
+    packed_offset = *(unsigned int *)(table_base + (entry_index << 3) + 12);
     count_bits = packed_offset >> 18;
     packed_offset &= 0x3ffff;
     *(unsigned int *)block_out = table_base + packed_offset;
@@ -754,7 +755,7 @@ static unsigned int get_car_region_exclusion_mask(unsigned int car_code)
 
     table_base = *(unsigned int *)&g_regional_car_table_ptr;
     entry_index = find_car_table_entry_index(car_code);
-    exclusion_mask = *(unsigned int *)(void *)(table_base + (entry_index << 3) + 12) >> 23 & 15;
+    exclusion_mask = *(unsigned int *)(table_base + (entry_index << 3) + 12) >> 23 & 15;
     return exclusion_mask;
 }
 
@@ -797,10 +798,10 @@ unsigned int get_car_variant_arrays(unsigned int car_code, unsigned int values_o
 
     variant_count = get_car_variant_block(car_code, &variant_block);
     values_base = variant_block;
-    *(unsigned int *)(void *)values_out = values_base;
+    *(unsigned int *)values_out = values_base;
     codes_base = values_base + (variant_count << 1);
-    *(unsigned int *)(void *)codes_out = codes_base;
-    *(unsigned int *)(void *)trailing_data_out = codes_base + variant_count;
+    *(unsigned int *)codes_out = codes_base;
+    *(unsigned int *)trailing_data_out = codes_base + variant_count;
     return variant_count;
 }
 
@@ -820,7 +821,7 @@ static unsigned int find_character_index_ignore_case(unsigned int target_char, u
         if (char_index >= char_count) {
             break;
         }
-        candidate_char = (unsigned int)(int)*(char *)(void *)(characters + char_index);
+        candidate_char = (unsigned int)(int)*(char *)(characters + char_index);
         if (candidate_char - 65 <= 25) {
             candidate_char = candidate_char + 32;
         }
@@ -852,7 +853,7 @@ unsigned int get_car_variant_value_by_code(unsigned int car_code, unsigned int v
     variant_count = get_car_variant_values_and_codes(car_code, &variant_values, &variant_codes);
     codes_base = variant_codes;
     variant_index = find_character_index_ignore_case(variant_code, codes_base, variant_count);
-    variant_value = *(unsigned short *)(void *)((variant_index << 1) + variant_values);
+    variant_value = *(unsigned short *)((variant_index << 1) + variant_values);
     return variant_value;
 }
 
@@ -868,7 +869,7 @@ unsigned int find_wheel_volume_file_index(unsigned int wheel_code)
     low = 0;
     for (;;) {
         int mid = (low + high) >> 1;
-        unsigned int entry_code = *(unsigned int *)(void *)((mid << 2) + (unsigned int)g_sorted_entry_codes);
+        unsigned int entry_code = *(unsigned int *)((mid << 2) + (unsigned int)g_sorted_entry_codes);
         if (wheel_code == entry_code) {
             return wheel_file_base + mid;
         }
@@ -908,16 +909,7 @@ void load_car_info_by_index(int car_info_index)
 
 unsigned short *get_course_entry(int course_index)
 {
-    struct CourseTableView {
-        unsigned char _unk_0x00[6];
-        unsigned short count;
-        struct CourseTableEntryView {
-            const char *name;
-            int id;
-            unsigned short flags;
-            unsigned char _unk_0x0a[14];
-        } entries[1];
-    } *table = (void *)g_course_table;
+    struct BootCourseTable *table = (struct BootCourseTable *)g_course_table;
 
     return (unsigned short *)&table->entries[course_index];
 }
@@ -1177,23 +1169,23 @@ void build_front_and_rear_wheel_geometry(unsigned int geometry_base, WheelGeomet
     rear_radius = rear_params->outer_radius;
     rear_inner_scale = rear_params->inner_radius_scale;
     front_radius_product = front_radius * front_inner_scale;
-    *(unsigned short *)(void *)(geometry_base + 4) = ((short)front_params->width >> 1) - front_params->width_offset;
-    *(unsigned short *)(void *)(geometry_base + 6) = ((short)rear_params->width >> 1) - rear_params->width_offset;
+    *(unsigned short *)(geometry_base + 4) = ((short)front_params->width >> 1) - front_params->width_offset;
+    *(unsigned short *)(geometry_base + 6) = ((short)rear_params->width >> 1) - rear_params->width_offset;
     front_inner_radius = (unsigned int)(front_radius_product >> 12);
     front_positive_extent = front_inner_radius & 0xffff;
     front_negative_extent = -front_inner_radius & 0xffff;
-    *(unsigned int *)(void *)(geometry_base + 8) = front_negative_extent | (front_positive_extent << 16);
-    *(unsigned int *)(void *)(geometry_base + 12) = front_positive_extent | (front_positive_extent << 16);
-    *(unsigned int *)(void *)(geometry_base + 16) = front_positive_extent | (front_negative_extent << 16);
-    *(unsigned int *)(void *)(geometry_base + 20) = front_negative_extent | (front_negative_extent << 16);
+    *(unsigned int *)(geometry_base + 8) = front_negative_extent | (front_positive_extent << 16);
+    *(unsigned int *)(geometry_base + 12) = front_positive_extent | (front_positive_extent << 16);
+    *(unsigned int *)(geometry_base + 16) = front_positive_extent | (front_negative_extent << 16);
+    *(unsigned int *)(geometry_base + 20) = front_negative_extent | (front_negative_extent << 16);
     rear_radius_product = rear_radius * rear_inner_scale;
     rear_inner_radius = (unsigned int)(rear_radius_product >> 12);
     rear_positive_extent = rear_inner_radius & 0xffff;
     rear_negative_extent = -rear_inner_radius & 0xffff;
-    *(unsigned int *)(void *)(geometry_base + 28) = rear_negative_extent | (rear_positive_extent << 16);
-    *(unsigned int *)(void *)(geometry_base + 32) = rear_positive_extent | (rear_positive_extent << 16);
-    *(unsigned int *)(void *)(geometry_base + 36) = rear_positive_extent | (rear_negative_extent << 16);
-    *(unsigned int *)(void *)(geometry_base + 40) = rear_negative_extent | (rear_negative_extent << 16);
+    *(unsigned int *)(geometry_base + 28) = rear_negative_extent | (rear_positive_extent << 16);
+    *(unsigned int *)(geometry_base + 32) = rear_positive_extent | (rear_positive_extent << 16);
+    *(unsigned int *)(geometry_base + 36) = rear_positive_extent | (rear_negative_extent << 16);
+    *(unsigned int *)(geometry_base + 40) = rear_negative_extent | (rear_negative_extent << 16);
     scale_wheel_geometry_stream(geometry_base + 48, &g_wheel_geometry_16_segments[0], front_params);
     scale_wheel_geometry_stream(geometry_base + 1088, &g_wheel_geometry_8_segments[0], front_params);
     scale_wheel_geometry_stream(geometry_base + 1648, &s_wheel_geometry_6_segments[0], front_params);
@@ -1304,13 +1296,13 @@ unsigned int set_palette_entry_from_rgb555(unsigned int *palette, int index, uns
 
 void load_and_relocate_car_model(unsigned int model_file_index, unsigned int model_buffer, unsigned int texture_page)
 {
-    volume_inflate_entry(model_file_index, (void *)model_buffer);
+    volume_inflate_entry(model_file_index, model_buffer);
     relocate_car_model_and_set_texture_page(model_buffer, texture_page);
 }
 
 void load_car_model_companion_file(unsigned int model_file_index, unsigned int destination)
 {
-    volume_inflate_entry(model_file_index + 1, (void *)destination);
+    volume_inflate_entry(model_file_index + 1, destination);
 }
 
 

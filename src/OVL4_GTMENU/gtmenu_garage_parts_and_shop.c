@@ -6,7 +6,7 @@
 #include "gtmenu_garage_parts_and_shop.h"
 #include "save_records_and_garage.h"
 
-static void GTMenuResetCarWork(void *dst)
+static void GTMenuResetCarWork(CarSource *dst)
 {
     memset(dst, -1, sizeof(CarSource));
 }

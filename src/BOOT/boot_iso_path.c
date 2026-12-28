@@ -9,7 +9,7 @@
 
 
 /* Resolve components from the current ISO directory. A path consisting only of a slash returns the saved root record. Intermediate components must have directory flag 0x02. */
-unsigned char *boot_resolve_iso_path(unsigned char *ctx, char *path)
+struct BootIsoDirRecord *boot_resolve_iso_path(unsigned char *ctx, char *path)
 {
     struct BootIsoDirRecord *dir = (struct BootIsoDirRecord *)(34 + ctx);
     char part[256];
@@ -19,7 +19,7 @@ unsigned char *boot_resolve_iso_path(unsigned char *ctx, char *path)
     ctx[68] = 0;
     if (*path == '/') {
         if (!path[1])
-            return ctx;
+            return (struct BootIsoDirRecord *)ctx;
         path++;
     }
     for (;;) {
@@ -29,7 +29,7 @@ unsigned char *boot_resolve_iso_path(unsigned char *ctx, char *path)
         part[len] = 0;
         dir = (struct BootIsoDirRecord *)boot_find_iso_directory_record(ctx, dir->extent, part);
         if (!slash || !dir)
-            return (unsigned char *)dir;
+            return dir;
         path = slash + 1;
         if (!(dir->flags & 2)) {
             ctx[68] = 3;
@@ -39,7 +39,7 @@ unsigned char *boot_resolve_iso_path(unsigned char *ctx, char *path)
 }
 
 /* Append the ISO version suffix ;1 and compare using each record's identifier length. Return a pointer into the sector buffer or the split-record scratch area at offset 69. A zero record length sets status 3 and ends the search. */
-unsigned char *boot_find_iso_directory_record(unsigned char *ctx, unsigned int sector, char *name)
+struct BootIsoDirRecord *boot_find_iso_directory_record(unsigned char *ctx, unsigned int sector, char *name)
 {
     char filename[260];
     unsigned char *buf, *end, *rec, *next;
@@ -58,7 +58,7 @@ unsigned char *boot_find_iso_directory_record(unsigned char *ctx, unsigned int s
         if (rest) {
             bcopy(buf, (unsigned char *)(first + (unsigned int)ctx) + 69, rest);
             if (!crt_strncasecmp((signed char *)ctx + 102, (signed char *)filename, ctx[101]))
-                return ctx + 69;
+                return (struct BootIsoDirRecord *)(ctx + 69);
         }
         for (;;) {
             if (!rec[0]) {
@@ -68,7 +68,7 @@ unsigned char *boot_find_iso_directory_record(unsigned char *ctx, unsigned int s
             next = rec + rec[0];
             if (next <= end) {
                 if (!crt_strncasecmp((signed char *)rec + 33, (signed char *)filename, rec[32]))
-                    return rec;
+                    return (struct BootIsoDirRecord *)rec;
             } else {
                 first = end - rec;
                 rest = next - end;
