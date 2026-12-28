@@ -1,0 +1,6 @@
+key	value
+origin	0x8005d600
+groups	1
+flags	'-N' '-G' '8' '-T' 'layout.ld' '-e' '_start'
+bss_origin	-
+sbss_origin	0x801c93b0
