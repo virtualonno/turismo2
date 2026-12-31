@@ -1,9 +1,9 @@
-#include "boot_course_resources.h"
+#include "boot/boot_course_resources.h"
 #include <strings.h>
 #include "gt2_config.h"
 #include "gt2_volume_ids.h"
-#include "boot_entry.h"
-#include "boot_archive_path.h"
+#include "boot/boot_entry.h"
+#include "boot/boot_startup.h"
 #include "boot_internal.h"
 
 char *boot_find_char_before_nul(char *s, int c)

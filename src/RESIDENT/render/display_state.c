@@ -1,0 +1,307 @@
+#include "psx_thunks.h"
+#include "gt2_config.h"
+#include <sys/types.h>
+#include <libetc.h>
+#include <memory.h>
+#include <strings.h>
+#include "runtime/vsync_list.h"
+#include "gt2_crt.h"
+#include "card/card_manager.h"
+#include "render/display_state.h"
+#include "render/gpu_ports.h"
+#include "runtime/resident_hooks.h"
+#include "runtime/runtime_hooks.h"
+#include "card/card_dir_entry.h"
+#include "../resident_internal.h"
+
+enum {
+    DISPLAY_CARD_TRANSFER_PHASE_INITIAL = 0
+};
+
+struct DisplayState g_display_vsync_state;
+void disp_gpu_dma_complete(void);
+void disp_vsync_callback(void);
+
+PSX_ENTRY_disp_init();
+static void disp_init_body(struct DisplayState *s);
+static void disp_init_body(struct DisplayState *s)
+{
+    memset(s, 0, sizeof(*s));
+    s->list.head = 0;
+    DMACallback(2, disp_gpu_dma_complete);
+    VSyncCallback(disp_vsync_callback);
+}
+
+PSX_ENTRY_disp_set_video_mode();
+static void disp_set_video_mode_body(struct DisplayState *s, int mode);
+static void disp_set_video_mode_body(struct DisplayState *s, int mode)
+{
+#if GT2_VIDEO_PAL
+    mode |= 8;
+#endif
+    PSX_GPU_PORTS->status = mode | 0x08000000;
+    s->mode = mode;
+}
+
+static const unsigned char disp_clocks_per_pixel[8] = { 10, 8, 5, 4, 7, 0, 0, 0 };
+static const unsigned char disp_h_origin_pixels[8] = { 0x3b, 0x4a, 0x76, 0x94, 0x54, 0, 0, 0 };
+
+PSX_ENTRY_disp_set_h_range();
+static void disp_set_h_range_body(struct DisplayState *s, int x, int w);
+static void disp_set_h_range_body(struct DisplayState *s, int x, int w)
+{
+    unsigned end, start;
+    unsigned mode = s->mode;
+    int i = mode & 0x40 ? 4 : mode & 3;
+    int scale = disp_clocks_per_pixel[i];
+    w = (w + 3) & ~3;
+    x += disp_h_origin_pixels[i];
+    x *= scale;
+    w *= scale;
+    w += x;
+    end = (unsigned)w << 12;
+    start = x | 0x06000000;
+    PSX_GPU_PORTS->status = end | start;
+}
+
+PSX_ENTRY_disp_set_v_range();
+static void disp_set_v_range_body(struct DisplayState *s, int y, int height);
+static void disp_set_v_range_body(struct DisplayState *s, int y, int height)
+{
+    unsigned mode = s->mode;
+    unsigned end, start;
+    unsigned half = mode & 4;
+    unsigned pal = mode & 8;
+    if (half) {
+        y >>= 1;
+        height >>= 1;
+    }
+    y += 16;
+    if (pal)
+        y += 21;
+    height += y;
+    end = (unsigned)height << 10;
+    start = y | 0x07000000;
+    PSX_GPU_PORTS->status = end | start;
+}
+
+PSX_ENTRY_disp_sync_interlace();
+static int disp_sync_interlace_body(struct DisplayState *s);
+static int disp_sync_interlace_body(struct DisplayState *s)
+{
+    volatile unsigned *stat = &PSX_GPU_PORTS->status;
+    unsigned field = s->field_frame;
+    unsigned mask = 0x80000000;
+
+    for (;;) {
+        if ((field ^ *stat) & mask) {
+            int r = !(field & mask);
+            s->count = 0;
+            return r;
+        }
+    }
+}
+
+PSX_ENTRY_disp_wait_vsync();
+static int disp_wait_vsync_body(volatile struct DisplayState *s, int frames);
+static int disp_wait_vsync_body(volatile struct DisplayState *s, int frames)
+{
+    if (frames < 0) {
+        s->count = 0;
+        frames = 1;
+    }
+    if (frames > 0) {
+        s->field_frame = PSX_GPU_PORTS->status;
+        while (s->count < frames)
+            ;
+        s->count = 0;
+    }
+    return s->total;
+}
+
+PSX_ENTRY_disp_vsync_callback();
+static void disp_vsync_callback_body(struct DisplayState *s);
+static void disp_vsync_callback_body(struct DisplayState *s)
+{
+    s->total++;
+    s->count++;
+    vsync_list_dispatch(&s->list);
+}
+
+PSX_ENTRY_disp_gpu_dma_complete();
+static void disp_gpu_dma_complete_body(struct DisplayState *s);
+static void disp_gpu_dma_complete_body(struct DisplayState *s)
+{
+    s->time = frame_timer_read();
+    s->ticks = GetRuntimeTicks();
+    s->dma_count++;
+    s->busy = 0;
+    if (s->callback)
+        s->callback();
+}
+
+void card_init_save_header(CardSaveHeader *header)
+{
+    memset(header, 0, 128);
+    header->magic = 0x4353;
+    header->blockCount = 1;
+    header->iconFlag = 17;
+}
+
+void card_set_save_title(unsigned int buffer, unsigned int text)
+{
+    char *src = (char *)text;
+    char *dst = (char *)buffer + 4;
+    memset(dst, 0, 64);
+    for (;;) {
+        char hi = src[0];
+        char lo = src[1];
+        int code;
+        if (!*src)
+            break;
+        code = jis_to_shift_jis(((hi & 127) << 8) | (lo & 127));
+        src += 2;
+        dst[0] = code >> 8;
+        dst[1] = code;
+        dst += 2;
+    }
+}
+
+unsigned char *card_find_dir_entry(int port, const char *name)
+{
+    struct CardManagerState *mc = &g_card_manager_state;
+    return card_find_directory_entry(&mc->slots[port], name);
+}
+
+
+static char card_pending_file_name[24];
+int card_create_file_step(int, int *, int *);
+int cardHandleSectorTransferResult(int result, int *sector, int *buffer);
+
+unsigned int card_begin_file_creation(int port, void *name, unsigned int size)
+{
+    struct CardOpState *op;
+    struct CardManagerState *mc;
+    struct CardSlotState *slot;
+    int saved = irq_critical_lock(0);
+    int result = 5;
+    int blocks;
+
+    mc = &g_card_manager_state;
+    slot = &mc->slots[port];
+    if (!(slot->type)) {
+        result = 1;
+        if (slot->handler) goto done;
+        result = 6;
+        if (slot->op_locked) goto done;
+        result = 7;
+        if (card_find_directory_entry(slot, name)) goto done;
+        blocks = (size + 8191) >> 13;
+        result = 9;
+        if (slot->free_block_count < blocks) goto done;
+        strcpy(card_pending_file_name, name);
+        op = &g_card_op_state;
+        op->slot = slot;
+        op->step = 0;
+        op->size = size;
+        op->count = blocks;
+        op->busy = 5;
+        slot->handler = card_create_file_step;
+        result = 0;
+    }
+    done:
+    irq_critical_lock(saved);
+    return result;
+}
+
+PSX_ENTRY_card_create_file_step();
+static int card_create_file_step_body(struct CardOpState *op, int error, int *sector, int *data);
+static int card_create_file_step_body(struct CardOpState *op, int error, int *sector, int *data)
+{
+    struct CardSlotState *slot = op->slot;
+    struct CardDirEntry *entry;
+    int step, limit;
+    signed char *flags;
+
+    if (!error) {
+        step = op->step;
+        *data = (int)g_card_manager_state.buf;
+        if (!step) {
+            slot->directory_loaded = 0;
+            entry = card_allocate_file_chain(slot, op->count);
+            entry->size = op->size;
+            strcpy(entry->name, card_pending_file_name);
+            step = op->step;
+        }
+        limit = 15;
+        flags = (signed char *)&slot->block_state[step];
+        while (step != limit) {
+            unsigned char *dir = slot->entries[step];
+            int flag = *flags;
+            *sector = ++step;
+            op->step = step;
+            if (!flag) {
+                card_encode_directory_sector(dir, g_card_manager_state.buf);
+                return 7;
+            }
+            flags++;
+        }
+        card_validate_directory_and_rebuild_free_list(slot);
+        slot->directory_loaded = 1;
+        op->busy = 0;
+    } else {
+        slot->directory_loaded = 0;
+    }
+    slot->handler = 0;
+    return 0;
+}
+
+unsigned int card_begin_file_transfer(int command, int port, const char *name, unsigned char *buffer, int offset, int size, unsigned short *transferMap)
+{
+    struct CardOpState *op;
+    struct CardManagerState *mc;
+    struct CardSlotState *slot;
+    struct CardDirEntry *entry;
+    int saved = irq_critical_lock(0);
+    int result = 5;
+    int fileSize;
+
+    mc = &g_card_manager_state;
+    slot = &mc->slots[port];
+    if (!(slot->type)) {
+        result = 1;
+        if (slot->handler) goto done;
+        op = &g_card_op_state;
+        op->slot = slot;
+        op->command = command;
+        op->map = transferMap;
+        op->data = (unsigned char *)buffer - 128;
+        op->offset = offset;
+        entry = card_get_file_block_chain(slot, name, op->chain);
+        result = 8;
+        if (!entry) goto done;
+        fileSize = entry->size;
+        op->step = -1;
+        op->phase = DISPLAY_CARD_TRANSFER_PHASE_INITIAL;
+        op->busy = 5;
+        if (!size)
+            size = fileSize - offset;
+        op->count = size + 128;
+        op->size = size;
+        slot->handler = cardHandleSectorTransferResult;
+        result = 0;
+    }
+    done:
+    irq_critical_lock(saved);
+    return result;
+}
+
+void card_clear_active_slot_word(void)
+{
+    *(int *)g_card_op_state.slot = 0;
+}
+
+int card_file_sector_to_physical(const signed char *opBytes, int fileSector)
+{
+    return ((opBytes + (fileSector >> 6))[5] * 64) | (fileSector & 63);
+}

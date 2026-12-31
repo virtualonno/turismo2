@@ -1,0 +1,38 @@
+#include "gt2_config.h"
+#include "gt2_timing.h"
+#include "race_ui/race_prize_state.h"
+#include "race_ui/arcade_race_loop.h"
+#include "menu/quick_menu_state.h"
+
+extern "C" void race_license_action_transition_init(void)
+{
+    g_race_tail_menu->m_state->countdown = GT2_REFRESH_HZ / 3;
+    call_cd_stream_stop();
+}
+
+extern "C" int race_license_action_transition_update(void)
+{
+    char text[64];
+    QuickMenu *menu = g_race_tail_menu;
+    int action = 0;
+    if (--menu->m_state->countdown < 0) {
+        if (quick_menu_choice(menu) == 1) {
+            RaceGameState *game = &g_game_state;
+            RaceSessionConfig *config = game->get_config();
+            RaceContext *context = &g_race_context;
+            RacePrizeState *result = g_race_result_state;
+            int number = config->car_number;
+            int maker = config->car_maker;
+            if (number != result->value) {
+                context->course_assets_loaded = 0;
+                context->retry_reset_flag = 0;
+                char *buf = text;
+                crt_sprintf_gtos_alias(buf, g_license_test_key_formats[maker], result->value);
+                race_configure_license_test_session(buf);
+                config->car.init_option = ((unsigned char *)game)[0x7c8e];
+            }
+        }
+        action = 4;
+    }
+    return action;
+}

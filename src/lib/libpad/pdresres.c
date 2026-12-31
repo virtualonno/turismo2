@@ -1,9 +1,9 @@
-#include "libpad_int.h"
+#include "pad/libpad_int.h"
 
 typedef unsigned char Byte;
 typedef struct PadDir PadInfo;
 
-typedef struct {
+typedef struct PadComb {
     Byte len;
     Byte pad[3];
     Byte *data;
@@ -17,27 +17,27 @@ struct PadDir {
     PadInfo *self;
     void (*send)(PadInfo *);
     int (*recv)(PadInfo *);
-    int unknown[3];
+    int cmd_param_words[3];
     Byte *tx, *param, *output;
     Byte txlen, outlen, paramlen, cmd, prev;
     Byte mtapFlag, unused[2];
     Byte *rx;
     Byte *buffer;
-    Byte len, pos, step, index, field72, state, retry, field75;
+    Byte len, pos, step, index, comb_remaining, state, retry, sio_status_flags;
     int failures;
     Byte flag, gap[6], enable[6], map[6], data[128];
-    Byte field227, field228, field229;
+    Byte mode_count, current_mode, mode_detail;
     unsigned short engine;
-    Byte type, count, field234, field235;
+    Byte type, count, comb_count, query_substate;
     unsigned short size, previous;
 };
 
-typedef struct {
+typedef struct IntRegs {
     volatile unsigned int stat;
     volatile unsigned int mask;
 } IntRegs;
 
-typedef struct {
+typedef struct SioRegs {
     volatile unsigned char data;
     unsigned char pad1[3];
     volatile unsigned short stat;
@@ -384,7 +384,7 @@ void _padSendAtLoadInfo(PadInfo *p)
         padCmdQueryModel(p);
         break;
     case 3:
-        padCmdQueryMode(p, p->field228);
+        padCmdQueryMode(p, p->current_mode);
         break;
     case 4:
         padCmdQueryComb(p, p->index);
@@ -398,20 +398,20 @@ int _padRecvAtLoadInfo(PadInfo *p)
     case 2:
         if (p->rx[7])
             return 0;
-        if (p->field227 == p->rx[3] && p->field228 == p->rx[4] &&
-            p->count == p->rx[5] && p->field234 == p->rx[6])
+        if (p->mode_count == p->rx[3] && p->current_mode == p->rx[4] &&
+            p->count == p->rx[5] && p->comb_count == p->rx[6])
             p->previous = 0;
         else
             p->previous = 0xffff;
-        p->field227 = p->rx[3];
-        p->field228 = p->rx[4];
+        p->mode_count = p->rx[3];
+        p->current_mode = p->rx[4];
         p->engine = 0;
         p->count = p->rx[5];
-        p->field234 = p->rx[6];
+        p->comb_count = p->rx[6];
         p->size = 0;
         if (p->previous)
             return 0;
-        p->field235 = 0;
+        p->query_substate = 0;
         break;
     case 3:
         if (p->rx[2] || p->rx[3])
@@ -422,7 +422,7 @@ int _padRecvAtLoadInfo(PadInfo *p)
             return 0;
         }
         p->previous = 0xffff;
-        p->field235 = 0;
+        p->query_substate = 0;
         p->index = 0;
         break;
     case 4: {
@@ -431,7 +431,7 @@ int _padRecvAtLoadInfo(PadInfo *p)
             return 0;
         size = p->size + 8;
         p->size = size + ((p->rx[4] + 3) & ~3);
-        if (++p->index < p->field234)
+        if (++p->index < p->comb_count)
             return 0;
         if (_padGetActSize(p) > 128) {
             _padFuncClrInfo(p);
@@ -444,7 +444,7 @@ int _padRecvAtLoadInfo(PadInfo *p)
             return 0;
         } else {
             p->previous = 0;
-            p->field235 = 0;
+            p->query_substate = 0;
             p->step = 255;
             _padLoadActInfo(p, p->data);
             p->step = 2;
@@ -457,7 +457,7 @@ int _padRecvAtLoadInfo(PadInfo *p)
 
 int _padGetActSize(PadInfo *p)
 {
-    int sz1 = ((p->field227 + 1) >> 1) << 2;
+    int sz1 = ((p->mode_count + 1) >> 1) << 2;
     int sz2 = ((p->count * 5 + 3) & ~3) + 4;
     return sz1 + sz2 + p->size;
 }
@@ -475,7 +475,7 @@ int _padLoadActInfo(PadInfo *p, Byte *buf)
     p->send = padSendActInfo;
     p->recv = padRecvActInfo;
     p->index = 0;
-    addr += ((p->field227 + 1) >> 1) << 2;
+    addr += ((p->mode_count + 1) >> 1) << 2;
     p->act = (Byte (*)[5])addr;
     addr += (p->count * 5 + 3) & ~3;
     p->modes = (PadComb *)addr;
@@ -492,7 +492,7 @@ static void padSendActInfo(PadInfo *p)
         padCmdQueryAct(p, p->index);
         break;
     case 4:
-        if (p->field72 == 0)
+        if (p->comb_remaining == 0)
             padCmdQueryComb(p, p->index);
         else
             padCmdQuery4B(p);
@@ -512,8 +512,8 @@ static int padRecvActInfo(PadInfo *p)
             return 0;
         }
         p->previous = 0;
-        p->field235 = 0;
-        if (++p->index < p->field227)
+        p->query_substate = 0;
+        if (++p->index < p->mode_count)
             return 0;
         p->index = 0;
         break;
@@ -539,11 +539,11 @@ static int padRecvActInfo(PadInfo *p)
         act[4] = b5 >> 7;
         if (p->previous)
             return 0;
-        p->field235 = 0;
+        p->query_substate = 0;
         if (++p->index < p->count)
             return 0;
         p->index = 0;
-        p->field72 = 0;
+        p->comb_remaining = 0;
         break;
     }
     case 4: {
@@ -551,16 +551,16 @@ static int padRecvActInfo(PadInfo *p)
         Byte *src;
         int n;
         if (p->rx[2]) {
-            p->field72 = 0;
+            p->comb_remaining = 0;
             return 0;
         }
         m = &p->modes[p->index];
-        if (p->field72 == 0) {
+        if (p->comb_remaining == 0) {
             n = 3;
-            m->len = p->field72 = p->rx[4];
+            m->len = p->comb_remaining = p->rx[4];
             src = (Byte *)&p->rx[5];
             if (p->index == 0)
-                actPtr = m->data = (Byte *)&p->modes[p->field234];
+                actPtr = m->data = (Byte *)&p->modes[p->comb_count];
             else
                 actPtr = m->data = m[-1].data + ((m[-1].len + 3) & ~3);
         } else {
@@ -568,33 +568,33 @@ static int padRecvActInfo(PadInfo *p)
             src = (Byte *)&p->rx[3];
         }
         while (n--) {
-            if (!p->field72)
+            if (!p->comb_remaining)
                 break;
             if (actPtr >= &p->data[128]) {
                 p->index = 0;
-                p->field72 = 0;
+                p->comb_remaining = 0;
                 return 0;
             }
             if (*actPtr != *src)
                 p->previous = 0xffff;
             *actPtr++ = *src++;
-            p->field72--;
+            p->comb_remaining--;
         }
-        if (p->field72)
+        if (p->comb_remaining)
             return 0;
         if (p->previous) {
             p->previous = 0;
-            p->field72 = 0;
+            p->comb_remaining = 0;
             return 0;
         }
-        if (++p->index >= p->field234) {
+        if (++p->index >= p->comb_count) {
             p->state = 6;
             p->step = 254;
-            p->field235 = 0;
+            p->query_substate = 0;
             return 0;
         }
-        p->field72 = 0;
-        p->field235 = 0;
+        p->comb_remaining = 0;
+        p->query_substate = 0;
         return 0;
     }
     }
@@ -604,8 +604,8 @@ static int padRecvActInfo(PadInfo *p)
 void _padCmdParaMode(PadInfo *p, int mode)
 {
     p->cmd = 0x43;
-    p->param = (Byte *)&p->unknown[2];
-    *(Byte *)&p->unknown[2] = mode;
+    p->param = (Byte *)&p->cmd_param_words[2];
+    *(Byte *)&p->cmd_param_words[2] = mode;
     p->paramlen = 1;
 }
 
@@ -619,24 +619,24 @@ static void padCmdQueryModel(PadInfo *p)
 static void padCmdQueryMode(PadInfo *p, int index)
 {
     p->cmd = 0x4c;
-    p->param = (Byte *)&p->unknown[2];
-    *(Byte *)&p->unknown[2] = index;
+    p->param = (Byte *)&p->cmd_param_words[2];
+    *(Byte *)&p->cmd_param_words[2] = index;
     p->paramlen = 1;
 }
 
 static void padCmdQueryAct(PadInfo *p, int index)
 {
     p->cmd = 0x46;
-    p->param = (Byte *)&p->unknown[2];
-    *(Byte *)&p->unknown[2] = index;
+    p->param = (Byte *)&p->cmd_param_words[2];
+    *(Byte *)&p->cmd_param_words[2] = index;
     p->paramlen = 1;
 }
 
 static void padCmdQueryComb(PadInfo *p, int index)
 {
     p->cmd = 0x47;
-    p->param = (Byte *)&p->unknown[2];
-    *(Byte *)&p->unknown[2] = index;
+    p->param = (Byte *)&p->cmd_param_words[2];
+    *(Byte *)&p->cmd_param_words[2] = index;
     p->paramlen = 1;
 }
 

@@ -1,10 +1,12 @@
 #ifndef BASE_MENU_H
 #define BASE_MENU_H
-#include "menu_draw.h"
+#include "menu/menu_draw.h"
+#include "../src/OVL1_TITLE/title_context.h"
 #include "gt2_config.h"
 #include "gt2_timing.h"
+#include "title_ui/title_font_slot.h"
 
-#include "psx_view_loop_double_buffer.h"
+#include "render/psx_view_loop_double_buffer.h"
 
 #define MENU_TRANS_FRAMES GT2_FADE_OUT_FRAMES
 
@@ -31,23 +33,6 @@ struct BaseMenuPage {
     void (*on_draw)(MenuOtLayer *layer);
     unsigned int banner_color;
     const char *title;
-};
-
-struct TitleFontSlot {
-    unsigned char *ptr0;
-    unsigned char *ptr1;
-    unsigned char attr0;
-    unsigned char attr1;
-    unsigned char _unk_0x0a[2];
-};
-
-struct TitleTextCtx {
-    unsigned int font_and_flags[4];
-    unsigned int *ot;
-    unsigned int color;
-    unsigned int pad1;
-    unsigned char flag;
-    unsigned char pad2[3];
 };
 
 struct MenuGradQuad {
@@ -98,7 +83,7 @@ public:
     short m_trans_timer;
     unsigned int m_last_frame_cnt;
     int m_update_cnt;
-    unsigned char _unk_0x218[4];
+    int m_frame_cnt;
     signed char m_flag_21c;
 };
 
@@ -125,23 +110,21 @@ extern unsigned int g_title_frame_cnt;
 
 void movie_pad_init(void *pad, int port, void *table);
 void movie_pad_close(void *pad);
-void movie_pad_poll(void *state, void *out);
-void pad_source_reset_buttons(void *pad);
+void movie_pad_poll(char *state, unsigned int *out);
+unsigned int pad_source_reset_buttons(unsigned int pad_source_addr);
 
 void ot_layer_set_rect(MenuOtLayer *layer, ViewRect *rect);
 MenuGradQuad *menu_alloc_grad_quad(unsigned int *ot);
 void menu_add_tpage(unsigned int *ot, int tpage);
 void title_text_set_font(TitleTextCtx *ctx, TitleFontSlot *font);
-void title_text_init(TitleTextCtx *ctx, int height);
+void title_text_init(struct TitleTextCtx *ctx, int height);
 int title_text_width(TitleTextCtx *ctx, const char *str, int scale);
 void title_text_draw(TitleTextCtx *ctx, const char *str, int x, int y, int scale);
-int title_font_load(unsigned int *dst, int id);
 void title_ctx_init(void *state);
 void title_ctx_tick(void *state);
 void title_ctx_setup(void *buf, int w, int x, int y, int h, int w2, int h2);
 void title_ctx_pre_update(void *ctx);
 void view_loop_set_flag(BaseMenu *self, int flag);
-void sound_play_menu_se(int param);
 }
 
 #endif

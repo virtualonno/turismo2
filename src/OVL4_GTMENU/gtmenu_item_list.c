@@ -1,34 +1,23 @@
 #include "gt2_config.h"
 #include "gt2_volume_ids.h"
 #include <memory.h>
-#include "volume_directory.h"
-#include "gtmenu_music.h"
-#include "gtmenu_state_accessor.h"
+#include "cd/volume_directory.h"
+#include "gtmenu/gtmenu_music.h"
+#include "gtmenu/gtmenu_state_accessor.h"
 #include "gtmenu_storage.h"
-#include "sound_driver.h"
-#include "gtmenu_item_list.h"
+#include "audio/sound_driver.h"
+#include "gtmenu/gtmenu_item_list.h"
+#include "arcade/arcade_sequence.h"
 
-struct MenuSequence {
-    char *buffer;
-    unsigned char _unk_0x04[8];
-    struct GtosSequence seq;
-    struct SeqBank *bank;
-    unsigned char playing;
-    unsigned char _unk_0x2b9[3];
-};
 
-void volume_read_file(int index, void *data);
+void volume_read_file(unsigned int index, void *data);
 
-static void gtmenu_stop_sequence_if_playing(struct MenuSequence *seq);
-
-void init_sequence_buffer(struct MenuSequence *seq, char *buffer, int size);
+static void gtmenu_stop_sequence_if_playing(struct ArcadeSequence *seq);
 
 unsigned short *GTMenuGetItemCountPtr(unsigned int table, int index);
 
-extern unsigned int g_gtmenu_car_list_table_buffer[GTMENU_ITEM_BUFFER_WORDS];
-
 struct MenuFile {
-    unsigned char _unk_0x00[8];
+    unsigned char menu_file_header[8];
     int offsets[1];
 };
 
@@ -37,7 +26,7 @@ struct MenuItem {
     int data;
 };
 
-int is_car_available_in_current_region(int id);
+unsigned int is_car_available_in_current_region(unsigned int car_code);
 
 /* Selects a file section using number modulo 60. Compacts each of the 39 car lists in place, preserving the order of retained entries and updating its count. */
 void gtmenu_load_and_filter_car_lists(unsigned int section_number, char *buffer)
@@ -82,34 +71,30 @@ void gtmenu_get_car_list(int list_index, unsigned int *out_count, unsigned int *
     *out_entries = GTMenuGetItemTableEntry(car_list_table, list_index);
 }
 
-static void gtmenu_init_sequence(struct MenuSequence *seq, char *buffer, int size)
+static void gtmenu_init_sequence(struct ArcadeSequence *seq, char *buffer, int size)
 {
     memset(seq, 0, sizeof(*seq));
-    init_sequence_buffer(seq, buffer, size);
+    init_sequence_buffer((struct SequenceBufferEntry *)seq, (unsigned int)buffer, (unsigned int)size);
 }
 
-void gtmenu_stop_sequence(struct MenuSequence *seq)
+void gtmenu_stop_sequence(struct ArcadeSequence *seq)
 {
     gtmenu_stop_sequence_if_playing(seq);
 }
 
-int load_sequence_buffer_file(struct MenuSequence *seq, int index, int arg, int mode);
-
-static void gtmenu_load_sequence_buffer(struct MenuSequence *seq, int file_index)
+static void gtmenu_load_sequence_buffer(struct ArcadeSequence *seq, int file_index)
 {
-    int loaded_size = load_sequence_buffer_file(seq, file_index, 0, 1);
+    int loaded_size = load_sequence_buffer_file((unsigned int *)seq, file_index, 0, 1);
     seq->bank = (struct SeqBank *)(seq->buffer + ((loaded_size + 3) & ~3));
 }
 
-static void gtmenu_load_sequence_bank(struct MenuSequence *seq, int bank_file_index)
+static void gtmenu_load_sequence_bank(struct ArcadeSequence *seq, int bank_file_index)
 {
     volume_read_file(bank_file_index, seq->bank);
     seq_bank_relocate(seq->bank);
 }
 
-extern unsigned char sequence_master_volume_setting;
-
-static void gtmenu_play_sequence_entry(struct MenuSequence *seq, int entry_index)
+static void gtmenu_play_sequence_entry(struct ArcadeSequence *seq, int entry_index)
 {
     gtmenu_stop_sequence_if_playing(seq);
     seq_set_master_volume((sequence_master_volume_setting << 14) / 255);
@@ -118,7 +103,7 @@ static void gtmenu_play_sequence_entry(struct MenuSequence *seq, int entry_index
     seq->playing = 1;
 }
 
-static void gtmenu_stop_sequence_if_playing(struct MenuSequence *seq)
+static void gtmenu_stop_sequence_if_playing(struct ArcadeSequence *seq)
 {
     if (seq->playing)
         seq_stop(&seq->seq);
@@ -126,9 +111,8 @@ static void gtmenu_stop_sequence_if_playing(struct MenuSequence *seq)
 }
 
 static int s_gtmenu_music_index = -1;
-struct MenuSequence g_gtmenu_music_sequence GTMENU_BSS;
+struct ArcadeSequence g_gtmenu_music_sequence GTMENU_BSS;
 char g_gtmenu_music_sequence_buffer[30720] GTMENU_BSS8;
-extern int sound_buffer_state;
 
 
 unsigned int gtmenu_init_music(void)

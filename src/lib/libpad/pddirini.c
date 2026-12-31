@@ -1,16 +1,7 @@
-#include "libpad_int.h"
+#include "pad/libpad_int.h"
+#include "pad/libpad_direct.h"
 
 extern void _padInitDirPort(void);
-extern struct PadDir {
-    char unk0[12];
-    int unk12;
-    struct PadDir *self;
-    char unk20[28];
-    unsigned char *buf;
-    char unk52[41];
-    unsigned char align[6];
-    char unk99[141];
-} *_padInfoDir;
 
 void PadInitDirect(unsigned char *a, unsigned char *b)
 {
@@ -23,7 +14,7 @@ void PadInitDirect(unsigned char *a, unsigned char *b)
     _padInfoDir[0].buf = a;
     _padInfoDir[1].buf = b;
     for (i = 0, p = _padInfoDir; i < 2; i++, p++) {
-        p->unk12 = 0;
+        p->reserved = 0;
         p->self = p;
         p->buf[0] = 255;
         p->buf[1] = 0;

@@ -3,9 +3,9 @@
  */
 #include <sys/types.h>
 #include <kernel.h>
-#include "api_int.h"
+#include "runtime/api_int.h"
 #include "card_int.h"
-#include "etc_int.h"
+#include "runtime/etc_int.h"
 #include <libetc.h>
 
 extern void _copy_memcard_patch(void);

@@ -1,18 +1,21 @@
+#include "gtmenu/gtmenu_car_part_loader.h"
+#include "car/car_part_loader.h"
+
 /*
  * GT Mode garage inventory, tuning-part purchase/fitment, stock-car checks,
  * wheel shop exclusion list, and car wash/sell/trade handlers.
  */
 #include "gtmenu_hooks_internal.h"
-#include "gtmenu_garage_parts_and_shop.h"
-#include "save_records_and_garage.h"
+#include "gtmenu/gtmenu_garage_parts_and_shop.h"
+#include "save/save_records_and_garage.h"
 
-static void GTMenuResetCarWork(CarSource *dst)
-{
-    memset(dst, -1, sizeof(CarSource));
-}
+enum {
+    GTMENU_PART_TIRE_FRONT = 19,
+    GTMENU_PART_TIRE_REAR = 20,
+    GTMENU_PART_BRAKE = 34
+};
 
-/* This header emits the grade loaders after the work reset. */
-#include "car_part_loader.h"
+/* Keep the loader definitions after the work reset in preprocessing order. */
 
 static void GTMenuUpdateGarageSetupAndStats(GarageEntry *entry, CarSource *car)
 {
@@ -32,17 +35,12 @@ static void GTMenuUpdateGarageSetupAndStats(GarageEntry *entry, CarSource *car)
     entry->power = (entry->power & 0x7fff) | (flag << 15);
 }
 
-static void GTMenuApplySetting6AndCopySetup(void *source_work, void *dest_setup)
+static void GTMenuApplySetting6AndCopySetup(struct GTMenuSetupCopyRecord *src, struct GTMenuSetupCopyRecord *dst)
 {
-    struct GTMenuSetupCopyRecord *src = source_work;
-    struct GTMenuSetupCopyRecord *dst = dest_setup;
-
-    apply_car_part_selection(source_work, 6, ((CarSource *)source_work)->grades.transmission);
+    apply_car_part_selection((CarSource *)src, 6, ((CarSource *)src)->grades.transmission);
     src->flags |= 0xc0;
     *dst = *src;
 }
-
-void build_selected_car_part_refs(void *parts, void *refs);
 
 static void GTMenuMapPartToSettingAndGrade(int index, short *out)
 {
@@ -193,8 +191,8 @@ void GTMenuBuildCurrentCarSettings(void)
 
 void GTMenuLoadGarageCarIntoRaceBlock(int index)
 {
-    unsigned char *base = &g_race_block_base;
-    void *work = (void *)(((unsigned int)base + 0xc6c0) & ~3);
+    unsigned char *base = g_race_block_base;
+    CarSource *work = (CarSource *)(((unsigned int)base + 0xc6c0) & ~3);
     GarageSlot *garage = (GarageSlot *)(base + 0x3c74);
     GarageEntry *car;
 
@@ -217,10 +215,10 @@ static unsigned char s_gtmenu_two_column_text_layout[184] = {
     0, 240, 0, 220, 0, 255, 255, 0, 0, 0, 0, 0, 0,
 };
 
-void GTMenuDrawInstalledPartLabels(void *context, int x, int y)
+void GTMenuDrawInstalledPartLabels(unsigned long *context, int x, int y)
 {
     unsigned char *base = g_race_hud_second_record_base;
-    unsigned char *work = (unsigned char *)(((unsigned int)base + 280) & ~3);
+    CarSource *work = (CarSource *)(((unsigned int)base + 280) & ~3);
     struct GTMenuPartLabelLayoutEntry *entry = (struct GTMenuPartLabelLayoutEntry *)s_gtmenu_two_column_text_layout;
     int index, value;
 
@@ -228,7 +226,7 @@ next:
     index = entry->index;
     if (index < 0)
         return;
-    value = *(short *)(index * 2 + work + 6064);
+    value = ((short *)&work->grades)[index];
     if (value > 0) {
         int text = GTMenuGetIndexedDisplayText(entry->first + value - 1);
         gtmenu_draw_wtext_left(context, text, x + entry->x, y + entry->y, 0x606060, 0);
@@ -239,8 +237,8 @@ next:
 
 static void GTMenuPopulateGarageCarWork(int index, unsigned int row)
 {
-    unsigned char *base = &g_race_block_base;
-    void *work = &g_gtmenu_car_parts_workspace;
+    unsigned char *base = g_race_block_base;
+    CarSource *work = (CarSource *)&g_gtmenu_car_parts_workspace;
     GarageSlot *garage = (GarageSlot *)(row * sizeof(GarageSlot) + 0x3c74 + base);
     GarageEntry *car;
 
@@ -259,8 +257,6 @@ unsigned int GTMenu_GetCarSetup(void)
 {
     return (unsigned int)&g_gtmenu_car_parts_workspace;
 }
-
-unsigned int count_available_setting_16_upgrades(void *car);
 
 unsigned int GTMenuHasSetting16Upgrades(void)
 {
@@ -379,9 +375,9 @@ unsigned int GTMenu_MeetsStockSettingsRequirement(void)
     return ret;
 }
 
-unsigned int GTMenu_HasCarModificationSetting(unsigned int car_id, void *settings)
+unsigned int GTMenu_HasCarModificationSetting(unsigned int car_id, CarRecord *settings)
 {
-    unsigned char *base = &g_race_block_base;
+    unsigned char *base = g_race_block_base;
     CarSource *work = (CarSource *)(((unsigned int)base + 0x10bd8) & ~3);
 
     GTMenuResetCarWork(work);
@@ -392,7 +388,14 @@ unsigned int GTMenu_HasCarModificationSetting(unsigned int car_id, void *setting
 }
 
 
-int GTMenu_GetCarPurchasePrice(unsigned int car_id, unsigned int unused_a, unsigned int unused_b, unsigned int unused_c)
+struct GTMenuCarCatalogRowView {
+    unsigned char pad_00[64];
+    unsigned char has_parts;
+    unsigned char pad_41[3];
+    unsigned int purchase_price;
+};
+
+int GTMenu_GetCarPurchasePrice(unsigned int car_id)
 {
     unsigned int table_dir;
     unsigned int entry_addr;
@@ -401,7 +404,7 @@ int GTMenu_GetCarPurchasePrice(unsigned int car_id, unsigned int unused_a, unsig
     table_dir = get_car_data_table_directory();
     entry_addr = (unsigned int)table_directory_find_entry_by_key((struct TableDirectory *)table_dir, 30, car_id);
     if (entry_addr != 0) {
-        price = *(unsigned int *)(void *)(entry_addr + 68);
+        price = ((struct GTMenuCarCatalogRowView *)entry_addr)->purchase_price;
         return price;
     }
     return 0;
@@ -409,26 +412,26 @@ int GTMenu_GetCarPurchasePrice(unsigned int car_id, unsigned int unused_a, unsig
 
 static int s_gtmenu_car_lookup_ids[4] = { 2621479, 2752553, 2883627, -65491 };
 
-unsigned int GTMenu_BuildInitialCarPartFlags(unsigned int car_id, void *flags_out, unsigned int unused_a, unsigned int unused_b)
+unsigned char *GTMenu_BuildInitialCarPartFlags(unsigned int car_id, unsigned char *flags_out)
 {
     unsigned int data = get_car_data_table_directory();
     unsigned int entry = (unsigned int)table_directory_find_entry_by_key((struct TableDirectory *)data, 30, car_id);
     int i, id;
     unsigned char *p;
 
-    if (!*(unsigned char *)(entry + 64)) {
+    if (!((struct GTMenuCarCatalogRowView *)entry)->has_parts) {
         return 0;
     }
     i = 6;
-    for (p = (unsigned char *)flags_out + i; i >= 0; i--) {
+    for (p = flags_out + i; i >= 0; i--) {
         *p-- = 0;
     }
     for (i = 0; (id = ((short *)&s_gtmenu_car_lookup_ids[0])[i]) >= 0; i++) {
         if (find_car_part_row_by_kind(id, car_id, 0) >= 0) {
-            set_bitmap_bit_and_get_byte(id, flags_out);
+            set_bitmap_bit_and_get_byte(id, (unsigned int)flags_out);
         }
     }
-    return (unsigned int)flags_out;
+    return flags_out;
 }
 
 unsigned int GTMenu_IsCarTable17ValueBelowThree(unsigned int car_id)
@@ -443,7 +446,7 @@ unsigned int GTMenu_IsCarTable17ValueBelowThree(unsigned int car_id)
 
 int GTMenu_CheckCarPurchase(int unused_car_id, int price, int player)
 {
-    SaveData *save = (SaveData *)&g_race_block_base;
+    SaveData *save = (SaveData *)g_race_block_base;
     GarageSlot *garage = &save->garages[player];
 
     if (garage->credits < price) {
@@ -460,7 +463,7 @@ struct CarSettings;
 
 int GTMenu_PurchaseCar(unsigned int car_id, int color, int price, int player)
 {
-    SaveData *save = (SaveData *)&g_race_block_base;
+    SaveData *save = (SaveData *)g_race_block_base;
     int settings[33];
     unsigned char colors[8];
     GarageSlot *garage;
@@ -470,13 +473,13 @@ int GTMenu_PurchaseCar(unsigned int car_id, int color, int price, int player)
     unsigned char *color_ptr;
 
     garage = &save->garages[player];
-    initialize_car_record_from_id(car_id, settings);
+    initialize_car_record_from_id(car_id, (CarRecord *)settings);
     flag_a = GTMenu_HasCarModificationSetting(car_id, settings);
     if (garage->credits < price) {
         return -1;
     }
     flag_b = GTMenu_IsCarTable17ValueBelowThree(car_id);
-    color_ptr = ((unsigned char *(*)(unsigned int, void *))GTMenu_BuildInitialCarPartFlags)(car_id, colors);
+    color_ptr = GTMenu_BuildInitialCarPartFlags(car_id, colors);
     success = gtmenu_add_car_entry((struct MenuList *)garage, car_id, color, (struct CarSettings *)settings, price, flag_a, flag_b, color_ptr) == 1;
     if (success) {
         garage->credits -= price;
@@ -492,14 +495,14 @@ unsigned int GTMenu_GetCarSalePrice(int unused_car_id)
 
 void GTMenu_SellGarageCar(int index, int player)
 {
-    SaveData *save = (SaveData *)&g_race_block_base;
+    SaveData *save = (SaveData *)g_race_block_base;
     GarageSlot *garage;
     GarageEntry *entry;
     int price;
 
     garage = &save->garages[player];
     entry = &garage->entries[index];
-    price = ((int (*)(unsigned int))GTMenu_GetCarPurchasePrice)(entry->car_id);
+    price = GTMenu_GetCarPurchasePrice(entry->car_id);
     gtmenu_remove_car_entry((struct MenuList *)garage, index);
     adjust_clamped_eight_digit_total((unsigned int)garage, price / 4);
 }
@@ -518,7 +521,7 @@ int GTMenu_GetCarPartPrice(unsigned int car_id, unsigned int part_id)
 
 int GTMenu_CheckPartPurchase(int index, int part, int player)
 {
-    SaveData *save = (SaveData *)&g_race_block_base;
+    SaveData *save = (SaveData *)g_race_block_base;
     GarageSlot *garage = ({ GarageSlot *slot = &save->garages[player]; slot; });
     GarageEntry *entry = &garage->entries[index];
     int price;
@@ -533,17 +536,17 @@ int GTMenu_CheckPartPurchase(int index, int part, int player)
         return -3;
 
     switch (part) {
-    case 19:
+    case GTMENU_PART_TIRE_FRONT:
         owned = GetCarPartOwnershipStatus((unsigned int)entry, 18) == 1;
         if (!owned)
             return -5;
         break;
-    case 20:
+    case GTMENU_PART_TIRE_REAR:
         owned = GetCarPartOwnershipStatus((unsigned int)entry, 19) == 1;
         if (!owned)
             return -6;
         break;
-    case 34:
+    case GTMENU_PART_BRAKE:
         owned = GetCarPartOwnershipStatus((unsigned int)entry, 20) == 1;
         if (!owned)
             return -7;
@@ -555,7 +558,7 @@ int GTMenu_CheckPartPurchase(int index, int part, int player)
 
 int GTMenu_PurchaseCarPart(int index, int part, int player)
 {
-    SaveData *save = (SaveData *)&g_race_block_base;
+    SaveData *save = (SaveData *)g_race_block_base;
     GarageSlot *garage = &save->garages[player];
     GarageEntry *entry = &garage->entries[index];
     int price = GTMenu_GetCarPartPrice(entry->car_id, part);
@@ -570,7 +573,7 @@ int GTMenu_PurchaseCarPart(int index, int part, int player)
 
 int GTMenu_InstallCarPart(int index, int part, int player, unsigned int variant)
 {
-    SaveData *save = (SaveData *)&g_race_block_base;
+    SaveData *save = (SaveData *)g_race_block_base;
     GarageSlot *garage = &save->garages[player];
     GarageEntry *entry = &garage->entries[index];
     unsigned int value;
@@ -610,14 +613,15 @@ int GTMenu_InstallCarPart(int index, int part, int player, unsigned int variant)
     return 1;
 }
 
-void GTMenu_GetCarPartSettingRefs(int index, int part, int player, void *refs)
+void GTMenu_GetCarPartSettingRefs(int index, int part, int player, CarPartRows *refs)
 {
-    SaveData *save = (SaveData *)&g_race_block_base;
+    enum { CAR_PART_OVERRIDE_NONE = -1 };
+    SaveData *save = (SaveData *)g_race_block_base;
     GarageSlot *garage = &save->garages[player];
     GarageEntry *entry;
     short pair[2];
 
-    build_car_part_refs_with_override(&g_gtmenu_car_parts_workspace, refs, -1, 0);
+    build_car_part_refs_with_override((struct PartData *)&g_gtmenu_car_parts_workspace, (struct PartRefs *)refs, CAR_PART_OVERRIDE_NONE, 0);
     entry = &garage->entries[index];
     if (find_car_part_row_by_kind(part, entry->car_id, 0) < 0)
         return;
@@ -626,12 +630,12 @@ void GTMenu_GetCarPartSettingRefs(int index, int part, int player, void *refs)
             return;
     }
     GTMenuMapPartToSettingAndGrade(part, pair);
-    build_car_part_refs_with_override(&g_gtmenu_car_parts_workspace, refs, pair[0], pair[1]);
+    build_car_part_refs_with_override((struct PartData *)&g_gtmenu_car_parts_workspace, (struct PartRefs *)refs, pair[0], pair[1]);
 }
 
 void GTMenu_UpdatePart45Installation(int index, unsigned int row, int mask)
 {
-    unsigned char *base = &g_race_block_base;
+    unsigned char *base = g_race_block_base;
     GarageSlot *garage = (GarageSlot *)(row * sizeof(GarageSlot) + 0x3c74 + base);
     GarageEntry *entry;
     CarSource *car;
@@ -654,7 +658,7 @@ struct MenuCarData;
 
 int GTMenu_PurchaseGarageCarSetup(int index, unsigned int id, int price, int player)
 {
-    SaveData *save = (SaveData *)&g_race_block_base;
+    SaveData *save = (SaveData *)g_race_block_base;
     GarageSlot *garage = &save->garages[player];
     int result = GTMenu_CheckPurchaseAmount(price, player);
 
@@ -669,7 +673,7 @@ int GTMenu_PurchaseGarageCarSetup(int index, unsigned int id, int price, int pla
 
 int GTMenu_CheckPurchaseAmount(int price, int player)
 {
-    SaveData *save = (SaveData *)&g_race_block_base;
+    SaveData *save = (SaveData *)g_race_block_base;
 
     if (save->garages[player].credits < price) {
         return -1;
@@ -732,7 +736,7 @@ int GTMenu_GetPrimaryCarText(int car_id)
 {
     struct GTMenuCarCatalogEntry *entry;
 
-    entry = (void *)table_directory_find_entry_by_key((struct TableDirectory *)get_car_data_table_directory(), 30, car_id);
+    entry = (struct GTMenuCarCatalogEntry *)table_directory_find_entry_by_key((struct TableDirectory *)get_car_data_table_directory(), 30, car_id);
     if (entry != 0) {
         return get_loaded_packed_text_entry(entry->primary_name_idx);
     }
@@ -743,7 +747,7 @@ int GTMenu_GetSecondaryCarText(int car_id)
 {
     struct GTMenuCarCatalogEntry *entry;
 
-    entry = (void *)table_directory_find_entry_by_key((struct TableDirectory *)get_car_data_table_directory(), 30, car_id);
+    entry = (struct GTMenuCarCatalogEntry *)table_directory_find_entry_by_key((struct TableDirectory *)get_car_data_table_directory(), 30, car_id);
     if (entry != 0) {
         return get_loaded_packed_text_entry(entry->secondary_name_idx);
     }

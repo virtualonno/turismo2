@@ -1,11 +1,8 @@
-#include "boot_entry.h"
-#include "boot_volume_key.h"
+#include "boot/boot_entry.h"
+#include "boot/boot_volume_key.h"
 #include "gt2_config.h"
-#include "boot_wheel_filename_key.h"
-#include "boot_decimal_prefix.h"
-#include "boot_core.h"
-#include "boot_archive_path.h"
-#include "volume_directory.h"
+#include "boot/boot_startup.h"
+#include "cd/volume_directory.h"
 #include "boot_internal.h"
 
 /* Use the first filename of each four-file car object group to derive its key. Store a trailing index four positions beyond the last group start. */
@@ -50,12 +47,20 @@ void boot_assign_car_logo_indices(void)
     first = entry;
     for (;;) {
         id = encode_five_character_code(entry->name);
-#if GT2_FILTER_LOGO_SUFFIX_PQ
-        switch ((unsigned char)entry->name[5]) {
 #if GT2_FILTER_LOGO_SUFFIX_NO
+        switch ((unsigned char)entry->name[5]) {
         case 'n':
         case 'o':
-#endif
+        case 'p':
+        case 'q':
+            break;
+        default:
+            key = volume_find_pair_by_key(id);
+            if (key)
+                key->logo = entry->index;
+        }
+#elif GT2_FILTER_LOGO_SUFFIX_PQ
+        switch ((unsigned char)entry->name[5]) {
         case 'p':
         case 'q':
             break;

@@ -1,0 +1,77 @@
+#include "render/psx_view_loop.h"
+#include "render/view_clip.h"
+#include "psx_intrinsics.h"
+void ot_pool_begin(ViewOtPool *pool, ViewRect *rect)
+{
+    unsigned int *p = (unsigned int *)g_prim_buf_ptr;
+    pool->extra[1] = (unsigned int)p;
+    p += 4;
+    unsigned long tag = (unsigned long)p << 8;
+    ((unsigned char *)p)[3] = 1;
+    p[1] = 0;
+    unsigned int *slot = pool->ot_buf;
+    unsigned int link;
+    PSX_OT_GET_TAG_O(link, slot);
+    PSX_OT_SET_TAG_O(slot, tag);
+    PSX_OT_SET_TAG_O(p, link);
+    unsigned int *cursor = p + 2;
+    unsigned int *ot = pool->ot_head;
+    ViewOtLayer *next = pool->layers;
+    ViewOtLayer *layer;
+    while ((layer = next) != 0) {
+        layer->clip_packet = cursor;
+        cursor += 4;
+        layer->ot = ot;
+        ot_layer_set_clip(layer, rect);
+        ot += (unsigned short)layer->max_ot;
+        next = layer->next;
+    }
+    g_prim_buf_ptr = (unsigned long *)cursor;
+}
+
+/* GPU ordering-table tags link through their low three address bytes. */
+extern "C" void ot_pool_finalize(ViewOtPool *pool)
+{
+    ViewOtLayer *cur = pool->layers;
+    ViewOtLayer *layer = cur;
+    unsigned int *ot;
+    unsigned int mode;
+    while (layer != 0) {
+        cur = layer;
+        layer = cur->next;
+        ot = (unsigned int *)cur->ot;
+        unsigned int *slot = ot + (unsigned short)cur->max_ot - 1;
+        unsigned int *p = cur->clip_packet;
+        unsigned int link;
+        PSX_OT_GET_TAG_O(link, slot);
+        ((unsigned char *)p)[3] = 3;
+        PSX_OT_SET_TAG_O(p, link);
+        PSX_OT_SET_TAG_O(slot, (unsigned long)p << 8);
+    }
+    ot = pool->ot_tail;
+    mode = pool->extra[0];
+    unsigned int *p = (unsigned int *)pool->extra[1];
+    p[1] = 0x01000000;
+    {
+        unsigned int link;
+        PSX_OT_GET_TAG_OV(link, ot);
+        ((unsigned char *)p)[3] = 1;
+        PSX_OT_SET_TAG_OV(p, link);
+        PSX_OT_SET_TAG_OV(ot, (unsigned long)p << 8);
+    }
+
+    p[3] = mode ^ 0xe1000200;
+    {
+        unsigned int link;
+        PSX_OT_GET_TAG_OV(link, ot);
+        ((unsigned char *)p)[11] = 1;
+        PSX_OT_SET_TAG_OV(p + 2, link);
+        PSX_OT_SET_TAG_OV(ot, (unsigned long)(p + 2) << 8);
+    }
+}
+
+void ot_pool_end(ViewOtPool *pool)
+{
+    if (pool->active_count)
+        gpu_start_linked_list_dma(pool->active_count);
+}

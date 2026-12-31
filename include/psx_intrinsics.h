@@ -2,8 +2,12 @@
 #ifndef PSX_INTRINSICS_H
 #define PSX_INTRINSICS_H
 
+#include "compiler.h"
+
 #define PSX_STR_(x)             #x
 #define PSX_XSTR_(x)            PSX_STR_(x)
+typedef volatile unsigned int PsxVolatileWord;
+#define PSX_VOLATILE_U32(ptr)   (*(PsxVolatileWord *)(ptr))
 
 /* Read the live MIPS stack pointer ($sp / $29). */
 #define PSX_READ_SP(dst) \
@@ -25,7 +29,6 @@
  *   `break 7` trap expansion (unchecked signed division).
  * - HI/LO lifetime: no intervening multiply, divide, 64-bit arithmetic, or
  *   call may run between a *_START macro and its matching MIPS_MFLO/MIPS_MFHI. */
-#ifndef MIPS_DIV_START
 #define MIPS_DIV_START(a, b) \
     __asm__ volatile ("div $0, %0, %1" : : "r"(a), "r"(b))
 #define MIPS_MULT_START(a, b) \
@@ -44,9 +47,6 @@
 #define MIPS_DIV_INPLACE(q, d) \
     __asm__ ("div $0, %1, %2\n\tmflo %0" \
         : "=r"(q) : "0"(q), "r"(d) : "memory")
-#define MIPS_MULTU_HILO(hi, lo, a, b) \
-    __asm__ ("multu %2, %3" : "=h"(hi), "=l"(lo) : "d"(a), "d"(b))
-#endif
 
 /* 24-bit GPU ordering-table tag splice: links primitives through the low three
  * bytes of each word-aligned PS1 tag via lwl/swl at byte +2, preserving the

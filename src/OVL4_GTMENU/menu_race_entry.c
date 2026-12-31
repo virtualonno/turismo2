@@ -1,13 +1,17 @@
 #include <strings.h>
 
-#include "gtmenu_license_car_table.h"
-#include "car_prep_entry.h"
-#include "engine_curve.h"
-#include "license_formats.h"
-#include "packed_table.h"
-#include "stride_table.h"
+#include "gtmenu/gtmenu_license_car_table.h"
+#include "car/car_prep_entry.h"
+#include "car/engine_curve.h"
+#include "gtmenu/license_formats.h"
+#include "car/packed_table.h"
+#include "car/stride_table.h"
 
-void gtmenu_build_license_car_table(void *table_out)
+enum {
+    GTMENU_LICENSE_TABLE_DIRECTORY_OVERRIDE = 2
+};
+
+void gtmenu_build_license_car_table(unsigned char *table_out)
 {
     struct Entry { char name[64]; unsigned short power, spec; };
     typedef struct Entry Row[10];
@@ -27,10 +31,10 @@ void gtmenu_build_license_car_table(void *table_out)
         offset = i * sizeof(*g_gtmenu_license_format_table);
         for (;; j++) {
             char *db, *table, *car;
-            struct CarSpec *spec;
+            struct GTMenuCarSpec *spec;
             unsigned int id;
             int n, col;
-            struct CarSpec *(*lookup)() = packed_directory_find_row_by_name;
+            char *(*lookup)(struct PackedTableDirectory *, const char *) = packed_directory_find_row_by_name;
             const char **fmt_entry;
 
             if (j >= 10)
@@ -38,8 +42,8 @@ void gtmenu_build_license_car_table(void *table_out)
             fmt_entry = (const char **)((char *)g_gtmenu_license_format_table + offset);
             crt_sprintf_gtos_alias(key, *fmt_entry, j);
             db = (char *)g_license_test_table_directory;
-            spec = lookup(db, key);
-            if (table_directory_mode == 2)
+            spec = (struct GTMenuCarSpec *)lookup((struct PackedTableDirectory *)db, key);
+            if (table_directory_mode == GTMENU_LICENSE_TABLE_DIRECTORY_OVERRIDE)
                 table = (char *)override_table_directory + 16;
             else
                 table = db + 256;

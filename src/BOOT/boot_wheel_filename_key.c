@@ -1,4 +1,4 @@
-#include "boot_wheel_filename_key.h"
+#include "boot/boot_startup.h"
 
 #define WHEEL_CODE(a, b) ((a) | ((b) << 8))
 

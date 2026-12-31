@@ -1,25 +1,13 @@
 #include <libapi.h>
 
-#include "libpad_int.h"
+#include "pad/libpad_int.h"
+#include "pad/libpad_direct.h"
+#include "psx_hw.h"
 
-extern struct PadDir {
-    char unk0[12];
-    int unk12;
-    struct PadDir *self;
-    char unk20[28];
-    unsigned char *buf;
-    char unk52[41];
-    unsigned char align[6];
-    char unk99[141];
-} *_padInfoDir;
 extern void (*_padFuncClrInfo)(struct PadDir *);
-struct IntrReg {
-    unsigned long stat;
-    unsigned long mask;
-};
 static volatile struct IntrReg *irq = (struct IntrReg *)0x1f801070;
-extern int SysDeqIntRP(int, void *);
-extern int SysEnqIntRP(int, void *);
+extern void SysDeqIntRP(int, void *);
+extern void SysEnqIntRP(int, void *);
 extern void ChangeClearRCnt(long, long);
 
 void PadStartCom(void)

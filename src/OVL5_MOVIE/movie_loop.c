@@ -1,4 +1,4 @@
-#include "movie_loop.h"
+#include "movie/movie_loop.h"
 #include "gte_inline.h"
 
 
@@ -251,7 +251,10 @@ void mdec_decode_bitstream(unsigned short *in_hdr, unsigned short *out)
                     continue;
                 }
                 tbl_off += (buf >> (23 - lz)) & 0xfc;
-                val = *(unsigned int *)(void *)((char *)g_mdec_vlc_table + tbl_off - 256);
+                {
+                    unsigned int *vlc_entry = (unsigned int *)((char *)g_mdec_vlc_table + tbl_off - 256);
+                    val = *vlc_entry;
+                }
                 dst++;
                 n = val >> 26;
                 dst[-1] = val;

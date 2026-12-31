@@ -3,12 +3,121 @@
  * eligibility tinting, and menu transition animations.
  */
 #include "gtmenu_hooks_internal.h"
-#include "gtmenu_garage_parts_and_shop.h"
-#include "gtmenu_panel_renderer_and_anim.h"
+#include "gtmenu/gtmenu_garage_parts_and_shop.h"
+#include "gtmenu/gtmenu_panel_renderer_and_anim.h"
 
-unsigned int GTMenuCheckPanelCursorEligibility(void *item_ptr)
+struct GTMenuRecordSlot {
+    int count;
+    int car_id;
+    int value;
+};
+
+struct GTMenuSaveRecordTable {
+    unsigned int header_words[3746];
+    struct GTMenuRecordSlot best_lap;
+    unsigned int mid_words[79];
+    struct GTMenuRecordSlot max_speed;
+};
+
+struct GTMenuArcadeStats {
+    unsigned int course_flags[16];
+    int total_days;
+};
+
+struct GTMenuDealerCarName {
+    unsigned int header;
+    unsigned int car_id;
+};
+
+struct GTMenuPanelEntryId {
+    short x, y, right, bottom;
+    unsigned short id;
+    unsigned short flags_hi;
+};
+
+enum {
+    GT_MENU_PANEL_ITEM_KIND_LICENSE_GATE = 0,
+    GT_MENU_PANEL_ITEM_KIND_EVENT_1 = 1,
+    GT_MENU_PANEL_ITEM_KIND_EVENT_2 = 2,
+    GT_MENU_PANEL_ITEM_KIND_EVENT_3 = 3,
+    GT_MENU_PANEL_ITEM_KIND_EVENT_4 = 4,
+    GT_MENU_PANEL_ITEM_KIND_EVENT_5 = 5,
+    GT_MENU_PANEL_ITEM_KIND_EVENT_6 = 6,
+    GT_MENU_PANEL_ITEM_KIND_SHOP_ENTRY = 7,
+    GT_MENU_PANEL_ITEM_KIND_EVENT_8 = 8,
+    GT_MENU_PANEL_ITEM_KIND_EVENT_9 = 9,
+    GT_MENU_PANEL_ITEM_KIND_CAR_ENTRY = 10,
+    GT_MENU_PANEL_ITEM_KIND_EVENT_11 = 11,
+    GT_MENU_PANEL_ITEM_KIND_EVENT_12 = 12,
+    GT_MENU_PANEL_ITEM_KIND_EVENT_13 = 13,
+    GT_MENU_PANEL_ITEM_KIND_PART_ENTRY = 14,
+    GT_MENU_PANEL_ITEM_KIND_GARAGE_ENTRY = 15,
+    GT_MENU_PANEL_ITEM_KIND_EVENT_16 = 16,
+    GT_MENU_PANEL_ITEM_KIND_EVENT_ENTRY = 17,
+    GT_MENU_PANEL_ITEM_KIND_EVENT_18 = 18,
+    GT_MENU_PANEL_ITEM_KIND_EVENT_19 = 19,
+    GT_MENU_PANEL_ITEM_KIND_EVENT_20 = 20,
+    GT_MENU_PANEL_ITEM_KIND_EVENT_21 = 21,
+    GT_MENU_PANEL_ITEM_KIND_EVENT_22 = 22,
+    GT_MENU_PANEL_ITEM_KIND_EVENT_23 = 23,
+    GT_MENU_PANEL_ITEM_KIND_EVENT_24 = 24,
+    GT_MENU_PANEL_ITEM_KIND_EVENT_25 = 25,
+    GT_MENU_PANEL_ITEM_KIND_EVENT_26 = 26,
+    GT_MENU_PANEL_ITEM_KIND_EVENT_27 = 27,
+    GT_MENU_PANEL_ITEM_KIND_EVENT_28 = 28,
+    GT_MENU_PANEL_ITEM_KIND_EVENT_29 = 29,
+    GT_MENU_PANEL_ITEM_KIND_EVENT_30 = 30,
+    GT_MENU_PANEL_ITEM_KIND_EVENT_31 = 31,
+    GT_MENU_PANEL_ITEM_KIND_EVENT_32 = 32,
+    GT_MENU_PANEL_ITEM_KIND_EVENT_33 = 33,
+    GT_MENU_PANEL_ITEM_KIND_EVENT_34 = 34,
+    GT_MENU_PANEL_ITEM_KIND_EVENT_35 = 35,
+    GT_MENU_PANEL_ITEM_KIND_EVENT_36 = 36,
+    GT_MENU_PANEL_ITEM_KIND_EVENT_37 = 37,
+    GT_MENU_PANEL_ITEM_KIND_EVENT_38 = 38,
+    GT_MENU_PANEL_ITEM_KIND_EVENT_39 = 39,
+    GT_MENU_PANEL_ITEM_KIND_EVENT_40 = 40,
+    GT_MENU_PANEL_ITEM_KIND_EVENT_41 = 41,
+    GT_MENU_PANEL_ITEM_KIND_EVENT_42 = 42,
+    GT_MENU_PANEL_ITEM_KIND_EVENT_43 = 43,
+    GT_MENU_PANEL_ITEM_KIND_EVENT_44 = 44,
+    GT_MENU_PANEL_ITEM_KIND_EVENT_45 = 45,
+    GT_MENU_PANEL_ITEM_KIND_EVENT_46 = 46,
+    GT_MENU_PANEL_ITEM_KIND_EVENT_47 = 47,
+    GT_MENU_PANEL_ITEM_KIND_EVENT_48 = 48,
+    GT_MENU_PANEL_ITEM_KIND_EVENT_49 = 49,
+    GT_MENU_PANEL_ITEM_KIND_EVENT_50 = 50,
+    GT_MENU_PANEL_ITEM_KIND_EVENT_51 = 51,
+    GT_MENU_PANEL_ITEM_KIND_EVENT_52 = 52,
+    GT_MENU_PANEL_ITEM_KIND_EVENT_53 = 53,
+    GT_MENU_PANEL_ITEM_KIND_EVENT_54 = 54,
+    GT_MENU_PANEL_ITEM_KIND_EVENT_55 = 55,
+    GT_MENU_PANEL_ITEM_KIND_EVENT_56 = 56,
+    GT_MENU_PANEL_ITEM_KIND_EVENT_57 = 57,
+    GT_MENU_PANEL_ITEM_KIND_EVENT_58 = 58,
+    GT_MENU_PANEL_ITEM_KIND_EVENT_59 = 59,
+    GT_MENU_PANEL_ITEM_KIND_EVENT_60 = 60,
+    GT_MENU_PANEL_ITEM_KIND_EVENT_61 = 61,
+    GT_MENU_PANEL_ITEM_KIND_EVENT_62 = 62,
+    GT_MENU_PANEL_ITEM_KIND_EVENT_63 = 63,
+    GT_MENU_PANEL_ITEM_KIND_EVENT_64 = 64,
+    GT_MENU_PANEL_ITEM_KIND_EVENT_65 = 65,
+    GT_MENU_PANEL_ITEM_KIND_EVENT_66 = 66,
+    GT_MENU_PANEL_ITEM_KIND_EVENT_67 = 67,
+    GT_MENU_PANEL_ITEM_KIND_EVENT_68 = 68,
+    GT_MENU_PANEL_ITEM_KIND_EVENT_69 = 69,
+    GT_MENU_PANEL_ITEM_KIND_EVENT_70 = 70,
+    GT_MENU_PANEL_ITEM_KIND_EVENT_80 = 80,
+    GT_MENU_PANEL_ITEM_KIND_EVENT_149 = 149,
+    GT_MENU_PANEL_ITEM_KIND_EVENT_150 = 150,
+    GT_MENU_PANEL_ITEM_KIND_SETTING16_UPGRADE_GATE = 157,
+    GT_MENU_PANEL_ITEM_KIND_EVENT_170 = 170,
+    GT_MENU_PANEL_ITEM_KIND_EVENT_171 = 171,
+    GT_MENU_PANEL_ITEM_KIND_EVENT_187 = 187
+};
+
+unsigned int GTMenuCheckPanelCursorEligibility(struct GTMenuPanelCursorItem *state)
 {
-    struct GTMenuPanelCursorItem *state = item_ptr;
     unsigned int result = 1;
     unsigned int flags = state->flags;
 
@@ -28,7 +137,7 @@ unsigned int GTMenuCheckPanelCursorEligibility(void *item_ptr)
 
 /* Evaluates event, license, and shop visibility bitflags against garage state,
  * installed upgrades, and completed license groups to gate GT Mode menu items. */
-unsigned int GTMenu_IsPanelItemEligible(unsigned int item_addr, unsigned int unused_mode, int *unused_out)
+unsigned int GTMenu_IsPanelItemEligible(unsigned int item_addr)
 {
     struct GTMenuPanelCursorItem *state = (struct GTMenuPanelCursorItem *)item_addr;
     unsigned int flags = state->flags;
@@ -46,17 +155,17 @@ unsigned int GTMenu_IsPanelItemEligible(unsigned int item_addr, unsigned int unu
         }
     } else {
         switch (flags & 0xffff) {
-        case 7:
-        case 10:
-        case 14:
-        case 15:
-        case 17:
+        case GT_MENU_PANEL_ITEM_KIND_SHOP_ENTRY:
+        case GT_MENU_PANEL_ITEM_KIND_CAR_ENTRY:
+        case GT_MENU_PANEL_ITEM_KIND_PART_ENTRY:
+        case GT_MENU_PANEL_ITEM_KIND_GARAGE_ENTRY:
+        case GT_MENU_PANEL_ITEM_KIND_EVENT_ENTRY:
             break;
-        case 157:
+        case GT_MENU_PANEL_ITEM_KIND_SETTING16_UPGRADE_GATE:
             if ((int)GTMenuCountSetting16Upgrades() >= 2)
                 return 1;
             break;
-        case 0:
+        case GT_MENU_PANEL_ITEM_KIND_LICENSE_GATE:
             if ((state->flags >> 18) & 1) {
                 switch (state->group) {
                 case 0:
@@ -70,77 +179,77 @@ unsigned int GTMenu_IsPanelItemEligible(unsigned int item_addr, unsigned int unu
                 return 1;
             }
             break;
-        case 1:
-        case 2:
-        case 3:
-        case 4:
-        case 5:
-        case 6:
-        case 8:
-        case 9:
-        case 11:
-        case 12:
-        case 13:
-        case 16:
-        case 18:
-        case 19:
-        case 20:
-        case 21:
-        case 22:
-        case 23:
-        case 24:
-        case 25:
-        case 26:
-        case 27:
-        case 28:
-        case 29:
-        case 30:
-        case 31:
-        case 32:
-        case 33:
-        case 34:
-        case 35:
-        case 36:
-        case 37:
-        case 38:
-        case 39:
-        case 40:
-        case 41:
-        case 42:
-        case 43:
-        case 44:
-        case 45:
-        case 46:
-        case 47:
-        case 48:
-        case 49:
-        case 50:
-        case 51:
-        case 52:
-        case 53:
-        case 54:
-        case 55:
-        case 56:
-        case 57:
-        case 58:
-        case 59:
-        case 60:
-        case 61:
-        case 62:
-        case 63:
-        case 64:
-        case 65:
-        case 66:
-        case 67:
-        case 68:
-        case 69:
-        case 70:
-        case 80:
-        case 149:
-        case 150:
-        case 170:
-        case 171:
-        case 187:
+        case GT_MENU_PANEL_ITEM_KIND_EVENT_1:
+        case GT_MENU_PANEL_ITEM_KIND_EVENT_2:
+        case GT_MENU_PANEL_ITEM_KIND_EVENT_3:
+        case GT_MENU_PANEL_ITEM_KIND_EVENT_4:
+        case GT_MENU_PANEL_ITEM_KIND_EVENT_5:
+        case GT_MENU_PANEL_ITEM_KIND_EVENT_6:
+        case GT_MENU_PANEL_ITEM_KIND_EVENT_8:
+        case GT_MENU_PANEL_ITEM_KIND_EVENT_9:
+        case GT_MENU_PANEL_ITEM_KIND_EVENT_11:
+        case GT_MENU_PANEL_ITEM_KIND_EVENT_12:
+        case GT_MENU_PANEL_ITEM_KIND_EVENT_13:
+        case GT_MENU_PANEL_ITEM_KIND_EVENT_16:
+        case GT_MENU_PANEL_ITEM_KIND_EVENT_18:
+        case GT_MENU_PANEL_ITEM_KIND_EVENT_19:
+        case GT_MENU_PANEL_ITEM_KIND_EVENT_20:
+        case GT_MENU_PANEL_ITEM_KIND_EVENT_21:
+        case GT_MENU_PANEL_ITEM_KIND_EVENT_22:
+        case GT_MENU_PANEL_ITEM_KIND_EVENT_23:
+        case GT_MENU_PANEL_ITEM_KIND_EVENT_24:
+        case GT_MENU_PANEL_ITEM_KIND_EVENT_25:
+        case GT_MENU_PANEL_ITEM_KIND_EVENT_26:
+        case GT_MENU_PANEL_ITEM_KIND_EVENT_27:
+        case GT_MENU_PANEL_ITEM_KIND_EVENT_28:
+        case GT_MENU_PANEL_ITEM_KIND_EVENT_29:
+        case GT_MENU_PANEL_ITEM_KIND_EVENT_30:
+        case GT_MENU_PANEL_ITEM_KIND_EVENT_31:
+        case GT_MENU_PANEL_ITEM_KIND_EVENT_32:
+        case GT_MENU_PANEL_ITEM_KIND_EVENT_33:
+        case GT_MENU_PANEL_ITEM_KIND_EVENT_34:
+        case GT_MENU_PANEL_ITEM_KIND_EVENT_35:
+        case GT_MENU_PANEL_ITEM_KIND_EVENT_36:
+        case GT_MENU_PANEL_ITEM_KIND_EVENT_37:
+        case GT_MENU_PANEL_ITEM_KIND_EVENT_38:
+        case GT_MENU_PANEL_ITEM_KIND_EVENT_39:
+        case GT_MENU_PANEL_ITEM_KIND_EVENT_40:
+        case GT_MENU_PANEL_ITEM_KIND_EVENT_41:
+        case GT_MENU_PANEL_ITEM_KIND_EVENT_42:
+        case GT_MENU_PANEL_ITEM_KIND_EVENT_43:
+        case GT_MENU_PANEL_ITEM_KIND_EVENT_44:
+        case GT_MENU_PANEL_ITEM_KIND_EVENT_45:
+        case GT_MENU_PANEL_ITEM_KIND_EVENT_46:
+        case GT_MENU_PANEL_ITEM_KIND_EVENT_47:
+        case GT_MENU_PANEL_ITEM_KIND_EVENT_48:
+        case GT_MENU_PANEL_ITEM_KIND_EVENT_49:
+        case GT_MENU_PANEL_ITEM_KIND_EVENT_50:
+        case GT_MENU_PANEL_ITEM_KIND_EVENT_51:
+        case GT_MENU_PANEL_ITEM_KIND_EVENT_52:
+        case GT_MENU_PANEL_ITEM_KIND_EVENT_53:
+        case GT_MENU_PANEL_ITEM_KIND_EVENT_54:
+        case GT_MENU_PANEL_ITEM_KIND_EVENT_55:
+        case GT_MENU_PANEL_ITEM_KIND_EVENT_56:
+        case GT_MENU_PANEL_ITEM_KIND_EVENT_57:
+        case GT_MENU_PANEL_ITEM_KIND_EVENT_58:
+        case GT_MENU_PANEL_ITEM_KIND_EVENT_59:
+        case GT_MENU_PANEL_ITEM_KIND_EVENT_60:
+        case GT_MENU_PANEL_ITEM_KIND_EVENT_61:
+        case GT_MENU_PANEL_ITEM_KIND_EVENT_62:
+        case GT_MENU_PANEL_ITEM_KIND_EVENT_63:
+        case GT_MENU_PANEL_ITEM_KIND_EVENT_64:
+        case GT_MENU_PANEL_ITEM_KIND_EVENT_65:
+        case GT_MENU_PANEL_ITEM_KIND_EVENT_66:
+        case GT_MENU_PANEL_ITEM_KIND_EVENT_67:
+        case GT_MENU_PANEL_ITEM_KIND_EVENT_68:
+        case GT_MENU_PANEL_ITEM_KIND_EVENT_69:
+        case GT_MENU_PANEL_ITEM_KIND_EVENT_70:
+        case GT_MENU_PANEL_ITEM_KIND_EVENT_80:
+        case GT_MENU_PANEL_ITEM_KIND_EVENT_149:
+        case GT_MENU_PANEL_ITEM_KIND_EVENT_150:
+        case GT_MENU_PANEL_ITEM_KIND_EVENT_170:
+        case GT_MENU_PANEL_ITEM_KIND_EVENT_171:
+        case GT_MENU_PANEL_ITEM_KIND_EVENT_187:
             result = 1;
             break;
         }
@@ -148,7 +257,7 @@ unsigned int GTMenu_IsPanelItemEligible(unsigned int item_addr, unsigned int unu
     return result;
 }
 
-static void GTMenuDrawAlignedCarName(void *draw, int index, int x, int y, int style,
+static void GTMenuDrawAlignedCarName(unsigned long *draw, int index, int x, int y, int style,
                    int right, int prefix, int suffix, unsigned int color)
 {
     int tx = x, ty = y;
@@ -174,12 +283,12 @@ static void GTMenuDrawAlignedCarName(void *draw, int index, int x, int y, int st
 }
 
 static char *g_gtmenu_car_spec_panel_labels[5] = {
-    (void *)&g_gtmenu_car_spec_label_0, (void *)&g_gtmenu_car_spec_label_1, (void *)&g_gtmenu_car_spec_label_2, (void *)&g_gtmenu_car_spec_label_3,
-    (void *)&g_gtmenu_car_spec_label_4,
+    (char *)&g_gtmenu_car_spec_label_0, (char *)&g_gtmenu_car_spec_label_1, (char *)&g_gtmenu_car_spec_label_2, (char *)&g_gtmenu_car_spec_label_3,
+    (char *)&g_gtmenu_car_spec_label_4,
 };
 /* Populates dynamic GT Mode panel widgets per frame: credits, power/weight
  * limits, license trophies, completion percentage, and dealer/event text rows. */
-void GTMenuDrawDynamicPanelContent(char *scene, char *ot, int phase, void *back, void *layer)
+void GTMenuDrawDynamicPanelContent(char *scene, char *ot, int phase, unsigned long *back, ViewOtLayer *layer)
 {
     struct GTMenuDynamicPanelItem *p;
     unsigned short wide[256];
@@ -189,7 +298,7 @@ void GTMenuDrawDynamicPanelContent(char *scene, char *ot, int phase, void *back,
     int i = 0;
     unsigned char *stats = g_arcade_course_rank_flags;
     GarageSlot *garage = &g_gtmenu_garage;
-    char *save = (char *)&g_race_block_base;
+    RowGarage *save = (RowGarage *)((char *)g_race_block_base);
     int index, alt, x, y, bottom, right;
     unsigned id, *icon, *sprite;
     signed char *rank;
@@ -216,7 +325,7 @@ void GTMenuDrawDynamicPanelContent(char *scene, char *ot, int phase, void *back,
                 gtmenu_draw_wtext_right(ot, wide, p->right, p->bottom, 0x6e6e6e, alt);
             }
             if (p->flags >> 19 & 1) {
-                n = get_packed_record_nibble(save + 184, index);
+                n = get_packed_record_nibble(&save->cars[1].rest[4], index);
                 if (n) {
                     if (n < 0) goto draw_number;
                     if (n < 4) {
@@ -246,7 +355,7 @@ draw_number:
                 }
             }
             if (p->flags >> 23 & 1) {
-                int n = get_packed_record_nibble(save + 184, index);
+                int n = get_packed_record_nibble(&save->cars[1].rest[4], index);
                 if (n) {
                     if (n == 1) {
                         icon = g_gtmenu_icon_16x20;
@@ -400,11 +509,11 @@ draw_number:
             break;
         case 196: {
             int n;
-            if (save[15312] > 0) {
-                int key = *(int *)(save+15316);
+            if (save->cars[93].rest[44] > 0) {
+                int key = ((struct GTMenuSaveRecordTable *)save)->max_speed.car_id;
                 int showSuffix = 1;
                 int x = p->right;
-                gtmenu_format_hundredths_wide(wide, *(int *)(save+15320));
+                gtmenu_format_hundredths_wide(wide, ((struct GTMenuSaveRecordTable *)save)->max_speed.value);
                 n = gtmenu_draw_wtext_right(ot, wide, x, p->bottom, 0x6e6e6e, alt) + 12;
                 GTMenuDrawAlignedCarName(ot, key, x - n, p->bottom, alt, 1, 0, showSuffix, 0x6e6e6e);
             }
@@ -432,11 +541,11 @@ draw_number:
         }
         case 198: {
             int n;
-            if (save[14984] > 0) {
-                int key = *(int *)(save+14988);
+            if (save->cars[91].rest[44] > 0) {
+                int key = ((struct GTMenuSaveRecordTable *)save)->best_lap.car_id;
                 int showSuffix = 1;
                 int x = p->right;
-                format_lap_record_time(text, *(int *)(save+14992));
+                format_lap_record_time(text, ((struct GTMenuSaveRecordTable *)save)->best_lap.value);
                 n = gtmenu_draw_text_right(ot, text, x, p->bottom, 0x6e6e6e, alt) + 12;
                 GTMenuDrawAlignedCarName(ot, key, x - n, p->bottom, alt, 1, 0, showSuffix, 0x6e6e6e);
             }
@@ -500,7 +609,7 @@ draw_number:
             GTMenuDrawItemPanel(&g_gtmenu_box_b, ot);
             break;
         case 79:
-            gtmenu_format_signed_decimal_wide(wide, *(int *)(stats + 64));
+            gtmenu_format_signed_decimal_wide(wide, ((struct GTMenuArcadeStats *)stats)->total_days);
             gtmenu_draw_wtext_right(ot, wide, p->right, p->bottom, 0x6e6e6e, alt);
             break;
         case 77:
@@ -508,42 +617,42 @@ draw_number:
             gtmenu_draw_wtext_right(ot, wide, p->right, p->bottom, 0x6e6e6e, alt);
             break;
         case 208: {
-            char *data = scene + 40;
-            gtmenu_format_credits(wide, *(unsigned *)(data+956)>>2);
+            CarPaletteState *data = (CarPaletteState *)(scene + 40);
+            gtmenu_format_credits(wide, data->info.panel_id >> 2);
             gtmenu_draw_wtext_right(ot, wide, p->right, p->bottom, 0x6e6e6e, alt);
             break;
         }
         case 205:
-            GTMenuDrawInstalledPartLabels(ot, 32, 160);
+            GTMenuDrawInstalledPartLabels((unsigned long *)ot, 32, 160);
             break;
         case 178: {
-            char *data = scene + 40;
-            crt_sprintf_gtos_alias(text, g_gtmenu_car_dimension_format, *(int *)(data+920));
+            CarPaletteState *data = (CarPaletteState *)(scene + 40);
+            crt_sprintf_gtos_alias(text, g_gtmenu_car_dimension_format, data->info.length_mm);
             gtmenu_draw_text_left(ot, text, p->x, p->bottom, 0x6e6e6e, alt);
             break;
         }
         case 179: {
-            char *data = scene + 40;
-            crt_sprintf_gtos_alias(text, g_gtmenu_car_dimension_format, *(int *)(data+924));
+            CarPaletteState *data = (CarPaletteState *)(scene + 40);
+            crt_sprintf_gtos_alias(text, g_gtmenu_car_dimension_format, data->info.width_mm);
             gtmenu_draw_text_left(ot, text, p->x, p->bottom, 0x6e6e6e, alt);
             break;
         }
         case 180: {
-            char *data = scene + 40;
-            crt_sprintf_gtos_alias(text, g_gtmenu_car_dimension_format, *(int *)(data+928));
+            CarPaletteState *data = (CarPaletteState *)(scene + 40);
+            crt_sprintf_gtos_alias(text, g_gtmenu_car_dimension_format, data->info.height_mm);
             gtmenu_draw_text_left(ot, text, p->x, p->bottom, 0x6e6e6e, alt);
             break;
         }
         case 181: {
-            char *data = scene + 40;
-            crt_sprintf_gtos_alias(text, g_gtmenu_display_weight_format, GT2_KG_TO_DISPLAY_WEIGHT(*(int *)(data+932)));
+            CarPaletteState *data = (CarPaletteState *)(scene + 40);
+            crt_sprintf_gtos_alias(text, g_gtmenu_display_weight_format, GT2_KG_TO_DISPLAY_WEIGHT(data->info.weight_kg));
             gtmenu_draw_text_left(ot, text, p->x, p->bottom, 0x6e6e6e, alt);
             break;
         }
         case 182: {
-            char *data = scene + 40;
+            CarPaletteState *data = (CarPaletteState *)(scene + 40);
             int n;
-            int value = *(int *)(data+936);
+            int value = data->info.displacement_cc;
             n = value;
             if (value <= 0) crt_sprintf_gtos_alias(text, "----");
             else if ((n & 0xe000) >> 13) crt_sprintf_gtos_alias(text, g_gtmenu_multiplied_displacement_format, n & ~0xe000, (n & 0xe000)>>13);
@@ -552,24 +661,24 @@ draw_number:
             break;
         }
         case 183: {
-            char *data = scene + 40;
-            gtmenu_draw_text_left(ot, g_gtmenu_car_spec_panel_labels[*(int *)(data+940)], p->x, p->bottom, 0x6e6e6e, alt);
+            CarPaletteState *data = (CarPaletteState *)(scene + 40);
+            gtmenu_draw_text_left(ot, g_gtmenu_car_spec_panel_labels[data->info.drivetrain_code], p->x, p->bottom, 0x6e6e6e, alt);
             break;
         }
         case 184: {
-            char *data = scene + 40;
+            CarPaletteState *data = (CarPaletteState *)(scene + 40);
             int n;
-            n = gtmenu_draw_wtext_left(ot, gtmenu_get_preview_engine_text_first((void *)data), p->x, p->bottom, 0x6e6e6e, alt);
-            gtmenu_draw_wtext_left(ot, gtmenu_get_preview_engine_text_third((void *)data), p->x+n+12, p->bottom, 0x6e6e6e, alt);
+            n = gtmenu_draw_wtext_left(ot, gtmenu_get_preview_engine_text_first(data), p->x, p->bottom, 0x6e6e6e, alt);
+            gtmenu_draw_wtext_left(ot, gtmenu_get_preview_engine_text_third(data), p->x+n+12, p->bottom, 0x6e6e6e, alt);
             break;
         }
         case 185: {
-            char *data = scene + 40;
+            CarPaletteState *data = (CarPaletteState *)(scene + 40);
             {
                 int value, rpm, raw, speed;
-                raw = *(int *)(data+960);
+                raw = data->info.max_power;
                 value = raw;
-                speed = *(int *)(data+964);
+                speed = data->info.power_rpm;
                 rpm = speed;
                 if (raw <= 0) crt_sprintf_gtos_alias(text, "----");
                 else if (speed <= 0) crt_sprintf_gtos_alias(text, g_gtmenu_power_ps_format, GT2_PS_TO_DISPLAY_POWER(value));
@@ -579,8 +688,8 @@ draw_number:
             break;
         }
         case 186: {
-            char *data = scene + 40;
-            int value = *(int *)(data+968);
+            CarPaletteState *data = (CarPaletteState *)(scene + 40);
+            int value = data->info.max_torque;
             int n = value;
             if (value <= 0) {
                 crt_sprintf_gtos_alias(text, "----");
@@ -590,14 +699,14 @@ draw_number:
                 n = GT2_KGFM_TO_DISPLAY_TORQUE(n);
                 crt_sprintf_gtos_alias(text, g_gtmenu_torque_format, n/10, n%10);
                 width = gtmenu_draw_text_left(ot, text, p->x, p->bottom, 0x6e6e6e, alt);
-                gtmenu_draw_wtext_left(ot, gtmenu_get_preview_torque_rpm_text((CarPaletteState *)data), p->x+width, p->bottom, 0x6e6e6e, alt);
+                gtmenu_draw_wtext_left(ot, gtmenu_get_preview_torque_rpm_text(data), p->x+width, p->bottom, 0x6e6e6e, alt);
             }
             break;
         }
         case 154: {
-            char *data = scene + 40;
+            CarPaletteState *data = (CarPaletteState *)(scene + 40);
             int n;
-            int value = *(short *)(data+916);
+            int value = data->info.car_type;
             n = value;
             if (value <= 0) crt_sprintf_gtos_alias(text, "----");
             else crt_sprintf_gtos_alias(text, "'%d", n);
@@ -605,8 +714,8 @@ draw_number:
             break;
         }
         case 151: {
-            char *data = scene + 40;
-            icon = g_gtmenu_icons_40x72[*(int *)(data+940)];
+            CarPaletteState *data = (CarPaletteState *)(scene + 40);
+            icon = g_gtmenu_icons_40x72[data->info.drivetrain_code];
             sprite = (unsigned *)ot_alloc_sprite(ot, 0x808080);
             x = p->x;
             right = p->right;
@@ -627,14 +736,14 @@ draw_number:
             break;
         }
         case 76: {
-            char *data = scene + 40;
-            crt_sprintf_gtos_alias(text, g_gtmenu_display_weight_format, GT2_KG_TO_DISPLAY_WEIGHT(*(int *)(data+932)));
+            CarPaletteState *data = (CarPaletteState *)(scene + 40);
+            crt_sprintf_gtos_alias(text, g_gtmenu_display_weight_format, GT2_KG_TO_DISPLAY_WEIGHT(data->info.weight_kg));
             gtmenu_draw_text_left(ot, text, p->x, p->bottom, 0x6e6e6e, alt);
             break;
         }
         case 74: {
-            char *data = scene + 40;
-            crt_sprintf_gtos_alias(text, g_gtmenu_display_power_format, GT2_PS_TO_DISPLAY_POWER(*(int *)(data+960)));
+            CarPaletteState *data = (CarPaletteState *)(scene + 40);
+            crt_sprintf_gtos_alias(text, g_gtmenu_display_power_format, GT2_PS_TO_DISPLAY_POWER(data->info.max_power));
             gtmenu_draw_text_left(ot, text, p->x, p->bottom, 0x6e6e6e, alt);
             break;
         }
@@ -653,7 +762,7 @@ draw_number:
         }
         case 73: {
             int n;
-            int value = *(int *)(record+32);
+            int value = ((GtMenuRecord *)record)->preview_power;
             n = value;
             if (value < 0) gtmenu_draw_text_left(ot, "----", p->x, p->bottom, 0x145a78, alt);
             else {
@@ -663,19 +772,19 @@ draw_number:
             break;
         }
         case 72:
-            gtmenu_format_value_wide(wide, GT2_PS_TO_DISPLAY_POWER(*(int *)(record+28)));
+            gtmenu_format_value_wide(wide, GT2_PS_TO_DISPLAY_POWER(((GtMenuRecord *)record)->current_power));
             gtmenu_draw_wtext_right(ot, wide, p->right, p->bottom, 0x145a78, alt);
             break;
         case 155:
             if ((unsigned)(*(unsigned short *)g_gtmenu_action_record - 3) < 2) {
-                int name = GTMenuGetIndexedDisplayText(*(int *)(record+24));
+                int name = GTMenuGetIndexedDisplayText(((GtMenuRecord *)record)->part_id);
                 int x = (p->x+p->right)>>1;
-                gtmenu_draw_wtext_left(ot, name, x-(gtmenu_measure_wtext((void *)name)>>1), p->bottom, 0x646464, alt);
+                gtmenu_draw_wtext_left((unsigned long *)ot, name, x-(gtmenu_measure_wtext((const unsigned short *)name)>>1), p->bottom, 0x646464, alt);
             }
             break;
         case 6:
             if ((p->flags >> 29 ^ 1) & 1) {
-                gtmenu_format_credits(wide, ((int (*)(unsigned int))GTMenu_GetCarPurchasePrice)(*(unsigned *)(p->name + 4)));
+                gtmenu_format_credits(wide, GTMenu_GetCarPurchasePrice(((struct GTMenuDealerCarName *)p->name)->car_id));
                 gtmenu_draw_wtext_right(ot, wide, p->right-80, p->bottom+20, 0x2808080, alt);
             }
             break;
@@ -684,30 +793,30 @@ draw_number:
             int type = *(short *)g_gtmenu_action_record;
             int typeDiff = type ^ 1;
             if (!typeDiff) {
-                gtmenu_format_credits(wide, *(int *)(record+48));
+                gtmenu_format_credits(wide, ((GtMenuRecord *)record)->price);
                 gtmenu_draw_wtext_right(ot, wide, p->right, p->bottom, 0x6e6e6e, alt);
             } else if (!(typeDiff = type ^ 5)) {
-                n = *(int *)(record+48);
+                n = ((GtMenuRecord *)record)->price;
                 if (n > 0) {
                     gtmenu_format_credits(wide, n);
                     gtmenu_draw_wtext_right(ot, wide, p->right, p->bottom, 0x6e6e6e, alt);
                 }
-            } else if (*(int *)(record+36)) {
+            } else if (((GtMenuRecord *)record)->ownership) {
                 gtmenu_draw_text_left(ot, (const char *)g_gtmenu_panel_text_record.bytes + 16, p->x, p->bottom, 0xf05028, alt);
-            } else if ((n = *(int *)(record+48)) >= 0) {
+            } else if ((n = ((GtMenuRecord *)record)->price) >= 0) {
                 gtmenu_format_credits(wide, n);
                 gtmenu_draw_wtext_right(ot, wide, p->right, p->bottom, 0x6e6e6e, alt);
             } else gtmenu_draw_text_left(ot, (const char *)g_gtmenu_panel_text_record.bytes, p->x, p->bottom, 0x2850f0, alt);
             break;
         }
         case 17:
-            gtmenu_draw_centered_car_preview_sprite((void *)(scene + 40), (unsigned)back, (p->x+p->right)>>1, (p->y+p->bottom)>>1);
+            gtmenu_draw_centered_car_preview_sprite((CarPaletteState *)(scene + 40), (unsigned)back, (p->x+p->right)>>1, (p->y+p->bottom)>>1);
             break;
         case 148:
             gtmenu_draw_car_color_swatches(scene + 40, (unsigned)back, p->right, p->y);
             break;
         case 7:
-            GTMenuCopyPreviewCarVariantText((void *)(scene + 40), (unsigned)wide);
+            GTMenuCopyPreviewCarVariantText((CarPaletteState *)(scene + 40), (unsigned)wide);
             gtmenu_draw_wtext_right(back, wide, p->right, p->bottom, 0x6e6e6e, alt);
             break;
         case 10: {
@@ -730,7 +839,7 @@ draw_number:
                 view[101] = -50;
                 view[102] = 800;
                 view[103] = 32767;
-                gtmenu_render_car_preview(scene + 40, layer, view);
+                gtmenu_render_car_preview((CarPaletteState *)(scene + 40), (struct GTMenuPreviewDrawCtx *)layer, (GTMenuPreviewCamera *)view);
                 left = p->x;
                 rect[0] = left;
                 w = p->right-p->x;
@@ -916,9 +1025,9 @@ draw_number:
     }
 }
 
-void GTMenuInitPanelAnimationStyle(char *part)
+void GTMenuInitPanelAnimationStyle(GTMenuPreviewCamera *part)
 {
-    GTMenuPartStyleView *style = (GTMenuPartStyleView *)part;
+    GTMenuPreviewCamera *style = part;
 
     style->show_ring = 1;
     style->pitch = 160;
@@ -937,53 +1046,51 @@ void GTMenuInitPanelAnimationStyle(char *part)
 
 static void GTMenuAdvancePanelAnimationAngle(unsigned int anim_addr, unsigned int step)
 {
-    unsigned int yaw_addr;
-    unsigned int current_yaw;
+    GTMenuPreviewCamera *style = (GTMenuPreviewCamera *)anim_addr;
+    unsigned int current_yaw = (unsigned short)style->yaw;
 
-    yaw_addr = anim_addr + 170;
-    current_yaw = *(unsigned short *)(void *)yaw_addr;
-    *(unsigned short *)(void *)(anim_addr + 168) = 110;
-    *(unsigned short *)(void *)yaw_addr = current_yaw + step & 0x3fff;
+    style->pitch = 110;
+    style->yaw = (current_yaw + step) & 0x3fff;
 }
 
 
-void GTMenuStartFastPanelAnimation(GTMenuActionByteShortView *panel_anim)
+void GTMenuStartFastPanelAnimation(GTMenuScene *panel_anim)
 {
-    panel_anim->panel_animation_byte = 1;
-    panel_anim->panel_animation_value = 64;
+    panel_anim->fast_anim_active = 1;
+    panel_anim->fast_anim_countdown = 64;
 }
 
-void GTMenuInitEventPanelState(unsigned char *menu, int *init, const GTMenuCarPreviewConfig *config)
+void GTMenuInitEventPanelState(GTMenuScene *menu, GTMenuPanelInitBuffers *init, const GTMenuCarPreviewConfig *config)
 {
-    unsigned char *state = g_overlay_transition_state;
-    *(struct GTMenuPanelInitBuffers *)(menu + 28) = *(struct GTMenuPanelInitBuffers *)init;
-    *(int *)(menu + 8) = -1;
-    *(int *)(menu + 12) = -1;
-    menu[0] = 0;
-    *(int *)(menu + 4) = *(int *)(state + 8);
-    *(short *)(menu + 1360) = *(short *)(state + 12);
-    *(int *)(menu + 16) = 0;
-    *(int *)(menu + 20) = 0;
-    menu[1362] = 0;
-    *(short *)(menu + 1364) = 0;
-    gtmenu_init_car_preview(menu + 40, config);
-    GTMenuInitPanelAnimationStyle((char *)menu + 1144);
-    GTMenuLoadPanelResourceTables(init[1], 22720);
-    GTMenuLoadRaceBlockTexturePage((void *)init[0]);
-    GTMenuSetPanelResourceBuffers(init[2], init[0]);
-    GTMenuSwitchPanelEvent((struct GtMenuEventPanel *)menu, *(int *)(menu + 4), 0);
-    if (*(short *)(menu + 1360) >= 0)
-        GTMenuQueueMusicChange(*(short *)(menu + 1360));
-    *(int *)(menu + 8) = g_gtmenu_active_panel_ptr;
+    RowContext *state = (RowContext *)(g_overlay_transition_state);
+    *(GTMenuPanelInitBuffers *)&menu->event = *init;
+    menu->previous = -1;
+    menu->older = -1;
+    menu->active = 0;
+    menu->index = state->entry_state;
+    menu->selection = state->x;
+    menu->model_id = 0;
+    menu->base_car_id = 0;
+    menu->fast_anim_active = 0;
+    menu->fast_anim_countdown = 0;
+    gtmenu_init_car_preview(&menu->preview, config);
+    GTMenuInitPanelAnimationStyle(&menu->camera);
+    GTMenuLoadPanelResourceTables((unsigned int)init->buf_b, 22720);
+    GTMenuLoadRaceBlockTexturePage(init->buf_a);
+    GTMenuSetPanelResourceBuffers((int)init->work_a, (int)init->buf_a);
+    GTMenuSwitchPanelEvent(menu, menu->index, 0);
+    if (menu->selection >= 0)
+        GTMenuQueueMusicChange(menu->selection);
+    menu->previous = g_gtmenu_active_panel_ptr;
 }
 
-void GTMenuDrawCurrentEventPanels(unsigned char *menu, unsigned int ot)
+void GTMenuDrawCurrentEventPanels(GTMenuScene *menu, unsigned int ot)
 {
-    unsigned char *panel;
-    GTMenuDrawEventPanels(ot + 4, *(unsigned int *)(menu + 36), *(unsigned int *)(menu + 24));
-    panel = menu + 40;
-    if (*(signed char *)(panel + 356)) {
-        GTMenuApplyPendingPreviewColor((CarPaletteState *)panel);
+    CarPaletteState *panel;
+    GTMenuDrawEventPanels(ot + 4, (unsigned int)menu->packet, (unsigned int)menu->result);
+    panel = &menu->preview;
+    if (panel->refresh) {
+        GTMenuApplyPendingPreviewColor(panel);
     }
 }
 
@@ -998,20 +1105,20 @@ void GTMenuUpdatePanelAnimation(unsigned int panel_addr)
     anim_addr = panel_addr + 1144;
     GTMenuAdvancePanelAnimationAngle(anim_addr, 12);
     fast_flag_addr = panel_addr + 1362;
-    is_idle = *(signed char *)(void *)fast_flag_addr == 0;
+    is_idle = *(signed char *)fast_flag_addr == 0;
     if (!is_idle) {
         countdown_addr = panel_addr + 1364;
-        remaining = (unsigned int)*(unsigned short *)(void *)countdown_addr - 1;
-        *(unsigned short *)(void *)countdown_addr = remaining;
+        remaining = (unsigned int)*(unsigned short *)countdown_addr - 1;
+        *(unsigned short *)countdown_addr = remaining;
         if ((int)(remaining << 16) <= 0) {
-            *(unsigned char *)(void *)fast_flag_addr = 0;
-            *(unsigned int *)(void *)(panel_addr + 60) = 0;
+            *(unsigned char *)fast_flag_addr = 0;
+            ((GTMenuScene *)panel_addr)->preview.anim_timer = 0;
         }
         GTMenuAdvancePanelAnimationAngle(anim_addr, 113);
     }
 }
 
-void GTMenuSwitchPanelEvent(struct GtMenuEventPanel *panel, int index, unsigned int keep)
+void GTMenuSwitchPanelEvent(GTMenuScene *panel, int index, unsigned int keep)
 {
     int old = panel->index;
     unsigned int flags = g_gtmenu_panel_flags;
@@ -1043,7 +1150,7 @@ void GTMenuSwitchPanelEvent(struct GtMenuEventPanel *panel, int index, unsigned 
         item = entry;
         id = entry[2] & 0xffff;
         if ((entry[2] >> 28) & 1) {
-            gtmenu_ensure_current_garage_car_preview(panel->data);
+            gtmenu_ensure_current_garage_car_preview(&panel->preview);
             gtmenu_set_type5_record((GtMenuRecord *)g_gtmenu_action_record);
         }
         if ((unsigned)(id - 20) <= 50) {
@@ -1065,7 +1172,7 @@ void GTMenuSwitchPanelEvent(struct GtMenuEventPanel *panel, int index, unsigned 
     }
 }
 
-unsigned int GTMenuFindEntryPanelCursorTarget(void *panel)
+unsigned int GTMenuFindEntryPanelCursorTarget(GTMenuScene *panel)
 {
     int index;
     unsigned int entry_addr;
@@ -1076,7 +1183,7 @@ unsigned int GTMenuFindEntryPanelCursorTarget(void *panel)
             return 0;
         }
         entry_addr = (unsigned int)GTMenuGetPanelEntry(index);
-        if (*(unsigned short *)(void *)(entry_addr + 8) != 9) {
+        if (((struct GTMenuPanelEntryId *)entry_addr)->id != 9) {
             index = index + 1;
         } else {
             return entry_addr;
@@ -1084,7 +1191,7 @@ unsigned int GTMenuFindEntryPanelCursorTarget(void *panel)
     }
 }
 
-unsigned int GTMenuFindItemPanelCursorTarget(void *panel)
+unsigned int GTMenuFindItemPanelCursorTarget(GTMenuScene *panel)
 {
     int index;
     unsigned int entry_addr;
@@ -1095,7 +1202,7 @@ unsigned int GTMenuFindItemPanelCursorTarget(void *panel)
             return 0;
         }
         entry_addr = (unsigned int)GTMenuGetPanelEntry(index);
-        if (*(unsigned short *)(void *)(entry_addr + 8) != 80) {
+        if (((struct GTMenuPanelEntryId *)entry_addr)->id != 80) {
             index = index + 1;
         } else {
             return entry_addr;

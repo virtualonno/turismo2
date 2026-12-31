@@ -1,4 +1,4 @@
-#include "car_parts.h"
+#include "car/car_parts.h"
 #include "gtmenu_storage.h"
 
 struct BattleCarStats g_battle_res_a GTMENU_BSS;

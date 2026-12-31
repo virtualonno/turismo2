@@ -1,4 +1,4 @@
-#include "gtmenu_credit_format.h"
+#include "gtmenu/gtmenu_credit_format.h"
 #include "gt2_units.h"
 
 void gtmenu_format_credits(unsigned short *creditText, unsigned int value)

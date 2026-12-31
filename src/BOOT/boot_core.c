@@ -1,4 +1,4 @@
-#include "boot_core.h"
+#include "boot/boot_startup.h"
 #include "boot_internal.h"
 
 void boot_build_case_insensitive_char_map(void)

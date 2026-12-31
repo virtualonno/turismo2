@@ -1,6 +1,6 @@
-#include "movie_loop.h"
-#include "movie_player.h"
-#include "movie_ring.h"
+#include "movie/movie_loop.h"
+#include "movie/movie_player.h"
+#include "movie/movie_ring.h"
 
 static MoviePlayer *g_movie_player;
 

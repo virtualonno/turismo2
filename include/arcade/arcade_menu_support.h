@@ -1,0 +1,4 @@
+#ifndef ARCADE_MENU_SUPPORT_H
+#define ARCADE_MENU_SUPPORT_H
+
+#endif

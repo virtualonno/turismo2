@@ -1,4 +1,4 @@
-#include "libpad_int.h"
+#include "pad/libpad_int.h"
 
 typedef unsigned char Byte;
 typedef struct PadDir PadInfo;
@@ -9,17 +9,17 @@ struct PadDir {
     int reserved[2];
     void (*send)(PadInfo *);
     int (*recv)(PadInfo *);
-    int unknown[3];
+    int cmd_param_words[3];
     Byte *tx, *param, *output;
     Byte txlen, outlen, paramlen, cmd, prev;
     Byte unused[3];
     volatile Byte *rx; Byte *buffer;
-    Byte len, pos, step, index, field72, state, retry, field75;
+    Byte len, pos, step, index, comb_remaining, state, retry, sio_status_flags;
     int failures;
     Byte flag, gap[6], enable[6], map[6], data[128];
-    Byte field227, field228, field229;
+    Byte mode_count, current_mode, mode_detail;
     unsigned short engine;
-    Byte type, count, field234, tail[5];
+    Byte type, count, comb_count, tail[5];
 };
 static PadInfo ports[2];
 static Byte rx[2][35], buffer[2][35];
@@ -64,11 +64,11 @@ static void clearInfo(PadInfo *p)
         p->engine = 0;
         p->send = 0;
         p->recv = 0;
-        p->field227 = 0;
-        p->field228 = 0;
+        p->mode_count = 0;
+        p->current_mode = 0;
         p->engine = 0;
         p->count = 0;
-        p->field234 = 0;
+        p->comb_count = 0;
         p->info = 0;
         p->act = 0;
         p->modes = 0;

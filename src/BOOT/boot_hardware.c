@@ -1,4 +1,4 @@
-#include "boot_hardware.h"
+#include "boot/boot_hardware.h"
 #include "psx_hw.h"
 #include <sys/types.h>
 #include <libetc.h>
@@ -7,8 +7,8 @@
 #include <libgte.h>
 #include <libpad.h>
 #include <libpress.h>
-#include "glyph_and_card_format.h"
-#include "overlay_bss_clear.h"
+#include "card/glyph_and_card_format.h"
+#include "boot/overlay_bss_clear.h"
 #include "boot_internal.h"
 
 /* Initializes the boot tick counter. */

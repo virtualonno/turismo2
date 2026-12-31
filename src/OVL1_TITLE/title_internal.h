@@ -1,25 +1,30 @@
 #ifndef OVL1_TITLE_INTERNAL_H
 #define OVL1_TITLE_INTERNAL_H
 
-#include "volume_directory.h"
+#include "cd/volume_directory.h"
 #include "gt2_config.h"
 #include "title_storage.h"
-#include "title_menu_controls.h"
-#include "title_menu_data.h"
-#include "title_text.h"
-#include "title_selection_types.h"
-#include "title_choice.h"
-#include "title_select_list.h"
-#include "menu_list_api.h"
-#include "menu_draw.h"
-#include "texture_state.h"
-#include "title_entry.h"
-#include "title_hooks.h"
-#include "title.h"
+#include "title_ui/title_menu_controls.h"
+#include "title_ui/title_menu_data.h"
+#include "title_ui/title_text.h"
+#include "title_ui/title_selection_types.h"
+#include "title_ui/title_choice.h"
+#include "title_ui/title_select_list.h"
+#include "menu/menu_list_api.h"
+#include "menu/menu_draw.h"
+#include "render/texture_state.h"
+#include "title/title_entry.h"
+#include "title/title_hooks.h"
+#include "title/title_replay_controls.h"
+#include "car/car_prep_entry.h"
+#include "title/title.h"
+#include "menu/global_text.h"
+#include "save/replay_entry.h"
+#include "render/resident_render_api.h"
 
-typedef struct {
-    short x, y, w, h;
-} TitleRect;
+struct UiAnimState;
+
+typedef ViewRect TitleRect;
 
 typedef struct {
     unsigned int uv;
@@ -28,14 +33,14 @@ typedef struct {
         struct { unsigned short w, h; } parts;
     } extent;
     unsigned short page;
-    unsigned char _unk_0x0a[2];
+    short sprite_reserved;
 } TitleBindingSprite;
 
 struct TitleBindingIcon {
     unsigned int uv;
     short w, h;
     unsigned short page;
-    unsigned char _unk_0x0a[2];
+    short icon_reserved;
 };
 
 struct TitleInput {
@@ -50,7 +55,7 @@ struct TitleInput {
 typedef struct {
     int mode;
     unsigned char index;
-    unsigned char _unk_0x05[3];
+    unsigned char mode_reserved[3];
     unsigned char code, value;
 } TitleBindingMode;
 
@@ -73,18 +78,24 @@ typedef struct {
     short width, height, spacing, flags, x, y;
     short fade_duration;
     short visible;
-    unsigned char _unk_0x18[12];
+    short next_row;
+    short row_timer;
+    short row_delay;
+    unsigned char active;
+    unsigned char active_align;
+    short step;
+    short blink;
     short fade_timer;
     short fade_state;
     int (*callback)(int, void *, int);
     TitleListView *view;
-    void *layout;
+    unsigned char *layout;
 } TitleList;
 
 typedef struct {
     TitleList *list;
-    void *ot;
-    void *input;
+    unsigned long *ot;
+    unsigned int *input;
     short x;
     short y;
     short level;
@@ -96,9 +107,9 @@ typedef struct {
 } TitleBestTimeRecord;
 
 typedef struct {
-    unsigned char _unk_0x00[180];
-    unsigned char _unk_0xb4[180];
-    unsigned char _unk_0x168[176];
+    unsigned char options[182];
+    unsigned char options_align[2];
+    unsigned char career[352];
     TitleBestTimeRecord entries[128];
 } TitleBestTimeState;
 
@@ -113,7 +124,7 @@ typedef struct {
     char names[5][12];
 } TitleRankedRecordTable;
 
-typedef struct {
+typedef struct TitleRankedRecordList {
     signed char count;
     TitleRankedRecord records[1];
 } TitleRankedRecordList;
@@ -121,10 +132,14 @@ typedef struct {
 typedef struct {
     int code;
     int color;
-    unsigned char _unk_0x08[132];
+    CarRecord setup;
     int model;
     int price;
-    unsigned char _unk_0x94[16];
+    unsigned short weight_and_drive;
+    unsigned short torque;
+    unsigned short power;
+    unsigned char part_flags[8];
+    unsigned short finish_time;
 } TitleCar;
 
 typedef struct {
@@ -150,9 +165,9 @@ typedef struct {
 } TitleTextFlagBits;
 
 typedef struct {
-    void *heading;
+    Vec3 *heading;
     short headingSize, headingStyle;
-    void *body;
+    Vec3 *body;
     short bodySize, bodyStyle;
     unsigned int color;
     short x, y;
@@ -172,47 +187,35 @@ struct TitleChoiceMenu {
 };
 
 struct TitleChoicePanelState {
-    unsigned char _unk_0x00[9];
+    short pos_x, pos_y, width, height;
+    unsigned char panel_mode;
     char current;
     char reserved[4];
     char previous;
-    unsigned char _unk_0x0f[1];
+    char state_reserved;
     char active;
     char changed;
 };
 
 struct TitleChoicePanelCtx {
     struct TitleChoicePanelState *state;
-    void *input;
-    void *draw;
+    unsigned int *input;
+    unsigned long *draw;
     short x, y, color;
 };
 
 struct TitleSliderTextContext {
     int font[3];
     unsigned int low : 21, mode : 2, high : 9;
-    void *draw;
+    unsigned long *draw;
     int color;
     int reserved[2];
-};
-
-struct TitleGaugeEntry {
-    unsigned char _unk_0x00[4];
-    unsigned short value;
-    unsigned char _unk_0x06[18];
-    unsigned short inverse;
-    unsigned short tail;
-};
-
-struct TitleGaugeBlock {
-    int words[6];
-    short inverse, tail;
 };
 
 struct TitleGaugeMenu {
     short choice, slot, mode, reserved;
     int range[5], first[2], second[2];
-    struct TitleGaugeBlock gauge[3];
+    TitleFourColorToggle gauge[3];
 };
 
 struct TitlePadState {
@@ -220,7 +223,7 @@ struct TitlePadState {
 };
 
 struct TitlePlayerPad {
-    unsigned char _unk_0x00[2];
+    unsigned char pad_header[2];
 #if !GT2_PAD_TRACKS_CONNECTION
     short state;
     unsigned char rest[96];
@@ -231,15 +234,19 @@ struct TitlePlayerPad {
 };
 
 struct TitleChoiceContext {
-    unsigned char _unk_0x00[220];
+    struct PsxViewLoopDoubleBufferFields view;
+    signed char cb_active;
+    int (*cb)(unsigned char *, int, int);
+    unsigned char *cb_arg;
+    ViewOtLayer ot_layer[6];
     struct TitlePlayerPad players[2];
     struct TitlePadState pads[2];
 };
 
 struct TitleSlotSettingsEntry {
-    unsigned char _unk_0x00[32];
+    unsigned char binding_prefix[32];
     unsigned char slot_code;
-    unsigned char _unk_0x21[1];
+    unsigned char slot_reserved;
     unsigned char flag;
     unsigned char binding_code;
     unsigned char rest[82 - 36];
@@ -247,12 +254,6 @@ struct TitleSlotSettingsEntry {
 
 struct TitleReplayBlock {
     char data[128];
-};
-
-struct TitleReplayEntry {
-    char rowMode[80];
-    short first, count;
-    char rest[8];
 };
 
 struct TitleReplayLinks {
@@ -266,14 +267,13 @@ struct TitleMenuControl {
     int (*handler)(int, int);
 };
 
-struct TitleGlobalText;
-
 /* Shared OVL1_TITLE globals (non-TITLE_BSS) */
 extern TitleSpriteDef g_title_menu_wide_sprite;
 extern TitleMenuHandler g_title_menu_handlers[12];
 
-extern Vec3 g_title_font_0;
-extern char g_title_font_3[];
+struct TitleFontSlot;
+extern struct TitleFontSlot g_title_font_0;
+extern struct TitleFontSlot g_title_font_3;
 extern unsigned char g_title_car_purchase_messages[];
 extern struct TitleFlagRecord g_title_first_unlock_records[];
 extern struct TitleFlagRecord g_title_second_unlock_records[];
@@ -307,34 +307,43 @@ extern char g_title_first_pair_choice_texts[];
 extern char g_title_second_pair_choice_texts[];
 extern unsigned char g_title_range_first_limit_prompt[];
 extern unsigned char g_title_second_range_limit_prompt[];
-extern struct TitleGlobalText g_global_text_table;
 extern const char g_title_global_text_data[];
 extern struct TitlePageData g_title_hook_menu_page_data;
 extern struct TitlePageData g_title_transition_mode1_page_data;
 extern struct TitlePageData g_title_transition_mode2_page_data;
 extern struct TitlePageData g_title_third_hook_page_data;
 extern struct TitlePageData g_title_transition_mode1_next_page_data;
+#if !GT2_HAS_LOCALIZED_TITLE_FILES
+extern char g_title_menu_row_sprites[][12];
+#endif
 
 /* Shared OVL1_TITLE & Resident helpers */
-void set_mode_flag__8BaseMenu(void *menu);
+void set_mode_flag__8BaseMenu(unsigned int flag);
 void base_menu_stop_cd_stream(int param);
-void DrawColoredBox(void *ot, int color, TitleRect *rect);
-void menu_draw_fading_horizontal_arrow(void *unused, void *ot, int x, int y, int w, int h, int t);
-void menu_draw_fading_vertical_arrow(void *unused, void *ot, int x, int y, int w, int h, int t);
-void menu_draw_gradient_box(void *ot, TitleCarSwatch *swatch, int level);
-int getMenuListFadeLevel(void *list);
-int insert_named_rank_entry(void *table, void *rec, char *name);
-int insert_ranked_record_if_better(void *dst, void *rec, int mode);
-void append_ranking_table(TitleGarage *garage, TitleCar *car);
-int get_car_variant_value_by_code(int model, int color);
-char *get_car_variant_trailing_data(int model);
-unsigned char *card_get_saved_best_records(void *a, void *b);
+void DrawColoredBox(unsigned long *ot, int color, ViewRect *rect);
+void menu_draw_fading_horizontal_arrow(unsigned char *unused, unsigned long *ot, int x, int y, int w, int h, int t);
+void menu_draw_fading_vertical_arrow(unsigned char *unused, unsigned long *ot, int x, int y, int w, int h, int t);
+void menu_draw_gradient_box(unsigned long *ot, short *box, int level);
+int getMenuListFadeLevel(struct UiAnimState *list);
+struct RankTable;
+struct SlotSet;
+struct Ranking;
+struct Record;
+void insert_named_rank_entry(struct RankTable *table, struct SlotSet *set, char *name);
+int insert_ranked_record_if_better(struct Ranking *dst, struct Record *rec, int mode);
+struct RankingList;
+struct RankingTable;
+unsigned int append_ranking_table(struct RankingList *listAddress, struct RankingTable *tableAddress);
+unsigned int get_car_variant_value_by_code(unsigned int car_code, unsigned int variant_code);
+unsigned int get_car_variant_trailing_data(unsigned int car_code);
+unsigned int card_get_saved_best_records(unsigned int unused, unsigned int base);
 void card_init_game_save_header(unsigned char *buffer);
-void *card_menu_bind_transition_state(struct TitleSetup *setup);
-int card_menu_update(void *input, ...);
+struct TransitionSetup;
+unsigned char *card_menu_bind_transition_state(struct TransitionSetup *setup);
+int card_menu_update(unsigned int *input);
 void startScreenTransitionMode1(void);
 void startScreenTransitionMode2(void);
-void startScreenTransitionMode4WithBuffer(void *buffer);
+void startScreenTransitionMode4WithBuffer(unsigned char *buffer);
 void unpack_race_replay(unsigned int src, int player);
 
 void title_draw_control_bindings(unsigned long *ot, int x0, int y, int alpha, int cursor0, int cursor1, int arrow);

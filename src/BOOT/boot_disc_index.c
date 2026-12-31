@@ -1,11 +1,10 @@
-#include "bgm_table.h"
-#include "volume_directory.h"
+#include "audio/bgm_table.h"
+#include "cd/volume_directory.h"
 #include "gt2_config.h"
-#include "boot_iso_reader.h"
-#include "boot_iso_root_directory.h"
-#include "boot_iso_path.h"
-#include "boot_iso_current_directory.h"
-#include "boot_disc_index.h"
+#include "boot/boot_iso_reader.h"
+#include "boot/boot_startup.h"
+#include "boot/boot_iso_path.h"
+#include "boot/boot_disc_index.h"
 #include "psx_intrinsics.h"
 
 static struct IsoReader iso_reader;

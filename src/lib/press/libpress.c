@@ -5,7 +5,7 @@
 #include <stdio.h>
 #include <libetc.h>
 #include <libpress.h>
-#include "etc_int.h"
+#include "runtime/etc_int.h"
 
 #define DMA_DPCR_MDEC_EN	0x88		/* enable DMA0 (MDEC in) and DMA1 (MDEC out) */
 #define DMA_CHCR_MDEC_IN	0x01000201	/* RAM -> MDEC, block sync mode, start */

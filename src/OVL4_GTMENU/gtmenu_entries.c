@@ -1,4 +1,4 @@
-#include "engine_curve.h"
+#include "car/engine_curve.h"
 #include "gtmenu_hooks_internal.h"
 #include "psx_scratchpad.h"
 #include <string.h>
@@ -16,14 +16,14 @@ void gtmenu_build_category_name_order(struct MenuList *list, short *order)
     for (;;) {
         if (i >= list->count)
             return;
-        name = get_car_variant_trailing_data(((struct CarMenuEntry *)(offset + (int)list->entries))->category);
+        name = get_car_variant_trailing_data(((struct CarMenuEntry *)(offset + (char *)list->entries))->category);
         lo = 0;
         hi = n;
         mid = n;
         if (n > 0) {
             for (;;) {
                 mid = (hi + lo) >> 1;
-                if ((int)crt_strcmp(name, get_car_variant_trailing_data(((struct CarMenuEntry *)(order[mid] * sizeof(struct CarMenuEntry) + (int)list->entries))->category)) < 0) {
+                if ((int)crt_strcmp(name, get_car_variant_trailing_data(((struct CarMenuEntry *)(order[mid] * sizeof(struct CarMenuEntry) + (char *)list->entries))->category)) < 0) {
                     if (lo == mid)
                         break;
                     hi = mid;
@@ -107,7 +107,7 @@ struct CarNameList { short count; struct CarNameEntry entries[1]; };
 struct CarIdEntry { int id; int rest[4]; };
 struct CarIdList { signed char count; struct CarIdEntry entries[1]; };
 /* Moving the selected entry assigns its destination index. Moving another entry earlier increments selections in the displaced range; the reverse move has no corresponding decrement here. */
-void gtmenu_move_car_entry(unsigned int base, int from, int to)
+void gtmenu_move_car_entry(struct MenuList * base, int from, int to)
 {
     struct MenuList *list = (struct MenuList *)base;
     struct CarMenuEntry entry = list->entries[from];

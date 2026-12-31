@@ -5,7 +5,7 @@
 #include <stdio.h>
 #include <libetc.h>
 #include "cd_int.h"
-#include "etc_int.h"
+#include "runtime/etc_int.h"
 
 #define INTR_FLAG_ACK	1
 #define INTR_FLAG_SYNC	2

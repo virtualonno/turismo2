@@ -1,5 +1,5 @@
 #include "gtmenu_hooks_internal.h"
-#include "panel_sprite.h"
+#include "menu/panel_sprite.h"
 
 void gtmenu_init_lookup_tables(void)
 {
@@ -51,13 +51,9 @@ check:
     return 0;
 }
 
-typedef struct {
-    unsigned int xy;
-    unsigned int uv_clut;
-    unsigned int size;
-} GtMenuGlyphSprite;
+typedef SpritePayload GtMenuGlyphSprite;
 
-int gtmenu_draw_garage_text_run(void *ot, int string, int x, int y, unsigned int color)
+int gtmenu_draw_garage_text_run(unsigned long *ot, int string, int x, int y, unsigned int color)
 {
     int width = 0;
     unsigned short c;
@@ -72,7 +68,7 @@ int gtmenu_draw_garage_text_run(void *ot, int string, int x, int y, unsigned int
 
         sprite->xy = (x + (short)e->metrics[0]) + ((y + (short)e->metrics[1]) << 16);
         sprite->uv_clut = g_gtmenu_glyph_a[i].uv;
-        sprite->size = g_gtmenu_glyph_a[i].size;
+        sprite->wh = g_gtmenu_glyph_a[i].size;
         gpu_alloc_draw_mode(ot, g_gtmenu_glyph_a[i].page | 0x40);
         x += (short)e->metrics[2];
         width += (short)e->metrics[2];
@@ -80,12 +76,12 @@ int gtmenu_draw_garage_text_run(void *ot, int string, int x, int y, unsigned int
     return width;
 }
 
-static int gtmenu_draw_wtext_right_a(void *ot, const unsigned short *text, int x, int y, unsigned int color)
+static int gtmenu_draw_wtext_right_a(unsigned long *ot, const unsigned short *text, int x, int y, unsigned int color)
 {
     return gtmenu_draw_garage_text_run(ot, (int)text, x - gtmenu_measure_wtext(text), y, color);
 }
 
-int gtmenu_draw_buffer_text(void *ot, const char *string, int x, int y, unsigned int color)
+int gtmenu_draw_buffer_text(unsigned long *ot, const char *string, int x, int y, unsigned int color)
 {
     int width = 0;
     unsigned short c;
@@ -100,7 +96,7 @@ int gtmenu_draw_buffer_text(void *ot, const char *string, int x, int y, unsigned
 
         sprite->xy = (x + (short)e->metrics[0]) + ((y + (short)e->metrics[1]) << 16);
         sprite->uv_clut = g_gtmenu_glyph_a[i].uv;
-        sprite->size = g_gtmenu_glyph_a[i].size;
+        sprite->wh = g_gtmenu_glyph_a[i].size;
         gpu_alloc_draw_mode(ot, g_gtmenu_glyph_a[i].page | 0x40);
         x += (short)e->metrics[2];
         width += (short)e->metrics[2];
@@ -109,7 +105,7 @@ int gtmenu_draw_buffer_text(void *ot, const char *string, int x, int y, unsigned
 }
 
 static int gtmenu_text_width_a(const char *);
-static int gtmenu_draw_text_right_a(void *ot, const char *text, int x, int y, unsigned int color)
+static int gtmenu_draw_text_right_a(unsigned long *ot, const char *text, int x, int y, unsigned int color)
 {
     return gtmenu_draw_buffer_text(ot, text, x - gtmenu_text_width_a(text), y, color);
 }
@@ -139,7 +135,7 @@ static int gtmenu_text_width_a(const char *s)
 
 /* Texture image of each glyph of set B, parallel to g_gtmenu_table_b. */
 #define GLYPH_B_CLUT GT2_GLYPH_CLUT
-static struct GlyphImage g_gtmenu_glyph_b[24] = {
+static struct CursorImage g_gtmenu_glyph_b[24] = {
     { GLYPH_B_CLUT, 1048589, 10 },
     { GLYPH_B_CLUT + 0xe, 65546, 10 },
     { GLYPH_B_CLUT + 0x10018, 655366, 10 },
@@ -165,22 +161,16 @@ static struct GlyphImage g_gtmenu_glyph_b[24] = {
     { GLYPH_B_CLUT + 0x1193e, 1245201, 10 },
     { GLYPH_B_CLUT + 0x11950, 524305, 10 },
 };
-struct GlyphImage g_gtmenu_glyph_a[GTMENU_GLYPH_TABLE_A_COUNT] = {
+struct CursorImage g_gtmenu_glyph_a[GTMENU_GLYPH_TABLE_A_COUNT] = {
 /* Set A follows the key order below. Atlas packing changes the UVs,
  * but all shared glyphs except the hyphen retain their dimensions. */
     { GT2_GLYPH_CLUT + 0x021000, 1048589U, 10 },
     { GT2_GLYPH_CLUT + 0x031962, 983054U, 10 },
     { GT2_GLYPH_CLUT + 0x00000e, 65546U, 10 },
-    { GT2_GLYPH_CLUT + 0x4000f6, 851976U, 10 },
-#if GT2_HAS_AMPERSAND_AND_PLUS
-    { GT2_GLYPH_CLUT + 0x400df6, 851977U, 10 },
-#endif
+    GT2_GTMENU_GLYPH_A_HASH_AND_AMPERSAND,
     { GT2_GLYPH_CLUT + 0x40010e, 458756U, 10 },
     { GT2_GLYPH_CLUT + 0x40071e, 1048582U, 10 },
-    { GT2_GLYPH_A_UV(0x400df6, 0x4018da), 1048582U, 10 },
-#if GT2_HAS_AMPERSAND_AND_PLUS
-    { GT2_GLYPH_CLUT + 0x401970, 786443U, 10 },
-#endif
+    GT2_GTMENU_GLYPH_A_RPAREN_AND_PLUS,
     { GT2_GLYPH_CLUT + 0x400112, 458756U, 10 },
     { GT2_GLYPH_CLUT + 0x4013c4, GT2_GLYPH_HYPHEN_SIZE, 10 },
     { GT2_GLYPH_A_UV(0x400dfc, 0x4018e0), 393220U, 10 },
@@ -441,7 +431,7 @@ struct GlyphImage g_gtmenu_glyph_a[GTMENU_GLYPH_TABLE_A_COUNT] = {
     { GT2_GLYPH_A_UV(0x40dfb0, 0x40e3a0), 1179662U, 10 },
 };
 /* Draw a 16-bit string in glyph set B at (x, y); returns its advance width. */
-static int gtmenu_draw_wtext_b(void *ot, const unsigned short *text, int x, int y, unsigned int color)
+static int gtmenu_draw_wtext_b(unsigned long *ot, const unsigned short *text, int x, int y, unsigned int color)
 {
     int width = 0;
     unsigned short c;
@@ -463,13 +453,13 @@ static int gtmenu_draw_wtext_b(void *ot, const unsigned short *text, int x, int 
 
 static int gtmenu_wtext_width_b(const unsigned short *);
 
-static int gtmenu_draw_wtext_right_b(void *ot, const unsigned short *text, int x, int y, unsigned int color)
+static int gtmenu_draw_wtext_right_b(unsigned long *ot, const unsigned short *text, int x, int y, unsigned int color)
 {
     return gtmenu_draw_wtext_b(ot, text, x - gtmenu_wtext_width_b(text), y, color);
 }
 
 /* Draw an 8-bit string in glyph set B at (x, y); returns its advance width. */
-static int gtmenu_draw_text_b(void *ot, const char *text, int x, int y, unsigned int color)
+static int gtmenu_draw_text_b(unsigned long *ot, const char *text, int x, int y, unsigned int color)
 {
     int width = 0;
     unsigned short c;
@@ -491,7 +481,7 @@ static int gtmenu_draw_text_b(void *ot, const char *text, int x, int y, unsigned
 
 static int gtmenu_text_width_b(const char *);
 
-static int gtmenu_draw_text_right_b(void *ot, const char *text, int x, int y, unsigned int color)
+static int gtmenu_draw_text_right_b(unsigned long *ot, const char *text, int x, int y, unsigned int color)
 {
     return gtmenu_draw_text_b(ot, text, x - gtmenu_text_width_b(text), y, color);
 }
@@ -520,38 +510,28 @@ static int gtmenu_text_width_b(const char *s)
     return width;
 }
 
-static int gtmenu_draw_wtext_b(void *, const unsigned short *, int, int, unsigned int);
-
-int gtmenu_draw_wtext_left(void *context, int text, int x, int y, unsigned int color, int alternate)
+int gtmenu_draw_wtext_left(unsigned long *context, int text, int x, int y, unsigned int color, int alternate)
 {
     if (!alternate)
         return gtmenu_draw_garage_text_run(context, text, x, y, color);
     return gtmenu_draw_wtext_b(context, (const unsigned short *)text, x, y, color);
 }
 
-static int gtmenu_draw_wtext_right_a(void *, const unsigned short *, int, int, unsigned int);
-static int gtmenu_draw_wtext_right_b(void *, const unsigned short *, int, int, unsigned int);
-
-int gtmenu_draw_wtext_right(void *context, const unsigned short *text, int x, int y, unsigned int color, int alternate)
+int gtmenu_draw_wtext_right(unsigned long *context, const unsigned short *text, int x, int y, unsigned int color, int alternate)
 {
     if (!alternate)
         return gtmenu_draw_wtext_right_a(context, text, x, y, color);
     return gtmenu_draw_wtext_right_b(context, text, x, y, color);
 }
 
-static int gtmenu_draw_text_b(void *, const char *, int, int, unsigned int);
-
-int gtmenu_draw_text_left(void *context, const char *text, int x, int y, unsigned int color, int alternate)
+int gtmenu_draw_text_left(unsigned long *context, const char *text, int x, int y, unsigned int color, int alternate)
 {
     if (!alternate)
         return gtmenu_draw_buffer_text(context, text, x, y, color);
     return gtmenu_draw_text_b(context, text, x, y, color);
 }
 
-static int gtmenu_draw_text_right_a(void *, const char *, int, int, unsigned int);
-static int gtmenu_draw_text_right_b(void *, const char *, int, int, unsigned int);
-
-int gtmenu_draw_text_right(void *context, const char *text, int x, int y, unsigned int color, int alternate)
+int gtmenu_draw_text_right(unsigned long *context, const char *text, int x, int y, unsigned int color, int alternate)
 {
     if (!alternate)
         return gtmenu_draw_text_right_a(context, text, x, y, color);
@@ -588,16 +568,10 @@ GtMenuLookupEntry g_gtmenu_table_a[GTMENU_GLYPH_TABLE_A_COUNT] = {
     { 0, { 0, 65522, 12 } },
     { 1, { 0, 65524, 12 } },
     { 32, { 0, 65508, 10 } },
-    { 35, { 1, 65525, 12 } },
-#if GT2_HAS_AMPERSAND_AND_PLUS
-    { 38, { 0, 65525, 9 } },
-#endif
+    GT2_GTMENU_TABLE_A_HASH_AND_AMPERSAND,
     { 39, { 0, 65524, 4 } },
     { 40, { 0, 65523, 6 } },
-    { 41, { 0, 65523, 6 } },
-#if GT2_HAS_AMPERSAND_AND_PLUS
-    { 43, { 0, 65526, 11 } },
-#endif
+    GT2_GTMENU_TABLE_A_RPAREN_AND_PLUS,
     { 44, { 0, 65533, 4 } },
     { 45, { 0, 65530, GT2_GLYPH_HYPHEN_ADVANCE } },
     { 46, { 0, 65533, 4 } },

@@ -1,4 +1,4 @@
-#include "boot_iso_reader.h"
+#include "boot/boot_iso_reader.h"
 #include "boot_internal.h"
 
 /* Reuse the reader's single 2048-byte buffer when the sector number matches. A different sector replaces the buffer contents. */

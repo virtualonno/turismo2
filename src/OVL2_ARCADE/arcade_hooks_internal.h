@@ -1,30 +1,30 @@
 #ifndef ARCADE_HOOKS_INTERNAL_H
 #define ARCADE_HOOKS_INTERNAL_H
 
-#include "menu_draw.h"
+#include "menu/menu_draw.h"
 #include "gt2_config.h"
 #include "gt2_text_layout.h"
 #include "gt2_hud_layout.h"
 #include "gt2_units.h"
-#include "arcade_record_pair.h"
-#include "arcade_car_loader.h"
-#include "arcade_car_info.h"
-#include "arcade_car_selection.h"
-#include "arcade_entry_modes.h"
-#include "arcade_entry.h"
-#include "arcade_hooks.h"
-#include "arcade_menu_data.h"
-#include "arcade_race_menu.h"
-#include "arcade_list.h"
-#include "arcade_pair_state.h"
-#include "arcade_record_view.h"
-#include "arcade_selection.h"
-#include "arcade_sequence.h"
-#include "arcade_course_spec.h"
+#include "arcade/arcade_record_pair.h"
+#include "arcade/arcade_car_loader.h"
+#include "arcade/arcade_car_info.h"
+#include "arcade/arcade_car_selection.h"
+#include "arcade/arcade_entry_modes.h"
+#include "arcade/arcade_entry.h"
+#include "arcade/arcade_hooks.h"
+#include "arcade/arcade_menu_data.h"
+#include "arcade/arcade_race_menu.h"
+#include "arcade/arcade_list.h"
+#include "arcade/arcade_pair_state.h"
+#include "arcade/arcade_record_view.h"
+#include "arcade/arcade_selection.h"
+#include "arcade/arcade_sequence.h"
+#include "arcade/arcade_course_spec.h"
 #include "gt2_timing.h"
-#include "screen_transition.h"
+#include "menu/screen_transition.h"
 #include <memory.h>
-#include "arcade_record_menu.h"
+#include "arcade/arcade_record_menu.h"
 #include "arcade_internal.h"
 
 extern ArcadePlayerChoice g_arcade_pair_player_states[2];
@@ -55,7 +55,7 @@ extern int g_arcade_course_record_menu_entry[21];
 extern int g_arcade_record_options_menu_entry[21];
 extern int g_arcade_record_option_countdown_entry[21];
 
-extern unsigned char g_race_block_base;
+extern unsigned char g_race_block_base[88672];
 extern short g_arcade_main_menu_race_setting;
 extern int g_arcade_require_flagged_car;
 extern short g_arcade_selected_entry_mode;
@@ -99,12 +99,12 @@ int arcade_update_dirt_menu(struct ArcadeStack *stack, int choice);
 unsigned int arcade_draw_dirt_menu(unsigned int, unsigned int);
 void arcade_init_car_selection_menu(unsigned int menuAddress, unsigned int resume);
 unsigned int arcade_update_car_selection_menu(struct ArcadeMenuContext *ctx, unsigned int inputEnabled);
-unsigned int arcade_draw_car_selection_menu(unsigned int menuAddress, unsigned int layerAddress);
+void arcade_draw_car_selection_menu(unsigned int menuAddress, unsigned int layerAddress);
 void arcade_init_saved_car_selection_menu(char *state, int resume);
 unsigned int arcade_update_saved_car_selection_menu(struct ArcadeMenuContext *ctx, unsigned int inputEnabled);
 void arcade_draw_single_player_car_selection(unsigned int menuAddress, unsigned int layerAddress);
 void arcade_init_two_player_car_selection(char *state, int resume);
 unsigned int arcade_update_two_player_car_selection(unsigned int menuAddress, unsigned int inputEnabled);
-unsigned int arcade_draw_two_player_car_selection(char *state, char *ctx);
+void arcade_draw_two_player_car_selection(char *state, char *ctx);
 
 #endif

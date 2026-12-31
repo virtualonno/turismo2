@@ -1,46 +1,56 @@
 #ifndef RACE_MID_INTERNAL_H
 #define RACE_MID_INTERNAL_H
 
-#include "volume_directory.h"
-#include "table_hook.h"
-#include "menu_draw.h"
-#include "crt_string.h"
+#include "cd/volume_directory.h"
+#include "car/table_hook.h"
+#include "menu/menu_draw.h"
+#include "gt2_crt.h"
 #include "gt2_config.h"
 #include "gt2_text_layout.h"
-#include "race_menu_text.h"
-#include "race_block.h"
-#include "car_update_time_step.h"
+#include "race_ui/race_menu_text.h"
+#include "race/race_block.h"
+#include "car/car_update_time_step.h"
 #include "gt2_timing.h"
 #include "gt2_units.h"
-#include "arcade_tt_option_handler.h"
-#include "race_tail_menu.h"
-#include "race_late_hooks.h"
-#include "race_mid_hooks.h"
+#include "race_ui/arcade_tt_option_handler.h"
+#include "race_ui/race_tail_menu.h"
+#include "race/race_late_hooks.h"
+#include "race_ui/race_choice.h"
+#include "race/race_mid_hooks.h"
+#include "render/polyline_box.h"
+#include "race_ui/arcade_tt_name.h"
+#include "routine_api.h"
+#include "render/resident_render_api.h"
+
+struct RankingList;
+struct RankingTable;
+struct SlotMenu;
+struct KeyEntry;
+struct CarModelResource;
 
 #define RACE_FPS GT2_REFRESH_HZ
 
-extern Vec3 g_race_font_body;
+extern MenuDataPair g_race_font_body;
 
 struct RacePrizeState {
-    unsigned char _unk_0x00[1100];
+    unsigned char result_panels_state[1100];
     char nameField;
-    unsigned char _unk_0x44d[139];
+    unsigned char license_header_state[139];
     char *licenseTitle;
-    unsigned char _unk_0x4dc[972];
+    unsigned char license_page_state[972];
     char preview_ready;
 };
 
-typedef struct {
+typedef struct RaceSplitTextContext {
     unsigned char fontAndDrawState[16];
     unsigned int drawLayer;
     unsigned int textColor;
 } RaceSplitTextContext;
 
-struct RaceChoice { char *text; signed char result, action; };
 struct RaceColorChoice { unsigned int color; char *text; signed char enabled, action; };
 
 struct ArcadeTTSessionFlags {
-    unsigned char _unk_0x00[6];
+    unsigned char session_header[6];
     signed char retry;
 };
 
@@ -49,11 +59,6 @@ struct ArcadeTTLapResultHeader {
     char best_lap_updated;
 };
 
-struct ArcadeTTNameEntryField {
-    unsigned char _unk_0x00[28];
-    short cursor, length, scale;
-    char *text;
-};
 
 struct ArcadeTTLapResults {
     short rank;
@@ -65,11 +70,11 @@ struct ArcadeTTLapResults {
         unsigned char bytes[20];
         struct {
             unsigned int best_time;
-            unsigned char _unk_0x04[12];
+            unsigned char lap_details[12];
             unsigned short top_speed;
         } info;
     } current;
-    unsigned char _unk_0xe4[20];
+    unsigned char summary_gap[20];
     unsigned int total_time;
 };
 
@@ -90,7 +95,7 @@ struct ArcadeTTResultsFooter {
 
 struct RacePreviewIcon {
     short kind, count;
-    void *value;
+    struct CarModelResource *value;
     char flag, mode;
 };
 
@@ -101,16 +106,16 @@ struct ArcadeTTSpritePrim {
 };
 
 struct ArcadeTTDrawContext {
-    unsigned char _unk_0x00[8];
+    unsigned char context_header[8];
     unsigned int draw;
 };
 
 struct ArcadeTimeTrialState {
     int show_results_mode;
     RaceCenteredLabelPanel header_panel;
-    unsigned char _unk_0x48[240];
+    unsigned char result_header_state[240];
     short split_count;
-    unsigned char _unk_0x13a[2];
+    unsigned char split_count_reserved[2];
     RaceSplitTimeRow rows[10];
     RaceSplitTimeRow player_row;
     RaceTransitionGauge player_gauge;
@@ -119,7 +124,7 @@ struct ArcadeTimeTrialState {
     RaceTransitionGauge record_gauge;
     RaceValuePanel record_panel;
     short detail_label_x;
-    unsigned char _unk_0x396[2];
+    unsigned char detail_label_reserved[2];
     RaceValuePanel record_car_panel;
     RaceValuePanel record_name_panel;
     struct ArcadeTTResultsFooter footer;
@@ -166,13 +171,13 @@ extern RaceTextBox g_race_value_label_style;
 extern int g_race_value_panel_fade_color;
 extern struct RaceNotice g_race_notice;
 
-extern unsigned char g_race_block_base;
-extern int g_race_font_medium;
+extern unsigned char g_race_block_base[88672];
+extern MenuDataPair g_race_font_medium;
 extern int g_race_hundredths_unit_text;
 extern struct RaceRecord g_selected_race_text_record;
 extern unsigned char g_arcade_tt_choice_4_enabled;
 extern unsigned char g_race_type_selection;
-extern void *g_race_preview_icon_data[];
+extern struct CarModelResource *g_race_preview_icon_data[];
 extern int g_arcade_tt_show_results;
 extern char g_arcade_tt_settings_opened;
 extern unsigned int g_arcade_tt_transition_handle;
@@ -218,59 +223,67 @@ extern char g_race_single_round_result_title[];
 extern char g_arcade_single_race_value_format[];
 extern char g_arcade_result_unranked_text[];
 
-extern void startTextSlotReveal(char *, int);
-extern void startTextSlotFadeOut(char *arg);
+struct SlotItem;
+struct SlotStyle;
+extern void startTextSlotReveal(struct SlotItem *, int);
+extern void startTextSlotFadeOut(struct SlotItem *slotData);
 extern void showTextSlotImmediately(char *);
-extern void drawTextWithFixedWidthDigitsRightAligned(void *, const char *, int, int, int, int, int);
-extern void drawNumericText(void *, const char *, int, int, int, int, int, int);
-extern int measureNumericText(void *, const char *, int, int, int);
+extern void drawTextWithFixedWidthDigitsRightAligned(KeyText *font, char *s, int x, int y, int spacing, int digitXOffset, int mode);
+extern int drawNumericText(int font, char *s, int x, int y, int normalAdvance, int separatorAdvance, int addSignPadding, int decimalPointXOffset);
+extern int measureNumericText(int unused, char *s, int normalAdvance, int separatorAdvance, int addSignPadding);
 extern int format_lap_record_time(char *, unsigned int);
-extern int measureSpacedText(void *, const char *, int);
-extern void updateTextSlotTimer(void *);
-extern void menu_advance_gauge_transition(void *);
+extern int measureSpacedText(KeyText *font, char *s, int spacing);
+extern void updateTextSlotTimer(struct SlotItem *);
+extern void menu_advance_gauge_transition(short *p);
 extern void call_cd_stream_play_track(int);
 extern void call_cd_stream_stop(void);
 extern void push_page__9QuickMenuP12BaseMenuPage(TailMenu *, RacePage *);
-extern int drawTransitionScreenDetail(unsigned int, unsigned int, unsigned int, unsigned int);
-extern unsigned int initMenuChoiceList(unsigned int, void *);
-extern void openTextEntryKeyboard(void *);
-extern void closeTextEntryKeyboard(void *);
-extern int handleMenuChoiceListInput(void *, void *);
+struct KeyEntry;
+struct KeyboardLayoutWords;
+struct UiAnimEvent;
+extern void initMenuChoiceList(struct KeyEntry *keyboard, struct KeyboardLayoutWords *layoutConfig);
+extern void openTextEntryKeyboard(struct KeyEntry *);
+extern void closeTextEntryKeyboard(struct KeyEntry *);
+extern int handleMenuChoiceListInput(struct KeyEntry *, unsigned int *);
 extern void play_menu_sfx(int index);
-extern ArcadeTimeTrialCourseRecord *get_current_course_record(void);
 extern void drawSpacedTextCentered(KeyText *, const char *, int, int, int);
-extern void drawSpacedTextRightAligned(KeyText *, const char *, int, int, int);
-extern void *gpu_alloc_flat_polyline5(void *, unsigned int);
-extern int initMenuList(void *list, void *callback, int arg);
-extern void startMenuListOpen(void *);
-extern void startMenuListClose(void *);
-extern int handleMenuListInput(void *, void *);
-extern void menu_clamp_selection(void *, int, int);
-extern void menu_advance_rect_transition(void *);
-extern void menu_draw_centered_transition_rect(void *, unsigned int);
-extern int menu_get_gauge_transition_level(void *);
-extern int initArcadeRingGeometry(void *, ...);
-extern void *ot_alloc_sprite(void *, unsigned int);
+extern unsigned long *gpu_alloc_flat_polyline5(unsigned long *, unsigned int);
+extern void initMenuList(struct UiAnimState *state_ptr, int (*callback)(int, struct UiAnimEvent *, int), int arg);
+extern void startMenuListOpen(struct UiAnimState *);
+extern void startMenuListClose(struct UiAnimState *);
+extern int handleMenuListInput(struct UiAnimState *list, unsigned int *input);
+extern void menu_clamp_selection(short *menu, int low, int high);
+extern void menu_advance_rect_transition(short *p);
+extern void menu_draw_centered_transition_rect(short *p, unsigned long *ot);
+extern int menu_get_gauge_transition_level(short *);
+struct ArcadeRing;
+extern void initArcadeRingGeometry(struct ArcadeRing *ring, int unused_scale);
+extern unsigned long *ot_alloc_sprite(unsigned long *ot, unsigned long rgb);
 extern unsigned long *gpu_alloc_draw_mode(unsigned long *ot, int mode);
-extern void slot_menu_init(void *, void *, int);
-extern void slot_menu_open(void *);
-extern int slot_menu_update(void *, TailPadInput *);
-extern void slot_menu_draw(char *, unsigned long *, KeyText *);
-extern void draw_ui_list(void *, unsigned long *);
-extern void ot_layer_set_clip(void *, void *);
-extern void drawTextSlot(char *, unsigned long *, int, int, KeyText *);
-extern void initTextSlot(char *, void *, char *);
-extern void menu_draw_transition_gauge(short *, unsigned long *, int, int);
-extern int get_lap_record_split_time(void *, int);
+struct SlotMenuSource;
+extern void slot_menu_init(struct SlotMenu *, struct SlotMenuSource *, int);
+extern void slot_menu_open(struct SlotMenu *);
+struct MenuSlotSet;
+extern int slot_menu_update(struct MenuSlotSet *, unsigned int *);
+extern void slot_menu_draw(struct SlotMenu *, unsigned long *, KeyText *);
+extern void draw_ui_list(struct UiList *, unsigned long *);
+extern void drawTextSlot(struct SlotItem *, unsigned long *, int, int, struct DrawFont *);
+extern void initTextSlot(struct SlotItem *, struct SlotStyle *, char *);
+extern void menu_draw_transition_gauge(short *gaugeData, unsigned long *draw, int x, int top);
+struct SlotSet;
+extern int get_lap_record_split_time(struct SlotSet *, int);
 extern void format_clamped_hundredths(char *, unsigned int);
-extern char *crt_strcat(char *, char *);
+extern char *crt_strcat(char *dest, const char *src);
 extern int crt_sprintf_gtos_alias(char *, const char *, ...);
 extern char *strcpy(char *, const char *);
 
-void race_advance_strip_fade_timer(void *);
-void race_draw_fading_strip(void *, unsigned long *, int, int);
-void race_draw_value_panel(void *, unsigned int *, int, int, void *);
-void race_draw_split_time_row(unsigned int, unsigned int, void *, int, int, int);
+struct RaceStripFadeTimer;
+struct RaceSplitTimeRowView;
+
+void race_advance_strip_fade_timer(struct RaceStripFadeTimer *);
+void race_draw_fading_strip(struct RaceStripFadeTimer *, unsigned long *, int, int);
+void race_draw_value_panel(RaceValuePanel *, unsigned int *, int, int, KeyText *);
+void race_draw_split_time_row(struct RaceSplitTimeRowView *, unsigned int, struct RaceSplitTextContext *, int, int, int);
 void race_animate_preview_view(unsigned int, int);
 
 struct RacePreviewTransformBlock {
@@ -283,10 +296,9 @@ typedef struct RacePreviewDrawInfo {
     unsigned char brake_lights;
     unsigned char draw_shadow;
     unsigned char gloss_intensity;
-    unsigned char _unk_0x05[1];
     unsigned short clut;
     unsigned short texture_page;
-    unsigned char _unk_0x0a[2];
+    unsigned char texture_reserved[2];
     unsigned int modelData;
 } RacePreviewDrawInfo;
 
@@ -294,7 +306,7 @@ struct RacePreviewScratch {
     struct RacePreviewTransformBlock block;
     unsigned int *next, *end;
     int x, y;
-    unsigned char _unk_0x78[800];
+    unsigned char geometry_workspace[800];
     signed char state, mask;
     unsigned int a, b, tri, quad;
     unsigned short u, v;
@@ -303,21 +315,21 @@ struct RacePreviewScratch {
 struct RacePreviewModel {
     unsigned short x, y;
     int id;
-    unsigned char _unk_0x08[1];
+    unsigned char model_reserved[1];
     unsigned char type;
 };
 
 struct RacePreviewCtx {
-    unsigned char _unk_0x00[8];
+    unsigned char context_header[8];
     char *data;
 };
 
 struct RacePreviewView {
-    unsigned char _unk_0x00[4];
+    unsigned char view_header[4];
     short screen[78];
     struct { int x, y, z; } pos;
     short rot[3];
-    unsigned char _unk_0xb2[14];
+    unsigned char rotation_reserved[14];
     short params[10];
     char enabled, flag;
     int value;
@@ -358,7 +370,7 @@ struct RaceTiledQuad {
 struct RaceValueTextSlot {
     int attempts[5];
     int value;
-    unsigned char _unk_0x18[16];
+    unsigned char slot_tail[16];
 };
 
 struct RaceValuePanelInit {
@@ -374,7 +386,7 @@ struct RaceValuePanelConfig {
     int text, value;
     int slot_x, slot_y;
     unsigned short flags;
-    unsigned char _unk_0x1a[2];
+    unsigned char flags_reserved[2];
     short width, style;
 };
 
@@ -391,7 +403,7 @@ struct RaceNumberedTimeStyle {
     int label;
     int number;
     short x, y, width, height;
-    void *font;
+    Vec3 *font;
 };
 
 struct RaceSplitTimeRowView {
@@ -418,12 +430,12 @@ struct RaceLicenseInstructionRecord {
 };
 
 struct RaceLicenseInstructionBank {
-    unsigned char _unk_0x00[8];
+    unsigned char bank_header[8];
     struct RaceLicenseInstructionRecord records[1][10];
 };
 
 struct RaceLicenseChoiceState {
-    unsigned char _unk_0x00[504];
+    unsigned char preview_and_result_state[504];
     ArcadeTimeTrialChoiceLabel labels[8];
     RaceTransitionGauge panels[8];
 };
@@ -448,20 +460,12 @@ struct RaceLicenseRankSlot {
     char data[162];
 };
 
-struct RaceLicenseRankIcon {
-    unsigned int uv;
-    unsigned int size;
-    unsigned short page;
-};
+
 
 struct RaceLicenseRankIconSize {
     unsigned short w, h;
 };
 
-struct RaceLicenseBorderLine {
-    unsigned int color;
-    short x0, y0, x1, y1, x2, y2, x3, y3, x4, y4;
-};
 
 struct RaceLicenseRankSprite {
     unsigned int xy, uv, size;
@@ -472,13 +476,13 @@ struct RaceLicensePrizeRect {
 };
 
 struct RaceResultModeHeader {
-    unsigned char _unk_0x00[4];
+    int header_word;
     int mode;
 };
 
 struct RaceLicenseAwardFlags {
     char first;
-    unsigned char _unk_0x01[43];
+    unsigned char award_detail_bytes[43];
     char second;
 };
 
@@ -527,51 +531,44 @@ extern RacePage g_license_record_name_entry_page;
 extern int cd_stream_cmd(int cmd);
 extern void cd_stream_reset(void);
 extern int cd_stream_get_status(void);
-extern void *matrix_postmultiply_transform(void *, void *);
-extern void SetupModelClipParameters(void *, int, int, int);
-extern unsigned int TestModelBoundsClip(void *, void *, void *);
+extern MATRIX *matrix_postmultiply_transform(MATRIX *, MATRIX *);
+extern void SetupModelClipParameters(struct Frustum *context, unsigned int scale, unsigned int precision, unsigned int shift);
+extern unsigned int TestModelBoundsClip(struct Frustum *, SVECTOR *, SVECTOR *);
 extern void render_visible_model_part(void *, void *);
-extern void *MultiplyRotationMatrices3x3(void *, void *, void *);
+extern MatrixRow *MultiplyRotationMatrices3x3(MatrixRow *, MatrixRow *, MatrixRow *);
 extern long *matrix_set_identity(long *m);
-extern void *matrix_rotate_local_y(void *, int);
-extern void *matrix_rotate_local_x(void *, int);
-extern void *matrix_rotate_local_z(void *, int);
-extern void *matrix_translate_local(void *, void *);
-extern void projection_set_bounds(void *, int, int, int, int, int, int);
-extern void camera_setup_render_target(void *, void *, void *, int);
-extern int compute_scaled_front_wheel_height_delta(void *);
-extern void initialize_four_wheel_transforms(void *);
-extern int render_vehicle_model_lod(void *, void *, int);
-extern int drawArcadeRing(void *, unsigned long *, void *, int, unsigned long);
+extern MATRIX *matrix_rotate_local_x(MATRIX *, int);
+extern MATRIX *matrix_rotate_local_z(MATRIX *, int);
+extern void camera_setup_render_target(struct DrawArea *, MATRIX *, u_long *, int);
+struct ArcadeRacingModel;
+struct RingModel;
+extern void initialize_four_wheel_transforms(struct ArcadeRacingModel *);
+extern void drawArcadeRing(void *, unsigned long *, struct RingModel *, int, unsigned long);
 extern unsigned long *ot_alloc_12word_packet(unsigned long *ot);
 extern int measureTextSlotWidth(void *, void *);
-extern int drawTextWithFixedWidthDigits(void *, char *, int, int, int, int, int);
-extern int measureTextWithFixedWidthDigits(void *, char *, int, int);
-extern int drawNumericTextRightAligned(void *, char *, int, int, int, int, int, int);
-extern unsigned long *enqueueTextureGlyphQuad(void *, unsigned long *, unsigned long, ...);
-extern void *findOrAllocateTextureGlyph(void *, int);
+extern int drawTextWithFixedWidthDigits(KeyText *, char *, int, int, int, int, int);
+extern int measureTextWithFixedWidthDigits(KeyText *, char *, int, int);
+extern unsigned long *enqueueTextureGlyphQuad(struct SpriteTile *, unsigned long *, unsigned long);
+struct TextureState;
+struct TextureGlyph;
+extern struct TextureGlyph *findOrAllocateTextureGlyph(struct TextureState *, int);
 extern void cache_texture_glyph_4bpp(short *, unsigned char *);
 extern void glyph_rasterize_4bpp(void *, void *);
-extern struct CarSpec *packed_directory_find_row_by_name(struct PackedTableDirectory *group, const char *name);
 extern signed char *packed_directory_get_name_entry(struct PackedTableDirectory *group, int row);
 extern char *stride_table_get_row(struct StrideTable *table, int index);
-extern void *resolve_packed_event_row(int model);
-extern void build_packed_car_record(void *source, int *paint);
-extern void copy_string_to_second_16byte_field(struct RaceSessionConfig *config, signed char *text);
-extern void set_session_course_by_name(struct RaceSessionConfig *config, signed char *text);
-extern int crt_strcmp(const char *, const char *);
-extern void menu_draw_fading_horizontal_arrow(void *, void *, int, int, int, int, int);
-extern void resetTextureGlyphCache(void *);
-extern int texture_loader_rasterize_glyph_codes(void *, const unsigned char *);
-extern int menu_draw_gradient_box(unsigned long *, void *, int);
-extern unsigned int append_ranking_table(void *, void *);
-extern void *volume_find_pair_by_key(unsigned int);
+extern void build_packed_car_record(unsigned char *source, CarRecord *paint);
+extern unsigned int crt_strcmp(const char *lhs, const char *rhs);
+extern void menu_draw_fading_horizontal_arrow(unsigned char *, unsigned long *, int, int, int, int, int);
+extern void resetTextureGlyphCache(struct TextureState *);
+extern void texture_loader_rasterize_glyph_codes(struct TextureState *, const unsigned char *);
+extern void menu_draw_gradient_box(unsigned long *, short *, int);
+extern unsigned int append_ranking_table(struct RankingList *listAddress, struct RankingTable *tableAddress);
 extern void gpu_dma_sync(void);
-extern int processTextureRect(void *, void *, int);
-extern unsigned int encode_five_character_code(void *);
-extern void relocate_car_model_and_set_texture_page(void *, unsigned int);
-extern void transfer_texture_page_clut_bank(void *, unsigned int, unsigned int);
-extern void blend_masked_clut_256(void *, void *, unsigned int, unsigned int);
-extern int find_rank_table_insert_index(void *, void *);
+extern int processTextureRect(RECT *, u_short *, int);
+struct CarModelResource;
+extern void relocate_car_model_and_set_texture_page(struct CarModelResource *model_address, unsigned int page);
+extern void transfer_texture_page_clut_bank(unsigned int clut_data, unsigned int texture_page, unsigned int clut_bank_index);
+extern void blend_masked_clut_256(unsigned short *dst, unsigned short *src, unsigned int target_rgb, unsigned int blend_weight);
+extern int find_rank_table_insert_index(unsigned int table_addr, unsigned int set_addr);
 
 #endif

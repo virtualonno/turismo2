@@ -3,7 +3,7 @@
  */
 #include <sys/types.h>
 #include <libetc.h>
-#include "etc_int.h"
+#include "runtime/etc_int.h"
 
 #define VSYNC_CALLBACK_SLOTS 8
 

@@ -1,7 +1,7 @@
-#include "boot_disc_index.h"
-#include "boot_overlay_loader.h"
+#include "boot/boot_disc_index.h"
+#include "boot/boot_startup.h"
 #include "psx_intrinsics.h"
-#include "hp_alloc.h"
+#include "runtime/heap_block.h"
 #include "boot_internal.h"
 
 struct FilePos {

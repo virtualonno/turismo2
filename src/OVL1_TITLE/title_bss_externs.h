@@ -2,12 +2,13 @@
 #define OVL1_TITLE_BSS_EXTERNS_H
 
 #include "title_internal.h"
+#include "menu/screen_transition.h"
 
 /* Extern declarations for TITLE_BSS / TITLE_BSS8 globals; omitted by defining TUs. */
 extern TitleMenuItem g_title_car_purchase_confirm_dialog;
-extern unsigned char *g_title_load_state_ptr;
-extern void *g_title_transition_mode1_state;
-extern void *g_title_transition_mode2_state;
+extern ScreenTransitionState *g_screen_transition_state;
+extern unsigned char *g_title_transition_mode1_state;
+extern unsigned char *g_title_transition_mode2_state;
 extern int g_title_third_hook_controls_state;
 extern int g_title_selected_option_index;
 extern short g_title_options_open_delay;

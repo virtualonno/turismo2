@@ -1,9 +1,7 @@
 #include "gt2_config.h"
 #include "gt2_race_config.h"
-#include "overlay_dispatch.h"
-#include "runtime_ctors.h"
-
-extern void boot_initialize_game(void);
+#include "boot/overlay_dispatch.h"
+#include "gt2_crt.h"
 
 int resident_main(void)
 {

@@ -1,10 +1,12 @@
+#include "cd_int.h"
+
 static int needs_location[32] = {
     0, 0, 0, 1, 0, 0, 1, 0,
     0, 0, 0, 0, 0, 0, 0, 0,
     0, 0, 0, 0, 0, 1, 1, 0,
     0, 0, 0, 1, 0, 0, 0, 0
 };
-extern int CD_cbsync;
+extern CdlCB CD_cbsync;
 extern int CD_status;
 int CD_cw(unsigned char, unsigned char *, unsigned char *, int);
 int CD_sync(int, unsigned char *);

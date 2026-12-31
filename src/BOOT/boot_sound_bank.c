@@ -1,4 +1,4 @@
-#include "boot_sound_bank.h"
+#include "boot/boot_startup.h"
 #include "gt2_volume_ids.h"
 #include "boot_internal.h"
 

@@ -1,5 +1,5 @@
-#include "movie_loop.h"
-#include "movie_ring.h"
+#include "movie/movie_loop.h"
+#include "movie/movie_ring.h"
 #include <memory.h>
 
 void movie_ring_init(MovieRing *ring)

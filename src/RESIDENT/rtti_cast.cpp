@@ -1,4 +1,3 @@
-#include <stddef.h>
 #include "rtti_cast.h"
 #include "libgcc_new.h"
 

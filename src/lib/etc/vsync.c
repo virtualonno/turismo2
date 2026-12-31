@@ -6,7 +6,7 @@
 #include <kernel.h>
 #include <libapi.h>
 #include <libetc.h>
-#include "etc_int.h"
+#include "runtime/etc_int.h"
 
 static void v_wait(long target_vcount, long timeout);
 

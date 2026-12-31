@@ -8,4 +8,8 @@ struct PadButtons {
     unsigned char delay, limit, timer[32];
 };
 
+struct LevelMapping;
+extern void pad_buttons_init(struct PadButtons *pad);
+extern unsigned pad_map_level_thresholds(const unsigned short *levels, const struct LevelMapping *map, int count);
+
 #endif

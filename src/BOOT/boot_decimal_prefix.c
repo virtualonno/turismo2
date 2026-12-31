@@ -1,4 +1,4 @@
-#include "boot_decimal_prefix.h"
+#include "boot/boot_startup.h"
 
 int boot_parse_decimal_prefix(char *s)
 {

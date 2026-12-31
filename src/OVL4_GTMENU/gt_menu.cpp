@@ -1,22 +1,25 @@
 #include "gt2_config.h"
-#include "gtmenu_panel_io.h"
-#include "menu_assets.h"
-#include "view_clip.h"
+#include "gt2_hud_layout.h"
+#include "gtmenu/gtmenu_panel_io.h"
+#include "menu/menu_assets.h"
+#include "render/view_clip.h"
 #include "gt2_volume_ids.h"
 #include "gt2_timing.h"
 #include "gtmenu_actions.h"
 #include "gtmenu_storage.h"
-#include <string.h>
-#include "gt_loading_menu.h"
-#include "cursor_image.h"
+#include <STRING.H>
+#include "gtmenu/gt_loading_menu.h"
+#include "menu/cursor_image.h"
+#include "compiler.h"
+#include "gtmenu/gtgarage.h"
 
 /* The temporary packed tables and the drawing buffers share the arena. */
 char g_gtmenu_shared_arena[0x2c4c0] = { 0 };
-void *g_gtmenu_prim_pool = g_gtmenu_shared_arena;
-void *g_gtmenu_buf_1 = g_gtmenu_shared_arena + 0x10000;
-void *g_gtmenu_buf_2 = g_gtmenu_shared_arena + 0x18000;
-void *g_gtmenu_buf_3 = g_gtmenu_shared_arena + 0x1e000;
-void *g_gtmenu_buf_4 = g_gtmenu_shared_arena + 0x26c00;
+static char *g_gtmenu_prim_pool = g_gtmenu_shared_arena;
+static char *g_gtmenu_buf_1 = g_gtmenu_shared_arena + 0x10000;
+static char *g_gtmenu_buf_2 = g_gtmenu_shared_arena + 0x18000;
+static char *g_gtmenu_buf_3 = g_gtmenu_shared_arena + 0x1e000;
+static char *g_gtmenu_buf_4 = g_gtmenu_shared_arena + 0x26c00;
 unsigned short g_gtmenu_wheel_prefixes[10] = {
     0x6262, 0x7262, 0x7564, 0x6e65, 0x6166,
     0x7a6f, 0x6172, 0x7073, 0x6f79, 0
@@ -29,41 +32,7 @@ struct GTMenuTexHeader {
     unsigned short tpage;
 };
 
-GTMenuTexHeader g_gtmenu_tex_hdr = { 0x26240000, 0x0080, 0x0080, 9 };
-
-struct GTMenuInitA {
-    void *buf_a;
-    void *buf_b;
-    void *work_a;
-};
-
-struct GTMenuInitB {
-    void *buf_c;
-    void *work_b;
-    void *buf_c_end;
-    short texture_page;
-    short clut;
-    short tpage;
-};
-
-struct GTGarageEntry {
-    unsigned char _unk_0x00[162];
-    short washDirt;
-};
-
-struct GTGarage {
-    short count;
-    unsigned char _unk_0x02[2];
-    GTGarageEntry entries[100];
-    int credits;
-    short selected;
-};
-
-struct GTGameState {
-    unsigned char language;
-    unsigned char before_garage[15475];
-    GTGarage garage;
-};
+static GTMenuTexHeader g_gtmenu_tex_hdr = { 0x26240000, 0x0080, 0x0080, 9 };
 
 GTMenu::GTMenu()
 {
@@ -84,7 +53,7 @@ GTMenu::GTMenu()
     ot_pool_add_layer(&m_ot_pool, &m_layers[0]);
     ot_pool_add_layer(&m_ot_pool, &m_layers[2]);
     ot_pool_add_layer(&m_ot_pool, &m_layers[1]);
-    ot_pool_clear_half(&m_ot_pool);
+    ot_pool_clear_half((struct OtPool *)&m_ot_pool);
     ot_pool_bind_layers(&m_ot_pool);
     gpu_frame_reset();
     m_phase = 0;
@@ -98,14 +67,14 @@ GTMenu::~GTMenu()
 
 void GTMenu::on_start()
 {
-    GTMenuInitA init_a;
-    GTMenuInitB init_b;
+    GTMenuPanelInitBuffers init_a;
+    GTMenuCarPreviewConfig init_b;
 
     psxViewLoop::on_start();
     m_cb_active = 0;
     m_fade_timer = 2;
 #if GT2_HAS_GTMENU_LANGUAGE_TIM
-    arcade_load_asset_pack(g_gtmenu_prim_pool, g_gtmenu_lang_tim[g_game_state.language]);
+    arcade_load_asset_pack(g_gtmenu_prim_pool, g_gtmenu_lang_tim[g_game_state.options[0]]);
 #else
     arcade_load_asset_pack(g_gtmenu_prim_pool, GT2_VOL_GTMENU_PAGE9);
 #endif
@@ -116,37 +85,37 @@ void GTMenu::on_start()
     GTMenuUploadTexturePage(g_gtmenu_prim_pool, 10);
     gtmenu_init_lookup_tables();
     load_packed_text_table(g_gtmenu_buf_2, 24576);
-    gtmenu_init_cursor(m_cursor);
+    gtmenu_init_cursor(&m_cursor);
     m_flags = 1;
     m_sub_mode = 0;
     gtmenu_clear_record_type_and_price((GtMenuRecord *)g_gtmenu_cursor_mem);
     gtmenu_init_garage_list(&g_gtmenu_box_a, 0);
-    GTMenuInitItemPanel(&g_gtmenu_box_b, 0);
+    GTMenuInitItemPanel((short *)&g_gtmenu_box_b, 0);
     m_exit_flag = 0;
     m_busy_c = 0;
     m_busy_b = 0;
     m_busy_a = 0;
     m_input_delay = 0;
     g_current_gt_menu = this;
-    if (g_game_state.garage.selected >= 0) {
-        GTMenuLoadGarageCarByRow(g_game_state.garage.selected, 0);
+    if (g_game_state.garages[0].selected >= 0) {
+        GTMenuLoadGarageCarByRow(g_game_state.garages[0].selected, 0);
     }
     GTMenuInitMusicPlayback();
-    init_a.work_a = g_gtmenu_work_a;
-    init_b.work_b = g_gtmenu_work_b;
+    init_a.work_a = (char *)g_gtmenu_work_a;
+    init_b.buffers[1] = (char *)g_gtmenu_work_b;
     init_a.buf_a = g_gtmenu_buf_3;
     init_a.buf_b = g_gtmenu_buf_4;
-    init_b.buf_c = g_gtmenu_buf_1;
-    init_b.buf_c_end = (char *)g_gtmenu_buf_1 + 24576;
-    init_b.texture_page = 8;
+    init_b.buffers[0] = g_gtmenu_buf_1;
+    init_b.buffers[2] = (char *)g_gtmenu_buf_1 + 24576;
+    init_b.tex.texture_page_init = 8;
     init_b.clut = g_gtmenu_tex_hdr.clut_header >> 16;
-    init_b.tpage = g_gtmenu_tex_hdr.tpage;
+    init_b.page = g_gtmenu_tex_hdr.tpage;
     GTMenuInitEventPanelState(&m_scene, &init_a, &init_b);
     movie_pad_init(&m_pad[0], 0, g_title_pad_table);
     movie_pad_init(&m_pad[1], 1, g_title_pad_table);
-    pad_source_reset_buttons(&m_pad[0]);
-    pad_source_reset_buttons(&m_pad[1]);
-    gtmenu_refresh_cursor_target(m_cursor);
+    pad_source_reset_buttons(GT2_ADDR(&m_pad[0]));
+    pad_source_reset_buttons(GT2_ADDR(&m_pad[1]));
+    gtmenu_refresh_cursor_target(&m_cursor);
     m_input_delay = GT2_REPLAY_TIMER_TICKS;
 }
 
@@ -154,15 +123,15 @@ int GTMenu::on_update()
 {
     int ret = 1;
     int allow_input = 1;
-    BaseMenuPadOut *pad0 = &m_pad_out[0];
+    BaseMenuPadOut *primary_pad_output = &m_pad_out[0];
 
     psxViewLoop::on_update();
     if (m_fade_timer > 0) {
         m_fade_timer--;
     }
     m_phase = (m_phase + 1) & 1;
-    movie_pad_poll(m_pad[0].state, pad0);
-    movie_pad_poll(m_pad[1].state, &m_pad_out[1]);
+    movie_pad_poll((char *)m_pad[0].state, (unsigned int *)primary_pad_output);
+    movie_pad_poll((char *)m_pad[1].state, (unsigned int *)&m_pad_out[1]);
     if (m_cb_active != 0) {
         m_cb_active = m_cb(m_cb_arg, 1, 1);
     }
@@ -174,19 +143,19 @@ int GTMenu::on_update()
     }
     if ((m_busy_b == 0) & (m_busy_a == 0) & (m_busy_c == 0)) {
         GTMenuScene *scene = &m_scene;
-        GTMenuUpdatePanelAnimation(scene);
+        GTMenuUpdatePanelAnimation(GT2_ADDR(scene));
         switch (m_sub_mode) {
         case 0:
             if (m_input_delay > 0) {
                 allow_input = 0;
             }
-            gtmenu_update_cursor(m_cursor, this, allow_input);
+            gtmenu_update_cursor(&m_cursor, (unsigned char *)this, allow_input);
             GTMenuHandleEntryPanelInput(&g_gtmenu_box_a, 0, 0);
             GTMenuHandleItemPanelInput(&g_gtmenu_box_b, 0, 0);
             break;
         case 3:
-            gtmenu_update_cursor(m_cursor, this, 0);
-            if (scene->active == 0) {
+            gtmenu_update_cursor(&m_cursor, (unsigned char *)this, 0);
+            if (scene->fast_anim_active == 0) {
                 unsigned long base = (unsigned long)&g_game_state;
                 GTGarage *garage = (GTGarage *)(base + 15476);
                 garage->entries[garage->selected].washDirt = 0;
@@ -195,13 +164,13 @@ int GTMenu::on_update()
             }
             break;
         case 1:
-            gtmenu_update_cursor(m_cursor, this, 0);
+            gtmenu_update_cursor(&m_cursor, (unsigned char *)this, 0);
             if (m_input_delay > 0) {
-                pad0 = 0;
+                primary_pad_output = 0;
             }
             {
                 GTMenuStateBox *box = &g_gtmenu_box_a;
-                switch (GTMenuHandleEntryPanelInput(box, pad0, 1)) {
+                switch (GTMenuHandleEntryPanelInput(box, (int *)primary_pad_output, 1)) {
                 case -1:
                     break;
                 case -2:
@@ -215,13 +184,13 @@ int GTMenu::on_update()
             }
             break;
         case 2:
-            gtmenu_update_cursor(m_cursor, this, 0);
+            gtmenu_update_cursor(&m_cursor, (unsigned char *)this, 0);
             if (m_input_delay > 0) {
-                pad0 = 0;
+                primary_pad_output = 0;
             }
             {
                 GTMenuStateBox *box = &g_gtmenu_box_b;
-                switch (GTMenuHandleItemPanelInput(box, pad0, 1)) {
+                switch (GTMenuHandleItemPanelInput(box, (int *)primary_pad_output, 1)) {
                 case -1:
                     break;
                 case -2:
@@ -253,7 +222,7 @@ int GTMenu::on_update()
 void GTMenu::on_draw()
 {
     ViewRect rect;
-    void *ot0;
+    unsigned long *ot0;
     int mode;
 
     psxViewLoop::on_draw();
@@ -262,15 +231,15 @@ void GTMenu::on_draw()
     rect.w = 512;
     rect.h = 504;
     mode = m_sub_mode;
-    ot0 = m_layers[0].ot;
+    ot0 = (unsigned long *)m_layers[0].ot;
     if (mode == 0) {
-        gtmenu_draw_cursor(m_cursor, ot0);
+        gtmenu_draw_cursor(&m_cursor, ot0);
     }
     ot_layer_set_clip(&m_layers[0], &rect);
     {
-        void *ot1 = m_layers[1].ot;
-        void *ot0b = m_layers[0].ot;
-        GTMenuDrawDynamicPanelContent(&m_scene, ot1, m_phase, ot0b, &m_layers[2]);
+        unsigned long *ot1 = (unsigned long *)m_layers[1].ot;
+        unsigned long *ot0b = (unsigned long *)m_layers[0].ot;
+        GTMenuDrawDynamicPanelContent((char *)&m_scene, (char *)ot1, m_phase, ot0b, &m_layers[2]);
     }
     ot_layer_set_clip(&m_layers[1], &rect);
     m_draw_tick = frame_timer_read();
@@ -294,37 +263,24 @@ unsigned int gtmenu_handle_panel_cancel(unsigned char *menu)
     int index;
     unsigned int flags, result;
     int active, valid;
-    valid = (index = GTMenuGetCursorReturnTarget((GtMenuPanel *)(menu + 764))) >= 0;
-    flags = *(unsigned int *)(menu + 504);
+    valid = (index = GTMenuGetCursorReturnTarget(&((GTMenu *)menu)->m_scene)) >= 0;
+    flags = ((GTMenu *)menu)->m_flags;
     active = valid ? flags & 1 : 0;
 
     if (active) {
-        *(unsigned int *)(menu + 448) = 1;
-        *(int *)(menu + 444) = index;
-        menu[452] = 3;
-        *(unsigned short *)(menu + 412) = GT2_REPLAY_TIMER_TICKS;
+        ((GTMenu *)menu)->m_panel_return = 1;
+        ((GTMenu *)menu)->m_panel_target = index;
+        ((GTMenu *)menu)->m_busy_b = 3;
+        ((GTMenu *)menu)->m_input_delay = GT2_REPLAY_TIMER_TICKS;
         result = PlayMenuSound(2);
-        *(unsigned short *)(menu + 412) = GT2_REPLAY_TIMER_TICKS;
+        ((GTMenu *)menu)->m_input_delay = GT2_REPLAY_TIMER_TICKS;
     } else {
         result = PlayMenuSound(0);
     }
     return result;
 }
 
-typedef struct {
-    unsigned char before_preview[416];
-    unsigned int paintCarId;
-    unsigned int baseCarId;
-    unsigned int colorIndex;
-    unsigned int garageIndex;
-    unsigned char previewMode;
-    unsigned char hasModifications;
-    unsigned char _unk_0x1b2[2];
-    unsigned int modificationFlags;
-    unsigned int garageCarValue;
-} GTMenuCarPreviewView;
-
-static void gtmenu_queue_car_preview(GTMenuCarPreviewView *view, unsigned int preview_mode, unsigned int paint_car_id, unsigned int base_car_id, unsigned int color_index, unsigned int garage_index, unsigned int has_mods, unsigned int mod_flags, unsigned int car_value)
+static void gtmenu_queue_car_preview(GTMenu *view, unsigned int preview_mode, unsigned int paint_car_id, unsigned int base_car_id, unsigned int color_index, unsigned int garage_index, unsigned int has_mods, unsigned int mod_flags, unsigned int car_value)
 {
     unsigned int saved_car_value;
     unsigned int saved_mod_flags;
@@ -337,14 +293,14 @@ static void gtmenu_queue_car_preview(GTMenuCarPreviewView *view, unsigned int pr
     saved_has_mods = has_mods;
     saved_garage_index = garage_index;
     saved_color_index = color_index;
-    view->previewMode = preview_mode;
-    view->paintCarId = paint_car_id;
-    view->baseCarId = base_car_id;
-    view->colorIndex = saved_color_index;
-    view->garageIndex = saved_garage_index;
-    view->hasModifications = saved_has_mods;
-    view->modificationFlags = saved_mod_flags;
-    view->garageCarValue = saved_car_value;
+    view->m_busy_a = preview_mode;
+    view->m_pending_model_id = paint_car_id;
+    view->m_pending_base_car_id = base_car_id;
+    view->m_pending_color = saved_color_index;
+    view->m_pending_garage_index = saved_garage_index;
+    view->m_pending_has_mods = saved_has_mods;
+    view->m_pending_mod_flags = saved_mod_flags;
+    view->m_pending_garage_value = saved_car_value;
 }
 
 #define MENU_TRANSITION_FRAMES GT2_REPLAY_TIMER_TICKS
@@ -364,14 +320,8 @@ unsigned int gtmenu_handle_panel_action(unsigned char *menu, unsigned int *box, 
     int target, id, index, base, color, ok, value;
     unsigned int message;
     char *name;
-    struct Cursor {
-        unsigned char _unk_0x00[4];
-        int id;
-        unsigned char before_index[1352];
-        short index;
-    };
     struct SavedCursor {
-        unsigned char _unk_0x00[5];
+        unsigned char saved_cursor_state[5];
         unsigned char mode;
         int id;
         short index;
@@ -380,21 +330,21 @@ unsigned int gtmenu_handle_panel_action(unsigned char *menu, unsigned int *box, 
     if (active) {
         switch (action) {
         case 80:
-            switch (*(short *)(menu + 462)) {
+            switch (((GTMenu *)menu)->m_sub_mode) {
             case 0:
                 if (g_gtmenu_box_b.count > 0) {
-                    *(short *)(menu + 462) = 2;
+                    ((GTMenu *)menu)->m_sub_mode = 2;
                     PlayMenuSound(1);
                 } else
                     PlayMenuSound(0);
                 goto check;
             case 2: {
                 GtMenuRecord *record;
-                *(short *)(menu + 462) = 0;
+                ((GTMenu *)menu)->m_sub_mode = 0;
                 target = box[3];
                 id = GTMenuGetSelectedItemCarId(&g_gtmenu_box_b.count);
                 color = GTMenuFindCarVariantIndex(id, GTMenuGetSelectedItemCarVariant(&g_gtmenu_box_b.count));
-                gtmenu_queue_car_preview((GTMenuCarPreviewView *)menu, 1, id, id, color, -1, 0, 0, -1);
+                gtmenu_queue_car_preview((GTMenu *)menu, 1, id, id, color, -1, 0, 0, -1);
                 record = (GtMenuRecord *)g_gtmenu_action_record;
                 gtmenu_set_car_purchase_record(record, id, GTMenuGetSelectedRecordValue24(&g_gtmenu_box_b.count));
             }
@@ -402,10 +352,10 @@ unsigned int gtmenu_handle_panel_action(unsigned char *menu, unsigned int *box, 
             }
             break;
         case 9:
-            switch (*(short *)(menu + 462)) {
+            switch (((GTMenu *)menu)->m_sub_mode) {
             case 0:
                 if (g_gtmenu_box_a.count > 0) {
-                    *(short *)(menu + 462) = 1;
+                    ((GTMenu *)menu)->m_sub_mode = 1;
                     PlayMenuSound(1);
                 } else
                     PlayMenuSound(0);
@@ -413,7 +363,7 @@ unsigned int gtmenu_handle_panel_action(unsigned char *menu, unsigned int *box, 
             case 1: {
                 int sell_idx, flags;
                 RowCar *sell_car;
-                *(short *)(menu + 462) = 0;
+                ((GTMenu *)menu)->m_sub_mode = 0;
                 target = box[3];
                 sell_idx = g_gtmenu_box_a.selected;
                 sell_car = &garage->cars[sell_idx];
@@ -422,7 +372,7 @@ unsigned int gtmenu_handle_panel_action(unsigned char *menu, unsigned int *box, 
                 flags = sell_car->mods;
                 color = GTMenuFindCarVariantIndex(id, sell_car->variant);
                 value = sell_car->value;
-                gtmenu_queue_car_preview((GTMenuCarPreviewView *)menu, 1, id, base, color, sell_idx, (flags & ~0x1f00) != 0, flags, value);
+                gtmenu_queue_car_preview((GTMenu *)menu, 1, id, base, color, sell_idx, (flags & ~0x1f00) != 0, flags, value);
                 GTMenuLoadGarageCarIntoRaceBlock(sell_idx);
             }
                 break;
@@ -431,11 +381,11 @@ unsigned int gtmenu_handle_panel_action(unsigned char *menu, unsigned int *box, 
         case 156:
             if (selected < 0)
                 target = 0x80000002;
-            else if ((ok = GetCarPartOwnershipStatus((unsigned)&garage->cars[selected], 34) != 1)) {
+            else if ((ok = GetCarPartOwnershipStatus((struct BitSet *)&garage->cars[selected], 34) != 1)) {
                 if (GTMenuHasSetting16Upgrades()) {
                     target = box[3];
                     id = GTMenu_SelectFirstUpgradeValue();
-                    gtmenu_queue_car_preview((GTMenuCarPreviewView *)menu, 1, id, id, 0, -1, 0, 0, -1);
+                    gtmenu_queue_car_preview((GTMenu *)menu, 1, id, id, 0, -1, 0, 0, -1);
                 } else
                     target = 0x80000019;
             } else
@@ -460,7 +410,7 @@ unsigned int gtmenu_handle_panel_action(unsigned char *menu, unsigned int *box, 
             flags = preview_car->mods;
             color = GTMenuFindCarVariantIndex(id, preview_car->variant);
             value = preview_car->value;
-            gtmenu_queue_car_preview((GTMenuCarPreviewView *)menu, 1, id, base, color, selected, (flags & ~0x1f00) != 0, flags, value);
+            gtmenu_queue_car_preview((GTMenu *)menu, 1, id, base, color, selected, (flags & ~0x1f00) != 0, flags, value);
             goto normal;
         }
         case 174:
@@ -482,10 +432,10 @@ normal:
             target = box[3];
         }
         PlayMenuSound(1);
-        *(int *)(menu + 444) = target;
-        *(int *)(menu + 448) = 0;
-        menu[452] = 3;
-        *(short *)(menu + 412) = MENU_TRANSITION_FRAMES;
+        ((GTMenu *)menu)->m_panel_target = target;
+        ((GTMenu *)menu)->m_panel_return = 0;
+        ((GTMenu *)menu)->m_busy_b = 3;
+        ((GTMenu *)menu)->m_input_delay = MENU_TRANSITION_FRAMES;
         sound = 0;
     }
 check:
@@ -497,15 +447,15 @@ check:
                 PlayMenuSound(1);
                 strcpy(g_gtmenu_selected_event_name, name);
                 {
-                    struct Cursor *cursor;
+                    GTMenuScene *cursor;
                     struct SavedCursor *state = (struct SavedCursor *)g_overlay_transition_state;
 
                     state->mode = 3;
                     sound = 0;
-                    cursor = (struct Cursor *)(menu + 764);
-                    state->id = cursor->id;
-                    { int saved = cursor->index; state->index = saved; }
-                    menu[113] = 1;
+                    cursor = &((GTMenu *)menu)->m_scene;
+                    state->id = cursor->index;
+                    { int saved = cursor->selection; state->index = saved; }
+                    ((GTMenu *)menu)->m_exit_flag = 1;
                 }
             } else {
                 int expected;
@@ -519,23 +469,23 @@ check:
                 if (ok != expected) {
                     PlayMenuSound(0);
                     sound = 0;
-                    *(int *)(menu + 448) = 0;
-                    *(int *)(menu + 444) = message;
-                    menu[452] = 3;
-                    *(short *)(menu + 412) = MENU_TRANSITION_FRAMES;
+                    ((GTMenu *)menu)->m_panel_return = 0;
+                    ((GTMenu *)menu)->m_panel_target = message;
+                    ((GTMenu *)menu)->m_busy_b = 3;
+                    ((GTMenu *)menu)->m_input_delay = MENU_TRANSITION_FRAMES;
                 } else {
                     PlayMenuSound(1);
                     strcpy(g_gtmenu_selected_event_name, name);
                     {
-                        struct Cursor *cursor;
+                        GTMenuScene *cursor;
                         struct SavedCursor *state = (struct SavedCursor *)g_overlay_transition_state;
 
                         state->mode = 2;
                         sound = 0;
-                        cursor = (struct Cursor *)(menu + 764);
-                        state->id = cursor->id;
-                        { int saved = cursor->index; state->index = saved; }
-                        menu[113] = 1;
+                        cursor = &((GTMenu *)menu)->m_scene;
+                        state->id = cursor->index;
+                        { int saved = cursor->selection; state->index = saved; }
+                        ((GTMenu *)menu)->m_exit_flag = 1;
                     }
                 }
             }
@@ -547,147 +497,147 @@ check:
         color = GTMenuGetCarTable29Value(index, entry->id != entry->paint);
         PlayMenuSound(1);
         gtmenu_set_fixed_price_purchase_record((GtMenuRecord *)g_gtmenu_action_record, index);
-        *(int *)(menu + 456) = index;
-        menu[460] = 3;
-        menu[461] = color;
-        *(short *)(menu + 412) = MENU_TRANSITION_FRAMES;
+        ((GTMenu *)menu)->m_wheel_key = index;
+        ((GTMenu *)menu)->m_busy_c = 3;
+        ((GTMenu *)menu)->m_wheel_color = color;
+        ((GTMenu *)menu)->m_input_delay = MENU_TRANSITION_FRAMES;
         sound = 0;
     }
     switch (action) {
     case 3:
         gtmenu_reset_transaction_stage((GtMenuRecord *)g_gtmenu_action_record);
-        *(int *)(menu + 504) = 1;
-        *(int *)(menu + 444) = GTMenuGetCursorReturnTarget((GtMenuPanel *)(menu + 764));
-        *(int *)(menu + 448) = 0;
-        menu[452] = 3;
-        *(short *)(menu + 412) = MENU_TRANSITION_FRAMES;
+        ((GTMenu *)menu)->m_flags = 1;
+        ((GTMenu *)menu)->m_panel_target = GTMenuGetCursorReturnTarget(&((GTMenu *)menu)->m_scene);
+        ((GTMenu *)menu)->m_panel_return = 0;
+        ((GTMenu *)menu)->m_busy_b = 3;
+        ((GTMenu *)menu)->m_input_delay = MENU_TRANSITION_FRAMES;
         PlayMenuSound(1);
         break;
     case 2: {
         GtMenuRecord *record = (GtMenuRecord *)g_gtmenu_action_record;
-        unsigned char *current = menu + 764;
-        record->variant = GTMenuGetPreviewCarVariantCode((CarPaletteState *)(current + 40));
+        GTMenuScene *current = &((GTMenu *)menu)->m_scene;
+        record->variant = GTMenuGetPreviewCarVariantCode(&current->preview);
         target = gtmenu_execute_transaction_stage(record);
         if (!target) {
-            *(int *)(menu + 504) = 1;
-            target = GTMenuGetCursorReturnTarget((GtMenuPanel *)current);
+            ((GTMenu *)menu)->m_flags = 1;
+            target = GTMenuGetCursorReturnTarget(current);
         }
-        *(int *)(menu + 444) = target;
-        *(int *)(menu + 448) = 0;
-        menu[452] = 3;
-        *(short *)(menu + 412) = MENU_TRANSITION_FRAMES;
+        ((GTMenu *)menu)->m_panel_target = target;
+        ((GTMenu *)menu)->m_panel_return = 0;
+        ((GTMenu *)menu)->m_busy_b = 3;
+        ((GTMenu *)menu)->m_input_delay = MENU_TRANSITION_FRAMES;
         PlayMenuSound(1);
         break;
     }
     case 16:
-        *(int *)(menu + 504) = 1;
+        ((GTMenu *)menu)->m_flags = 1;
         if (gtmenu_reset_transaction_stage_and_check_sale((GtMenuRecord *)g_gtmenu_action_record)) {
-            *(int *)(menu + 444) = gtmenu_get_older_panel_target((GtMenuPanel *)(menu + 764));
-        *(int *)(menu + 448) = 1;
-        menu[452] = 3;
-        *(short *)(menu + 412) = MENU_TRANSITION_FRAMES;
+            ((GTMenu *)menu)->m_panel_target = gtmenu_get_older_panel_target(&((GTMenu *)menu)->m_scene);
+        ((GTMenu *)menu)->m_panel_return = 1;
+        ((GTMenu *)menu)->m_busy_b = 3;
+        ((GTMenu *)menu)->m_input_delay = MENU_TRANSITION_FRAMES;
         } else {
-            *(int *)(menu + 444) = GTMenuGetCursorReturnTarget((GtMenuPanel *)(menu + 764));
-        *(int *)(menu + 448) = 0;
-        menu[452] = 3;
-        *(short *)(menu + 412) = MENU_TRANSITION_FRAMES;
+            ((GTMenu *)menu)->m_panel_target = GTMenuGetCursorReturnTarget(&((GTMenu *)menu)->m_scene);
+        ((GTMenu *)menu)->m_panel_return = 0;
+        ((GTMenu *)menu)->m_busy_b = 3;
+        ((GTMenu *)menu)->m_input_delay = MENU_TRANSITION_FRAMES;
         }
         PlayMenuSound(1);
         break;
     case 18:
-        *(int *)(menu + 444) = GTMenuGetCursorReturnTarget((GtMenuPanel *)(menu + 764));
-        *(int *)(menu + 448) = 1;
-        menu[452] = 3;
-        *(short *)(menu + 412) = MENU_TRANSITION_FRAMES;
+        ((GTMenu *)menu)->m_panel_target = GTMenuGetCursorReturnTarget(&((GTMenu *)menu)->m_scene);
+        ((GTMenu *)menu)->m_panel_return = 1;
+        ((GTMenu *)menu)->m_busy_b = 3;
+        ((GTMenu *)menu)->m_input_delay = MENU_TRANSITION_FRAMES;
         PlayMenuSound(1);
         break;
     case 157:
         id = GTMenu_SelectNextUpgradeValue();
-        gtmenu_queue_car_preview((GTMenuCarPreviewView *)menu, 3, id, id, 0, -1, 0, 0, -1);
-        *(short *)(menu + 412) = 4;
+        gtmenu_queue_car_preview((GTMenu *)menu, 3, id, id, 0, -1, 0, 0, -1);
+        ((GTMenu *)menu)->m_input_delay = 4;
         PlayMenuSound(1);
         break;
     case 6:
         id = box[4];
         gtmenu_set_car_purchase_record((GtMenuRecord *)g_gtmenu_action_record, id, 0);
-        gtmenu_queue_car_preview((GTMenuCarPreviewView *)menu, 1, id, id, 0, -1, 0, 0, -1);
+        gtmenu_queue_car_preview((GTMenu *)menu, 1, id, id, 0, -1, 0, 0, -1);
         break;
     case 170:
         gtmenu_set_garage_car_record((GtMenuRecord *)g_gtmenu_action_record, g_gtmenu_box_a.selected);
-        *(int *)(menu + 444) = gtmenu_evaluate_transaction_action((GtMenuRecord *)g_gtmenu_action_record);
-        *(int *)(menu + 504) = 0;
-        *(int *)(menu + 448) = 0;
-        menu[452] = 3;
-        *(short *)(menu + 412) = MENU_TRANSITION_FRAMES;
+        ((GTMenu *)menu)->m_panel_target = gtmenu_evaluate_transaction_action((GtMenuRecord *)g_gtmenu_action_record);
+        ((GTMenu *)menu)->m_flags = 0;
+        ((GTMenu *)menu)->m_panel_return = 0;
+        ((GTMenu *)menu)->m_busy_b = 3;
+        ((GTMenu *)menu)->m_input_delay = MENU_TRANSITION_FRAMES;
         PlayMenuSound(1);
         break;
     case 171:
         gtmenu_set_type7_record((GtMenuRecord *)g_gtmenu_action_record, g_gtmenu_box_a.selected);
-        *(int *)(menu + 444) = gtmenu_evaluate_transaction_action((GtMenuRecord *)g_gtmenu_action_record);
-        *(int *)(menu + 504) = 0;
-        *(int *)(menu + 448) = 0;
-        menu[452] = 3;
-        *(short *)(menu + 412) = MENU_TRANSITION_FRAMES;
+        ((GTMenu *)menu)->m_panel_target = gtmenu_evaluate_transaction_action((GtMenuRecord *)g_gtmenu_action_record);
+        ((GTMenu *)menu)->m_flags = 0;
+        ((GTMenu *)menu)->m_panel_return = 0;
+        ((GTMenu *)menu)->m_busy_b = 3;
+        ((GTMenu *)menu)->m_input_delay = MENU_TRANSITION_FRAMES;
         PlayMenuSound(1);
         break;
     case 13:
         if (GTMenu_HasAtLeast50RacePrizes() && (selected + garage->cars)->value) {
             garage->extra -= 50;
-            *(short *)(menu + 462) = 3;
-            GTMenuStartFastPanelAnimation((GTMenuActionByteShortView *)(menu + 764));
+            ((GTMenu *)menu)->m_sub_mode = 3;
+            GTMenuStartFastPanelAnimation(&((GTMenu *)menu)->m_scene);
             PlayMenuSound(1);
         } else
             PlayMenuSound(0);
         break;
     case 5:
-        target = gtmenu_lookup_active_record_value((GtMenuPanel *)(menu + 764));
+        target = gtmenu_lookup_active_record_value(&((GTMenu *)menu)->m_scene);
         if (target) {
-            *(int *)(menu + 444) = target;
-        *(int *)(menu + 448) = 0;
-        menu[452] = 3;
-        *(short *)(menu + 412) = MENU_TRANSITION_FRAMES;
+            ((GTMenu *)menu)->m_panel_target = target;
+        ((GTMenu *)menu)->m_panel_return = 0;
+        ((GTMenu *)menu)->m_busy_b = 3;
+        ((GTMenu *)menu)->m_input_delay = MENU_TRANSITION_FRAMES;
             PlayMenuSound(1);
         } else
             PlayMenuSound(0);
         break;
     case 11:
         {
-            struct Cursor *cursor;
+            GTMenuScene *cursor;
             struct SavedCursor *state = (struct SavedCursor *)g_overlay_transition_state;
 
             state->mode = 0;
-            cursor = (struct Cursor *)(menu + 764);
-            state->id = cursor->id;
-            { int saved = cursor->index; state->index = saved; }
-            menu[113] = 1;
+            cursor = &((GTMenu *)menu)->m_scene;
+            state->id = cursor->index;
+            { int saved = cursor->selection; state->index = saved; }
+            ((GTMenu *)menu)->m_exit_flag = 1;
         }
         break;
     case 4:
         target = gtmenu_evaluate_transaction_action((GtMenuRecord *)g_gtmenu_action_record);
         if (target) {
-            *(int *)(menu + 504) = 0;
-            *(int *)(menu + 444) = target;
-        *(int *)(menu + 448) = 0;
-        menu[452] = 3;
-        *(short *)(menu + 412) = MENU_TRANSITION_FRAMES;
+            ((GTMenu *)menu)->m_flags = 0;
+            ((GTMenu *)menu)->m_panel_target = target;
+        ((GTMenu *)menu)->m_panel_return = 0;
+        ((GTMenu *)menu)->m_busy_b = 3;
+        ((GTMenu *)menu)->m_input_delay = MENU_TRANSITION_FRAMES;
             PlayMenuSound(1);
         } else
             PlayMenuSound(0);
         break;
     case 19:
         target = 0x8000002e;
-        *(int *)(menu + 444) = target;
-        *(int *)(menu + 448) = 0;
-        menu[452] = 3;
-        *(short *)(menu + 412) = MENU_TRANSITION_FRAMES;
+        ((GTMenu *)menu)->m_panel_target = target;
+        ((GTMenu *)menu)->m_panel_return = 0;
+        ((GTMenu *)menu)->m_busy_b = 3;
+        ((GTMenu *)menu)->m_input_delay = MENU_TRANSITION_FRAMES;
         PlayMenuSound(1);
         break;
     case 149:
     case 150:
         if (direction)
-            GTMenuCyclePreviewCarColor((CarPaletteState *)(menu + 804), 1);
+            GTMenuCyclePreviewCarColor(&((GTMenu *)menu)->m_scene.preview, 1);
         else
-            GTMenuCyclePreviewCarColor((CarPaletteState *)(menu + 804), -1);
+            GTMenuCyclePreviewCarColor(&((GTMenu *)menu)->m_scene.preview, -1);
         PlayMenuSound(1);
         break;
     case 9:
@@ -696,11 +646,11 @@ check:
     default:
         if ((unsigned)(action - 20) <= 50) {
             gtmenu_set_current_car_part_record((GtMenuRecord *)g_gtmenu_action_record, action - 20);
-            *(int *)(menu + 444) = gtmenu_evaluate_transaction_action((GtMenuRecord *)g_gtmenu_action_record);
-        *(int *)(menu + 504) = 0;
-        *(int *)(menu + 448) = 0;
-        menu[452] = 3;
-        *(short *)(menu + 412) = MENU_TRANSITION_FRAMES;
+            ((GTMenu *)menu)->m_panel_target = gtmenu_evaluate_transaction_action((GtMenuRecord *)g_gtmenu_action_record);
+        ((GTMenu *)menu)->m_flags = 0;
+        ((GTMenu *)menu)->m_panel_return = 0;
+        ((GTMenu *)menu)->m_busy_b = 3;
+        ((GTMenu *)menu)->m_input_delay = MENU_TRANSITION_FRAMES;
                 PlayMenuSound(1);
         } else {
             result = 0;
@@ -755,7 +705,7 @@ void GTLoadingMenu::on_draw()
     r->x = 0;
     r->y = 0;
     r->h = 480;
-    gpu_alloc_draw_mode(m_ot_layer.ot, 64);
+    gpu_alloc_draw_mode((unsigned long *)m_ot_layer.ot, 64);
 }
 
 struct CursorImage g_gtmenu_cursor_images[2] = {
@@ -795,13 +745,9 @@ unsigned g_gtmenu_icons_40x26[7][3] = {
     { 0x67207f50, 0x001a0028, 0x00000018 },
 };
 unsigned g_gtmenu_icon_40x24[3] = { 1730248568, 1572904, 24 };
-#if GT2_VIDEO_NTSC && GT2_DISC_GT_MODE
-unsigned g_gtmenu_icon_16x20[7] = {
-    0x67228000, 0x00140010, 0x00000018, 0x002c002c, 0x0027002b, 0x00290028, 0x0000002a,
+unsigned g_gtmenu_icon_16x20[GT2_GTMENU_ICON_16X20_WORDS] = {
+    GT2_GTMENU_ICON_16X20_INIT,
 };
-#else
-unsigned g_gtmenu_icon_16x20[3] = { 0x67228000, 0x00140010, 0x00000018 };
-#endif
 #if GT2_HAS_GTMENU_LANGUAGE_TIM
 short g_gtmenu_lang_tim[8] = { 44, 44, 43, 39, 40, 41, 42, 0 };
 #endif

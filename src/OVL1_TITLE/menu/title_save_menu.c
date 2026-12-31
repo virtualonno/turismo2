@@ -1,0 +1,604 @@
+#include "menu/menu_draw.h"
+#include "gt2_config.h"
+#include "gt2_timing.h"
+#include "race/race_game_state.h"
+#include "title/title_state.h"
+#include "title_ui/title_glyph_quad.h"
+#include "title/title_vec.h"
+#include "title_ui/title_common_glyphs.h"
+#include "title_ui/title_text_draw.h"
+#include "title_ui/title_fade.h"
+#include "title_ui/title_menu_controls.h"
+
+enum {
+    TITLE_SAVE_PHASE_START = 0,
+    TITLE_SAVE_PHASE_CONFIRM = 1,
+    TITLE_SAVE_PHASE_DRAW = 2,
+    TITLE_SAVE_PHASE_UPDATE = 3,
+    TITLE_SAVE_PHASE_PANEL = 4,
+    TITLE_SAVE_PHASE_FADE = 6,
+    TITLE_SAVE_PHASE_QUERY = 8,
+    TITLE_SAVE_INPUT_NONE = -2,
+    TITLE_SAVE_INPUT_BACK = -1
+};
+
+const char g_title_empty_message = 0;
+
+static void title_prepare_text_glyphs(const unsigned char *entries)
+{
+    struct TextureState *texture = g_title_state->texture;
+    if (!g_game_state.language_id)
+        texture_loader_rasterize_glyph_codes(texture, entries);
+}
+
+/* Center the string using a 12-pixel advance per two-byte code. Missing glyphs still consume their advance. */
+void title_draw_centered_wtext(int ot, unsigned char *text, int x, int y, int color)
+{
+    struct TextureState *state = g_title_state->texture;
+    const unsigned char *p;
+    int width = 0;
+
+    if (g_game_state.language_id)
+        return;
+    {
+        const unsigned char *scan;
+        for (scan = text; *scan; scan += 2)
+            width += 12;
+    }
+    x -= width >> 1;
+    for (p = text; ; p += 2) {
+        struct TextureGlyph *glyph;
+        if (!p[0])
+            break;
+        glyph = findOrAllocateTextureGlyph(state, (p[0] << 8) | p[1]);
+        if (glyph) {
+            struct TitleGlyphQuad *quad = (struct TitleGlyphQuad *)enqueueTextureGlyphQuad(glyph, (unsigned int *)ot, color);
+            quad->x0 = x;
+            quad->y0 = y;
+            quad->x1 = x + 15;
+            quad->y1 = y;
+            quad->x2 = x;
+            quad->y2 = y + 31;
+            quad->x3 = x + 15;
+            quad->y3 = y + 31;
+            quad->tpage = (quad->tpage & ~0x60) | 0x20;
+        }
+        x += 12;
+    }
+}
+
+void title_prepare_message_pair_glyphs(void)
+{
+    TitleState *s = g_title_state;
+    if (!g_game_state.language_id) {
+        title_prepare_common_glyphs();
+        title_prepare_text_glyphs((const unsigned char *)s->message_line1);
+        title_prepare_text_glyphs((const unsigned char *)s->message_line2);
+    }
+}
+
+void title_prepare_error_glyphs(void)
+{
+    TitleState *s = g_title_state;
+    if (!g_game_state.language_id) {
+        title_prepare_common_glyphs();
+        title_prepare_text_glyphs((const unsigned char *)s->error_text);
+    }
+}
+
+static int title_sum_selected_save_sizes(void)
+{
+    TitleState *s = g_title_state;
+    char *dir = (char *)s + 6684;
+    int total = 0;
+    int i = 0;
+    int off = 2440;
+
+    for (;;) {
+        char flag;
+        if (i >= 32)
+            break;
+        flag = s->save_selection_flags[i];
+        if (flag)
+            total += ((TitleSaveEntry *)(dir + off))->sector_count;
+        off += sizeof(TitleSaveEntry);
+        i++;
+    }
+    return total;
+}
+
+int title_count_selected_saves(void)
+{
+    TitleState *s = g_title_state;
+    int count = 0;
+    int i;
+    for (i = 0; i < 32; i++)
+        if (s->save_selection_flags[i])
+            count++;
+    return count;
+}
+
+static int title_count_saves_with_selection(void)
+{
+    TitleState *s = g_title_state;
+    int n = s->destination_save_count;
+
+    return n + title_count_selected_saves();
+}
+
+static int title_remaining_save_space(void)
+{
+    TitleState *s = g_title_state;
+    int n = s->destination_sector_capacity;
+    (void)&n;
+
+    n -= countUsedSectors(s->destination_sector_usage);
+    return n - title_sum_selected_save_sizes();
+}
+
+static int title_get_save_capacity(void)
+{
+    return g_title_state->destination_sector_capacity;
+}
+
+/* An already selected entry can always be deselected. For a new selection, status is 1 for insufficient space, 2 for the 32-entry limit, or 0 on success. */
+int title_can_toggle_save_selection(int index, int *status)
+{
+    TitleState *s = g_title_state;
+    int remaining = title_remaining_save_space();
+
+    *status = 0;
+    if (s->save_selection_flags[index] == 1)
+        return 1;
+    *status = 1;
+    remaining -= s->card_slot_b.entries[index].sector_count;
+    if (remaining < 0)
+        return 0;
+    *status = 2;
+    if (title_count_saves_with_selection() == 32)
+        return 0;
+    *status = 0;
+    return 1;
+}
+
+void title_toggle_save_selection(int index)
+{
+    TitleState *s = g_title_state;
+    if (s->save_selection_flags[index] == 1)
+        s->save_selection_flags[index] = 0;
+    else
+        s->save_selection_flags[index] = 1;
+}
+
+/* Clear all 33 flag bytes, although the selection count and size scans only visit the first 32. */
+static void title_clear_save_selection(void)
+{
+    TitleState *s = g_title_state;
+    int i;
+
+    for (i = 0; i < 33; i++)
+        s->save_selection_flags[i] = 0;
+}
+
+void title_snapshot_save_capacity_and_usage(void)
+{
+    TitleState *s = g_title_state;
+    short *p = s->save_capacity_bar;
+    int v = s->destination_sector_capacity;
+
+    p[0] = v;
+    p[1] = countUsedSectors(s->destination_sector_usage);
+}
+
+void title_draw_save_capacity_summary(int ot, int mode)
+{
+    TitleState *state = g_title_state;
+    TitleLabelText text;
+    char buf[256];
+    TitleLabelText *p;
+    int style;
+
+    initKeyText(&text, state->key_text_init_value);
+    p = &text;
+    p->flags = (p->flags & ~0x600000) | 0x200000;
+    p->draw = (unsigned long *)ot;
+    applyFontStyle(&p->font, &g_title_small_font_style);
+    style = 1;
+    p->shadow = style;
+    p->color = 0x024a4136;
+    if (mode) {
+        int width;
+        TitleCardSlotHeader *slot = (TitleCardSlotHeader *)state->card_slot_a;
+        short *bar;
+        int free_blocks;
+        crt_sprintf_gtos_alias(buf, g_title_save_count_and_capacity_formats, slot->count);
+        width = measureTextWithFixedWidthDigits(p, buf, style, 0);
+        drawTextWithFixedWidthDigits(p, buf, 320 - width, 138, style, -2, 0);
+        free_blocks = slot->sector_capacity;
+        free_blocks -= countUsedSectors(state->destination_sector_usage);
+        crt_sprintf_gtos_alias(buf, g_title_save_count_and_capacity_formats + 25, free_blocks, title_get_save_capacity());
+        width = measureTextWithFixedWidthDigits(p, buf, style, 0);
+        drawTextWithFixedWidthDigits(p, buf, 320 - width, 158, style, -2, 0);
+        bar = state->save_capacity_bar;
+        bar[1] = countUsedSectors(state->destination_sector_usage);
+        menu_draw_range_bar(bar, ot, 176, 170, 128, 0, 0);
+    } else {
+        int width;
+        int free_blocks;
+        crt_sprintf_gtos_alias(buf, g_title_save_count_and_capacity_formats, title_count_saves_with_selection());
+        width = measureTextWithFixedWidthDigits(p, buf, 1, 0);
+        drawTextWithFixedWidthDigits(p, buf, 320 - width, 138, style, -2, 0);
+        free_blocks = title_remaining_save_space();
+        crt_sprintf_gtos_alias(buf, g_title_save_count_and_capacity_formats + 25, free_blocks, title_get_save_capacity());
+        width = measureTextWithFixedWidthDigits(p, buf, 1, 0);
+        drawTextWithFixedWidthDigits(p, buf, 320 - width, 158, style, -2, 0);
+        menu_draw_range_bar(state->save_capacity_bar, ot, 176, 170, 128, 0, title_sum_selected_save_sizes());
+    }
+}
+
+void title_draw_selected_save_count(int ot)
+{
+    TitleLabelText text;
+    char buf[256];
+    TitleLabelText *p;
+    int width;
+    int style = 1;
+
+    initKeyText(&text, g_title_state->key_text_init_value);
+    p = &text;
+    p->draw = (unsigned long *)ot;
+    p->flags = (p->flags & ~0x600000) | 0x200000;
+    applyFontStyle(&p->font, &g_title_small_font_style);
+    p->shadow = style;
+    p->color = 0x024a4136;
+    crt_sprintf_gtos_alias(buf, g_title_selected_save_count_format, title_count_selected_saves());
+    width = measureTextWithFixedWidthDigits(p, buf, style, 0);
+    drawTextWithFixedWidthDigits(p, buf, 320 - width, 224, style, -2, 0);
+}
+
+unsigned int title_save_entry_list_callback(int phase, struct InputStream *stream_args, unsigned int entry_index, unsigned int unused_callback_arg)
+{
+    TitleDrawArgs *args = (TitleDrawArgs *)stream_args;
+    int index = (int)entry_index;
+    TitleState *state = g_title_state;
+    int flag = 1;
+    int x;
+    int result = 0;
+    char *item = 0;
+    TitleLabelText text;
+    unsigned long *draw = (unsigned long *)(4 + args->draw);
+    short *menu = args->menu;
+    int y, width;
+    int offset;
+    short mode;
+    TitleLabelText *style;
+
+    x = args->x;
+    y = args->y;
+    width = args->width;
+    initKeyText(&text, state->key_text_init_value);
+    style = &text;
+    style->shadow = flag;
+    switch (phase) {
+    case TITLE_SAVE_PHASE_DRAW:
+        break;
+    case TITLE_SAVE_PHASE_PANEL: {
+        int active;
+        {
+            short *ok_field = (short *)(index * sizeof(TitleSlotItem) + (char *)&state->slot_items[0].ok);
+            flag = *ok_field == 1;
+        }
+        active = menu[19] >= 0;
+        active |= menu[19] < -1;
+        if (active) {
+            int scaled = (menu[18] * 128 / menu[10] * width) >> 7;
+            if (scaled) {
+                int color = 0x5a4a3e;
+                if (!flag)
+                    color = 0x08082a;
+                g_title_save_entry_label_style.color = color;
+                offset = 128 - menu[18] * 128 / menu[10];
+                if (offset < 0)
+                    offset = 0;
+                offset = (offset * 176) >> 7;
+                if (state->save_selection_flags[index]) {
+                    unsigned int c0 = 0;
+                    unsigned int c1 = 0x5a8c32;
+                    struct MenuGradientRect grad;
+                    int text_x = x + offset;
+                    int text_w;
+                    applyFontStyle(&style->font, &g_title_large_font_style);
+                    style->flags = (style->flags & ~0x600000) | 0x200000;
+                    style->color = 0x020a5a5a;
+                    style->draw = draw;
+                    text_w = drawSpacedText(style, g_title_save_selection_label, text_x - 152, y + 24, 1);
+                    grad.x = text_x - 156;
+                    grad.w = text_w + 8;
+                    grad.y = y - 4;
+                    grad.h = 34;
+                    c1 = menu_interpolate_color((unsigned char *)&c0, (unsigned char *)&c1, scaled, 128);
+                    grad.start_color = c1;
+                    grad.end_color = menu_interpolate_color((unsigned char *)&c1, (unsigned char *)&c0, 32, 128);
+                    drawSemiTransparentGradientRect(draw, &grad);
+                    gpu_alloc_draw_mode(draw, 544);
+                    drawSemiTransparentGradientRect(draw, &grad);
+                    gpu_alloc_draw_mode(draw, 576);
+                }
+                {
+                    short *kind_field = (short *)(index * sizeof(TitleSlotItem) + (char *)&state->slot_items[0].kind);
+                    mode = *kind_field;
+                }
+                if (!mode)
+                    item = (char *)state + index * (int)sizeof(TitleSaveEntry) + 9124;
+                drawEventPanel(&g_title_save_entry_label_style, draw, style, item, x + offset, y, scaled, mode);
+            }
+        }
+        break;
+    }
+    case TITLE_SAVE_PHASE_FADE:
+        break;
+    case TITLE_SAVE_PHASE_QUERY:
+        result = index[state->slot_items].ok == 1;
+        break;
+    }
+    return result;
+}
+
+int title_are_replay_transfer_cards_ready(int check_dest_formatted)
+{
+    TitleState *s = g_title_state;
+    short *status = s->status;
+    int ok = status[0] == 0;
+
+    if (check_dest_formatted)
+        ok &= status[1] == 0;
+    else
+        ok &= (status[1] == 0) | (status[1] == 3);
+    if (ok)
+        ok &= card_has_replay_file((unsigned char *)&s->card_slot_b, 0) != 0;
+    return ok;
+}
+
+static int title_get_replay_transfer_status_messages(char **line1, char **line2, int detail)
+{
+    TitleState *s = g_title_state;
+    int result = 0;
+    int changed = 0;
+
+    *line1 = (char *)&g_title_empty_message;
+    *line2 = (char *)&g_title_empty_message;
+    switch (s->status[0]) {
+    case TITLE_SAVE_PHASE_DRAW:
+        *line1 = (char *)&g_title_text_table;
+        changed = 1;
+        break;
+    case 3:
+        *line1 = &g_title_card1_no_replay_message;
+        changed = 1;
+        break;
+    case TITLE_SAVE_PHASE_PANEL:
+        *line1 = &g_title_card1_status4_message;
+        changed = 1;
+        break;
+    case TITLE_SAVE_PHASE_START:
+        if (card_has_replay_file((unsigned char *)&s->card_slot_b, 0))
+            break;
+        *line1 = &g_title_card1_no_replay_message;
+        changed = 1;
+        break;
+    case TITLE_SAVE_PHASE_CONFIRM:
+        *line1 = &g_title_card1_status1_message;
+        changed = 1;
+        break;
+    }
+    {
+        int status = s->status[1];
+        int selector = status;
+        switch (selector) {
+        case TITLE_SAVE_PHASE_DRAW:
+            *line2 = &g_title_card2_status2_message;
+            changed = 1;
+            break;
+        case TITLE_SAVE_PHASE_UPDATE:
+            if (!detail)
+                break;
+            *line2 = &g_title_card2_status3_detail_message;
+            changed = 1;
+            break;
+        case TITLE_SAVE_PHASE_PANEL:
+            *line2 = &g_title_card2_status4_message;
+            changed = 1;
+            break;
+        case TITLE_SAVE_PHASE_CONFIRM:
+            *line2 = &g_title_card2_status1_message;
+            changed = 1;
+            break;
+        }
+    }
+    if (!changed)
+        result = 1;
+    return result;
+}
+
+int title_replay_transfer_delay(int phase, int unused_ot)
+{
+    TitleState *s = g_title_state;
+    int next = -1;
+    switch (phase) {
+    case TITLE_SAVE_PHASE_START:
+        s->timer = GT2_MENU_DELAY_FRAMES;
+        break;
+    case TITLE_SAVE_PHASE_CONFIRM:
+        if (--s->timer < 0)
+            next = 2;
+        break;
+    case TITLE_SAVE_PHASE_DRAW:
+        break;
+    }
+    return next;
+}
+
+int title_confirm_replay_transfer(int phase, int ot)
+{
+    TitleState *state = g_title_state;
+    int selection = state->transfer_prompt_selection;
+    int next = -1;
+
+    switch (phase) {
+    case TITLE_SAVE_PHASE_START: {
+        struct MenuSlotMenu *menu = (struct MenuSlotMenu *)state->transfer_prompt_menu;
+        play_menu_sfx(0);
+        slot_menu_open(menu);
+        menu->selection = 0;
+        state->message_line1 = (char *)&g_title_empty_message;
+        state->message_line2 = (char *)&g_title_empty_message;
+        title_prepare_message_pair_glyphs();
+        break;
+    }
+    case TITLE_SAVE_PHASE_CONFIRM:
+        switch (selection) {
+        case TITLE_SAVE_INPUT_BACK:
+        case TITLE_SAVE_PHASE_CONFIRM:
+            next = 22;
+            break;
+        case TITLE_SAVE_PHASE_START:
+            play_menu_sfx(1);
+            next = 2;
+            break;
+        }
+        break;
+    case TITLE_SAVE_PHASE_DRAW: {
+        TitleLabelText text;
+        TitleLabelText *p;
+        initKeyText(&text, state->key_text_init_value);
+        applyFontStyle(&text.font, &g_title_large_font_style);
+        p = &text;
+        p->flags = (p->flags & ~0x600000) | 0x200000;
+        p->color = 0x022a485c;
+        p->shadow = 1;
+        p->draw = (unsigned long *)ot;
+        if (!g_game_state.language_id) {
+            title_draw_centered_wtext(ot, (unsigned char *)state->error_text, 176, 274, 0x02606060);
+        } else {
+            drawSpacedTextCentered(p, state->error_text, 176, 290, 1);
+        }
+        break;
+    }
+    }
+    return next;
+}
+
+int title_check_replay_transfer_cards(int phase, int unused_ot)
+{
+    TitleState *state = g_title_state;
+    int selection = state->card_check_selection;
+    int next = -1;
+
+    switch (phase) {
+    case TITLE_SAVE_PHASE_START: {
+        short *p = (short *)&state->toggle_a;
+        if (p[12] >= 0) {
+            short *q;
+            p[12] = ~(unsigned short)p[2];
+            q = (short *)&state->toggle_b;
+            q[9] = ~(unsigned short)q[8];
+        }
+        if (state->status[1] == 3) {
+            next = 3;
+            break;
+        }
+        slot_menu_open(state->card_check_menu);
+    }
+    case TITLE_SAVE_PHASE_CONFIRM: {
+        char *line1;
+        char *line2;
+        int ok = title_get_replay_transfer_status_messages(&line1, &line2, 1);
+
+        if (!ok) {
+            state->message_line1 = line1;
+            state->message_line2 = line2;
+        } else {
+            state->message_line1 = g_title_card_ready_message_pair;
+            state->message_line2 = g_title_card_ready_message_pair + 25;
+        }
+        title_prepare_message_pair_glyphs();
+        {
+            struct MenuSlotMenu *menu = (struct MenuSlotMenu *)state->card_check_menu;
+            menu->colors[0] = 0x0280400c;
+            if (!ok && !menu->selection)
+                menu->colors[0] = 0x02080830;
+        }
+        switch (state->status[1]) {
+        case 3:
+            play_menu_sfx(7);
+            slot_menu_begin_close(state->card_check_menu);
+            next = 3;
+            break;
+        case TITLE_SAVE_PHASE_START:
+            if (!card_has_replay_file(state->card_slot_a, 1)) {
+                slot_menu_begin_close(state->card_check_menu);
+                next = 5;
+                break;
+            }
+        default:
+            switch (selection) {
+            case TITLE_SAVE_INPUT_BACK:
+            case TITLE_SAVE_PHASE_CONFIRM:
+                slot_menu_begin_close(state->card_check_menu);
+                next = 22;
+                break;
+            case TITLE_SAVE_PHASE_START:
+                if (title_are_replay_transfer_cards_ready(1)) {
+                    play_menu_sfx(1);
+                    slot_menu_begin_close(state->card_check_menu);
+                    title_clear_save_selection();
+                    next = 9;
+                    if (!card_has_replay_file(state->card_slot_a, 1))
+                        next = 5;
+                } else {
+                    play_menu_sfx(0);
+                }
+                break;
+            }
+            break;
+        }
+        break;
+    }
+    case TITLE_SAVE_PHASE_DRAW:
+        break;
+    }
+    return next;
+}
+
+int title_confirm_replay_destination_setup(int phase, int unused_ot)
+{
+    TitleState *state = g_title_state;
+    int selection = state->save_entry_selection;
+    int next = -1;
+    switch (phase) {
+    case TITLE_SAVE_PHASE_START: {
+        unsigned char *menu = state->save_entry_menu;
+        slot_menu_open(menu);
+        menu[125] = 1;
+        state->message_line1 = g_title_card2_status3_prompt_line1;
+        state->message_line2 = g_title_card2_status3_prompt_line2;
+        title_prepare_message_pair_glyphs();
+        state->toggle_a.mask = 0;
+        state->toggle_b.mask = 0;
+    }
+    case TITLE_SAVE_PHASE_CONFIRM:
+        if (state->status[1] != 3) {
+            slot_menu_begin_close(state->save_entry_menu);
+            next = 2;
+        } else {
+            switch (selection) {
+            case TITLE_SAVE_INPUT_BACK:
+            case TITLE_SAVE_PHASE_CONFIRM: next = 22; break;
+            case TITLE_SAVE_PHASE_START: play_menu_sfx(1); next = 4; break;
+            }
+        }
+        break;
+    case TITLE_SAVE_PHASE_DRAW: break;
+    }
+    return next;
+}

@@ -1,14 +1,26 @@
 /* Car preparation overlay: part table loading, RGB555-to-HSV color selection, garage slot updates, and race setup entry construction. */
 #include "game_state.h"
-#include "car_parts.h"
-#include "carprep_init.h"
-#include "packed_table.h"
+#include "car/car_parts.h"
+#include "car/carprep_init.h"
+#include "car/packed_table.h"
 #include <string.h>
-#include "car_part_loader.h"
-#include "packed_table_directory.h"
-#include "carprep_setup.h"
-#include "race.h"
-#include "arcade_dispatch.h"
+#include "car/car_part_loader.h"
+#include "car/packed_table_directory.h"
+#include "car/carprep_setup.h"
+#include "race/race.h"
+#include "race/race_block_base.h"
+#include "arcade/arcade_dispatch.h"
+
+enum {
+    CARPREP_TABLE_DIRECTORY_OVERRIDE = 2,
+    CARPREP_PICK_SLOT_FIRST = 0,
+    CARPREP_PICK_SLOT_SECOND = 1,
+    CARPREP_SETUP_KIND_FRONT = 2,
+    CARPREP_SETUP_KIND_REAR = 3,
+    CARPREP_SETUP_KIND_SPECIAL = 4,
+    CARPREP_MENU_MODE_INITIAL = 0,
+    CARPREP_MENU_MODE_EXIT = 6
+};
 
 static CarPrepState s_carprep_state_copy;
 static unsigned char s_carprep_work_buffer[0xc8000];
@@ -82,9 +94,9 @@ static int carprep_min3(int a, int b, int c)
     return a;
 }
 
-static inline void *entry_data(GameState *gs, int i)
+static inline CarSettingsSpec *entry_data(GameState *gs, int i)
 {
-    return gs->entry_records[i];
+    return (CarSettingsSpec *)gs->entry_records[i];
 }
 
 static void carprep_rgb555_to_hsv(unsigned short col, short *hsv)
@@ -158,7 +170,7 @@ static int carprep_pick_model_and_color(CarPick *dst, struct PackedTableDirector
     int ok;
     struct StrideTable *t;
 
-    if (table_directory_mode == 2)
+    if (table_directory_mode == CARPREP_TABLE_DIRECTORY_OVERRIDE)
         t = &override_table_directory->tables[1];
     else
         t = &group->tables[1];
@@ -173,8 +185,8 @@ retry:
 pick:
     {
         k = next_seeded_random(seed) % count;
-        color = models->entry[k] >> 26;
-        model = models->entry[k];
+        color = models->data.entry[k] >> 26;
+        model = models->data.entry[k];
         ok = is_car_available_in_current_region(*(int *)stride_table_get_row(table, (model & 0xffff) - 1)) == 1;
         if (!ok) goto pick;
     }
@@ -237,10 +249,10 @@ static void carprep_select_car_color(CarColorDst *dst, int car_id, int color_ind
     dst->color_val = col;
 }
 
-static inline void *race_tables(int flag)
+static inline struct PackedTableDirectory *race_tables(int flag)
 {
-    void *t = (void *)g_license_test_table_directory;
-    void *a = (void *)g_gtmenu_event_directory;
+    struct PackedTableDirectory *t = g_license_test_table_directory;
+    struct PackedTableDirectory *a = (struct PackedTableDirectory *)g_gtmenu_event_directory;
     if (flag != 0)
         t = a;
     return t;
@@ -250,9 +262,10 @@ static inline void *race_tables(int flag)
  * tables, selects randomized opponent models and colors, and packs six entries. */
 RaceSetup *carprep_prepare_race_setup(int load, int flag, RaceDef *def, void *car1, CarPick *pick1, void *car2, CarPick *pick2)
 {
+    enum { CARPREP_ENTRY_TYPE_FIRST_PICK = 3, CARPREP_ENTRY_TYPE_SECOND_PICK = 4 };
     CarPick picks[6];
     int seed;
-    void *tables;
+    struct PackedTableDirectory *tables;
     RaceSetup *setup;
     const ModelList *models;
     CarPick *pick, *list;
@@ -270,7 +283,7 @@ RaceSetup *carprep_prepare_race_setup(int load, int flag, RaceDef *def, void *ca
         setup->initial_dirt_q12 = 0;
         seed = disp_wait_vsync(0);
         memset(setup, 0, sizeof(*setup));
-        setup->tag = *(RaceTag *)(base + 1);
+        setup->tag = ((struct RaceBlockBase *)base)->tag;
         setup->kind[0] = 2;
         setup->kind[1] = 2;
         setup->kind[2] = 4;
@@ -318,15 +331,15 @@ RaceSetup *carprep_prepare_race_setup(int load, int flag, RaceDef *def, void *ca
             pick = &list[i];
             entry = &setup->entries[i];
             color = 0;
-            type = 1;
+            type = CARPREP_PICK_SLOT_SECOND;
             switch (i) {
-            case 0:
+            case CARPREP_PICK_SLOT_FIRST:
                 if (pick1 != 0)
-                    type = 3;
+                    type = CARPREP_ENTRY_TYPE_FIRST_PICK;
                 break;
-            case 1:
+            case CARPREP_PICK_SLOT_SECOND:
                 if (pick2 != 0)
-                    type = 4;
+                    type = CARPREP_ENTRY_TYPE_SECOND_PICK;
                 break;
             }
             memset(entry, 0, sizeof(*entry));
@@ -342,10 +355,10 @@ RaceSetup *carprep_prepare_race_setup(int load, int flag, RaceDef *def, void *ca
             {
                 void *src = car2;
                 switch (type) {
-                case 2:
-                case 3:
+                case CARPREP_SETUP_KIND_FRONT:
+                case CARPREP_SETUP_KIND_REAR:
                     src = car1;
-                case 4:
+                case CARPREP_SETUP_KIND_SPECIAL:
                     build_packed_car_record(src, &entry->rec);
                     break;
                 default:
@@ -407,7 +420,7 @@ static CarPrepEntry *carprep_set_entry_from_source(CarPrepEntryList *list, int i
 {
     CarPrepEntry *entry = &list->entries[i];
     CarRecord *rec;
-    void *data = entry_data(&g_game_state, i);
+    CarSettingsSpec *data = entry_data(&g_game_state, i);
     if (type >= 0) {
         memset(entry, 0, sizeof(*entry));
         entry->active = 1;
@@ -419,7 +432,7 @@ static CarPrepEntry *carprep_set_entry_from_source(CarPrepEntryList *list, int i
     entry->value = src->variant;
     entry->rec = src->setup;
     rec = &entry->rec;
-    ((unsigned char *)rec)[122] |= 0x40;
+    rec->derived.status_flags |= 0x40;
     strcpy(entry->name, get_car_variant_trailing_data(entry->car_id));
     list->garage_slot_a = a;
     list->garage_slot_b = b;
@@ -445,7 +458,7 @@ static void carprep_populate_garage_entries(CarPrepState *state)
     int i, a;
 
     switch (state->mode) {
-    case 0:
+    case CARPREP_MENU_MODE_INITIAL:
         for (i = 0; ; i++) {
             if (i >= 2)
                 return;
@@ -456,14 +469,14 @@ static void carprep_populate_garage_entries(CarPrepState *state)
             }
         }
         break;
-    case 6:
+    case CARPREP_MENU_MODE_EXIT:
         a = state->first;
         if (a >= 0) {
             carprep_set_entry_from_source(entries, 0, 0, 3, state->car_flag,
                           carprep_load_car(&g_game_state, a, state->second, state->force_parts), a, state->second);
         }
         break;
-    case 4:
+    case CARPREP_SETUP_KIND_SPECIAL:
         a = state->first;
         if (a >= 0) {
             GarageSlot *slot = &((GameState *)base)->save.garages[a];
@@ -495,7 +508,7 @@ void carprep_run_overlay(void)
     if (state->active) {
         g_license_test_table_directory = load_car_data_table_directory(s_carprep_work_buffer, 0xc8000);
         carprep_populate_garage_entries(&s_carprep_state_copy);
-        if (state->mode == 6)
+        if (state->mode == CARPREP_MENU_MODE_EXIT)
             carprep_load_garage_car_source(state->first, state->second);
     }
     overlay_switch_to_entry(0, race_session_overlay_entry, 0);

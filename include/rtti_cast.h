@@ -1,7 +1,7 @@
 #ifndef RTTI_CAST_H
 #define RTTI_CAST_H
 
-#include <stddef.h>
+typedef unsigned int size_t;
 
 extern "C++" {
 

@@ -1,7 +1,7 @@
 #ifndef GAME_STATE_H
 #define GAME_STATE_H
 
-#include "car_prep_entry.h"
+#include "car/car_prep_entry.h"
 
 /* A garage keeps the original car ID even when a racing modification
  * changes the model used for the preview and the race entry. */

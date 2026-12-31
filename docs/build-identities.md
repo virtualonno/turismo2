@@ -1,10 +1,20 @@
 # Build identities
 
-Gran Turismo 2 targets six MODE2/2352 retail discs (`GRANTURISMO2` ISO 9660 volume ID): Arcade Mode and Simulation / Gran Turismo Mode across North America, Japan, and Europe. Every disc targeted here is the latest bugfixed retail pressing available for its disc and region, including North America's Rev 1 Arcade disc (`SCUS-94455`, as no Rev 2 Arcade pressing exists), North America's Rev 2 Simulation disc (`SCUS-94488`, v1.2), Japan's Rev 1 Gran Turismo disc (`SCPS-10117`, v1.1), Japan's single retail Arcade pressing (`SCPS-10116`), and Europe's single 5-language PAL pressings (`SCES-02380` and `SCES-12380`, which incorporate all NTSC Rev 1 and Rev 2 fixes).
+Gran Turismo 2 targets six MODE2/2352 retail discs (`GRANTURISMO2` ISO 9660 volume ID): Arcade Mode
+and Simulation / Gran Turismo Mode across North America, Japan, and Europe. Every disc targeted
+here is the latest bugfixed retail pressing available for its disc and region, including North
+America's Rev 1 Arcade disc (`SCUS-94455`, as no Rev 2 Arcade pressing exists), North America's
+Rev 2 Simulation disc (`SCUS-94488`, v1.2), Japan's Rev 1 Gran Turismo disc (`SCPS-10117`, v1.1),
+Japan's single retail Arcade pressing (`SCPS-10116`), and Europe's single 5-language PAL pressings
+(`SCES-02380` and `SCES-12380`, which incorporate all NTSC Rev 1 and Rev 2 fixes).
 
-Because each disc carries one main PS-X executable (`BOOT` + `RESIDENT`) plus a compressed `GT2.OVL` archive containing all six runtime overlays (`OVL0_RACE` through `OVL5_MOVIE`), the six discs span 48 logical programs and 47 distinct binaries, as Europe's Arcade and Gran Turismo discs ship a byte-identical `OVL3_CARPREP.bin`.
+Because each disc carries one main PS-X executable (`BOOT` + `RESIDENT`) plus a compressed
+`GT2.OVL` archive containing all six runtime overlays (`OVL0_RACE` through `OVL5_MOVIE`), the six
+discs span 48 logical programs and 47 distinct binaries, as Europe's Arcade and Gran Turismo discs
+ship a byte-identical `OVL3_CARPREP.bin`.
 
-All digests below are SHA-256. No retail disc images, executables, overlays, or vendor SDK archives are committed to this repository.
+All digests below are SHA-256. No retail disc images, executables, overlays, or vendor SDK archives
+are committed to this repository.
 
 ## Retail discs (MODE2/2352)
 
@@ -17,11 +27,19 @@ All digests below are SHA-256. No retail disc images, executables, overlays, or 
 | `europe/sim` | Gran Turismo 2 (Europe) (En,Fr,De,Es,It) (Disc 2) (Gran Turismo Mode) | `SCES-12380` | Single PAL pressing | PAL (50 Hz, 5-lang) | 710,226,384 B | `a8af76c1eccabfadfc1efc43b83dd85d43553866ec9862f6225ca5f880bc1d21` | `38bbbc111b8ab688ccb531bc6e130b5e842834559d05c711a776643b047577a2` | `1999-12-19T18:20:12+09:00` | `1999-12-28T08:26:47Z` |
 | `usa/sim` | Gran Turismo 2 (USA) (Simulation Mode) (Rev 2) | `SCUS-94488` | Rev 2 (v1.2; latest US Sim) | NTSC-U/C (60 Hz) | 691,850,208 B | `d0ab6e70539601057590a36299543c0adad219254d712f7d4273219094ed5031` | `7be0a8eca327558e522f5de70adcab5611177ec94cbcf1ef39e216676011383d` | `1999-10-12T22:43:26+09:00` | `1999-12-29T06:32:30Z` |
 
-Rows above are ordered chronologically by the Unix build timestamps embedded in `GT2.OVL`'s gzip headers (`1999-11-28` through `1999-12-29`). ISO 9660 mastering timestamps reflect disc-authoring timestamps in JST (`+09:00`). Because Polyphony Digital pressed the Arcade discs before issuing the late-December GT/Simulation patches, the Arcade discs preserve earlier `OVL4_GTMENU` code inside `GT2.OVL` while the Simulation/GT and PAL discs carry the final bugfixed code.
+Rows above are ordered chronologically by the Unix build timestamps embedded in `GT2.OVL`'s gzip
+headers (`1999-11-28` through `1999-12-29`). ISO 9660 mastering timestamps reflect disc-authoring
+timestamps in JST (`+09:00`). Because Polyphony Digital pressed the Arcade discs before issuing the
+late-December GT/Simulation patches, the Arcade discs preserve earlier `OVL4_GTMENU` code inside
+`GT2.OVL` while the Simulation/GT and PAL discs carry the final bugfixed code.
 
 ## Main PS-X executables (`RESIDENT` + `BOOT`) and `GT2.OVL` containers
 
-Every PS-X executable loads at `t_addr = 0x80010000` with `gp0 = 0x00000000` and initial `$sp = 0x801fff00` (`SYSTEM.CNF`: `TCB = 4`, `EVENT = 10`). File sizes include the `0x800`-byte PS-X EXE header. On all six discs, `pc0 - 0x80010000 == align16(sizeof(OVL0_RACE))`: `0x80010000..pc0` holds the initial `BOOT` overlay (subsequently overwritten by `GT2.OVL` overlays at runtime), while `pc0..end` holds the permanent `RESIDENT` core.
+Every PS-X executable loads at `t_addr = 0x80010000` with `gp0 = 0x00000000` and initial
+`$sp = 0x801fff00` (`SYSTEM.CNF`: `TCB = 4`, `EVENT = 10`). File sizes include the `0x800`-byte
+PS-X EXE header. On all six discs, `pc0 - 0x80010000 == align16(sizeof(OVL0_RACE))`:
+`0x80010000..pc0` holds the initial `BOOT` overlay (subsequently overwritten by `GT2.OVL` overlays
+at runtime), while `pc0..end` holds the permanent `RESIDENT` core.
 
 | Build | Main EXE | EXE size | Main EXE SHA-256 | `BOOT` / overlay slot | `RESIDENT` (`pc0..end`) | `GT2.OVL` size | `GT2.OVL` SHA-256 |
 | --- | --- | ---: | --- | --- | --- | ---: | --- |
@@ -38,7 +56,8 @@ Embedded Sony SDK RCS stamps present in all six main executables:
 
 ## Initial `BOOT` overlay images (`0x80010000`)
 
-The initial `BOOT` program occupies the prefix of each main PS-X executable (`0x80010000` up to the zero-padded boundary before `pc0`) and is relinked independently as its own executable image:
+The initial `BOOT` program occupies the prefix of each main PS-X executable (`0x80010000` up to the
+zero-padded boundary before `pc0`) and is relinked independently as its own executable image:
 
 | Build | Program | Raw size (hex / dec) | Routines | SHA-256 |
 | --- | --- | --- | ---: | --- |
@@ -51,7 +70,13 @@ The initial `BOOT` program occupies the prefix of each main PS-X executable (`0x
 
 ## `GT2.OVL` container round-trip and unpacked overlay tables
 
-Each disc's `GT2.OVL` begins with a 48-byte (`0x30`-byte) little-endian directory of six `(u32 offset, u32 compressed_size)` pairs, followed immediately at `0x30` by six `gzip -9` streams (`FLG = 0x00`, `XFL = 2`, `OS = 3` Unix), each zero-padded to a 4-byte boundary. Re-compressing all 36 unpacked overlays with GNU `gzip -9 -n` (restoring the recorded 4-byte `mtime` and `OS = 3`) reproduces 35 of 36 overlays byte for byte (5 of 6 `GT2.OVL` containers round-trip identically); only `japan/arcade` `OVL0_RACE.bin` differs by 1 byte in the final deflate flush block (144,269 B original vs 144,268 B under modern GNU `gzip`, inflating to identical bytes).
+Each disc's `GT2.OVL` begins with a 48-byte (`0x30`-byte) little-endian directory of six
+`(u32 offset, u32 compressed_size)` pairs, followed immediately at `0x30` by six `gzip -9` streams
+(`FLG = 0x00`, `XFL = 2`, `OS = 3` Unix), each zero-padded to a 4-byte boundary. Re-compressing all
+36 unpacked overlays with GNU `gzip -9 -n` (restoring the recorded 4-byte `mtime` and `OS = 3`)
+reproduces 35 of 36 overlays byte for byte (5 of 6 `GT2.OVL` containers round-trip identically);
+only `japan/arcade` `OVL0_RACE.bin` differs by 1 byte in the final deflate flush block (144,269 B
+original vs 144,268 B under modern GNU `gzip`, inflating to identical bytes).
 
 ### `usa/sim`: `SCUS_944.88` (USA Simulation Mode, Rev 2)
 
@@ -141,3 +166,20 @@ Each disc's `GT2.OVL` begins with a 48-byte (`0x30`-byte) little-endian director
 | `LIBPRESS.LIB` (4.6) | Sony Runtime Library 4.6 MDEC decoder | `6ed87fda121f6dfa1a48de964599413cca3480cdb7b28cda438caef35055c159` |
 | `LIBSND.LIB` (4.6) | Sony Runtime Library 4.6 sound library (unreferenced in link) | `d19d56b7254c9f6407ee4a0d3ad27d809410cf5139720e46b395a42fd986f01f` |
 | `LIBSPU.LIB` (4.6) | Sony Runtime Library 4.6 SPU library (unreferenced in link) | `d471f46615137a1f47bcee6c6f2262f8f6954180283f1f2a6488d82e430584b4` |
+
+## Runtime verification target scenarios
+
+All nine deterministic lockstep runtime traces bind to their corresponding disc `.cue` and main
+executable digests above (details in [runtime-verification.md](runtime-verification.md)):
+
+| Scenario | Build & main EXE | Scope / role | Frames |
+| --- | --- | --- | ---: |
+| `boot_us_sim` | `usa/sim` (`SCUS_944.88`) | Boot-to-title NTSC 60 Hz (`BOOT` -> `OVL1_TITLE`) | 720 |
+| `boot_us_arcade` | `usa/arcade` (`SCUS_944.55`) | Boot-to-title NTSC 60 Hz (`BOOT` -> `OVL5_MOVIE` -> `OVL1_TITLE`) | 720 |
+| `boot_jp_sim` | `japan/sim` (`SCPS_101.17`) | Boot-to-title NTSC-J 60 Hz (`BOOT` -> `OVL1_TITLE`) | 720 |
+| `boot_jp_arcade` | `japan/arcade` (`SCPS_101.16`) | Boot-to-title NTSC-J 60 Hz (`BOOT` -> `OVL5_MOVIE` -> `OVL1_TITLE`) | 720 |
+| `boot_eu_sim` | `europe/sim` (`SCES_123.80`) | Boot-to-title PAL 50 Hz (`BOOT` -> `OVL1_TITLE`) | 720 |
+| `boot_eu_arcade` | `europe/arcade` (`SCES_023.80`) | Boot-to-title PAL 50 Hz (`BOOT` -> `OVL5_MOVIE` -> `OVL1_TITLE`) | 720 |
+| `gtmenu_us_sim` | `usa/sim` (`SCUS_944.88`) | GT Mode entry (`BOOT` -> `OVL1_TITLE` -> `OVL4_GTMENU`) | 1,600 |
+| `race_us_arcade` | `usa/arcade` (`SCUS_944.55`) | Full Arcade-to-3D race chain (`BOOT` -> `OVL5` -> `OVL1` -> `OVL2` -> `OVL3` -> `OVL0`) | 2,400 |
+| `gt2_arcade_race_3d` | `usa/arcade` (`SCUS_944.55`) | Reactive 3D Arcade driving proof (overlay load, launch, steering, braking, active racing) | 3,750 |

@@ -1,6 +1,7 @@
 #include "gt2_config.h"
-#include "boot_logo_images.h"
-#include "rect.h"
+#include "gt2_boot_config.h"
+#include "boot/boot_logo_images.h"
+#include "render/view_buffers.h"
 
 #if GT2_LOCALE_EU
 static char boot_notice_eu[] = {
@@ -30,20 +31,10 @@ static char boot_logo_scee[] = {
 #endif
 
 struct BootImage boot_images[] = {
-#if GT2_LOCALE_JP
-    { boot_notice,    152, 1, 1 },
-    { boot_logo_scei, 152, 1, 0 },
-    { boot_logo_pdi,  152, GT2_DISC_GT_MODE, 0 },
-#elif GT2_LOCALE_US
-    { boot_logo_scea, 152, 1, 0 },
-    { boot_notice,    152, GT2_DISC_GT_MODE, 1 },
-#else
-    { boot_logo_scee, 152, 1, 0 },
-    { boot_notice_eu, 152, GT2_DISC_GT_MODE, 1 },
-#endif
+    GT2_BOOT_IMAGES_INIT,
     { 0, 0, 0, 0 }
 };
 
-struct Rect boot_logo_framebuffer_rect = { 0, 0, 640, 512 };
+ViewRect boot_logo_framebuffer_rect = { 0, 0, 640, 512 };
 short boot_logo_clut_rect[4] = { 768, 511, 256, 1 };
 short boot_logo_texture_rect[4] = { 640, 0, 160, 511 };

@@ -1,10 +1,10 @@
 #include <memory.h>
-#include "boot_game_state_defaults.h"
+#include "boot/boot_game_state_defaults.h"
 #include "gt2_config.h"
 #include "gt2_boot_config.h"
 #include "game_state.h"
 #include "gt2_volume_ids.h"
-#include "save_records_and_garage.h"
+#include "save/save_records_and_garage.h"
 #include "boot_internal.h"
 
 /* Keep the indexed byte offset together before adding the state base. */
@@ -30,6 +30,15 @@ static inline int is_rank_slot(int index)
     return index < 10;
 }
 
+#define BOOT_INIT_OPTION_TAIL(options) \
+    (options)[174] = 0; \
+    (options)[175] = 0; \
+    (options)[177] = 1; \
+    (options)[178] = 1; \
+    (options)[179] = GT2_DEFAULT_OPTION_179; \
+    (options)[180] = 192; \
+    (options)[181] = 1
+
 /* Reset options, controller defaults, garages, course/license/machine-test records, and career state for a fresh save. */
 void boot_init_game_state_defaults(void)
 {
@@ -53,19 +62,11 @@ void boot_init_game_state_defaults(void)
 #if GT2_DEFAULT_OPTION_REGION == 1
     on = 1;
     options[0] = on;
-#else
-    options[0] = GT2_DEFAULT_OPTION_REGION;
-#endif
-    options[174] = 0;
-    options[175] = 0;
-    options[177] = 1;
-    options[178] = 1;
-    options[179] = GT2_DEFAULT_OPTION_179;
-    options[180] = 192;
-    options[181] = 1;
-#if GT2_DEFAULT_OPTION_REGION == 1
+    BOOT_INIT_OPTION_TAIL(options);
     p = options + on;
 #else
+    options[0] = GT2_DEFAULT_OPTION_REGION;
+    BOOT_INIT_OPTION_TAIL(options);
     p = options + 1;
     on = 1;
 #endif

@@ -1,45 +1,67 @@
 #ifndef OVL2_ARCADE_INTERNAL_H
 #define OVL2_ARCADE_INTERNAL_H
 
-#include "table_hook.h"
-#include "vector_copy.h"
-#include "rect.h"
-#include "gradient_rect.h"
-#include "menu_draw.h"
-#include "menu_display.h"
-#include "menu_list_api.h"
-#include "race_key_text.h"
-#include "record_view_entry.h"
-#include "arcade_entry.h"
-#include "arcade_record_menu.h"
-#include "arcade_car_menu_api.h"
-#include "arcade_menu_support.h"
-#include "arcade_pair_state.h"
-#include "arcade_record_flags.h"
-#include "carprep_setup.h"
-#include "arcade_cpp_abi.h"
+#include "menu/screen_transition.h"
 
-struct ArcadeFontTable;
+#include "arcade/arcade_movie_close.h"
+#include "render/sprite_payload.h"
+
+#include "car/table_hook.h"
+#include "render/vector_copy.h"
+#include "rect.h"
+#include "render/gradient_rect.h"
+#include "menu/menu_draw.h"
+#include "menu/menu_display.h"
+#include "menu/menu_list_api.h"
+#include "race_ui/race_key_text.h"
+#include "arcade/record_view_entry.h"
+#include "arcade/arcade_entry.h"
+#include "arcade/arcade_record_menu.h"
+#include "arcade/arcade_car_menu_api.h"
+#include "arcade/arcade_menu_support.h"
+#include "arcade/arcade_pair_state.h"
+#include "arcade/arcade_record_flags.h"
+#include "car/carprep_setup.h"
+#include "car/car_parts.h"
+#include "car/packed_table_directory.h"
+#include "arcade_cpp_abi.h"
+#include "render/bitmap_font.h"
+#include "arcade/arcade_font_table.h"
+#include "render/textured_quad.h"
+#include "car/packed_lookup_api.h"
+#include "routine_api.h"
+#include "render/resident_render_api.h"
+#include "arcade/arcade_ring.h"
+#include "car/engine_curve.h"
+#include "car/wheel_geometry.h"
+
 struct ArcadeCallback;
 struct ArcadeFlags;
 struct ArcadeLoader;
 struct ArcadeSequence;
 struct TextureState;
+struct TextureGlyph;
 struct SpriteTile;
+struct SlotSet;
+struct MenuSlotSet;
+struct MenuDialogState;
+struct UiAnimState;
+struct SessionCourse;
 struct PanelSprite;
 struct VolumeKey;
 struct BitSet;
 
 typedef struct ArcadeCallbackSlot {
-    unsigned char _unk_0x00[0x70];
+    struct PsxViewLoopDoubleBufferFields view;
     char busy;
-    int arg0;
-    int arg1;
+    int callback_fn;
+    int callback_arg;
 } ArcadeCallbackSlot;
 
 typedef struct {
     unsigned short texturePage;
-    unsigned char _unk_0x02[6];
+    unsigned short prim_reserved;
+    unsigned int color_tag;
     unsigned short x;
     unsigned short y;
     unsigned char u;
@@ -54,7 +76,7 @@ struct ArcadeMovieFlags {
     signed char active;
     signed char stopRequested;
     signed char movieInitialized;
-    void *movieInitData;
+    unsigned char *movieInitData;
     short movieInitParam;
 };
 
@@ -75,16 +97,38 @@ struct ArcadeLapRecord {
 };
 
 struct ArcadeLoadMeter {
-    unsigned char _unk_0x00[12];
+    short x, y, step, height;
+    int segments;
     int color;
     int size;
 };
 
 struct ArcadeRecordMenuPanel {
-    unsigned char _unk_0x00[4];
+    short width, height;
     unsigned short fade_code;
-    unsigned char _unk_0x06[18];
+    short reserved_flags;
+    unsigned int colors[4];
     short panelState;
+    unsigned short menuTransitionState;
+};
+
+struct ArcadeRecordHandlerState {
+    unsigned char cardContext[12];
+    short *cardPortStatuses;
+    short selectedPort;
+    unsigned char cardSelectionContext[18];
+    unsigned char *errorMessage;
+    unsigned char *primaryPrompt;
+    unsigned char *secondaryPrompt;
+    short textStyle;
+    short delayFrames;
+    struct ArcadeRecordMenuPanel menuPanel;
+    ScreenSlot menus[5];
+    struct ArcadeLoadMeter transferMeter;
+    unsigned char transferContext[32];
+    short transferStatus;
+    unsigned short transferStatusFlags;
+    unsigned char *cardBlock;
 };
 
 struct ArcadeRecordCardMenuSlot {
@@ -111,34 +155,34 @@ struct ArcadeRecordCardState {
     short panelState;
     struct ArcadeRecordCardMenuSlot recordMenus[2];
     unsigned char unavailableCardMenu;
-    /* opaque-witness: this card-page gap is not read or written by OVL2's
-     * compiled callers; its retail stride is fixed by unavailableCardSelection. */
-    unsigned char reserved_before_unavailable_selection[147];
+    /* This card-page context is not read or written by OVL2's compiled
+     * callers; its retail stride is fixed by unavailableCardSelection. */
+    unsigned char unavailable_selection_context[147];
     short unavailableCardSelection;
     struct ArcadeRecordCardTransferSlot transferSlots[2];
-    void *cardBlock;
+    unsigned char *cardBlock;
 };
 
 struct ArcadeEntryAvailabilityFlags {
     unsigned char a : 1, b : 1, c : 1;
 };
 
-struct ArcadeEntryModeState {
-    unsigned char _unk_0x00[20];
-    int mode;
-    int flag;
-};
-
 struct ArcadeEntryModeContext {
-    unsigned char _unk_0x00[228];
-    unsigned char _unk_0xe4[228];
-    struct ArcadeEntryModeState *entry;
+    struct PsxViewLoopDoubleBufferFields view;
+    signed char busy;
+    int (*callback)(unsigned char *, int, int);
+    unsigned char *callback_arg;
+    ViewOtLayer layers[6];
+    unsigned char pads[2][100];
+    unsigned char input[32];
+    char *text;
+    struct ArcadeCountdown *entry;
 };
 
 struct ArcadeMenuTextStyle {
     Vec3 font;
     unsigned int flags;
-    void *draw;
+    unsigned long *draw;
     unsigned int color;
 };
 
@@ -147,15 +191,21 @@ struct ArcadeTextRef {
 };
 
 struct ArcadeMenuPageHeader {
-    unsigned char _unk_0x00[8];
-    void (*callback)(void *, void *);
+    int (*init)(unsigned char *, int);
+    int (*update)(unsigned char *, int);
+    void (*callback)(unsigned char *, unsigned char *);
     unsigned int color;
     char *title;
 };
 
 struct ArcadeMenuPageOwner {
-    unsigned char _unk_0x00[226];
-    unsigned char _unk_0xe2[226];
+    struct PsxViewLoopDoubleBufferFields view;
+    signed char busy;
+    int (*callback)(unsigned char *, int, int);
+    unsigned char *callback_arg;
+    ViewOtLayer layers[6];
+    unsigned char pads[2][100];
+    unsigned char input[32];
     struct ArcadeMenuTextStyle *text;
     struct ArcadeMenuPageHeader *page;
 };
@@ -172,47 +222,46 @@ struct PairSprite {
     short w, h;
 };
 
-struct PairQuad {
-    unsigned int color;
-    short x0, y0; unsigned char u0, v0; unsigned short clut;
-    short x1, y1; unsigned char u1, v1; unsigned short tpage;
-    short x2, y2; unsigned char u2, v2; unsigned char _unk_0x1e[2];
-    short x3, y3; unsigned char u3, v3; unsigned char _unk_0x26[2];
-};
 
 struct ArcadeEntryView {
-    unsigned char _unk_0x00[4];
+    unsigned short tpage;
+    unsigned short clut;
     unsigned short volume_entry;
-    unsigned char _unk_0x06[2];
+    unsigned short entry_reserved;
     int id;
-    unsigned char _unk_0x0c[1];
+    char texture_page_index;
     char index;
     char active;
-    unsigned char _unk_0x0f[1];
+    char initialized;
     char loading;
     char loaded;
     int wheel_volume_file_index;
-    unsigned char _unk_0x18[6];
+    char callback_registered;
+    char callback_pending;
+    char ready_to_complete;
+    char decode_stage;
+    char owns_loader;
+    char cancel_pending;
     char model_ready;
     char texture_ready;
     char wheel_data_available;
     char changed;
-    unsigned char _unk_0x22[2];
     int model_bytes_available;
     int size0;
     int texture_bytes_available;
     int size1;
     int wheel_bytes_available;
     int wheel_file_size;
-    unsigned char _unk_0x3c[8];
+    int inflate_offset;
+    char *model_buffer;
     unsigned short *entry;
 };
 
 struct ArcadeCallback {
-    unsigned char _unk_0x00[112];
+    struct PsxViewLoopDoubleBufferFields view;
     char active;
-    void (*notify)(void *, int, int);
-    void *context;
+    void (*notify)(unsigned char *, int, int);
+    unsigned char *context;
 };
 
 typedef struct {
@@ -227,54 +276,84 @@ struct ArcadeBufferReadState {
 
 struct ArcadeCarLoaderBuffers {
     char *palette, *images;
-    void *src0, *src1;
+    unsigned char *src0, *src1;
     unsigned short *work;
-    void *scratch;
-};
-
-struct ArcadeCarLoaderScratchSlot {
-    /* opaque-witness: each 251-byte decode scratch slot is passed to the
-     * loader as a byte buffer; no field access exists in any owning build. */
-    unsigned char opaque_data[251];
+    unsigned char *scratch;
 };
 
 struct ArcadeCarLoaderCtx {
-    unsigned char _unk_0x00[12];
+    unsigned short tpage;
+    unsigned short clut;
+    unsigned short volume_entry;
+    unsigned short entry_reserved;
+    int car_id;
     char page;
-    unsigned char _unk_0x0d[4];
+    signed char variant_index;
+    char load_complete;
+    char load_initialized;
+    char load_phase;
     char loaded;
-    unsigned char _unk_0x12[6];
+    int wheel_volume_file_index;
     char active;
-    unsigned char _unk_0x19[1];
+    char callback_pending;
     char done;
     char stage;
-    unsigned char _unk_0x1c[4];
+    char owns_loader;
+    char cancel_pending;
+    char model_ready;
+    char texture_ready;
     char available;
-    unsigned char _unk_0x21[3];
+    unsigned char palette_dirty;
     unsigned int count0, size0, count1, size1;
-    unsigned char _unk_0x34[8];
+    unsigned int wheel_bytes_read, wheel_file_size;
     unsigned int offset;
     struct ArcadeCarLoaderBuffers buffers;
-    struct ArcadeCarLoaderScratchSlot scratchSlots[4];
+    ArcadeRing ring;
+    CarRecord car_record;
+    CarSettingsSpec spec;
+    DynoCurve dyno;
+    int compute_max_power;
     short index;
 };
 
 struct ArcadeCarPaletteState {
-    unsigned char _unk_0x00[12];
+    unsigned short tpage;
+    unsigned short clut;
+    unsigned short volume_entry;
+    unsigned short entry_reserved;
+    int car_id;
     char texture_page_index;
     char variant_index;
-    unsigned char _unk_0x0e[3];
+    char load_complete;
+    char load_initialized;
+    char load_phase;
     char has_custom_wheels;
-    unsigned char _unk_0x12[50];
+    int wheel_volume_file_index;
+    char callback_registered;
+    char callback_pending;
+    char ready_to_complete;
+    char decode_stage;
+    char owns_loader;
+    char cancel_pending;
+    char model_ready;
+    char texture_ready;
+    char wheel_ready;
+    unsigned char palette_dirty;
+    int stream_progress[7];
+    char *model_buffer;
     char *texture_buffer;
-    unsigned char _unk_0x48[8];
+    char *compressed_model;
+    char *compressed_texture;
     int wheel_tim;
 };
 
 struct ArcadeCarView {
     struct ArcadeEntryView selection;
-    unsigned char _unk_0x48[164];
-    unsigned char _unk_0xec[164];
+    char *compressed_model;
+    char *compressed_texture;
+    unsigned short *wheel_tim;
+    unsigned char *inflate_scratch;
+    ArcadeRing ring;
     char model[132];
     char display[556];
     int state;
@@ -291,7 +370,7 @@ struct ArcadePreviewVector {
 };
 
 struct ArcadePreviewModel {
-    unsigned char active, flag1, flag2, flag3, flag4;
+    unsigned char active, material_variant, brake_lights, draw_shadow, gloss_intensity;
     unsigned short tpage, clut;
     unsigned char *data;
     struct ArcadePreviewMatrix coord;
@@ -302,24 +381,35 @@ struct ArcadePreviewModel {
 struct ArcadePreviewEntry {
     unsigned short tpage, clut;
     char rowMode[10], active;
-    unsigned char _unk_0x0f[49];
+    char load_initialized;
+    char load_phase;
+    char has_custom_wheels;
+    int wheel_volume_file_index;
+    char load_flags[10];
+    int stream_progress[7];
     unsigned char *data;
-    unsigned char _unk_0x44[20];
+    char *texture_buffer;
+    char *compressed_model;
+    char *compressed_texture;
+    unsigned short *wheel_tim;
+    unsigned char *inflate_scratch;
     char ring[1];
 };
 
 struct ArcadePreviewDrawTarget {
-    unsigned char _unk_0x00[8];
+    short min_ot, max_ot;
+    ViewOtLayer *next;
     char *ot;
 };
 
 struct ArcadePreviewSettings {
-    unsigned char _unk_0x00[4];
+    unsigned int active_flags;
     struct Rect view;
     char work[148];
     struct ArcadePreviewVector position;
     short angle, tilt;
-    unsigned char _unk_0xb0[16];
+    short roll;
+    int target_x, target_y, target_z;
     struct Rect rect;
     short left, right, top, bottom, nearZ, farZ;
     char ring, blend;
@@ -344,7 +434,8 @@ typedef struct {
     ArcadeGarageCarModel model;
     int id, unused;
     unsigned short flags, value, code;
-    unsigned char _unk_0x9a[10];
+    unsigned char part_flags[8];
+    unsigned short finish_time;
 } ArcadeGarageCarRecord;
 
 typedef struct {
@@ -360,7 +451,7 @@ struct ArcadeCourseEntryFlag {
 
 struct ArcadeCourseItemDrawCtx {
     int listState;
-    void *draw;
+    unsigned long *draw;
     short x, y, level, alternate, index;
     char *owner;
 };
@@ -376,16 +467,17 @@ struct ArcadeCourseEntryHeader {
 };
 
 struct ArcadeStylePanel {
-    unsigned char _unk_0x00[4];
+    short width, height;
     short level;
-    unsigned char _unk_0x06[18];
+    short flags;
+    unsigned int colors[4];
     short state;
 };
 
 struct ArcadeRecordMenuInitConfig {
     unsigned int work_buf;
     int title_ctx;
-    void *card_ctx;
+    short *card_ctx;
 };
 
 struct ArcadeGroupSaveEntry {
@@ -393,10 +485,10 @@ struct ArcadeGroupSaveEntry {
 };
 
 struct ArcadeCourseGroupSaveData {
-    /* opaque-witness: the preceding save sections are addressed only through
-     * the fixed group-table base at 0x1418 by OVL2's compiled callers. */
-    unsigned char reserved_prefix[0x1388];
-    unsigned char reserved_group_header[144];
+    unsigned char options[182];
+    unsigned char options_align[2];
+    unsigned char career[352];
+    unsigned char course_records[128][36];
     struct ArcadeGroupSaveEntry groups[1][10];
 };
 
@@ -407,14 +499,15 @@ struct ArcadeRankFlagBits {
 };
 
 struct ArcadeCourseRecordMeta {
-    void *ptr;
-    unsigned char _unk_0x04[4];
+    unsigned char *ptr;
+    int entry_color;
     int kind;
     int idx;
 };
 
 struct ArcadeRankFlagsSave {
-    unsigned char _unk_0x00[184];
+    unsigned char options[182];
+    unsigned char options_align[2];
     struct ArcadeRankFlagBits flags[1];
 };
 
@@ -426,12 +519,20 @@ struct ArcadeCourseRecordRow {
 };
 
 struct ArcadeCourseRecordListState {
-    unsigned char _unk_0x00[20];
+    short count;
+    unsigned short wrap_flags;
+    short page_step;
+    short cursor;
+    short width, height, spacing, list_flags, x, y;
     short fade_duration;
-    unsigned char _unk_0x16[14];
+    unsigned short flags;
+    short next_row, row_timer, row_delay;
+    unsigned char active;
+    unsigned char active_align;
+    short step, blink;
     short fade_timer;
     short fade_state;
-    unsigned char _unk_0x28[4];
+    int (*callback)(int, void *, int);
     unsigned int owner;
 };
 
@@ -447,18 +548,12 @@ struct ArcadeCourseRecordListItemCtx {
 struct RecordChoice {
     unsigned char flags, mode;
     short value;
-    void *state;
+    unsigned char *state;
     unsigned int *style, *image;
     int index;
 };
 
-struct ArcadeGlyphQuad {
-    unsigned int color;
-    short x0, y0; unsigned char u0, v0; unsigned short clut;
-    short x1, y1; unsigned char u1, v1; unsigned short tpage;
-    short x2, y2; unsigned char u2, v2; unsigned char _unk_0x1e[2];
-    short x3, y3; unsigned char u3, v3; unsigned char _unk_0x26[2];
-};
+
 
 typedef struct {
     int id;
@@ -487,12 +582,11 @@ struct ArcadeScaledImage {
     unsigned short page;
 };
 
-typedef struct {
+typedef struct ArcadeLayerElement {
     short step;
-    unsigned char _unk_0x02[4];
+    short start_frame, duration;
     short w, h, count;
     unsigned short flags;
-    unsigned char _unk_0x0e[2];
     unsigned int leftColor;
     unsigned int rightColor;
     unsigned int fadeColor;
@@ -500,14 +594,15 @@ typedef struct {
 
 struct ArcadeGradientFade {
     short step;
-    unsigned char _unk_0x02[4];
+    short start_frame, duration;
     short w, h, count;
     unsigned short flags;
-    unsigned char _unk_0x0e[2];
-    unsigned char from0[4], from1[4], to[4];
+    unsigned char from0[4] __attribute__((aligned(4)));
+    unsigned char from1[4];
+    unsigned char to[4];
 };
 
-typedef struct {
+typedef struct ArcadeLayerElementConfig {
     unsigned short width;
     unsigned short height;
     unsigned int leftColor;
@@ -527,16 +622,16 @@ struct ArcadeGraphInitParams {
 
 struct ArcadeGraphInitEntry {
     signed char state, delay;
-    unsigned char _unk_0x02[4];
+    short origin_x, origin_y;
     short x, y;
     signed char bytes[3];
-    unsigned char _unk_0x0d[3];
     int font;
     int values[3];
     short shorts[3];
-    unsigned char _unk_0x26[10];
+    short curve_align;
+    short *left_data, *right_data;
     short frame;
-    unsigned char _unk_0x32[16];
+    short curve_metrics[8];
     short loopEndFrame;
 };
 
@@ -544,11 +639,9 @@ struct ArcadeGraph {
     signed char mode, duration;
     short x, y, w, h;
     signed char label_margin, spacing, size;
-    unsigned char _unk_0x0f[3];
-    void *font;
+    Vec3 *font;
     unsigned char left[4], right[4], bottom[4];
     short limit, max_power, max_torque;
-    unsigned char _unk_0x26[2];
     short *leftData, *rightData;
     short frame, maxLeft, countLeft, stepLeft, maxRight, countRight, stepRight, count, samples;
     short loopEndFrame;
@@ -560,7 +653,7 @@ struct ArcadeLineSegment {
 
 struct ArcadeGarageRawPage {
     short count;
-    unsigned char _unk_0x02[2];
+    short reserved;
     unsigned char cars[100][164];
 };
 
@@ -571,16 +664,16 @@ struct ArcadeGarageRawRecord {
 
 typedef struct {
     unsigned int flags;
-    unsigned char _unk_0x04[156];
+    struct DrawArea area;
     unsigned int pos_x;
     unsigned int pos_y;
     unsigned int position;
     unsigned short angle;
     unsigned short phase;
     unsigned short roll;
-    unsigned int extra0;
-    unsigned int extra1;
-    unsigned int extra2;
+    unsigned int target_x;
+    unsigned int target_y;
+    unsigned int target_z;
     unsigned short rect_x;
     unsigned short rect_y;
     unsigned short rect_w;
@@ -596,48 +689,77 @@ typedef struct {
     unsigned int color;
 } ArcadeCarPreviewState;
 
-typedef struct {
-    unsigned int xy;
-    unsigned int uv_clut;
-    unsigned int wh;
-} ArcadeCarIconSpritePayload;
+typedef SpritePayload ArcadeCarIconSpritePayload;
 
 struct ArcadeMenuState {
-    unsigned char _unk_0x00[20];
+    int (*init)(unsigned char *, int);
+    int (*update)(unsigned char *, int);
+    void (*draw)(unsigned char *, unsigned char *);
+    unsigned int banner_color;
+    char *title;
     int delay, mode, current, refresh, timer, wait;
 };
 
 struct ArcadeSavedMenuState {
-    unsigned char _unk_0x00[20];
+    int (*init)(unsigned char *, int);
+    int (*update)(unsigned char *, int);
+    void (*draw)(unsigned char *, unsigned char *);
+    unsigned int banner_color;
+    char *title;
     int timer, delay, mode, refresh, wait;
 };
 
 struct ArcadePairMenuTimers {
-    unsigned char _unk_0x00[20];
+    int (*init)(unsigned char *, int);
+    int (*update)(unsigned char *, int);
+    void (*draw)(unsigned char *, unsigned char *);
+    unsigned int banner_color;
+    char *title;
     int start, delay, prompt;
 };
 
 struct ArcadeCarSelection {
-    unsigned char _unk_0x00[8];
+    unsigned short tpage;
+    unsigned short clut;
+    unsigned short volume_entry;
+    unsigned short entry_reserved;
     int id;
     char slot_state, index, ready, busy;
-    unsigned char _unk_0x10[241];
-    unsigned char _unk_0x101[241];
-    unsigned char _unk_0x1f2[241];
-    unsigned char _unk_0x2e3[241];
+    char load_phase, has_custom_wheels;
+    int wheel_volume_file_index;
+    char load_flags[10];
+    int stream_progress[7];
+    char *model_buffer, *texture_buffer, *compressed_model, *compressed_texture;
+    unsigned short *wheel_tim;
+    unsigned char *inflate_scratch;
+    ArcadeRing ring;
+    CarRecord car_record;
+    CarSettingsSpec spec;
     char data[4];
 };
 
 struct ArcadeMenuContext {
-    char before_input[420];
+    struct PsxViewLoopDoubleBufferFields view;
+    signed char busy;
+    int (*callback)(unsigned char *, int, int);
+    unsigned char *callback_arg;
+    ViewOtLayer layers[6];
+    unsigned char pads[2][100];
     int input[2][4];
-    void *font;
+    KeyText *font;
     struct ArcadeMenuState *state;
-    char page_stack[76];
-    void *ot;
-    char before_loaders[12];
+    int previous;
+    int pages[16];
+    signed char page_index;
+    short trans_timer;
+    signed char trans_reverse;
+    unsigned long *ot;
+    int update_count;
+    int page_frames;
+    struct ArcadeLoader loader;
     struct ArcadeCarSelection *sel[2];
-    char before_preview[12];
+    int car_load_slots[2];
+    int asset_pack_ready;
     ArcadePairState preview[2];
 };
 
@@ -647,13 +769,19 @@ struct ArcadeColorBox {
 };
 
 struct ArcadeSavedListPanel {
-    unsigned char _unk_0x00[6];
+    short count;
+    unsigned short wrap_flags;
+    short page_step;
     short selected;
-    unsigned char _unk_0x08[12];
+    short width, height, spacing, list_flags, x, y;
     short duration;
-    unsigned char _unk_0x16[14];
+    unsigned short flags;
+    short next_row, row_timer, row_delay;
+    unsigned char active;
+    unsigned char active_align;
+    short step, blink;
     short timer, phase;
-    unsigned char _unk_0x28[4];
+    int (*callback)(int, void *, int);
     char *menu;
 };
 
@@ -662,31 +790,32 @@ struct ArcadeSavedListRow {
     char *state;
     int recordData;
     short x, y, level;
-    unsigned char _unk_0x12[2];
+    short row_index;
     char active;
 };
 
 struct ArcadeSelectionDialogHandler {
-    unsigned char _unk_0x00[8];
+    int (*init)(unsigned char *, int);
+    int (*update)(unsigned char *, int);
     void (*fn)(unsigned int, unsigned int);
     char *state;
 };
 
 struct ArcadeCaptionWidget {
-    unsigned char _unk_0x00[12];
+    Vec3 font;
     short flags;
-    unsigned char _unk_0x0e[2];
-    short x, y;
+    short x __attribute__((aligned(4)));
+    short y;
     int label;
-    unsigned char _unk_0x18[8];
+    unsigned int start_color, end_color;
     char *text;
     char rest[8];
 };
 
 struct ArcadePairCarSelectionSlot {
-    unsigned char _unk_0x00[10];
+    short list_params[5];
     short index, count;
-    unsigned char _unk_0x0e[2];
+    short mode_flags;
     short active;
     short rest[11];
     char *items;
@@ -712,7 +841,7 @@ struct ArcadePanelRow {
 struct ArcadeCarGraphStyle {
     short fields[8];
     int colors[3];
-    void *font;
+    Vec3 *font;
 };
 
 typedef struct {
@@ -728,7 +857,7 @@ struct ArcadeCarPerformanceCurve {
 };
 
 struct ArcadeCarSummary {
-    unsigned char _unk_0x00[1];
+    unsigned char kind;
     unsigned char code, rank, flags;
     short x, y, value;
 };
@@ -740,7 +869,7 @@ struct ArcadeSummaryEntry {
 struct ArcadeCarSummaryTable {
     short count;
     short selected;
-    void *src;
+    struct ArcadeSourceTable *src;
     struct ArcadeSummaryEntry items[100];
 };
 
@@ -750,7 +879,7 @@ struct ArcadeSourceEntry {
 
 struct ArcadeSourceTable {
     short count;
-    unsigned char _unk_0x02[2];
+    short reserved;
     struct ArcadeSourceEntry entries[100];
 };
 
@@ -762,11 +891,9 @@ struct ArcadeTextStyle {
     short hold;
     short fadeFrames;
     signed char spacing;
-    unsigned char _unk_0x0b[1];
     unsigned short flags;
     signed char height;
-    unsigned char _unk_0x0f[1];
-    void *font_mode;
+    Vec3 *font_mode;
     unsigned int start;
     unsigned int end;
 };
@@ -782,12 +909,11 @@ struct ArcadeTextItem {
     signed char height;
     unsigned short flags;
     unsigned char level;
-    unsigned char _unk_0x0f[1];
     short x;
     short y;
     unsigned int start;
     unsigned int end;
-    void *font_mode;
+    Vec3 *font_mode;
     const char *text;
     short timer;
     short duration;
@@ -800,18 +926,17 @@ struct ArcadeCaptionDrawState {
     signed char spacing, height;
     unsigned short size;
     unsigned char level;
-    unsigned char _unk_0x0f[1];
     short x, y;
     unsigned char start[4], end[4];
-    void *font_mode;
+    Vec3 *font_mode;
     char *text;
     short timer, duration, length;
 };
 
 struct ArcadeDrawFont {
-    unsigned char _unk_0x00[8];
+    unsigned char *glyph_data;
+    unsigned char *glyph_offsets;
     unsigned char digit_width;
-    unsigned char _unk_0x09[3];
     int mode;
     unsigned long *ot;
     int color;
@@ -820,7 +945,8 @@ struct ArcadeDrawFont {
 };
 
 typedef struct {
-    unsigned char _unk_0x00[36];
+    unsigned char caption_style[32];
+    char *text;
     unsigned short timer;
     unsigned short duration;
 } ArcadeCaptionTimingView;
@@ -834,20 +960,22 @@ struct ArcadeChoiceMenuConfig {
 };
 
 typedef struct {
-    unsigned char _unk_0x00[6];
+    unsigned char speed, fade_rate;
+    short delay, shadow_spread;
     unsigned short holdFrames;
     unsigned short effectFrames;
 } ArcadeListCaptionTiming;
 
 typedef struct {
-    unsigned char _unk_0x00[8];
+    short count, first;
+    unsigned char flags;
+    short spread;
     unsigned short x;
     unsigned short y;
 } ArcadeIconPositionView;
 
 struct ArcadePanelIconStyle {
     unsigned char flags;
-    unsigned char _unk_0x01[1];
     unsigned short count, first;
     unsigned char shade, peak;
     short spread;
@@ -862,9 +990,8 @@ extern unsigned char g_overlay_transition_state[32];
 extern ArcadeRoster g_arcadeRaceRoster;
 extern int g_arcade_race_course_image_ptr, g_arcade_race_uses_garage_car;
 extern RaceOpts g_race_options;
-extern char *g_license_test_table_directory;
 extern int table_directory_mode;
-extern char *override_table_directory;
+extern struct TableDirectory *override_table_directory;
 extern char g_arcade_power_unit_text[], g_arcade_torque_unit_text[], g_arcadeRpmAxisUnitText[];
 extern const char g_arcadeEarlyJpPackedTextRecords[];
 extern unsigned char g_arcade_early_jp_text_record_buffer[], g_title_confirmed_list_selection;
@@ -872,14 +999,12 @@ extern const char g_arcadeUsPackedTextRecords[];
 extern unsigned char g_arcade_us_text_record_buffer[], g_arcade_text_record_index;
 extern const char g_arcadeExtendedPackedTextRecords[];
 extern unsigned char g_arcade_text_record_buffer[];
-extern unsigned char g_race_block_base;
+extern unsigned char g_race_block_base[88672];
 extern unsigned int g_volume_base_lba;
-extern unsigned char sequence_master_volume_setting;
 extern unsigned char g_arcade_bgm_sequence[0x2bc];
-extern int sound_buffer_state;
 extern char g_arcade_bgm_sequence_buffer[];
-extern int g_arcade_movie_work;
-extern int g_arcade_movie_sprite_enabled;
+extern ArcadeMovie g_arcade_movie_work;
+extern unsigned char g_arcade_movie_sprite_enabled;
 extern struct ArcadeFlags g_arcade_movie_player_state;
 extern unsigned char g_arcade_racing_prim_buffer[];
 extern struct ArcadeFontTable g_arcade_title_font_table;
@@ -889,7 +1014,7 @@ extern struct ArcadeFontTable g_arcade_small_font_table;
 extern char arcade_record_pair_value_format[];
 extern char arcade_lap_record_missing_text[];
 extern struct RecordViewEntry g_record_first, g_record_second, g_record_third;
-extern struct RecordView *g_record_view;
+extern ScreenTransitionState *g_screen_transition_state;
 extern unsigned char g_arcadeRecordDefaultPromptText[];
 extern unsigned char g_arcadeEmptyGarageMessage[];
 extern unsigned char g_arcadeRecordLoadedRecordsPromptText[];
@@ -979,57 +1104,57 @@ extern const char arcade_dirt_class[];
 extern int g_arcade_unavailable_rating_text;
 extern char g_arcade_car_rating_row_labels[];
 extern const char g_arcade_empty_caption[];
-extern int race_hud_label_font_style;
+extern struct ResidentBitmapFont race_hud_label_font_style;
 
 /* Shared OVL2_ARCADE & Resident functions */
-void *gpu_alloc_flat_triangle(void *ot, long color);
-void *gpu_alloc_flat_line_vertices(void *ot, unsigned int color);
-void *gpu_alloc_flat_polyline5(void *ot, unsigned int color);
+unsigned long *gpu_alloc_flat_triangle(unsigned long *ot, long color);
+unsigned long *gpu_alloc_flat_line_vertices(unsigned long *ot, unsigned long rgb);
+unsigned long *gpu_alloc_flat_polyline5(unsigned long *ot, unsigned int color);
 unsigned long *allocGradientQuad(unsigned long *ot);
-struct PairQuad *allocSpritePrim(void *ot, unsigned int color);
-int menu_alloc_textured_sprite(void *ot, unsigned int color);
-void arcade_draw_band(void *orderingTable, void *bandRect);
+unsigned long *allocSpritePrim(unsigned long *ot, unsigned long color);
+unsigned int *menu_alloc_textured_sprite(unsigned int *ot, unsigned int color);
+void arcade_draw_band(unsigned long *orderingTable, struct GradientRect *bandRect);
 void play_menu_sfx(int index);
-int measureSpacedText(void *font, char *s, int spacing);
-int drawSpacedTextRightAligned(void *font, char *s, int x, int y, int spacing);
-void drawTextWithFixedWidthDigitsRightAligned(void *font, char *s, int x, int y, int spacing, int digitXOffset, int mode);
-void drawNumericTextRightAligned(void *font, char *s, int x, int y, int a, int b, int c, int d);
+int measureSpacedText(KeyText *font, char *s, int spacing);
+void drawTextWithFixedWidthDigitsRightAligned(KeyText *font, char *s, int x, int y, int spacing, int digitXOffset, int mode);
 int crt_sprintf_gtos_alias(char *out, const char *fmt, ...);
-int crt_strcat(char *dst, char *src);
-int menu_get_gauge_transition_level(void *gauge);
-void menu_draw_transition_gauge(void *gauge, unsigned long *ot, int x, int y);
-void menu_advance_gauge_transition(void *gauge);
-void menu_draw_gradient_box(void *ot, void *box, int level);
-void slot_menu_open(void *menu);
-void slot_menu_begin_close(void *menu);
-int slot_menu_update(void *menu, unsigned int *input);
-void slot_menu_draw(void *menu, unsigned long *ot, void *text);
-void slot_button_draw(void *dialog, void *ot, void *text);
-int initMenuDialog(void *dialog, void *config);
-void openMenuDialog(void *dialog);
-int updateMenuDialog(void *dialog, void *input);
-void startMenuDialogClose(void *dialog);
-void menu_clamp_selection(void *list, int lo, int hi);
-void menu_reset_meter_slots(void *meter);
-void level_meter_update(void *meter, int value);
-void level_meter_draw(void *meter, unsigned int *ot);
-unsigned char *card_get_saved_best_records(void *a, void *b);
+char *crt_strcat(char *dest, const char *src);
+int menu_get_gauge_transition_level(short *gauge);
+void menu_draw_transition_gauge(short *gauge, unsigned long *ot, int x, int y);
+void menu_advance_gauge_transition(short *p);
+void menu_draw_gradient_box(unsigned long *ot, short *box, int level);
+struct SlotMenu;
+struct SlotButton;
+struct MenuDialog;
+struct MenuDialogConfig;
+void slot_menu_open(struct SlotMenu *menu);
+void slot_menu_begin_close(struct SlotSet *menu);
+int slot_menu_update(struct MenuSlotSet *menu, unsigned int *input);
+void slot_menu_draw(struct SlotMenu *menu, unsigned long *ot, KeyText *text);
+void slot_button_draw(struct SlotButton *dialog, unsigned long *ot, KeyText *text);
+void initMenuDialog(struct MenuDialog *dialogStorage, struct MenuDialogConfig *configData);
+unsigned int openMenuDialog(unsigned int dialogAddress);
+struct MenuDialogState;
+int updateMenuDialog(struct MenuDialogState *dialog, const unsigned int *input);
+void startMenuDialogClose(struct MenuDialogState *dialog);
+void menu_clamp_selection(short *menu, int low, int high);
+struct ResidentSlots;
+struct LevelMeter;
+void menu_reset_meter_slots(struct ResidentSlots *meter);
+void level_meter_update(struct LevelMeter *meter, int value);
+unsigned int card_get_saved_best_records(unsigned int unused, unsigned int base);
 void card_copy_saved_best_records(int a, unsigned char *b);
 void card_init_game_save_header(unsigned char *buffer);
-int get_lap_record_split_time(struct ArcadeLapRecord *rec, int split);
+int get_lap_record_split_time(struct SlotSet *rec, int split);
 int format_lap_record_time(char *out, unsigned int time);
-void volume_read_file(int index, void *data);
-int load_sequence_buffer_file(struct ArcadeSequence *seq, int index, int arg, int mode);
-void init_sequence_buffer(struct ArcadeSequence *seq, char *buffer, int size);
-int get_asset_pack_size(int index);
+unsigned int get_asset_pack_size(int id);
 unsigned int volume_file_sector(int index);
-struct VolumeKey *volume_find_pair_by_key(unsigned int key);
 unsigned int volume_entry_sector(int index);
 unsigned int volume_entry_size(int index);
 unsigned int compute_name_key(const unsigned char *s);
 unsigned int find_wheel_volume_file_index(unsigned int key);
-unsigned int initialize_car_record_from_id(unsigned int key, unsigned int dest);
-void build_packed_car_record(void *source, void *paint);
+unsigned int initialize_car_record_from_id(unsigned int key, CarRecord *dest);
+void build_packed_car_record(unsigned char *source, CarRecord *paint);
 void on_pre_update__11psxViewLoop(void *loop);
 int __23psxViewLoopDoubleBuffer(void *menu);
 int arcade_try_register_callback(ArcadeCallbackSlot *slot, int callback_address, int callback_arg);
@@ -1037,32 +1162,29 @@ int cd_stream_poll_completion(void);
 void cd_stream_reset(void);
 int cd_stream_get_status(void);
 int cd_stream_cmd(int cmd);
-int transfer_texture_page_clut_bank(unsigned int a, unsigned int b, unsigned int c);
-int place_tim_on_texture_page(unsigned int a, unsigned int b, unsigned int c);
-int blend_masked_clut_256(void *dst, void *src, unsigned int a, unsigned int b);
-void inflate_stream_start(void *src, void *dst, unsigned int chunk, void *scratch);
-void relocate_car_model_and_set_texture_page(void *buf, int page);
-void get_default_wheel_geometry_params(void *buf, void *front, void *rear);
-void build_front_and_rear_wheel_geometry(void *buf, void *front, void *rear);
-int processTextureRect(void *rect, void *src, int mode);
-unsigned int set_palette_entry_from_rgb555(void *buf, int index, unsigned int rgb);
-void matrix_set_identity(void *m);
-void matrix_rotate_local_y(void *m, int angle);
-void matrix_rotate_local_x(void *m, int angle);
-void matrix_translate_local(void *m, void *v);
-void projection_set_bounds(void *view, int l, int r, int t, int b, int near_z, int far_z);
-void camera_setup_render_target(void *view, void *m, void *ot, int depth);
-int compute_scaled_front_wheel_height_delta(unsigned char *data);
-void initialize_four_wheel_transforms(void *model);
-void render_vehicle_model_lod(void *view, void *model, int mode);
-int find_course_index(unsigned int a, ...);
+void transfer_texture_page_clut_bank(unsigned int clut_data, unsigned int texture_page, unsigned int clut_bank_index);
+unsigned int place_tim_on_texture_page(unsigned int tim_address, unsigned int texture_page, unsigned int upload_clut);
+void blend_masked_clut_256(unsigned short *dst, unsigned short *src, unsigned int target_rgb, unsigned int blend_weight);
+struct InflateWorkspace;
+int inflate_stream_start(unsigned char *in, unsigned char *out, unsigned int out_size, struct InflateWorkspace *workspace);
+struct CarModelResource;
+void relocate_car_model_and_set_texture_page(struct CarModelResource *model_address, unsigned int page);
+void get_default_wheel_geometry_params(CarModelWheelDimensions *dimensions, WheelGeometryParams *front_params, WheelGeometryParams *rear_params);
+void build_front_and_rear_wheel_geometry(unsigned int buf, short *front, short *rear);
+int processTextureRect(RECT *rect, u_short *src, int mode);
+unsigned int set_palette_entry_from_rgb555(unsigned int *palette, int index, unsigned int color);
+long *matrix_set_identity(long *m);
+MATRIX *matrix_rotate_local_x(MATRIX *m, int angle);
+void camera_setup_render_target(struct DrawArea *view, MATRIX *m, u_long *ot, int depth);
+struct ArcadeRacingModel;
+void initialize_four_wheel_transforms(struct ArcadeRacingModel *model);
 unsigned int arcade_get_work_buffer(void);
 void arcade_menu_forward_movie_command(unsigned int movieCommand, int commandParameter);
 void arcade_menu_request_movie_stop(int arg);
 void arcade_menu_draw_movie_sprite(int unusedReceiver, int ot, int x, int y, int alpha);
-void resetTextureGlyphCache(void *state);
-void texture_loader_rasterize_glyph_codes(void *state, const unsigned char *entries);
-struct SpriteTile *findOrAllocateTextureGlyph(struct TextureState *state, int code);
+void resetTextureGlyphCache(struct TextureState *state);
+void texture_loader_rasterize_glyph_codes(struct TextureState *state, const unsigned char *entries);
+struct TextureGlyph *findOrAllocateTextureGlyph(struct TextureState *state, int code);
 unsigned long *enqueueTextureGlyphQuad(struct SpriteTile *glyph, unsigned long *ot, unsigned long color);
 
 int arcade_record_wait_initial_delay(int phase);
@@ -1075,40 +1197,36 @@ int arcade_record_confirm_load(int phase);
 int arcade_record_read_card_block(int phase, unsigned int *ot);
 int arcade_record_handle_load_result(int phase);
 
-void *arcade_construct_menu(void *menu);
-void arcade_menu_set_root_page(ArcadeMenuPageSetup *setup, unsigned int root_pages);
+int *arcade_construct_menu(int *menu);
+void arcade_menu_set_root_page(int *setup, unsigned int root_pages);
 int exec__14ScreenViewLoop(void *loop);
 void overlay_return(int id);
 int disp_wait_vsync(int mode);
-unsigned int next_seeded_random(int *seed);
-void overlay_switch_to_entry(int id, ...);
+unsigned next_seeded_random(unsigned *state);
 void ovl1_title_entry(void);
 void movie_entry_ending(int mode);
 void race_session_overlay_entry(int mode);
 void load_overlay_with_callback(const char *src, char *dest);
-CarPrepEntry *GTMenuPreparePackedCarEntry(CarPrepList *, int, int, int, int, int, int, void *);
-RaceSetup *GTMenuCreateRaceSetupFromEvent(int, int, RaceDef *, void *, CarPick *, void *, CarPick *);
-char *packed_directory_get_name_entry(void *tables, int id);
-RaceDef *packed_directory_find_row_by_name(void *tables, const char *name);
-void copy_string_to_second_16byte_field(RaceSetup *setup, const char *name);
-void set_session_course_by_key(RaceSetup *setup, int key);
-void *get_current_course_record(void);
-char *stride_table_get_row(void *table, int row);
-void *resolve_packed_event_row(int index);
-void arcade_draw_graph_panel_item(void *arg1, void *arg2, void *arg3);
+CarPrepEntry *GTMenuPreparePackedCarEntry(CarPrepList *, int, int, int, int, int, int, unsigned char *);
+RaceSetup *GTMenuCreateRaceSetupFromEvent(int, int, RaceDef *, unsigned char *, CarPick *, unsigned char *, CarPick *);
+signed char *packed_directory_get_name_entry(struct PackedTableDirectory *tables, int id);
+void set_session_course_by_key(struct SessionCourse *setup, int key);
+struct StrideTable;
+char *stride_table_get_row(struct StrideTable *table, int row);
+void arcade_draw_graph_panel_item(struct ArcadeGraph *item, unsigned long *orderingTable, KeyText *textContext);
 void arcade_record_draw_color_swatches(ArcadeRecord *rec, unsigned long *ot, int x, int y);
-void arcade_update_graph_panel_item(void *item);
-void arcade_init_graph_panel_item(void *out, const void *in);
+void arcade_update_graph_panel_item(struct ArcadeGraph *item);
+void arcade_init_graph_panel_item(struct ArcadeGraphInitEntry *out, const struct ArcadeGraphInitParams *in);
 void arcade_begin_graph_panel_item_exit(unsigned int item);
 void arcade_hide_graph_panel_item(unsigned int arg1);
 void arcade_start_graph_panel_item(struct ArcadeGraph *item);
 void arcade_format_power_text(char *dst, int val);
 void arcade_record_set_entries(ArcadeRecord *rec, int count, const short *entries);
-int GetCarPartOwnershipStatus(struct BitSet *data, int part);
-void arcade_draw_gradient(unsigned long *ot, void *grad);
-void drawFontGlyph(void *font, int c, int x, int y);
-int getGlyphAdvance(void *font, int c, int next);
+void arcade_draw_gradient(unsigned long *ot, struct GradientRect *grad);
+struct GlyphText;
+void drawFontGlyph(struct GlyphText *font, int c, int x, int y);
+int getGlyphAdvance(struct GlyphText *font, int c, int next);
 unsigned long *gpu_alloc_flat_quad(unsigned long *ot, unsigned long rgb);
-void arcade_draw_image_xy_scaled(void *draw, void *image, int x, int y, int shade, int scale, int blend);
+void arcade_draw_image_xy_scaled(unsigned long *draw, struct ArcadeScaledImage *image, int x, int y, int shade, int scale, int blend);
 
 #endif

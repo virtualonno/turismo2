@@ -1,11 +1,16 @@
 #include "gt2_config.h"
-#include "race_game_state.h"
-#include "packed_table.h"
+#include "race/race_game_state.h"
+#include "car/packed_table.h"
 #include <memory.h>
 #include <strings.h>
-#include "menu_name.h"
-#include "packed_table_directory.h"
-#include "car.h"
+#include "menu/menu_name.h"
+#include "routine_api.h"
+#include "car/packed_table_directory.h"
+#include "car/car.h"
+
+enum {
+    GTMENU_LICENSE_DRIVER_MODE_SINGLE = 3
+};
 
 
 static const char s_license_test_prefix_lis[] = "LIS";
@@ -82,12 +87,12 @@ struct RaceSessionConfig *GTMenuBuildLicenseTestSessionConfig(const char *name)
     car->active = 1;
     car->grid_slot = 0;
     build_packed_car_record(resolve_packed_event_row(model), car->paint);
-    car->driver_mode = 3;
+    car->driver_mode = GTMENU_LICENSE_DRIVER_MODE_SINGLE;
     car->init_option = 0;
     wheel = car->wheel;
     if (wheel > 0)
         car->body = ((int *)table_lookup_row(5, wheel))[2];
-    g_race_options = spec->setup;
+    g_race_options = *(RaceOpts *)&spec->setup;
     {
         struct RaceGameState *game = &g_game_state;
         buildCarSettingsFromRecord(config->car.paint, &game->carSettings);

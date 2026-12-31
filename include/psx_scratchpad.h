@@ -76,9 +76,7 @@ struct WheelSurfaceQuery {
     unsigned char surface;
     unsigned char detail;
     unsigned char flags;
-    unsigned char _unk_0x03[1];
     unsigned short track_node;
-    unsigned char _unk_0x06[2];
     int pos[3];
     int height;
 };

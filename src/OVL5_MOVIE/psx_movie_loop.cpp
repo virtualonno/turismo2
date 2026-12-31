@@ -1,9 +1,9 @@
 #include "gt2_config.h"
-#include "movie_pad_table.h"
+#include "movie/movie_pad_table.h"
 #include "gt2_timing.h"
 #include "gt2_hud_layout.h"
 #include "gt2_race_config.h"
-#include "psx_movie_loop.h"
+#include "movie/psx_movie_loop.h"
 
 #define MOVIE_TIMEOUT_FRAMES GT2_MOVIE_TIMEOUT_FRAMES
 #define OPENING_MOVIE_OFF_Y GT2_OPENING_MOVIE_OFF_Y
@@ -18,8 +18,8 @@ static unsigned long g_movie_rl_buf0[32768];
 static unsigned long g_movie_rl_buf1[32768];
 static unsigned char g_movie_slice_buf[24576];
 static unsigned long *g_movie_ring_frames[MOVIE_RING_SLOTS];
-MovieFbCoord g_movie_fb_16[2] = { { 0, 0 }, { 0, 256 } };
-MovieFbCoord g_movie_fb_24[3] = { { 0, 0 }, { 320, 0 }, { 0, 256 } };
+static MovieFbCoord g_movie_fb_16[2] = { { 0, 0 }, { 0, 256 } };
+static MovieFbCoord g_movie_fb_24[3] = { { 0, 0 }, { 320, 0 }, { 0, 256 } };
 
 void movie_init_ring_ptrs(void)
 {
@@ -114,7 +114,7 @@ int psxMovieLoop::on_update()
     start_tick = disp_wait_vsync(0);
     for (;;) {
         cur_tick = disp_wait_vsync(0);
-        movie_pad_poll(m_pad.state, &m_pad.pad_result);
+        movie_pad_poll((char *)m_pad.state, (unsigned int *)&m_pad.pad_result);
         if (m_unskippable == 0 && (m_pad.buttons & 0x10000)) {
             while (movie_player_poll_status(&m_player) == 1) {
             }

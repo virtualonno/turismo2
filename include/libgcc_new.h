@@ -3,7 +3,7 @@
 
 #pragma interface "new"
 
-#include <stddef.h>
+typedef unsigned int size_t;
 
 extern "C++" {
 

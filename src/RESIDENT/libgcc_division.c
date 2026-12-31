@@ -1,16 +1,15 @@
 #include "psx_intrinsics.h"
-#include "libgcc_division.h"
+#include "gt2_crt.h"
 
 void (*g_runtime_ctor_list[2])(void);
 
 typedef unsigned int DivWord;
 typedef unsigned int DivDouble __attribute__((mode(DI)));
 typedef int SignedDivDouble __attribute__((mode(DI)));
-typedef union {
+typedef union DivPair {
     DivDouble value;
     struct { DivWord lo, hi; } words;
 } DivPair;
-extern const unsigned char g_libgcc_clz_table[256];
 
 #define count_leading_zeros(count, value) do { \
     DivWord d = (value); \

@@ -1,25 +1,25 @@
 #ifndef OVL0_SIM_INTERNAL_H
 #define OVL0_SIM_INTERNAL_H
 
-#include "race_block.h"
-#include "car_suspension_and_gears.h"
-#include "car_wheel_update_dispatch.h"
-#include "angle_wrap.h"
-#include "camera_path.h"
-#include "car_control.h"
-#include "car_update_time_step.h"
+#include "race/race_block.h"
+#include "car/car_suspension_and_gears.h"
+#include "car/car_wheel_update_dispatch.h"
+#include "race/angle_wrap.h"
+#include "race/camera_path.h"
+#include "car/car_control.h"
+#include "car/car_update_time_step.h"
 #include "gt2_config.h"
 #include "gt2_units.h"
 #include "gt2_race_config.h"
 #include "gt2_timing.h"
-#include "race_track_nodes.h"
-#include "race_car_performance.h"
-#include "race_car_simulation.h"
-#include "race_car_data.h"
-#include "race_course_line.h"
-#include "race_hooks.h"
-#include "race_input_control.h"
-#include "race_progress.h"
+#include "race/race_track_nodes.h"
+#include "car/race_car_performance.h"
+#include "car/race_car_simulation.h"
+#include "car/race_car_data.h"
+#include "race/race_course_line.h"
+#include "race/race_hooks.h"
+#include "race/race_input_control.h"
+#include "race/race_progress.h"
 #include <memory.h>
 
 extern struct RaceCurve race_analog_steer_curve;
@@ -86,7 +86,10 @@ struct RaceCourseInfo {
 };
 
 struct RaceEntries {
-    unsigned char _unk_0x00[28];
+    int context_header;
+    int sim_header[3];
+    int *course_length;
+    int sim_reserved[2];
     unsigned char replay_flag;
     unsigned short countdown_total;
     unsigned short countdown_frames;
@@ -100,7 +103,8 @@ extern int race_simulation_step_q16;
 extern int race_simulation_fps;
 extern signed char g_race_car_rank_order[8];
 extern int g_race_resistance_curve[4];
-extern unsigned char g_race_block_base;
+extern unsigned short g_race_start_countdown_frames;
+extern unsigned char g_race_block_base[88672];
 extern unsigned char g_race_type_selection;
 extern unsigned char g_split_recording_disabled;
 extern char g_race_car_resource_table[];
@@ -109,14 +113,13 @@ extern unsigned char g_race_course_id;
 extern struct CarSetup g_race_options;
 extern struct RaceSlipParam g_race_tire_slip_params[4];
 extern unsigned char g_race_timing_mode;
-extern unsigned short g_race_start_countdown_frames;
 extern int g_race_course_sector_info;
 extern unsigned char g_race_render_options[];
 extern int g_race_car_count;
 
 extern unsigned short *get_course_entry(int);
 extern int rotation_atan2_i32(int, int);
-extern int ComputeSquareRoot(int, int);
+extern int ComputeSquareRoot(unsigned x, int fraction);
 extern int fixed_mul_q12_low32_trunc(int, int);
 extern int fixed_mul_q12_low32_trunc_shift(int, int, int);
 extern int fixed_mul_q12_trunc_shift(int, int, int);
@@ -128,7 +131,6 @@ int fixed_mul_q12_trunc(int, int);
 int fixed_mul_q12_floor64(int, int);
 int fixed_mul_q12_floor64_shift(int, int, int);
 int fixed_div_shift(int, int, int);
-int fixed_atan2(int, int);
 int fixed_sum_products_q12_trunc64_shift(int, int, int, int, int);
 int eval_engine_curve_clamped(EngineCurve *, int);
 

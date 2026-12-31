@@ -1,9 +1,38 @@
+#include "arcade/arcade_ring.h"
+
 /*
  * GT Mode 3D car preview loader, CLUT paint/wheel variant binding,
  * turntable camera state, and VRAM texture-page staging.
-#include "volume_directory.h"
+#include "cd/volume_directory.h"
  */
 #include "gtmenu_hooks_internal.h"
+#include "render/projection_api.h"
+#include "race/race_session.h"
+
+struct GTMenuPreviewSpecValues {
+    short car_spec_values[45];
+    short weight_kg;
+};
+
+struct GTMenuPreviewRacingModRow {
+    short racing_mod_parameters[13];
+    unsigned short ride_height;
+};
+
+struct GTMenuPreviewDrivetrainRow {
+    unsigned short drivetrain_parameters[4];
+    unsigned char drivetrain_code;
+};
+
+struct GTMenuUpdateCallbackState {
+    unsigned int view_loop_words[28];
+    signed char phase;
+    signed char exit_flag;
+    short fade_timer;
+    signed char callback_active;
+    unsigned int callback;
+    unsigned int callback_argument;
+};
 
 unsigned int GTMenuGetPreviewCarVariantCode(CarPaletteState *preview)
 {
@@ -48,8 +77,8 @@ void GTMenuCyclePreviewCarColor(CarPaletteState *preview, int step)
     preview->refresh = 1;
 }
 
-void transfer_texture_page_clut_bank(unsigned int data, unsigned int page, unsigned int bank);
-void blend_masked_clut_256(unsigned short *dst, unsigned short *src, unsigned int rgb, unsigned int weight);
+void transfer_texture_page_clut_bank(unsigned int clut_data, unsigned int texture_page, unsigned int clut_bank_index);
+void blend_masked_clut_256(unsigned short *dst, unsigned short *src, unsigned int target_rgb, unsigned int blend_weight);
 
 static void GTMenuApplyPreviewCarColor(CarPaletteState *preview, int color)
 {
@@ -73,7 +102,7 @@ unsigned int gtmenu_draw_centered_car_preview_sprite(CarPaletteState *preview, u
 {
     int width = (int)(unsigned short)preview->width << 16;
     int height = (int)(unsigned short)preview->height << 16;
-    GTMenuCenteredSprite *sprite = (GTMenuCenteredSprite *)ot_alloc_sprite((void *)ot, 0x808080);
+    GTMenuCenteredSprite *sprite = (GTMenuCenteredSprite *)ot_alloc_sprite(ot, 0x808080);
     int x = center_x - (width >> 17);
     int y = center_y - (height >> 17);
 
@@ -86,8 +115,6 @@ unsigned int gtmenu_draw_centered_car_preview_sprite(CarPaletteState *preview, u
     sprite->height = height >> 16;
     return (unsigned int)gpu_alloc_draw_mode((unsigned long *)ot, 9);
 }
-
-int initArcadeRingGeometry(void *ring, int size);
 
 void gtmenu_draw_car_color_swatches(CarPaletteState * const preview, unsigned int ot, int x, int y)
 {
@@ -105,7 +132,7 @@ void gtmenu_draw_car_color_swatches(CarPaletteState * const preview, unsigned in
     while (1) {
         unsigned int c;
         RowRect *rect;
-        struct GTMenuPolyLineBox *line;
+        struct PolyLineBox *line;
         int shade;
 
         if (i >= count) {
@@ -121,14 +148,14 @@ void gtmenu_draw_car_color_swatches(CarPaletteState * const preview, unsigned in
         grad.c1 = ((c & 0x1f) << 3) | ((c & 0x3e0) << 6) | ((c & 0xf800) << 9);
         drawSemiTransparentGradientRect(ot, &grad);
 
-        rect = (RowRect *)menu_alloc_clip((void *)ot, 0);
+        rect = (RowRect *)menu_alloc_clip(ot, 0);
         rect->x = x;
         rect->y = y;
         rect->w = 10;
         rect->h = 8;
 
         shade = (i == preview->color) ? 180 : 70;
-        line = (struct GTMenuPolyLineBox *)gpu_alloc_flat_polyline5(ot, shade | (shade << 8) | (shade << 16));
+        line = (struct PolyLineBox *)gpu_alloc_flat_polyline5(ot, shade | (shade << 8) | (shade << 16));
         line->x0 = line->x3 = line->x4 = x - 1;
         line->x1 = line->x2 = x + 10;
         line->y0 = line->y1 = line->y4 = y - 1;
@@ -140,116 +167,112 @@ void gtmenu_draw_car_color_swatches(CarPaletteState * const preview, unsigned in
 
 /* Sets up the GT Mode garage/dealer viewport projection and turntable matrix,
  * updates four-wheel transforms, renders vehicle LOD geometry, and draws the ring. */
-void gtmenu_render_car_preview(void *state, void *draw, void *camera)
+void gtmenu_render_car_preview(CarPaletteState *preview, struct GTMenuPreviewDrawCtx *ctx, GTMenuPreviewCamera *view)
 {
-    struct GTMenuPreviewRenderState *preview = state;
-    struct GTMenuPreviewDrawCtx *ctx = draw;
-    struct GTMenuPreviewCameraView *view = camera;
     struct GTMenuPreviewMatrix transform;
     struct GTMenuPreviewVector v;
     struct GTMenuPreviewModel model;
     int fade;
     int height;
-    void *p;
+    char *p;
 
-    if (!preview->active)
+    if (!preview->loaded)
         return;
 
-    matrix_set_identity(&transform);
-    matrix_rotate_local_y(&transform, -view->angle2);
-    matrix_rotate_local_x(&transform, -view->angle1);
+    matrix_set_identity((long *)&transform);
+    matrix_rotate_local_y((MATRIX *)&transform, -view->yaw);
+    matrix_rotate_local_x((MATRIX *)&transform, -view->pitch);
     {
         struct GTMenuPreviewMatrix *m = &transform;
-        int x = view->position.x;
-        int y = view->position.y;
-        int z = view->position.z;
+        int x = view->pos_x;
+        int y = view->pos_y;
+        int z = view->pos_z;
         int left, top, w, h;
 
         v.x = x;
         v.y = y;
         v.z = z;
-        matrix_translate_local(m, &v);
+        matrix_translate_local((MATRIX *)m, (long *)&v);
         left = view->left;
         top = view->top;
         w = view->width;
         h = view->height;
-        view->x = left;
-        view->y = top;
-        view->w = w;
-        view->h = h;
-        projection_set_bounds(view, view->x0, view->x1, view->y0, view->y1,
+        view->area.rect.x = left;
+        view->area.rect.y = top;
+        view->area.rect.w = w;
+        view->area.rect.h = h;
+        projection_set_bounds((struct ProjectionBounds *)view, view->x0, view->x1, view->y0, view->y1,
                       view->distance, view->far_clip);
-        camera_setup_render_target(view, m, ctx->ot, 16);
+        camera_setup_render_target(&view->area, (MATRIX *)m, ctx->ot, 16);
     }
 
     model.active = 1;
-    model.flag1 = 0;
-    model.flag2 = 0;
-    model.flag3 = 1;
-    model.data = preview->data;
-    model.tpage = preview->tpage;
-    model.clut = preview->clut;
+    model.material_variant = 0;
+    model.brake_lights = 0;
+    model.draw_shadow = 1;
+    model.data = preview->model_buf;
+    model.tpage = preview->clut;
+    model.clut = preview->page;
     model.shade = 64;
-    if (preview->fade >= 0) {
-        fade = preview->fade;
+    if (preview->anim_timer >= 0) {
+        fade = preview->anim_timer;
         if (fade > 4096)
             fade = 4096;
         model.shade = (4096 - fade) / 64;
     }
 
-    matrix_set_identity(&model.coord);
+    matrix_set_identity((long *)&model.coord);
     height = compute_scaled_front_wheel_height_delta(model.data);
     v.x = 0;
     v.y = height;
     v.z = 0;
-    p = &v;
-    matrix_translate_local(&model.coord, p);
-    p = &model;
-    initialize_four_wheel_transforms(p);
-    matrix_set_identity(&model.local);
+    p = (char *)&v;
+    matrix_translate_local((MATRIX *)&model.coord, (long *)p);
+    p = (char *)&model;
+    initialize_four_wheel_transforms((struct ArcadeRacingModel *)p);
+    matrix_set_identity((long *)&model.local);
     render_vehicle_model_lod(view, p, 0);
 
     if (view->show_ring) {
-        matrix_set_identity(&transform);
-        matrix_rotate_local_x(&transform, -view->angle1);
+        matrix_set_identity((long *)&transform);
+        matrix_rotate_local_x((MATRIX *)&transform, -view->pitch);
         {
             struct GTMenuPreviewMatrix *m = &transform;
-            int x = view->position.x;
-            int y = view->position.y;
-            int z = view->position.z;
+            int x = view->pos_x;
+            int y = view->pos_y;
+            int z = view->pos_z;
 
             v.x = x;
             v.y = y;
             v.z = z;
-            matrix_translate_local(m, &v);
-            camera_setup_render_target(view, m, ctx->ot, 16);
+            matrix_translate_local((MATRIX *)m, (long *)&v);
+            camera_setup_render_target(&view->area, (MATRIX *)m, ctx->ot, 16);
         }
-        drawArcadeRing(preview->ring, ctx->ot + 40, view, view->blend != 0, view->color);
+        drawArcadeRing(&preview->ring, ctx->ot + 40, (struct RingModel *)view, view->blend != 0, view->color);
     }
 }
 
-unsigned int gtmenu_init_car_preview(unsigned char *state, const GTMenuCarPreviewConfig *config)
+void gtmenu_init_car_preview(CarPaletteState *state, const GTMenuCarPreviewConfig *config)
 {
-    state[29] = 0;
-    *(unsigned short *)state = config->clut;
-    *(unsigned short *)(state + 2) = config->page;
-    state[16] = config->texture_page;
-    *(struct GTMenuPreviewTriple *)(state + 32) = *(const struct GTMenuPreviewTriple *)config;
-    state[28] = 0;
-    state[17] = 0;
-    state[356] = 0;
-    return initArcadeRingGeometry(state + 44, 0x60000);
+    state->current = 0;
+    state->clut = config->clut;
+    state->page = config->page;
+    state->texture_page = config->tex.texture_page;
+    *(struct GTMenuPreviewTriple *)&state->model_buf = *(const struct GTMenuPreviewTriple *)config;
+    state->loaded = 0;
+    state->color = 0;
+    state->refresh = 0;
+    initArcadeRingGeometry(&state->ring, 0x60000);
 }
 
-void GTMenuDeactivateCarPreview(char *preview_state)
+void GTMenuDeactivateCarPreview(CarPaletteState *preview_state)
 {
-    preview_state[28] = 0;
+    preview_state->loaded = 0;
 }
 
-void gtmenu_ensure_current_garage_car_preview(void *data)
+void gtmenu_ensure_current_garage_car_preview(CarPaletteState *preview)
 {
-    struct GTMenuPreviewLoadState *preview = data;
-    unsigned char *base = &g_race_block_base;
+    unsigned char *base = g_race_block_base;
     GarageSlot *garage = (GarageSlot *)(base + 15476);
     int selected = garage->selected;
 
@@ -265,101 +288,104 @@ void gtmenu_ensure_current_garage_car_preview(void *data)
 static void gtmenu_build_stock_car_preview_info(struct GTMenuCarInfo *, unsigned int);
 static void gtmenu_build_garage_car_preview_info(unsigned int, unsigned int, GTMenuPreviewGarageSetupView *, unsigned int, GTMenuPreviewSpecRecordView *);
 
-void GTMenuLoadCarPreview(void *data, unsigned int id, int color, int index, int use_source, unsigned int source, int arg)
+void GTMenuLoadCarPreview(CarPaletteState *data, unsigned int id, int color, int index, int use_source, unsigned int source, int arg)
 {
     short front[4], rear[4];
     RowRect rect;
     unsigned short settings[66];
     unsigned short *key = volume_find_pair_by_key(id);
-    unsigned int *palette = ((struct GTMenuPreviewLoadState *)data)->palette;
-    unsigned char *images = ((struct GTMenuPreviewLoadState *)data)->images;
-    unsigned short *work = ((struct GTMenuPreviewLoadState *)data)->work;
+    unsigned int *palette = data->model_buf;
+    unsigned char *images = data->palette;
+    unsigned short *work = data->work;
     unsigned int *block, *pixels;
     int page;
 
-    ((struct GTMenuPreviewLoadState *)data)->model = key[2];
-    ((struct GTMenuPreviewLoadState *)data)->texture = key[3];
-    ((struct GTMenuPreviewLoadState *)data)->id = id;
-    ((struct GTMenuPreviewLoadState *)data)->color = color;
-    page = ((struct GTMenuPreviewLoadState *)data)->page;
-    ((struct GTMenuPreviewLoadState *)data)->current = 0;
-    ((struct GTMenuPreviewLoadState *)data)->value = arg;
+    data->model = key[2];
+    data->texture = key[3];
+    data->car_id = id;
+    data->color = color;
+    page = data->texture_page;
+    data->current = 0;
+    data->anim_timer = arg;
 
-    volume_read_entry(((struct GTMenuPreviewLoadState *)data)->texture, palette);
+    volume_read_entry(data->texture, palette);
     block = palette + 2;
     rect.x = 576;
     rect.y = 164;
     rect.w = ((unsigned short *)block)[4];
     rect.h = ((unsigned short *)block)[5];
-    tim_upload_clut_to_rect(palette, &rect);
+    tim_upload_clut_to_rect((struct TimHeader *)palette, (RECT *)&rect);
 
     pixels = (unsigned int *)((char *)block + palette[2]);
     rect.x = 576;
     rect.y = 165;
     rect.w = ((unsigned short *)pixels)[4];
     rect.h = ((unsigned short *)pixels)[5];
-    tim_upload_pixels_to_rect(palette, &rect);
-    ((struct GTMenuPreviewLoadState *)data)->width = ((unsigned short *)pixels)[4] * 4;
-    ((struct GTMenuPreviewLoadState *)data)->height = ((unsigned short *)pixels)[5];
+    tim_upload_pixels_to_rect((struct TimHeader *)palette, (RECT *)&rect);
+    data->width = ((unsigned short *)pixels)[4] * 4;
+    data->height = ((unsigned short *)pixels)[5];
 
-    volume_inflate_entry(((struct GTMenuPreviewLoadState *)data)->model, palette);
-    volume_inflate_entry(((struct GTMenuPreviewLoadState *)data)->model + 1, images);
-    relocate_car_model_and_set_texture_page(palette, page);
-    get_default_wheel_geometry_params(palette, front, rear);
-    build_front_and_rear_wheel_geometry(palette + 16, front, rear);
+    volume_inflate_entry(data->model, palette);
+    volume_inflate_entry(data->model + 1, images);
+    relocate_car_model_and_set_texture_page((struct CarModelResource *)palette, page);
+    get_default_wheel_geometry_params((CarModelWheelDimensions *)palette,
+                                      (WheelGeometryParams *)front,
+                                      (WheelGeometryParams *)rear);
+    build_front_and_rear_wheel_geometry((unsigned int)(palette + 16), front, rear);
     rect.x = ((unsigned int)page % 16) << 6;
     rect.y = ((page >> 4) & 1) << 8;
     rect.w = 64;
     rect.h = 224;
-    processTextureRect(&rect, images + 17312, 0);
-    ((struct GTMenuPreviewLoadState *)data)->ready = 1;
-    GTMenuApplyPreviewCarColor((CarPaletteState *)data, ((struct GTMenuPreviewLoadState *)data)->color);
+    processTextureRect((RECT *)&rect, (u_short *)(images + 17312), 0);
+    data->loaded = 1;
+    GTMenuApplyPreviewCarColor(data, data->color);
 
     if (use_source && (source & ~0x1f00)) {
-        load_wheel_file_by_code(source, work);
-        place_tim_on_texture_page(work, page, 1);
+        load_wheel_file_by_code(source, (unsigned int)work);
+        place_tim_on_texture_page((unsigned int)work, page, 1);
         set_palette_entry_from_rgb555(palette, 0, work[10]);
     }
 
     if (index < 0) {
-        initialize_car_record_from_id(id, settings);
-        buildCarSettingsFromRecord(settings, ((struct GTMenuPreviewLoadState *)data)->spec);
-        compute_car_max_power(((struct GTMenuPreviewLoadState *)data)->spec, (unsigned short *)((struct GTMenuPreviewLoadState *)data)->record);
-        gtmenu_build_stock_car_preview_info(((struct GTMenuPreviewLoadState *)data)->info, id);
+        initialize_car_record_from_id(id, (CarRecord *)settings);
+        buildCarSettingsFromRecord((CarRecord *)settings, &data->spec);
+        compute_car_max_power(&data->spec, (unsigned short *)&data->dyno);
+        gtmenu_build_stock_car_preview_info((struct GTMenuCarInfo *)&data->info, id);
     } else {
-        unsigned char *base = &g_race_block_base;
+        unsigned char *base = g_race_block_base;
         GarageSlot *garage = (GarageSlot *)(base + 15476);
         GarageEntry *entry = &garage->entries[index];
-        unsigned char *spec = ((struct GTMenuPreviewLoadState *)data)->spec;
+        CarSettingsSpec *spec = &data->spec;
         GTMenuPreviewSpecRecordView *record;
         unsigned int car_id;
 
         buildCarSettingsFromRecord(&entry->setup, spec);
-        record = (GTMenuPreviewSpecRecordView *)((struct GTMenuPreviewLoadState *)data)->record;
+        record = (GTMenuPreviewSpecRecordView *)&data->dyno;
         compute_car_max_power(spec, (unsigned short *)record);
         car_id = entry->car_id;
-        gtmenu_build_garage_car_preview_info((unsigned int)((struct GTMenuPreviewLoadState *)data)->info, car_id,
+        gtmenu_build_garage_car_preview_info((unsigned int)&data->info, car_id,
                       (GTMenuPreviewGarageSetupView *)&entry->setup, (unsigned int)spec, record);
         if (index == garage->selected)
-            ((struct GTMenuPreviewLoadState *)data)->current = 1;
+            data->current = 1;
     }
 }
 
-static void gtmenu_update_preview_wheels(void *preview_ptr, unsigned int source, int index)
+static void gtmenu_update_preview_wheels(CarPaletteState *preview, unsigned int source, int index)
 {
-    struct GTMenuPreviewLoadState *preview = preview_ptr;
     unsigned short *work = preview->work;
-    unsigned int *palette = preview->palette;
+    unsigned int *palette = preview->model_buf;
     short front[4], rear[4];
     int offset;
 
-    load_wheel_file_by_code(source, work);
-    place_tim_on_texture_page(work, preview->page, 1);
+    load_wheel_file_by_code(source, (unsigned int)work);
+    place_tim_on_texture_page((unsigned int)work, preview->texture_page, 1);
     set_palette_entry_from_rgb555(palette, 0, work[10]);
     offset = race_wheel_offsets_by_car_flags[index];
-    get_default_wheel_geometry_params(palette, front, rear);
+    get_default_wheel_geometry_params((CarModelWheelDimensions *)palette,
+                                      (WheelGeometryParams *)front,
+                                      (WheelGeometryParams *)rear);
     front[3] = rear[3] = offset;
-    build_front_and_rear_wheel_geometry(palette + 16, front, rear);
+    build_front_and_rear_wheel_geometry((unsigned int)(palette + 16), front, rear);
 }
 
 static void gtmenu_build_stock_car_preview_info(struct GTMenuCarInfo *dest, unsigned int car_id)
@@ -367,30 +393,30 @@ static void gtmenu_build_stock_car_preview_info(struct GTMenuCarInfo *dest, unsi
     struct GTMenuCarInfo *info = dest;
     unsigned short settings[66];
     struct PanelInfo *panel;
-    unsigned short *row3, *row5, *row6;
-    unsigned char *row13;
+    unsigned short *drivetrain_row, *power_row, *suspension_row;
+    unsigned char *wheel_row;
 
     panel = (struct PanelInfo *)table_directory_find_entry_by_key((struct TableDirectory *)get_car_data_table_directory(), 30, car_id);
-    initialize_car_record_from_id(car_id, settings);
-    row3 = table_lookup_row(3, settings[5]);
-    row5 = table_lookup_row(5, settings[14]);
-    row6 = table_lookup_row(6, settings[6]);
-    row13 = table_lookup_row(13, settings[7]);
+    initialize_car_record_from_id(car_id, (CarRecord *)settings);
+    drivetrain_row = table_lookup_row(3, settings[5]);
+    power_row = table_lookup_row(5, settings[14]);
+    suspension_row = table_lookup_row(6, settings[6]);
+    wheel_row = table_lookup_row(13, settings[7]);
 
     info->type = panel->type;
-    info->values[0] = row3[4];
-    info->values[1] = row3[5];
-    info->values[2] = row5[13];
-    info->values[3] = row3[7];
-    info->values[4] = row6[22];
-    info->values[5] = row13[8];
-    info->values[6] = row6[2];
-    info->values[7] = row6[4];
-    info->values[8] = row6[3];
-    info->extra[0] = row6[23];
-    info->extra[1] = row6[24] * 10;
-    info->extra[2] = row6[25];
-    info->extra[3] = row6[26];
+    info->values[0] = drivetrain_row[4];
+    info->values[1] = drivetrain_row[5];
+    info->values[2] = power_row[13];
+    info->values[3] = drivetrain_row[7];
+    info->values[4] = suspension_row[22];
+    info->values[5] = wheel_row[8];
+    info->values[6] = suspension_row[2];
+    info->values[7] = suspension_row[4];
+    info->values[8] = suspension_row[3];
+    info->extra[0] = suspension_row[23];
+    info->extra[1] = suspension_row[24] * 10;
+    info->extra[2] = suspension_row[25];
+    info->extra[3] = suspension_row[26];
     info->id = panel->id;
 }
 
@@ -438,32 +464,32 @@ static void gtmenu_build_garage_car_preview_info(unsigned int info_addr, unsigne
     drv_id = setup->drivetrain_id;
     drv_row = (unsigned int)table_lookup_row(13, drv_id);
     car_type = panel_info->type;
-    *(unsigned short *)(void *)info_addr = car_type;
+    *(unsigned short *)info_addr = car_type;
     length_mm = dim_row->length_mm;
-    *(unsigned int *)(void *)(info_addr + 4) = length_mm;
+    ((struct GTMenuPreviewCarInfo *)info_addr)->length_mm = length_mm;
     width_mm = dim_row->width_mm;
-    *(unsigned int *)(void *)(info_addr + 8) = width_mm;
-    height_mm = *(unsigned short *)(void *)(rmod_row + 26);
-    *(unsigned int *)(void *)(info_addr + 12) = height_mm;
+    ((struct GTMenuPreviewCarInfo *)info_addr)->width_mm = width_mm;
+    height_mm = ((struct GTMenuPreviewRacingModRow *)rmod_row)->ride_height;
+    ((struct GTMenuPreviewCarInfo *)info_addr)->height_mm = height_mm;
     displacement_cc = eng_row->displacement_cc;
-    *(unsigned int *)(void *)(info_addr + 20) = displacement_cc;
-    drivetrain_code = *(unsigned char *)(void *)(drv_row + 8);
-    *(unsigned int *)(void *)(info_addr + 24) = drivetrain_code;
+    ((struct GTMenuPreviewCarInfo *)info_addr)->displacement_cc = displacement_cc;
+    drivetrain_code = ((struct GTMenuPreviewDrivetrainRow *)drv_row)->drivetrain_code;
+    ((struct GTMenuPreviewCarInfo *)info_addr)->drivetrain_code = drivetrain_code;
     engine_type_text = eng_row->engine_type_text;
-    *(unsigned int *)(void *)(info_addr + 28) = engine_type_text;
+    ((struct GTMenuPreviewCarInfo *)info_addr)->engine_text[0] = engine_type_text;
     valvetrain_text = eng_row->valvetrain_text;
-    *(unsigned int *)(void *)(info_addr + 32) = valvetrain_text;
+    ((struct GTMenuPreviewCarInfo *)info_addr)->engine_text[1] = valvetrain_text;
     aspiration_text = eng_row->aspiration_text;
-    *(unsigned int *)(void *)(info_addr + 36) = aspiration_text;
-    weight_kg = (unsigned int)(int)*(short *)(void *)(spec_addr + 90);
-    *(unsigned int *)(void *)(info_addr + 16) = weight_kg;
+    ((struct GTMenuPreviewCarInfo *)info_addr)->engine_text[2] = aspiration_text;
+    weight_kg = (unsigned int)(int)((struct GTMenuPreviewSpecValues *)spec_addr)->weight_kg;
+    ((struct GTMenuPreviewCarInfo *)info_addr)->weight_kg = weight_kg;
     max_power = record->max_power;
-    *(unsigned int *)(void *)(info_addr + 44) = max_power;
+    ((struct GTMenuPreviewCarInfo *)info_addr)->max_power = max_power;
     power_rpm = record->power_rpm;
-    *(unsigned int *)(void *)(info_addr + 48) = power_rpm;
+    ((struct GTMenuPreviewCarInfo *)info_addr)->power_rpm = power_rpm;
     max_torque = record->max_torque;
-    *(unsigned int *)(void *)(info_addr + 56) = 0xffffffff;
-    *(unsigned int *)(void *)(info_addr + 52) = max_torque;
+    ((struct GTMenuPreviewCarInfo *)info_addr)->torque_text_index = -1;
+    ((struct GTMenuPreviewCarInfo *)info_addr)->max_torque = max_torque;
     torque_rpm = record->torque_rpm;
     crt_sprintf_gtos_alias((char *)text, (const char *)&g_gtmenu_panel_record_value_format, torque_rpm);
     char_idx = 0;
@@ -474,13 +500,13 @@ static void gtmenu_build_garage_car_preview_info(unsigned int info_addr, unsigne
             break;
         }
         wide_ch = (unsigned short)(short)(char)text[char_idx];
-        *(unsigned short *)(void *)(dst_addr + 60) = wide_ch;
+        ((struct GTMenuPreviewCarInfo *)info_addr)->torque_text[char_idx] = wide_ch;
         char_idx += 1;
         dst_addr += 2;
     }
-    *(unsigned short *)(void *)(info_addr + ((unsigned int)char_idx << 1) + 60) = 0;
+    ((struct GTMenuPreviewCarInfo *)info_addr)->torque_text[char_idx] = 0;
     panel_id = panel_info->id;
-    *(unsigned int *)(void *)(info_addr + 40) = panel_id;
+    ((struct GTMenuPreviewCarInfo *)info_addr)->panel_id = panel_id;
 }
 
 static int s_gtmenu_car_preview_empty_text = 0;
@@ -490,7 +516,7 @@ unsigned int gtmenu_get_preview_engine_text_first(CarPaletteState *preview)
     unsigned int result;
 
     if (preview->loaded)
-        result = get_loaded_packed_text_entry(preview->engine_text[0]);
+        result = get_loaded_packed_text_entry(preview->info.engine_text[0]);
     else
         result = (unsigned int)&s_gtmenu_car_preview_empty_text;
     return result;
@@ -502,7 +528,7 @@ unsigned int GTMenuGetPreviewEngineTextSecond(CarPaletteState *preview)
     unsigned int result;
 
     if (preview->loaded)
-        result = get_loaded_packed_text_entry(preview->engine_text[1]);
+        result = get_loaded_packed_text_entry(preview->info.engine_text[1]);
     else
         result = (unsigned int)&s_gtmenu_car_preview_empty_text;
     return result;
@@ -514,7 +540,7 @@ unsigned int gtmenu_get_preview_engine_text_third(CarPaletteState *preview)
     unsigned int result;
 
     if (preview->loaded)
-        result = get_loaded_packed_text_entry(preview->engine_text[2]);
+        result = get_loaded_packed_text_entry(preview->info.engine_text[2]);
     else
         result = (unsigned int)&s_gtmenu_car_preview_empty_text;
     return result;
@@ -522,15 +548,14 @@ unsigned int gtmenu_get_preview_engine_text_third(CarPaletteState *preview)
 
 unsigned int gtmenu_get_preview_torque_rpm_text(CarPaletteState *preview)
 {
-    int index = preview->torque_text_index;
+    int index = preview->info.torque_text_index;
     if (index < 0)
-        return (unsigned int)preview->torque_text;
+        return (unsigned int)preview->info.torque_text;
     return get_loaded_packed_text_entry(index);
 }
 
-void on_pre_update__6GTMenu(void *menu_ptr)
+void on_pre_update__6GTMenu(struct GTMenuPreUpdateContext *self)
 {
-    struct GTMenuPreUpdateContext *self = menu_ptr;
     int dirty;
 
     self->pre_update_start_tick = frame_timer_read();
@@ -541,10 +566,10 @@ void on_pre_update__6GTMenu(void *menu_ptr)
         self->cb_active = self->cb(self->cb_arg, 1, 0);
     }
 
-    GTMenuDrawCurrentEventPanels(self->panel, self->ot);
+    GTMenuDrawCurrentEventPanels(&self->scene, (unsigned int)self->layers[1].ot);
 
     if (self->wheel_update_pending == 1) {
-        gtmenu_update_preview_wheels(self->preview, self->pending_wheel_source, self->wheel_offset_index);
+        gtmenu_update_preview_wheels(&self->scene.preview, self->pending_wheel_source, self->wheel_offset_index);
         dirty = 1;
     }
 
@@ -555,30 +580,30 @@ void on_pre_update__6GTMenu(void *menu_ptr)
         int has_second;
         int cond;
 
-        GTMenuSwitchPanelEvent((struct GtMenuEventPanel *)self->panel, self->pending_event_index, self->pending_event_keep);
-        first = GTMenuFindEntryPanelCursorTarget(self->panel);
-        second = GTMenuFindItemPanelCursorTarget(self->panel);
+        GTMenuSwitchPanelEvent(&self->scene, self->pending_event_index, self->pending_event_keep);
+        first = GTMenuFindEntryPanelCursorTarget(&self->scene);
+        second = GTMenuFindItemPanelCursorTarget(&self->scene);
 
         has_first = g_title_ctx_ptr > 0;
         cond = first ? (self->pending_event_keep & has_first) : 0;
         if (cond) {
             self->active_list_mode = 1;
-            gtmenu_set_cursor_target(self->cursor, (void *)first);
+            gtmenu_set_cursor_target((MenuCursor *)self->cursor, (short *)first);
         } else {
             has_second = g_gtmenu_box_b.count > 0;
             cond = second ? (self->pending_event_keep & has_second) : 0;
             if (cond) {
                 self->active_list_mode = 2;
-                gtmenu_set_cursor_target(self->cursor, (void *)second);
+                gtmenu_set_cursor_target((MenuCursor *)self->cursor, (short *)second);
             } else {
-                gtmenu_refresh_cursor_target(self->cursor);
+                gtmenu_refresh_cursor_target((MenuCursor *)self->cursor);
             }
         }
 
         dirty = 1;
         self->state = 0;
         if (self->pending_configure_countdown > 0) {
-            gtmenu_configure_panel((struct GtMenuPanel *)self->panel, self->pending_model_id, self->pending_base_car_id, self->pending_color,
+            gtmenu_configure_panel(&self->scene, self->pending_model_id, self->pending_base_car_id, self->pending_color,
                           self->pending_garage_index, self->pending_use_wheels != 0, self->pending_wheel_code, self->pending_garage_value);
         }
         self->pending_configure_countdown = 0;
@@ -589,7 +614,7 @@ void on_pre_update__6GTMenu(void *menu_ptr)
         case 0:
             break;
         case 1:
-            gtmenu_configure_panel((struct GtMenuPanel *)self->panel, self->pending_model_id, self->pending_base_car_id, self->pending_color,
+            gtmenu_configure_panel(&self->scene, self->pending_model_id, self->pending_base_car_id, self->pending_color,
                           self->pending_garage_index, self->pending_use_wheels != 0, self->pending_wheel_code, self->pending_garage_value);
             dirty = 1;
             self->pending_configure_countdown = 0;
@@ -604,42 +629,36 @@ void on_pre_update__6GTMenu(void *menu_ptr)
         self->dirty_frames = 4;
     }
     if (self->dirty_frames > 0) {
-        self->frame_skip_counter = 0;
+        self->ot_pool.active_count = 0;
     }
     self->pre_update_end_tick = frame_timer_read();
 }
 
 unsigned int GTMenuTryRegisterUpdateCallback(unsigned int menu_addr, unsigned int callback, unsigned int callback_arg)
 {
-    unsigned int active_addr;
-    unsigned char is_active;
+    struct GTMenuUpdateCallbackState *menu = (struct GTMenuUpdateCallbackState *)menu_addr;
 
-    active_addr = menu_addr + 116;
-    is_active = *(signed char *)(void *)active_addr != 0;
-    if (is_active) {
+    if (menu->callback_active != 0) {
         return 0;
     }
-    *(unsigned char *)(void *)active_addr = 1;
-    *(unsigned int *)(void *)(menu_addr + 120) = callback;
-    *(unsigned int *)(void *)(menu_addr + 124) = callback_arg;
+    menu->callback_active = 1;
+    menu->callback = callback;
+    menu->callback_argument = callback_arg;
     return 1;
 }
 
 void GTMenuStopUpdateCallback(unsigned int menu_addr, unsigned int unused_arg)
 {
     unsigned int extra_arg;
-    unsigned int active_addr;
-    char is_active;
+    struct GTMenuUpdateCallbackState *menu = (struct GTMenuUpdateCallbackState *)menu_addr;
     unsigned int callback_fn;
     unsigned int callback_arg;
     unsigned int callback_result;
 
-    active_addr = menu_addr + 116;
-    is_active = *(char *)(void *)active_addr;
-    if (is_active != 0) {
-        callback_fn = *(unsigned int *)(void *)(menu_addr + 120);
-        callback_arg = *(unsigned int *)(void *)(menu_addr + 124);
+    if (menu->callback_active != 0) {
+        callback_fn = menu->callback;
+        callback_arg = menu->callback_argument;
         callback_result = ((int (*)())callback_fn)(callback_arg, 0, 2, extra_arg);
-        *(unsigned char *)(void *)active_addr = 0;
+        menu->callback_active = 0;
     }
 }

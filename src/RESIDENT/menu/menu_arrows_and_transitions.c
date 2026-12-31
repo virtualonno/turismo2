@@ -1,0 +1,226 @@
+#include "menu/menu_draw.h"
+#include "gt2_config.h"
+#include "gt2_timing.h"
+#include "render/text_draw.h"
+#include "render/fade_tri.h"
+#include "menu/menu_dialog_state.h"
+#include "menu/menu_slider_reset_state.h"
+#include "menu/menu_arrows_and_transitions.h"
+#include "render/gradient_rect.h"
+#include "render/gradient_quad.h"
+#include "render/font_and_prim_render.h"
+#include "../resident_internal.h"
+#include <sys/types.h>
+#include <libgte.h>
+#include <libgpu.h>
+
+
+
+typedef struct ResidentSlots {
+    char header_bytes[0x14];
+    signed char slot[32];
+    short count;
+} ResidentSlots;
+
+
+void menu_draw_fading_vertical_arrow(unsigned char *unused, unsigned long *ot, int x, int y, int halfWidth, int tipOffsetY, int fadeTime)
+{
+    int intensity = GT2_ARROW_FADE_END - fadeTime;
+    FadeTri *p;
+
+    if (intensity > GT2_ARROW_FADE_STEPS) {
+        intensity = GT2_ARROW_FADE_STEPS;
+    }
+    if (intensity < 0) {
+        intensity = 0;
+    }
+    intensity = intensity * 255 / GT2_ARROW_FADE_STEPS;
+    p = (FadeTri *)gpu_alloc_flat_triangle(ot, intensity | (intensity >> 1) << 8 | 0x2000000);
+    p->x0 = x;
+    p->y0 = y + tipOffsetY;
+    p->x1 = x + halfWidth;
+    p->y1 = y;
+    p->x2 = x - halfWidth;
+    p->y2 = y;
+}
+
+void menu_draw_fading_horizontal_arrow(unsigned char *unused, unsigned long *ot, int x, int y, int tipOffsetX, int halfHeight, int fadeTime)
+{
+    int intensity = GT2_ARROW_FADE_END - fadeTime;
+    FadeTri *p;
+
+    if (intensity > GT2_ARROW_FADE_STEPS) {
+        intensity = GT2_ARROW_FADE_STEPS;
+    }
+    if (intensity < 0) {
+        intensity = 0;
+    }
+    intensity = intensity * 255 / GT2_ARROW_FADE_STEPS;
+    p = (FadeTri *)gpu_alloc_flat_triangle(ot, intensity | (intensity >> 1) << 8 | 0x2000000);
+    p->x0 = x + tipOffsetX;
+    p->y0 = y;
+    p->x1 = x;
+    p->y1 = y + halfHeight;
+    p->x2 = x;
+    p->y2 = y - halfHeight;
+}
+
+void menu_draw_gradient_box(unsigned long *ot, short *box, int level)
+{
+    struct Box { RECT rect; unsigned color; } *src = (struct Box *)box;
+    struct GradientQuad *v;
+    RECT *backingRect;
+    int r = ((src->color & 31) * level) >> 4;
+    int g = ((src->color & 0x3e0) * level) >> 9;
+    int b = ((src->color & 0x7c00) * level) >> 14;
+    int gray = (244 * level) >> 7;
+
+    if (gray > 255) gray = 255;
+    if (r > 255) r = 255;
+    if (g > 255) g = 255;
+    if (b > 255) b = 255;
+    v = (struct GradientQuad *)allocGradientQuad(ot);
+    v->top_left_color = gray | (gray << 8) | (gray << 16) | 0x38000000;
+    v->top_right_color = r | (g << 8) | (b << 16);
+    v->bottom_left_color = 0;
+    v->bottom_right_color = 0;
+    v->x0 = v->x2 = src->rect.x + 1;
+    v->x1 = v->x3 = src->rect.x + src->rect.w - 1;
+    v->y0 = v->y1 = src->rect.y + 1;
+    v->y2 = v->y3 = src->rect.y + src->rect.h - 1;
+    backingRect = menu_alloc_clip(ot, 0);
+    backingRect->x = src->rect.x;
+    backingRect->w = src->rect.w;
+    backingRect->y = src->rect.y;
+    backingRect->h = src->rect.h;
+    gpu_alloc_draw_mode(ot, 512);
+}
+
+void menu_advance_rect_transition(short *p)
+{
+    if (p[9] < 0) {
+        if (p[9] < -1)
+            p[9]++;
+    } else {
+        p[9]++;
+        if (p[9] > p[8])
+            p[9] = p[8];
+    }
+}
+
+void menu_draw_centered_transition_rect(short *p, unsigned long *ot)
+{
+    int duration, transitionTime;
+    int width, remaining;
+    RECT *rect;
+    transitionTime = p[9];
+    duration = p[8];
+    if (transitionTime == -1) {
+        return;
+    }
+    width = p[6] * transitionTime / duration;
+    remaining = duration - transitionTime;
+    if (transitionTime < 0) {
+        width = p[6] * ~transitionTime / duration;
+        remaining = duration + (transitionTime + 1);
+    }
+    rect = menu_alloc_clip(ot, menu_interpolate_color((unsigned char *)p, (unsigned char *)(p + 2), remaining, duration));
+    rect->x = p[4] - (width >> 1);
+    rect->y = p[5];
+    rect->w = width;
+    rect->h = p[7];
+}
+
+void menu_advance_transition_timer(short *timer)
+{
+    if (timer[1] < 0) {
+        if (timer[1] < -1)
+            timer[1]++;
+    } else {
+        timer[1]++;
+        if (timer[1] > timer[0])
+            timer[1] = timer[0];
+    }
+}
+
+unsigned int menu_get_transition_level(short *timer)
+{
+    int level = 0;
+    if (timer[1] >= 0)
+        level = timer[1] * 128 / timer[0];
+    if (timer[1] < -1)
+        level = ~timer[1] * 128 / timer[0];
+    return level;
+}
+
+void menu_advance_gauge_transition(short *p)
+{
+    if (p[12] < 0) {
+        if (p[12] < -1)
+            p[12]++;
+    } else {
+        p[12]++;
+        if (p[12] > p[2])
+            p[12] = p[2];
+    }
+}
+
+int menu_get_gauge_transition_level(short *gaugeData)
+{
+    short *p = gaugeData;
+    int level = 0;
+    if (p[12] < 0) {
+        if (p[12] < -1)
+            level = ~p[12];
+    } else {
+        level = p[12];
+    }
+    return level * 128 / p[2];
+}
+
+void menu_draw_transition_gauge(short *gaugeData, unsigned long *draw, int x, int top)
+{
+    struct Gauge { short w, h, duration; unsigned short flags; unsigned left, right, start, end; short t; } *g = (struct Gauge *)gaugeData;
+    struct GradientQuad *v;
+    int w = g->w, h = g->h;
+    int duration = g->duration;
+    unsigned transitionColor = g->start;
+    int transitionTime = g->t;
+    unsigned long *ot = draw;
+    int y = top;
+    int remaining, left, right, margin;
+
+    if (g->t == -1) return;
+    remaining = g->duration - transitionTime;
+    if (transitionTime < 0) {
+        remaining = g->duration + (g->t + 1);
+        transitionColor = g->end;
+    }
+    if (g->flags & 1) {
+        left = x - w;
+        right = x;
+    } else {
+        left = x;
+        right = left + w;
+    }
+    margin = w * remaining / duration;
+    left -= margin;
+    right += margin;
+    v = (struct GradientQuad *)allocGradientQuad(ot);
+    v->top_left_color = v->bottom_left_color = menu_interpolate_color((unsigned char *)&g->left, (unsigned char *)&transitionColor, remaining, duration) | 0x38000000;
+    v->top_right_color = v->bottom_right_color = menu_interpolate_color((unsigned char *)&g->right, (unsigned char *)&transitionColor, remaining, duration);
+    v->x0 = v->x2 = left;
+    v->x1 = v->x3 = right;
+    v->y0 = v->y1 = y;
+    v->y2 = v->y3 = y + h;
+}
+
+void menu_reset_meter_slots(ResidentSlots *meter)
+{
+    int slotIndex;
+
+    meter->count = 0;
+    for (slotIndex = 0; slotIndex < 32; slotIndex++) {
+        meter->slot[slotIndex] = -1;
+    }
+}

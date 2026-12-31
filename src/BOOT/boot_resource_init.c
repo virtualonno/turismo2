@@ -1,10 +1,7 @@
-#include "boot_resource_init.h"
-#include "boot_car_info_count.h"
-#include "boot_game_state_defaults.h"
-#include "boot_state_range_defaults.h"
-#include "boot_sound_bank.h"
-#include "boot_volume_key.h"
-#include "boot_course_resources.h"
+#include "boot/boot_startup.h"
+#include "boot/boot_game_state_defaults.h"
+#include "boot/boot_volume_key.h"
+#include "boot/boot_course_resources.h"
 #include "boot_internal.h"
 
 void boot_set_default_byte_to_96(void)

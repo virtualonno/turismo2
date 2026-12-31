@@ -1,41 +1,93 @@
 #include "gtmenu_hooks_internal.h"
-#include "panel_sprite.h"
-#include "cursor_image.h"
-#include "gtmenu_garage_parts_and_shop.h"
-#include "gtmenu_panel_renderer_and_anim.h"
+#include "menu/panel_sprite.h"
+#include "menu/cursor_image.h"
+#include "gtmenu/gtmenu_garage_parts_and_shop.h"
+#include "gtmenu/gtmenu_panel_renderer_and_anim.h"
 
-void gtmenu_configure_panel(struct GtMenuPanel *panel, int model_id, int base_car_id, int color,
+enum GtMenuRecordType {
+    GT_MENU_RECORD_NONE = 0,
+    GT_MENU_RECORD_CAR_PURCHASE = 1,
+    GT_MENU_RECORD_CAR_APPEND = 2,
+    GT_MENU_RECORD_PART_PURCHASE = 3,
+    GT_MENU_RECORD_PART_INSTALL = 4,
+    GT_MENU_RECORD_WHEEL_SETUP = 5,
+    GT_MENU_RECORD_GARAGE_SALE = 6,
+    GT_MENU_RECORD_GARAGE_SWITCH = 7
+};
+
+enum {
+    GT_MENU_PART_KIND_BRAKE_OR_SUSPENSION = 6,
+    GT_MENU_PART_KIND_TIRE_UPGRADE = 7,
+    GT_MENU_PART_KIND_TURBO_UPGRADE = 9,
+    GT_MENU_PART_KIND_DRIVESHAFT = 16,
+    GT_MENU_PART_KIND_TRANSMISSION = 17,
+    GT_MENU_PART_KIND_STAGE_ONE = 18,
+    GT_MENU_PART_KIND_STAGE_TWO = 19,
+    GT_MENU_PART_KIND_STAGE_THREE = 20,
+    GT_MENU_PART_KIND_DRIVETRAIN = 26,
+    GT_MENU_PART_KIND_ASC = 27,
+    GT_MENU_PART_KIND_TCS = 28,
+    GT_MENU_PART_KIND_WEIGHT_REDUCTION = 29,
+    GT_MENU_PART_KIND_RACING_MOD = 30,
+    GT_MENU_PART_KIND_BODY = 31,
+    GT_MENU_PART_KIND_TIRE_PAIR = 32,
+    GT_MENU_PART_KIND_RACING_MOD_MODEL = 34,
+    GT_MENU_PART_KIND_DIRT_TIRE_FRONT = 46,
+    GT_MENU_PART_KIND_DIRT_TIRE_REAR = 47,
+    GT_MENU_PART_KIND_RACING_TIRE_FRONT = 48,
+    GT_MENU_PART_KIND_RACING_TIRE_REAR = 49,
+    GT_MENU_CHECK_PART_UNAVAILABLE = -8,
+    GT_MENU_CHECK_MISSING_STAGE_THREE_PREREQUISITE = -7,
+    GT_MENU_CHECK_MISSING_STAGE_TWO_PREREQUISITE = -6,
+    GT_MENU_CHECK_MISSING_STAGE_ONE_PREREQUISITE = -5,
+    GT_MENU_CHECK_ALREADY_OWNED = -3,
+    GT_MENU_CHECK_CAR_UNAVAILABLE = -2,
+    GT_MENU_CHECK_INSUFFICIENT_CREDITS = -1,
+    GT_MENU_CHECK_ALLOWED = 1,
+    GT_CURSOR_DIR_NONE = 0,
+    GT_CURSOR_DIR_BLOCKED = 1,
+    GT_CURSOR_DIR_UP = 2,
+    GT_CURSOR_DIR_DOWN = 3,
+    GT_CURSOR_DIR_LEFT = 4,
+    GT_CURSOR_DIR_RIGHT = 5,
+    GT_CURSOR_DIR_DOWN_LEFT = 6,
+    GT_CURSOR_DIR_UP_LEFT = 7,
+    GT_CURSOR_DIR_DOWN_RIGHT = 8,
+    GT_CURSOR_DIR_UP_RIGHT = 9
+};
+
+void gtmenu_configure_panel(GTMenuScene *panel, int model_id, int base_car_id, int color,
                             int garage_index, int use_wheels, int wheel_code, int garage_value)
 {
     panel->model_id = model_id;
     panel->base_car_id = base_car_id;
-    GTMenuInitPanelAnimationStyle(panel->animation);
-    GTMenuLoadCarPreview(panel->preview, model_id, color, garage_index, use_wheels, wheel_code, garage_value);
+    GTMenuInitPanelAnimationStyle(&panel->camera);
+    GTMenuLoadCarPreview(&panel->preview, model_id, color, garage_index, use_wheels, wheel_code, garage_value);
 }
 
-void gtmenu_deactivate_panel_car_preview(struct GtMenuPanel *panel)
+void gtmenu_deactivate_panel_car_preview(GTMenuScene *panel)
 {
-    GTMenuDeactivateCarPreview(panel->preview);
+    GTMenuDeactivateCarPreview(&panel->preview);
 }
 
-int gtmenu_get_older_panel_target(const struct GtMenuPanel *panel)
+int gtmenu_get_older_panel_target(const GTMenuScene *panel)
 {
     return panel->older;
 }
 
-int GTMenuGetCursorReturnTarget(const struct GtMenuPanel *panel)
+int GTMenuGetCursorReturnTarget(const GTMenuScene *panel)
 {
     return panel->previous;
 }
 
-unsigned int gtmenu_lookup_active_record_value(const struct GtMenuPanel *panel)
+unsigned int gtmenu_lookup_active_record_value(const GTMenuScene *panel)
 {
     if (!panel->active)
         return -1;
     return gtmenu_lookup_panel_key_value(panel->base_car_id);
 }
 
-static void *gtmenu_find_default_cursor_target(const struct GtMenuPanel *panel)
+static short *gtmenu_find_default_cursor_target(const GTMenuScene *panel)
 {
     int i;
 
@@ -46,9 +98,9 @@ static void *gtmenu_find_default_cursor_target(const struct GtMenuPanel *panel)
 
         if (i >= g_gtmenu_panel_entry_count)
             break;
-        entry = GTMenuGetPanelEntry(i);
+        entry = (unsigned int *)GTMenuGetPanelEntry(i);
         if ((entry[2] >> 25) & 1)
-            return entry;
+            return (short *)entry;
     }
     return 0;
 }
@@ -58,10 +110,10 @@ static short g_gtmenu_cursor_direction_vectors[10][2] = {
     { 2896, -2896 }, { -2896, -2896 }, { 2896, 2896 }, { -2896, 2896 },
 };
 
-static void *gtmenu_find_directional_cursor_target(unsigned char *list, int x, int y, int dir, void *exclude, int unused)
+static short *gtmenu_find_directional_cursor_target(unsigned char *list, int x, int y, int dir, short *exclude, int unused)
 {
     int bestScore;
-    void *best;
+    short *best;
     int i;
     int dirX;
     int dirY;
@@ -85,14 +137,14 @@ static void *gtmenu_find_directional_cursor_target(unsigned char *list, int x, i
 
         if (i >= g_gtmenu_panel_entry_count)
             break;
-        item = GTMenuGetPanelEntry(i);
+        item = (struct GtMenuCursorRect *)GTMenuGetPanelEntry(i);
         r = item;
-        if (item == exclude)
+        if ((short *)item == exclude)
             continue;
-        skip = !(item->flags & 1) && !((unsigned int (*)(void *))GTMenu_IsPanelItemEligible)(item);
+        skip = !(item->flags & 1) && !GTMenu_IsPanelItemEligible((unsigned int)item);
         if (skip)
             continue;
-        ok = GTMenuCheckPanelCursorEligibility(r) == 1;
+        ok = GTMenuCheckPanelCursorEligibility((struct GTMenuPanelCursorItem *)r) == 1;
         if (!ok)
             continue;
 
@@ -120,7 +172,7 @@ static void *gtmenu_find_directional_cursor_target(unsigned char *list, int x, i
     return best;
 }
 
-static unsigned int gtmenu_find_item_at_point(const struct GtMenuPanel *panel, int x, int y)
+static unsigned int gtmenu_find_item_at_point(const GTMenuScene *panel, int x, int y)
 {
     int i;
 
@@ -132,7 +184,7 @@ static unsigned int gtmenu_find_item_at_point(const struct GtMenuPanel *panel, i
         if (i >= g_gtmenu_panel_entry_count)
             break;
         r = GTMenuGetPanelEntry(i);
-        if (((unsigned int (*)())GTMenu_IsPanelItemEligible)(r) != 0
+        if (GTMenu_IsPanelItemEligible((unsigned int)r) != 0
             && (r[0] < x & x < r[2]) && (r[1] < y & y < r[3]))
             return (unsigned int)r;
     }
@@ -141,38 +193,38 @@ static unsigned int gtmenu_find_item_at_point(const struct GtMenuPanel *panel, i
 
 void gtmenu_clear_record_type_and_price(GtMenuRecord *rec)
 {
-    rec->type = 0;
+    rec->type = GT_MENU_RECORD_NONE;
     rec->price = 0;
 }
 
 void gtmenu_clear_record_type(GtMenuRecord *rec)
 {
-    rec->type = 0;
+    rec->type = GT_MENU_RECORD_NONE;
 }
 
 
 void gtmenu_set_garage_car_record(GtMenuRecord *rec, int index)
 {
-    unsigned char *base = &g_race_block_base;
+    unsigned char *base = g_race_block_base;
     GarageSlot *garage = (GarageSlot *)(15476 + base);
 
     rec->sale_index = index;
-    rec->type = 6;
+    rec->type = GT_MENU_RECORD_GARAGE_SALE;
     rec->price = GTMenu_GetCarSalePrice(garage->entries[rec->sale_index].car_id);
 }
 
 void gtmenu_set_type7_record(GtMenuRecord *rec, int index)
 {
     rec->switch_index = index;
-    rec->type = 7;
+    rec->type = GT_MENU_RECORD_GARAGE_SWITCH;
 }
 
 void gtmenu_set_car_purchase_record(GtMenuRecord *rec, unsigned int id, unsigned int price)
 {
-    rec->type = 1;
+    rec->type = GT_MENU_RECORD_CAR_PURCHASE;
     rec->car_id = id;
     if (!price)
-        rec->price = ((int (*)(unsigned int))GTMenu_GetCarPurchasePrice)(id);
+        rec->price = GTMenu_GetCarPurchasePrice(id);
     else
         rec->price = price;
 }
@@ -180,32 +232,32 @@ void gtmenu_set_car_purchase_record(GtMenuRecord *rec, unsigned int id, unsigned
 void gtmenu_set_type5_record(GtMenuRecord *rec)
 {
     int index = g_gtmenu_current_garage_car_index;
-    rec->type = 5;
+    rec->type = GT_MENU_RECORD_WHEEL_SETUP;
     rec->price = 0;
     rec->wheel_car_index = index;
 }
 
 void gtmenu_set_fixed_price_purchase_record(GtMenuRecord *rec, int wheel_code)
 {
-    rec->type = 5;
+    rec->type = GT_MENU_RECORD_WHEEL_SETUP;
     rec->wheel_code = wheel_code;
     rec->price = 2000;
 }
 
 void gtmenu_set_current_car_part_record(GtMenuRecord *rec, int part)
 {
-    unsigned char *base = &g_race_block_base;
+    unsigned char *base = g_race_block_base;
     GarageSlot *garage = (GarageSlot *)(15476 + base);
 
     rec->part_car_index = garage->selected;
     rec->part_id = part;
-    rec->type = 3;
+    rec->type = GT_MENU_RECORD_PART_PURCHASE;
     rec->price = GTMenu_GetCarPartPrice(garage->entries[rec->part_car_index].car_id, part);
 }
 
 void gtmenu_compute_part_power_preview(GtMenuRecord *rec, int part)
 {
-    unsigned char *base = &g_race_block_base;
+    unsigned char *base = g_race_block_base;
     GarageSlot *garage = (GarageSlot *)(base + 15476);
     int index = garage->selected;
     GarageEntry *car = &garage->entries[index];
@@ -234,25 +286,25 @@ int gtmenu_reset_transaction_stage_and_check_sale(GtMenuRecord *rec)
     int result = 0;
 
     switch (rec->type) {
-    case 0:
+    case GT_MENU_RECORD_NONE:
         break;
-    case 6:
-        rec->type = 6;
+    case GT_MENU_RECORD_GARAGE_SALE:
+        rec->type = GT_MENU_RECORD_GARAGE_SALE;
         result = 1;
         break;
-    case 7:
-        rec->type = 7;
+    case GT_MENU_RECORD_GARAGE_SWITCH:
+        rec->type = GT_MENU_RECORD_GARAGE_SWITCH;
         break;
-    case 1:
-    case 2:
-        rec->type = 1;
+    case GT_MENU_RECORD_CAR_PURCHASE:
+    case GT_MENU_RECORD_CAR_APPEND:
+        rec->type = GT_MENU_RECORD_CAR_PURCHASE;
         break;
-    case 3:
-    case 4:
-        rec->type = 3;
+    case GT_MENU_RECORD_PART_PURCHASE:
+    case GT_MENU_RECORD_PART_INSTALL:
+        rec->type = GT_MENU_RECORD_PART_PURCHASE;
         break;
-    case 5:
-        rec->type = 5;
+    case GT_MENU_RECORD_WHEEL_SETUP:
+        rec->type = GT_MENU_RECORD_WHEEL_SETUP;
         break;
     }
     return result;
@@ -261,19 +313,19 @@ int gtmenu_reset_transaction_stage_and_check_sale(GtMenuRecord *rec)
 void gtmenu_reset_transaction_stage(GtMenuRecord *rec)
 {
     switch (rec->type) {
-    case 6:
-        rec->type = 6;
+    case GT_MENU_RECORD_GARAGE_SALE:
+        rec->type = GT_MENU_RECORD_GARAGE_SALE;
         break;
-    case 1:
-    case 2:
-        rec->type = 1;
+    case GT_MENU_RECORD_CAR_PURCHASE:
+    case GT_MENU_RECORD_CAR_APPEND:
+        rec->type = GT_MENU_RECORD_CAR_PURCHASE;
         break;
-    case 3:
-    case 4:
-        rec->type = 3;
+    case GT_MENU_RECORD_PART_PURCHASE:
+    case GT_MENU_RECORD_PART_INSTALL:
+        rec->type = GT_MENU_RECORD_PART_PURCHASE;
         break;
-    case 5:
-        rec->type = 5;
+    case GT_MENU_RECORD_WHEEL_SETUP:
+        rec->type = GT_MENU_RECORD_WHEEL_SETUP;
         break;
     }
 }
@@ -281,72 +333,72 @@ void gtmenu_reset_transaction_stage(GtMenuRecord *rec)
 
 int gtmenu_execute_transaction_stage(GtMenuRecord *rec)
 {
-    unsigned char *base = &g_race_block_base;
+    unsigned char *base = g_race_block_base;
     GarageSlot *garage = (GarageSlot *)(base + 0x3c74);
-    int next = 0;
+    int next = GT_MENU_RECORD_NONE;
     int result = 0;
     int index;
 
     switch (rec->type) {
-    case 6:
+    case GT_MENU_RECORD_GARAGE_SALE:
         GTMenu_SellGarageCar(rec->sale_index, 0);
-        next = 6;
+        next = GT_MENU_RECORD_GARAGE_SALE;
         result = 0x8000001c;
         break;
-    case 1:
+    case GT_MENU_RECORD_CAR_PURCHASE:
         GTMenu_PurchaseCar(rec->car_id, rec->variant, rec->price, 0);
         if (garage->selected >= 0) {
-            next = 2;
+            next = GT_MENU_RECORD_CAR_APPEND;
             result = 0x80000008;
         } else {
             index = garage->count;
             --index;
             garage->selected = index;
             GTMenuLoadGarageCarByRow(index, 0);
-            next = 1;
+            next = GT_MENU_RECORD_CAR_PURCHASE;
             result = 0x80000004;
         }
         break;
-    case 2:
+    case GT_MENU_RECORD_CAR_APPEND:
         index = garage->count;
         --index;
         garage->selected = index;
         GTMenuLoadGarageCarByRow(index, 0);
-        next = 1;
+        next = GT_MENU_RECORD_CAR_PURCHASE;
         result = 0x80000005;
         break;
-    case 3:
+    case GT_MENU_RECORD_PART_PURCHASE:
         GTMenu_PurchaseCarPart(rec->part_car_index, rec->part_id, 0);
         switch (rec->part_id) {
-        case 7: case 9: case 32:
+        case GT_MENU_PART_KIND_TIRE_UPGRADE: case GT_MENU_PART_KIND_TURBO_UPGRADE: case GT_MENU_PART_KIND_TIRE_PAIR:
             GTMenu_InstallCarPart(rec->part_car_index, rec->part_id, 0, rec->variant);
-            next = 3;
+            next = GT_MENU_RECORD_PART_PURCHASE;
             result = 0x80000006;
             break;
-        case 18: case 19: case 20: case 34:
+        case GT_MENU_PART_KIND_STAGE_ONE: case GT_MENU_PART_KIND_STAGE_TWO: case GT_MENU_PART_KIND_STAGE_THREE: case GT_MENU_PART_KIND_RACING_MOD_MODEL:
             GTMenu_InstallCarPart(rec->part_car_index, rec->part_id, 0, rec->variant);
-            next = 3;
+            next = GT_MENU_RECORD_PART_PURCHASE;
             result = 0x8000001f;
             break;
         default:
-            next = 4;
+            next = GT_MENU_RECORD_PART_INSTALL;
             result = 0x80000007;
         }
         break;
-    case 4:
+    case GT_MENU_RECORD_PART_INSTALL:
         GTMenu_InstallCarPart(rec->part_car_index, rec->part_id, 0, rec->variant);
-        next = 3;
+        next = GT_MENU_RECORD_PART_PURCHASE;
         switch (rec->part_id) {
-        case 6: case 16: case 17:
-        case 26: case 27: case 28: case 29: case 30: case 31:
-        case 46: case 47: case 48: case 49:
+        case GT_MENU_PART_KIND_BRAKE_OR_SUSPENSION: case GT_MENU_PART_KIND_DRIVESHAFT: case GT_MENU_PART_KIND_TRANSMISSION:
+        case GT_MENU_PART_KIND_DRIVETRAIN: case GT_MENU_PART_KIND_ASC: case GT_MENU_PART_KIND_TCS: case GT_MENU_PART_KIND_WEIGHT_REDUCTION: case GT_MENU_PART_KIND_RACING_MOD: case GT_MENU_PART_KIND_BODY:
+        case GT_MENU_PART_KIND_DIRT_TIRE_FRONT: case GT_MENU_PART_KIND_DIRT_TIRE_REAR: case GT_MENU_PART_KIND_RACING_TIRE_FRONT: case GT_MENU_PART_KIND_RACING_TIRE_REAR:
             result = 0x80000009;
             break;
         default:
             result = 0;
         }
         break;
-    case 5:
+    case GT_MENU_RECORD_WHEEL_SETUP:
         GTMenu_PurchaseGarageCarSetup(rec->wheel_car_index, rec->wheel_code, rec->price, 0);
         result = 0;
         break;
@@ -358,54 +410,54 @@ int gtmenu_execute_transaction_stage(GtMenuRecord *rec)
 
 int gtmenu_evaluate_transaction_action(GtMenuRecord *rec)
 {
-    unsigned char *base = &g_race_block_base;
+    unsigned char *base = g_race_block_base;
     GarageSlot *garage = (GarageSlot *)(15476 + base);
     int result = 0;
 
     switch (rec->type) {
-    case 5:
+    case GT_MENU_RECORD_WHEEL_SETUP:
         if (!rec->price)
             return 0;
         if (rec->wheel_car_index < 0)
             result = 0x80000002;
         else {
             switch (GTMenu_CheckPurchaseAmount(rec->price, 0)) {
-            case -1: result = 0x80000001; break;
-            case 1: result = 0x80000020; break;
+            case GT_MENU_CHECK_INSUFFICIENT_CREDITS: result = 0x80000001; break;
+            case GT_MENU_CHECK_ALLOWED: result = 0x80000020; break;
             }
         }
         break;
-    case 6:
+    case GT_MENU_RECORD_GARAGE_SALE:
         result = rec->sale_index < 0 ? 0x80000002 : 0x8000000d;
         break;
-    case 7: {
+    case GT_MENU_RECORD_GARAGE_SWITCH: {
         int index = rec->switch_index;
         result = 0x80000005;
         garage->selected = index;
         GTMenuLoadGarageCarByRow(rec->switch_index, 0);
         break;
     }
-    case 1:
+    case GT_MENU_RECORD_CAR_PURCHASE:
         switch (GTMenu_CheckCarPurchase(rec->car_id, rec->price, 0)) {
-        case -2: result = 0x8000000e; break;
-        case -1: result = 0x80000001; break;
-        case 1: result = 0x80000000; break;
+        case GT_MENU_CHECK_CAR_UNAVAILABLE: result = 0x8000000e; break;
+        case GT_MENU_CHECK_INSUFFICIENT_CREDITS: result = 0x80000001; break;
+        case GT_MENU_CHECK_ALLOWED: result = 0x80000000; break;
         }
         break;
-    case 3:
+    case GT_MENU_RECORD_PART_PURCHASE:
         if (rec->part_car_index < 0)
             result = 0x80000002;
         else {
             switch (GTMenu_CheckPartPurchase(rec->part_car_index, rec->part_id, 0)) {
-            case -5: result = 0x8000000f; break;
-            case -6: result = 0x80000010; break;
-            case -7: result = 0x80000011; break;
-            case -8: result = 0x80000019; break;
-            case -3: result = 0x80000003; break;
-            case -1: result = 0x80000001; break;
-            case 1:
+            case GT_MENU_CHECK_MISSING_STAGE_ONE_PREREQUISITE: result = 0x8000000f; break;
+            case GT_MENU_CHECK_MISSING_STAGE_TWO_PREREQUISITE: result = 0x80000010; break;
+            case GT_MENU_CHECK_MISSING_STAGE_THREE_PREREQUISITE: result = 0x80000011; break;
+            case GT_MENU_CHECK_PART_UNAVAILABLE: result = 0x80000019; break;
+            case GT_MENU_CHECK_ALREADY_OWNED: result = 0x80000003; break;
+            case GT_MENU_CHECK_INSUFFICIENT_CREDITS: result = 0x80000001; break;
+            case GT_MENU_CHECK_ALLOWED:
                 switch (rec->part_id) {
-                case 7: case 9: case 18: case 19: case 20: case 32: case 34:
+                case GT_MENU_PART_KIND_TIRE_UPGRADE: case GT_MENU_PART_KIND_TURBO_UPGRADE: case GT_MENU_PART_KIND_STAGE_ONE: case GT_MENU_PART_KIND_STAGE_TWO: case GT_MENU_PART_KIND_STAGE_THREE: case GT_MENU_PART_KIND_TIRE_PAIR: case GT_MENU_PART_KIND_RACING_MOD_MODEL:
                     result = 0x8000000b;
                     break;
                 default:
@@ -443,32 +495,32 @@ static void gtmenu_start_blocked_cursor_bounce(MenuCursor *cursor, int dir)
     cursor->fx = cursor->drawX << 8;
     cursor->fy = cursor->drawY << 8;
     switch (dir) {
-    case 4:
+    case GT_CURSOR_DIR_LEFT:
         vx = 10000000;
         break;
-    case 7:
+    case GT_CURSOR_DIR_UP_LEFT:
         vx = 10000000;
         vy = 10000000;
         break;
-    case 6:
+    case GT_CURSOR_DIR_DOWN_LEFT:
         vx = -10000000;
         vy = 10000000;
         break;
-    case 2:
+    case GT_CURSOR_DIR_UP:
         vy = 10000000;
         break;
-    case 5:
+    case GT_CURSOR_DIR_RIGHT:
         vx = -10000000;
         break;
-    case 8:
+    case GT_CURSOR_DIR_DOWN_RIGHT:
         vx = -10000000;
         vy = -10000000;
         break;
-    case 9:
+    case GT_CURSOR_DIR_UP_RIGHT:
         vx = 10000000;
         vy = -10000000;
         break;
-    case 3:
+    case GT_CURSOR_DIR_DOWN:
         vy = -10000000;
         break;
     }
@@ -501,30 +553,30 @@ void gtmenu_update_cursor(MenuCursor *cursor, unsigned char *menu, int allow)
         held = input[0];
         if (!allow)
             buttons = held = 0;
-        dir = 0;
-        if (buttons & 0x10) dir = 7;
-        if (buttons & 0x20) dir = 9;
-        if (buttons & 0x1000) dir = 6;
-        if (buttons & 0x2000) dir = 8;
+        dir = GT_CURSOR_DIR_NONE;
+        if (buttons & 0x10) dir = GT_CURSOR_DIR_UP_LEFT;
+        if (buttons & 0x20) dir = GT_CURSOR_DIR_UP_RIGHT;
+        if (buttons & 0x1000) dir = GT_CURSOR_DIR_DOWN_LEFT;
+        if (buttons & 0x2000) dir = GT_CURSOR_DIR_DOWN_RIGHT;
         if (buttons & 1) {
-            dir = 2;
-            if (held & 4) dir = 7;
-            if (held & 8) dir = 6;
+            dir = GT_CURSOR_DIR_UP;
+            if (held & 4) dir = GT_CURSOR_DIR_UP_LEFT;
+            if (held & 8) dir = GT_CURSOR_DIR_DOWN_LEFT;
         }
         if (buttons & 2) {
-            dir = 3;
-            if (held & 4) dir = 9;
-            if (held & 8) dir = 8;
+            dir = GT_CURSOR_DIR_DOWN;
+            if (held & 4) dir = GT_CURSOR_DIR_UP_RIGHT;
+            if (held & GT_CURSOR_DIR_DOWN_RIGHT) dir = GT_CURSOR_DIR_DOWN_RIGHT;
         }
         if (buttons & 4) {
-            dir = 4;
-            if (held & 1) dir = 7;
-            if (held & 2) dir = 9;
+            dir = GT_CURSOR_DIR_LEFT;
+            if (held & 1) dir = GT_CURSOR_DIR_UP_LEFT;
+            if (held & 2) dir = GT_CURSOR_DIR_UP_RIGHT;
         }
         if (buttons & 8) {
-            dir = 5;
-            if (held & 1) dir = 6;
-            if (held & 2) dir = 8;
+            dir = GT_CURSOR_DIR_RIGHT;
+            if (held & 1) dir = GT_CURSOR_DIR_DOWN_LEFT;
+            if (held & 2) dir = GT_CURSOR_DIR_DOWN_RIGHT;
         }
         if (dir) {
             target = gtmenu_find_directional_cursor_target(menu + 764, cursor->x, cursor->y, dir, cursor->target, 1);
@@ -534,7 +586,7 @@ void gtmenu_update_cursor(MenuCursor *cursor, unsigned char *menu, int allow)
                 gtmenu_start_blocked_cursor_bounce(cursor, dir);
                 cursor->prevX = cursor->x;
                 cursor->prevY = cursor->y;
-                dir = 1;
+                dir = GT_CURSOR_DIR_BLOCKED;
             } else {
                 PlayMenuSound(5);
                 cursor->prevX = cursor->x;
@@ -554,21 +606,21 @@ void gtmenu_update_cursor(MenuCursor *cursor, unsigned char *menu, int allow)
             buttons = 0;
         dir = cursor->inputDir;
         switch (dir) {
-        case 2:
-            if (buttons & 4) dir = 7;
-            if (buttons & 8) dir = 6;
+        case GT_CURSOR_DIR_UP:
+            if (buttons & 4) dir = GT_CURSOR_DIR_UP_LEFT;
+            if (buttons & 8) dir = GT_CURSOR_DIR_DOWN_LEFT;
             break;
-        case 3:
-            if (buttons & 4) dir = 9;
-            if (buttons & 8) dir = 8;
+        case GT_CURSOR_DIR_DOWN:
+            if (buttons & 4) dir = GT_CURSOR_DIR_UP_RIGHT;
+            if (buttons & GT_CURSOR_DIR_DOWN_RIGHT) dir = GT_CURSOR_DIR_DOWN_RIGHT;
             break;
-        case 4:
-            if (buttons & 1) dir = 7;
-            if (buttons & 2) dir = 9;
+        case GT_CURSOR_DIR_LEFT:
+            if (buttons & 1) dir = GT_CURSOR_DIR_UP_LEFT;
+            if (buttons & 2) dir = GT_CURSOR_DIR_UP_RIGHT;
             break;
-        case 5:
-            if (buttons & 1) dir = 6;
-            if (buttons & 2) dir = 8;
+        case GT_CURSOR_DIR_RIGHT:
+            if (buttons & 1) dir = GT_CURSOR_DIR_DOWN_LEFT;
+            if (buttons & 2) dir = GT_CURSOR_DIR_DOWN_RIGHT;
             break;
         }
         if (dir != cursor->inputDir) {
@@ -580,7 +632,7 @@ void gtmenu_update_cursor(MenuCursor *cursor, unsigned char *menu, int allow)
                 cursor->y = (target[1] + target[3]) >> 1;
                 cursor->target = target;
                 cursor->frame = 0;
-            } else if (cursor->moveDir == 1) {
+            } else if (cursor->moveDir == GT_CURSOR_DIR_BLOCKED) {
                 gtmenu_start_blocked_cursor_bounce(cursor, dir);
                 cursor->prevX = cursor->x;
                 cursor->prevY = cursor->y;
@@ -608,9 +660,9 @@ void gtmenu_update_cursor(MenuCursor *cursor, unsigned char *menu, int allow)
 
 void gtmenu_refresh_cursor_target(MenuCursor *cursor)
 {
-    cursor->target = gtmenu_find_default_cursor_target((struct GtMenuPanel *)((char *)g_current_gt_menu + 764));
+    cursor->target = gtmenu_find_default_cursor_target((GTMenuScene *)((char *)g_current_gt_menu + 764));
     if (cursor->target == 0) {
-        cursor->target = (short *)gtmenu_find_item_at_point((struct GtMenuPanel *)((char *)g_current_gt_menu + 764), cursor->x, cursor->y);
+        cursor->target = (short *)gtmenu_find_item_at_point((GTMenuScene *)((char *)g_current_gt_menu + 764), cursor->x, cursor->y);
     } else {
         cursor->prevX = cursor->x;
         cursor->prevY = cursor->y;

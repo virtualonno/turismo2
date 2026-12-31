@@ -1,24 +1,20 @@
 #include "gt2_config.h"
-#include "gt_battle_menu.h"
+#include "gtmenu/gt_battle_menu.h"
 #include "gtmenu_storage.h"
-
-struct BattleWork {
-    unsigned char reserved[9000];
-    short cur_step;
-    short total_steps;
-};
+#include "gtmenu/gtmenu_battle_work.h"
+#include "gtmenu/gtgarage.h"
 
 struct BattleProgress {
     short x, y, width, height;
     short step;
-    unsigned char _unk_0x0a[2];
+    unsigned char progress_step_reserved[2];
     unsigned char color[4];
     int total;
     signed char bar[32];
     short hidden;
 };
 
-BattleProgress g_battle_progress = {
+static BattleProgress g_battle_progress = {
     96, 280, 4, 24, 5, { 0 }, { 12, 80, 144, 0 }, 0, { 0 }, 0,
 };
 
@@ -31,33 +27,19 @@ unsigned int GTMenuGetBattleModelList(void)
 
 void GTMenuConfigureBattleMenu(short course_mode, short rank_limit)
 {
-    struct GarageEntry {
-        unsigned char _unk_0x00[148];
-        unsigned short weight;
-        unsigned short torque;
-        unsigned short power;
-        unsigned char _unk_0x9a[10];
-    };
-    struct Garage {
-        short count;
-        unsigned char _unk_0x02[2];
-        struct GarageEntry entries[100];
-        int credits;
-        short selected;
-    };
-    unsigned char *base = &g_race_block_base;
-    struct Garage *garage = (struct Garage *)(15476 + base);
+    unsigned char *base = g_race_block_base;
+    GTGarage *garage = (GTGarage *)(15476 + base);
     int index = garage->selected;
 
     if (index >= 0) {
         unsigned short power;
-        struct GarageEntry *entry = &garage->entries[index];
+        GTGarageEntry *entry = &garage->entries[index];
 
         g_battle_param_a = course_mode;
-        power = entry->power & 0x3fff;
+        power = ((unsigned short *)entry->garage_car_data)[76] & 0x3fff;
         g_battle_param_b = rank_limit;
         g_battle_res_a.power = power;
-        g_battle_res_a.weight = entry->weight & 0x1fff;
+        g_battle_res_a.weight = ((unsigned short *)entry->garage_car_data)[74] & 0x1fff;
         g_battle_res_a.racing_flag = 0;
     }
 }
@@ -122,7 +104,7 @@ int GTBattleMenu::on_update()
         battle_step_finalize(
             battle_work_ptr(),
             &g_battle_res_a,
-            g_battle_res_b,
+            (struct BattleResultList *)g_battle_res_b,
             g_battle_param_a,
             g_battle_param_b);
         return 0;
@@ -134,7 +116,7 @@ int GTBattleMenu::on_update()
 
 void GTBattleMenu::on_draw()
 {
-    void *ot = m_ot_layer.ot;
+    unsigned long *ot = (unsigned long *)m_ot_layer.ot;
     ViewRect *r;
 
     psxViewLoop::on_draw();

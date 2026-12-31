@@ -1,7 +1,11 @@
 #include "gtmenu_hooks_internal.h"
 #include "gt2_hud_layout.h"
 #include "gt2_timing.h"
-#include "gtmenu_garage_parts_and_shop.h"
+#include "gtmenu/gtmenu_garage_parts_and_shop.h"
+
+enum {
+    GTMENU_GARAGE_ROW_EVENT_DRAW = 4
+};
 
 static unsigned char garage_row_fade_base_color[], garage_row_text_color[], garage_row_rect_color[], garage_current_car_icon_color[];
 
@@ -106,9 +110,10 @@ void gtmenu_format_signed_decimal_wide(short *out, int value)
 
 static int gtmenu_garage_row_callback(int event, RowContext *ctx, int index)
 {
+    enum { GTMENU_GARAGE_ROW_EVENT_HIGHLIGHT = 6 };
     RowList *list = ctx->list;
     int alpha = ctx->alpha;
-    void *draw = ctx->draw;
+    unsigned long *draw = ctx->draw;
     int x = ctx->x, y = ctx->y;
     RowBox box;
     RowRect rowRect;
@@ -118,7 +123,7 @@ static int gtmenu_garage_row_callback(int event, RowContext *ctx, int index)
     int flagText,primaryCarText,secondaryCarText,textColor,pos,carId,textStartX,primaryTextEndX;
     y += 4;
     switch (event) {
-    case 4:
+    case GTMENU_GARAGE_ROW_EVENT_DRAW:
         if ((index == list->selected) & (gtmenu_garage_highlight_timer >= 0)) {
             box.rect.x=x; box.rect.y=y-14; box.rect.w=384; box.rect.h=20;
             box.color=0x141414; box.highlight_color=0x505050;
@@ -151,7 +156,7 @@ static int gtmenu_garage_row_callback(int event, RowContext *ctx, int index)
         rowRect.h = 20;
         DrawColoredBox(draw,menu_interpolate_color(garage_row_fade_base_color,garage_row_rect_color,alpha,128),&rowRect);
         break;
-    case 6: gtmenu_garage_highlight_timer=0; break;
+    case GTMENU_GARAGE_ROW_EVENT_HIGHLIGHT: gtmenu_garage_highlight_timer=0; break;
     }
     return 1;
 }

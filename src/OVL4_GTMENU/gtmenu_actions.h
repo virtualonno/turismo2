@@ -1,38 +1,8 @@
 #ifndef GTMENU_ACTIONS_H
 #define GTMENU_ACTIONS_H
 
-#include "gtmenu_garage_rows.h"
-
-/* Preview state at panel + 40. Palette records start with a 32-byte
- * header, followed by one 576-byte CLUT record per available paint. */
-typedef struct {
-    unsigned short clut, page;
-    unsigned char before_car[8];
-    unsigned int car_id;
-    signed char texture_page;
-    signed char color;
-    unsigned char before_size[6];
-    short width, height;
-    signed char loaded;
-    unsigned char before_buffers[7];
-    unsigned char *palette;
-    unsigned char before_refresh[316];
-    unsigned char refresh;
-    unsigned char before_engine_text[587];
-    unsigned int engine_text[3];
-    unsigned char before_torque_text[16];
-    int torque_text_index;
-    char torque_text[1];
-} CarPaletteState;
-typedef struct {
-    unsigned char before_animation[1362];
-    unsigned char panel_animation_byte;
-    unsigned char _unk_0x553[1];
-    unsigned short panel_animation_value;
-} GTMenuActionByteShortView;
-
-
-struct GtMenuPanel;
+#include "gtmenu/gtmenu_garage_rows.h"
+#include "gtmenu/gtmenu_hooks.h"
 
 /* The transaction record is distinct from the panel's navigation history. */
 typedef struct GtMenuRecord {
@@ -56,9 +26,9 @@ typedef struct GtMenuRecord {
 extern "C" {
 #endif
 
-int GTMenuGetCursorReturnTarget(const struct GtMenuPanel *panel);
-int gtmenu_get_older_panel_target(const struct GtMenuPanel *panel);
-unsigned int gtmenu_lookup_active_record_value(const struct GtMenuPanel *panel);
+int GTMenuGetCursorReturnTarget(const GTMenuScene *panel);
+int gtmenu_get_older_panel_target(const GTMenuScene *panel);
+unsigned int gtmenu_lookup_active_record_value(const GTMenuScene *panel);
 void gtmenu_clear_record_type_and_price(GtMenuRecord *rec);
 void gtmenu_clear_record_type(GtMenuRecord *rec);
 void gtmenu_reset_transaction_stage(GtMenuRecord *rec);
@@ -80,7 +50,7 @@ unsigned int GTMenuCheckGroupPrerequisite(unsigned int, unsigned int *);
 int GTMenuCheckEventEntryEligibility(char *, unsigned int *);
 unsigned int GTMenuGetPreviewCarVariantCode(CarPaletteState *);
 void GTMenuCyclePreviewCarColor(CarPaletteState *preview, int step);
-void GTMenuStartFastPanelAnimation(GTMenuActionByteShortView *);
+void GTMenuStartFastPanelAnimation(GTMenuScene *);
 
 #ifdef __cplusplus
 }

@@ -1,10 +1,10 @@
-#include "menu_draw.h"
-#include "boot_startup.h"
+#include "menu/menu_draw.h"
+#include "boot/boot_startup.h"
 #include <memory.h>
-#include "psx_view_loop_double_buffer.h"
+#include "render/psx_view_loop_double_buffer.h"
 #include "gt2_timing.h"
-#include "boot_clear_vram.h"
-#include "boot_disc_index.h"
+#include "boot/boot_disc_index.h"
+#include "compiler.h"
 
 typedef ViewOtPool PacketPool;
 
@@ -123,7 +123,7 @@ while (1) {
     if (y >= 512)
         return;
     rect.y = y;
-    processTextureRect(&rect, pixels[0], 0);
+    processTextureRect((RECT *)&rect, pixels[0], 0);
     gpu_dma_sync();
     y += 16;
 }
@@ -143,7 +143,7 @@ void boot_show_logo_sequence(void)
             goto done;
         boot_logo_texture_rect[2] = 160 << boot_images[i].shift;
         load_overlay_with_callback(boot_images[i].data, (char *)g_boot_volume_work_entries);
-        upload_tim_to_vram(tim, boot_logo_clut_rect, boot_logo_texture_rect);
+        upload_tim_to_vram((struct TimHeader *)tim, (RECT *)boot_logo_clut_rect, (RECT *)boot_logo_texture_rect);
         view.m_frame = 0;
         view.m_duration = boot_images[i].duration;
         view.m_fade_out = boot_images[i].fade_out;

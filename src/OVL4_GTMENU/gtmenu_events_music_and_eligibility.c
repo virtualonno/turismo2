@@ -3,9 +3,20 @@
  * checks, Event Synthesizer course selection, and menu BGM control.
  */
 #include "gtmenu_hooks_internal.h"
-#include "gtmenu_item_list.h"
-#include "save_records_and_garage.h"
-#include "stride_table.h"
+#include "gtmenu/gtmenu_item_list.h"
+#include "save/save_records_and_garage.h"
+#include "car/stride_table.h"
+
+enum {
+    GTMENU_EVENT_REQ_NONE = 0,
+    GTMENU_EVENT_REQ_LEVEL_1 = 1,
+    GTMENU_EVENT_REQ_LEVEL_2 = 2,
+    GTMENU_EVENT_REQ_LEVEL_3 = 3,
+    GTMENU_EVENT_REQ_LEVEL_4 = 4,
+    GTMENU_EVENT_REQ_LEVEL_5 = 5,
+    GTMENU_EVENT_REQ_LEVEL_6 = 6,
+    GTMENU_EVENT_REQ_LEVEL_7 = 7
+};
 
 
 #if GT2_LOCALE_WEST
@@ -57,7 +68,7 @@ const char *g_gtmenu_national_league_event_codes[17] = {
 
 static unsigned int GTMenuCheckPFLOrEPLPrerequisites(void)
 {
-    unsigned char *save = &g_race_block_base;
+    unsigned char *save = g_race_block_base;
     unsigned char *state = save + 0xb8;
     unsigned int result = 1;
     int i;
@@ -86,7 +97,7 @@ const char *g_gtmenu_pfl_epl_event_codes[7] = {
 
 static unsigned int GTMenuCheckGTWPrerequisites(void)
 {
-    unsigned char *save = &g_race_block_base;
+    unsigned char *save = g_race_block_base;
     unsigned char *state = save + 0xb8;
     unsigned int result = 1;
     int i;
@@ -124,7 +135,7 @@ unsigned int GTMenuHasLEventPrefix(unsigned int name_addr)
 {
     unsigned int is_license;
 
-    is_license = *(signed char *)(void *)name_addr == 76;
+    is_license = *(signed char *)name_addr == 76;
     return is_license;
 }
 
@@ -251,7 +262,7 @@ static void GTMenuCopyEventNameWithoutSuffix(char *dest, char *src)
 
 static int g_gtmenu_numbered_event_key_format[2] = { 807760677, 25650 };
 
-static unsigned int GTMenuFormatNumberedEventName(void *dest, void *prefix, unsigned int number)
+static unsigned int GTMenuFormatNumberedEventName(char *dest, const char *prefix, unsigned int number)
 {
     unsigned int length;
 
@@ -277,7 +288,7 @@ static int GTMenuParseEventCountSuffix(char *name)
     return value;
 }
 
-void GTMenuBuildEventList(void *list, char *name)
+void GTMenuBuildEventList(struct RaceSeriesGrid *list, char *name)
 {
     char prefix[64];
     char key[64];
@@ -285,12 +296,12 @@ void GTMenuBuildEventList(void *list, char *name)
     int group;
     int count, i;
 
-    clear_adjusted_values_record(list);
+    clear_adjusted_values_record((unsigned int)list);
     group = g_gtmenu_event_directory;
     state = disp_wait_vsync(0);
     GTMenuCopyEventNameWithoutSuffix(prefix, name);
     count = GTMenuParseEventCountSuffix(prefix);
-    ((struct GTMenuBuiltEventList *)list)->count = count;
+    list->count = count;
     for (i = 0; i < count; i++) {
         struct GTMenuEventRowSpec *spec;
         unsigned char *text;
@@ -299,23 +310,23 @@ void GTMenuBuildEventList(void *list, char *name)
             GTMenuFormatNumberedEventName(key, prefix, i + 1);
         else
             strcpy(key, name);
-        spec = (struct GTMenuEventRowSpec *)packed_directory_find_row_by_name((void *)group, key);
-        text = (unsigned char *)packed_directory_get_name_entry((void *)group, spec->row);
+        spec = (struct GTMenuEventRowSpec *)packed_directory_find_row_by_name((struct PackedTableDirectory *)group, key);
+        text = (unsigned char *)packed_directory_get_name_entry((struct PackedTableDirectory *)group, spec->row);
         if (crt_strcmp((const char *)text, "none") == 0)
             text = GTMenuPickRandomEventFallbackName(&state);
-        ((struct GTMenuBuiltEventList *)list)->flags[i] = spec->flag;
-        ((struct GTMenuBuiltEventList *)list)->hashes[i] = compute_name_key(text);
-        strcpy(((struct GTMenuBuiltEventList *)list)->names[i], key);
+        list->laps[i] = spec->flag;
+        list->course[i] = compute_name_key(text);
+        strcpy((char *)list->names[i], key);
     }
 }
 
 
-static void GTMenuClearEventPrizes(struct GTMenuEventBattleWorkView *work)
+static void GTMenuClearEventPrizes(GTMenuEventPrizes *work)
 {
     int i;
 
     for (i = 5; i >= 0; i--)
-        ((unsigned int *)work)[i + 1] = 0;
+        work->prizes[i] = 0;
     work->prize_count = 0;
 }
 
@@ -361,7 +372,7 @@ static inline void rng_seed(unsigned *rng, unsigned init)
     *rng = init;
 }
 
-void GTMenuLoadEventPrizes(struct GTMenuEventBattleWorkView *list, char *name)
+void GTMenuLoadEventPrizes(GTMenuEventPrizes *list, char *name)
 {
     char prefix[64], key[64];
     int settings[33];
@@ -384,19 +395,19 @@ void GTMenuLoadEventPrizes(struct GTMenuEventBattleWorkView *list, char *name)
             strcpy(key, name);
     }
     event = GTMenuLookupEvent(key);
-    ((int *)list)[0] = event[76] * 100;
-    ((int *)list)[1] = event[60] * 100;
-    ((int *)list)[2] = event[61] * 100;
-    ((int *)list)[3] = event[62] * 100;
-    ((int *)list)[4] = event[63] * 100;
-    ((int *)list)[5] = event[64] * 100;
-    ((int *)list)[6] = event[65] * 100;
+    list->championship_bonus = event[76] * 100;
+    list->prizes[0] = event[60] * 100;
+    list->prizes[1] = event[61] * 100;
+    list->prizes[2] = event[62] * 100;
+    list->prizes[3] = event[63] * 100;
+    list->prizes[4] = event[64] * 100;
+    list->prizes[5] = event[65] * 100;
     for (j = 5; j >= 0; j--)
         ;
     cars = (int *)(event + 66);
     data = get_car_data_table_directory();
     for (i = 0; ; i++) {
-        void *palette;
+        unsigned short *palette;
         signed char *values;
         int id, count, value, price, a, b;
         unsigned char *ptr;
@@ -407,12 +418,12 @@ void GTMenuLoadEventPrizes(struct GTMenuEventBattleWorkView *list, char *name)
             return;
         count = get_car_variant_values_and_codes(id, &palette, &values);
         value = values[(unsigned)next_seeded_random(&seed) % count];
-        initialize_car_record_from_id(id, settings);
-        price = ((int *)table_directory_find_entry_by_key(data, 30, id))[17];
-        a = GTMenu_HasCarModificationSetting(id, settings);
+        initialize_car_record_from_id(id, (CarRecord *)settings);
+        price = ((int *)table_directory_find_entry_by_key((struct TableDirectory *)data, 30, id))[17];
+        a = GTMenu_HasCarModificationSetting(id, (CarRecord *)settings);
         b = GTMenu_IsCarTable17ValueBelowThree(id);
-        ptr = ((unsigned char *(*)(unsigned int, void *))GTMenu_BuildInitialCarPartFlags)(id, colors);
-        gtmenu_init_car_entry((struct CarMenuEntry *)((char *)list + 32 + i * 164),
+        ptr = GTMenu_BuildInitialCarPartFlags(id, colors);
+        gtmenu_init_car_entry(&list->prize_cars[i],
                       id, id, value, (struct CarSettings *)settings, price, a, b, ptr);
         list->prize_count++;
     }
@@ -848,14 +859,14 @@ int g_gtmenu_text_indices[25] = {
 int g_gtmenu_event_code_count = 248;
 
 
-void *GTMenuPickRandomEventFallbackName(unsigned int *state)
+unsigned char *GTMenuPickRandomEventFallbackName(unsigned int *state)
 {
     unsigned int count = 0;
 
-    while (((void **)g_gtmenu_random_course_names_and_license_formats)[count]) {
+    while (((unsigned char **)g_gtmenu_random_course_names_and_license_formats)[count]) {
         count++;
     }
-    return ((void **)g_gtmenu_random_course_names_and_license_formats)[next_seeded_random(state) % count];
+    return ((unsigned char **)g_gtmenu_random_course_names_and_license_formats)[next_seeded_random(state) % count];
 }
 
 
@@ -879,7 +890,7 @@ unsigned int GTMenuIsLicenseGroupComplete(unsigned int group)
 {
     unsigned int complete = 1;
     int i;
-    unsigned char *save = &g_race_block_base;
+    unsigned char *save = g_race_block_base;
 
     for (i = 0; ; i++) {
         struct GTMenuLicenseTestEntry *test = (struct GTMenuLicenseTestEntry *)(save + (group * 1640 + 0x1418));
@@ -919,7 +930,7 @@ int GTMenuGetHighestCompletedLicenseGroup(void)
 
 static unsigned int GTMenuGetEventAllowedCarList(int list_id)
 {
-    void *table = override_table_directory;
+    struct TableDirectory *table = override_table_directory;
     int idx = list_id - 1;
 
     if (idx < 0) {
@@ -944,7 +955,7 @@ static unsigned int GTMenuLoadEventPrizesAndRequirements(struct MenuEvent *event
     int count;
 
     event_dir = *(unsigned int *)&g_gtmenu_event_directory;
-    row = (GTMenuPackedEventRow *)packed_directory_find_row_by_name((void *)event_dir, (const char *)event_name);
+    row = (GTMenuPackedEventRow *)packed_directory_find_row_by_name((struct PackedTableDirectory *)event_dir, (const char *)event_name);
     event->value = (unsigned int)row->championship_bonus * 100;
     event->prizes[0] = (unsigned int)row->prize_1st * 100;
     event->prizes[1] = (unsigned int)row->prize_2nd * 100;
@@ -1031,10 +1042,10 @@ unsigned int GTMenuGetEventAspirationRequirement(unsigned int event_name)
     unsigned int result = 0;
 
     switch ((req->bits & 0x180) >> 7) {
-    case 1:
+    case GTMENU_EVENT_REQ_LEVEL_1:
         result = 1;
         break;
-    case 2:
+    case GTMENU_EVENT_REQ_LEVEL_2:
         result = 2;
         break;
     }
@@ -1049,22 +1060,22 @@ int GTMenuGetEventLicenseIndex(int index)
     int result = -1;
 
     switch ((req->bits & 0x0e) >> 1) {
-    case 1:
+    case GTMENU_EVENT_REQ_LEVEL_1:
         result = 5;
         break;
-    case 2:
+    case GTMENU_EVENT_REQ_LEVEL_2:
         result = 4;
         break;
-    case 3:
+    case GTMENU_EVENT_REQ_LEVEL_3:
         result = 3;
         break;
-    case 4:
+    case GTMENU_EVENT_REQ_LEVEL_4:
         result = 2;
         break;
-    case 5:
+    case GTMENU_EVENT_REQ_LEVEL_5:
         result = 1;
         break;
-    case 6:
+    case GTMENU_EVENT_REQ_LEVEL_6:
         result = 0;
         break;
     }
@@ -1096,16 +1107,13 @@ unsigned int GTMenuGetEventCreditValue(int index)
 
 int GTMenuCheckEventEntryEligibility(char *name, unsigned int *message)
 {
-    unsigned char *base = &g_race_block_base;
+    unsigned char *base = g_race_block_base;
     GarageSlot *garage = (GarageSlot *)(base + 15476);
     int index = garage->selected;
     int saved = index;
     const struct MenuEvent *entry;
     GarageEntry *car;
     int id, power, drive, license, modified, turbo, special, part;
-#if !GT2_LOCALE_JP
-    int passed;
-#endif
     int i, first, count;
     struct GTMenuEventReqBits part_req, license_req, drive_req, turbo_req, tuning_req;
     const struct GTMenuEventReqBits *req;
@@ -1114,17 +1122,20 @@ int GTMenuCheckEventEntryEligibility(char *name, unsigned int *message)
     if (index < 0)
         return -1;
 #if !GT2_LOCALE_JP
-    if (GTMenuHasPFLOrEPLEventPrefix((unsigned int)name)) {
-        *message = 0x8000002f;
-        passed = GTMenuCheckPFLOrEPLPrerequisites() == 1;
-        if (!passed)
-            return -9;
-    }
-    if (GTMenuHasGTWEventPrefix((unsigned int)name)) {
-        *message = 0x80000030;
-        passed = GTMenuCheckGTWPrerequisites() == 1;
-        if (!passed)
-            return -10;
+    {
+        int passed;
+        if (GTMenuHasPFLOrEPLEventPrefix((unsigned int)name)) {
+            *message = 0x8000002f;
+            passed = GTMenuCheckPFLOrEPLPrerequisites() == 1;
+            if (!passed)
+                return -9;
+        }
+        if (GTMenuHasGTWEventPrefix((unsigned int)name)) {
+            *message = 0x80000030;
+            passed = GTMenuCheckGTWPrerequisites() == 1;
+            if (!passed)
+                return -10;
+        }
     }
 #endif
     entry = g_gtmenu_event_records + GTMenuFindEventIndexByName(name);
@@ -1141,7 +1152,7 @@ int GTMenuCheckEventEntryEligibility(char *name, unsigned int *message)
     part_req = *(const struct GTMenuEventReqBits *)&entry->flags;
     req = &part_req;
     switch (req->bits & 1) {
-    case 1:
+    case GTMENU_EVENT_REQ_LEVEL_1:
         if (part)
             break;
         *message = 0x80000025;
@@ -1150,39 +1161,39 @@ int GTMenuCheckEventEntryEligibility(char *name, unsigned int *message)
     license_req = *(const struct GTMenuEventReqBits *)&entry->flags;
     req = &license_req;
     switch ((req->bits & 0xe) >> 1) {
-    case 0:
+    case GTMENU_EVENT_REQ_NONE:
         break;
-    case 1:
+    case GTMENU_EVENT_REQ_LEVEL_1:
         if (license < 1) {
             *message = 0x80000013;
             return -3;
         }
         break;
-    case 2:
+    case GTMENU_EVENT_REQ_LEVEL_2:
         if (license < 2) {
             *message = 0x80000012;
             return -3;
         }
         break;
-    case 3:
+    case GTMENU_EVENT_REQ_LEVEL_3:
         if (license < 3) {
             *message = 0x80000014;
             return -3;
         }
         break;
-    case 4:
+    case GTMENU_EVENT_REQ_LEVEL_4:
         if (license < 4) {
             *message = 0x80000016;
             return -3;
         }
         break;
-    case 5:
+    case GTMENU_EVENT_REQ_LEVEL_5:
         if (license < 5) {
             *message = 0x80000015;
             return -3;
         }
         break;
-    case 6:
+    case GTMENU_EVENT_REQ_LEVEL_6:
         if (license < 6) {
             *message = 0x80000017;
             return -3;
@@ -1193,25 +1204,25 @@ int GTMenuCheckEventEntryEligibility(char *name, unsigned int *message)
     drive_req = *(const struct GTMenuEventReqBits *)&entry->flags;
     req = &drive_req;
     switch ((req->bits & 0x70) >> 4) {
-    case 0:
+    case GTMENU_EVENT_REQ_NONE:
         break;
-    case 1:
+    case GTMENU_EVENT_REQ_LEVEL_1:
         if (drive != 1)
             return -4;
         break;
-    case 2:
+    case GTMENU_EVENT_REQ_LEVEL_2:
         if (drive != 0)
             return -4;
         break;
-    case 3:
+    case GTMENU_EVENT_REQ_LEVEL_3:
         if (drive != 3)
             return -4;
         break;
-    case 4:
+    case GTMENU_EVENT_REQ_LEVEL_4:
         if (drive != 4)
             return -4;
         break;
-    case 5:
+    case GTMENU_EVENT_REQ_LEVEL_5:
         if (drive != 2)
             return -4;
         break;
@@ -1219,14 +1230,14 @@ int GTMenuCheckEventEntryEligibility(char *name, unsigned int *message)
     turbo_req = *(const struct GTMenuEventReqBits *)&entry->flags;
     req = &turbo_req;
     switch ((req->bits & 0x180) >> 7) {
-    case 0:
+    case GTMENU_EVENT_REQ_NONE:
         break;
-    case 1:
+    case GTMENU_EVENT_REQ_LEVEL_1:
         *message = 0x80000026;
         if (!turbo)
             return -5;
         break;
-    case 2:
+    case GTMENU_EVENT_REQ_LEVEL_2:
         *message = 0x80000027;
         if (turbo)
             return -5;
@@ -1236,19 +1247,19 @@ int GTMenuCheckEventEntryEligibility(char *name, unsigned int *message)
     tuning_req = *(const struct GTMenuEventReqBits *)&entry->flags;
     req = &tuning_req;
     switch ((req->bits & 0x600) >> 9) {
-    case 0:
+    case GTMENU_EVENT_REQ_NONE:
         break;
-    case 1:
+    case GTMENU_EVENT_REQ_LEVEL_1:
         *message = 0x80000029;
         if (modified)
             return -6;
         break;
-    case 2:
+    case GTMENU_EVENT_REQ_LEVEL_2:
         *message = 0x80000028;
         if (!modified)
             return -6;
         break;
-    case 3:
+    case GTMENU_EVENT_REQ_LEVEL_3:
         *message = 0x8000002c;
         if (!special)
             return -6;

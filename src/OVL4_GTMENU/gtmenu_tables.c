@@ -1,5 +1,5 @@
 #include "gtmenu_storage.h"
-#include "car_prep_entry.h"
+#include "car/car_prep_entry.h"
 
 /* License car lookup: settings, expanded specification and dyno result. */
 CarRecord g_gtmenu_license_car_record GTMENU_BSS;

@@ -235,4 +235,159 @@
 #define GT2_RACE_FILE_BASE 110
 #endif
 
+#if !GT2_HAS_LOCALIZED_CAR_TABLES
+#define GT2_VOL_PATHS_CARINFO "/.carinfo",
+#define GT2_VOL_PATHS_USEDCAR
+#define GT2_VOL_PATHS_CARPARAM_ENG_GER
+#define GT2_VOL_PATHS_CARPARAM_ITA
+#define GT2_VOL_PATHS_CARPARAM_SPA_USA
+#else
+#define GT2_VOL_PATHS_CARINFO "/.carinfoa", "/.carinfoe", "/.carinfoj",
+#define GT2_VOL_PATHS_USEDCAR "/.usedcar_jpn", "/.usedcar_usa",
+#define GT2_VOL_PATHS_CARPARAM_ENG_GER \
+    "/carparam/eng_arcade_data.dat.gz", \
+    "/carparam/eng_gtmode_data.dat.gz", \
+    "/carparam/eng_gtmode_race.dat.gz", \
+    "/carparam/eng_license_data.dat.gz", \
+    "/carparam/eng_unistrdb.dat.gz", \
+    "/carparam/fra_arcade_data.dat.gz", \
+    "/carparam/fra_gtmode_data.dat.gz", \
+    "/carparam/fra_gtmode_race.dat.gz", \
+    "/carparam/fra_license_data.dat.gz", \
+    "/carparam/fra_unistrdb.dat.gz", \
+    "/carparam/ger_arcade_data.dat.gz", \
+    "/carparam/ger_gtmode_data.dat.gz", \
+    "/carparam/ger_gtmode_race.dat.gz", \
+    "/carparam/ger_license_data.dat.gz", \
+    "/carparam/ger_unistrdb.dat.gz",
+#define GT2_VOL_PATHS_CARPARAM_ITA \
+    "/carparam/ita_arcade_data.dat.gz", \
+    "/carparam/ita_gtmode_data.dat.gz", \
+    "/carparam/ita_gtmode_race.dat.gz", \
+    "/carparam/ita_license_data.dat.gz", \
+    "/carparam/ita_unistrdb.dat.gz",
+#define GT2_VOL_PATHS_CARPARAM_SPA_USA \
+    "/carparam/spa_arcade_data.dat.gz", \
+    "/carparam/spa_gtmode_data.dat.gz", \
+    "/carparam/spa_gtmode_race.dat.gz", \
+    "/carparam/spa_license_data.dat.gz", \
+    "/carparam/spa_unistrdb.dat.gz", \
+    "/carparam/usa_arcade_data.dat.gz", \
+    "/carparam/usa_gtmode_data.dat.gz", \
+    "/carparam/usa_gtmode_race.dat.gz", \
+    "/carparam/usa_license_data.dat.gz", \
+    "/carparam/usa_unistrdb.dat.gz",
+#endif
+
+#if GT2_HAS_EU_ARCADE_ASSETS
+#define GT2_VOL_PATHS_GOODIES_EU \
+    "/arcade/arc_goodies_fr.tim", \
+    "/arcade/arc_goodies_gr.tim", \
+    "/arcade/arc_goodies_it.tim",
+#define GT2_VOL_PATHS_GT_CUR_EU \
+    "/arcade/gt_cur_fr.tim", \
+    "/arcade/gt_cur_gr.tim", \
+    "/arcade/gt_cur_it.tim", \
+    "/arcade/gt_cur_sp.tim", \
+    "/arcade/gt_cur_uk.tim",
+#else
+#define GT2_VOL_PATHS_GOODIES_EU
+#define GT2_VOL_PATHS_GT_CUR_EU
+#endif
+
+#if GT2_HAS_LOCALIZED_TITLE_FILES && GT2_HAS_EU_ARCADE_ASSETS
+#define GT2_VOL_PATHS_GOODIES_WEST \
+    "/arcade/arc_goodies_sp.tim", \
+    "/arcade/arc_goodies_uk.tim", \
+    "/arcade/arc_goodies_us.tim",
+#define GT2_VOL_PATHS_LICENSE_WEST \
+    "/arcade/license_info_sp", \
+    "/arcade/license_info_uk", \
+    "/arcade/license_info_us",
+#elif GT2_HAS_LOCALIZED_TITLE_FILES
+#define GT2_VOL_PATHS_GOODIES_WEST "/arcade/arc_goodies_us.tim",
+#define GT2_VOL_PATHS_LICENSE_WEST "/arcade/license_info_us",
+#else
+#define GT2_VOL_PATHS_GOODIES_WEST
+#define GT2_VOL_PATHS_LICENSE_WEST
+#endif
+
+#if !GT2_HAS_REGIONAL_DEMOS
+#define GT2_VOL_PATHS_DEMOS "/arcade/demofile.gmr.gz",
+#else
+#define GT2_VOL_PATHS_DEMOS \
+    "/arcade/demofile_eu.gmr.gz", \
+    "/arcade/demofile_jp.gmr.gz", \
+    "/arcade/demofile_us.gmr.gz",
+#endif
+
+#if GT2_HAS_LANGUAGE_SPRITES && GT2_HAS_EU_ARCADE_ASSETS
+#define GT2_VOL_PATHS_LANG_SEL \
+    "/arcade/l-sel.tim.gz", \
+    "/arcade/langsel.tim.gz", \
+    "/arcade/license_info_fr", \
+    "/arcade/license_info_gr", \
+    "/arcade/license_info_it",
+#elif GT2_HAS_LANGUAGE_SPRITES
+#define GT2_VOL_PATHS_LANG_SEL \
+    "/arcade/l-sel.tim.gz", \
+    "/arcade/langsel.tim.gz",
+#else
+#define GT2_VOL_PATHS_LANG_SEL
+#endif
+
+#if !GT2_HAS_LOCALIZED_TITLE_FILES
+#define GT2_VOL_PATHS_TITLE_TIM \
+    "/arcade/title_arcade.tim.gz", \
+    "/arcade/title_gtmode.tim.gz",
+#else
+#define GT2_VOL_PATHS_TITLE_TIM \
+    "/arcade/title_arcade_jp.tim.gz", \
+    "/arcade/title_arcade_us.tim.gz", \
+    "/arcade/title_gtmode_jp.tim.gz", \
+    "/arcade/title_gtmode_us.tim.gz",
+#endif
+
+#if !GT2_HAS_LOCALIZED_DIRT_FILES
+#define GT2_VOL_PATHS_DIRT \
+    "/dirt/ia_nn_dirt_2.dgf", "/dirt/ia_nn_dirt_3.dgf", "/dirt/ia_no_name_dirt.dgf", \
+    "/dirt/ia_no_name_dirt_rev.dgf", "/dirt/ia_pikes.dgf", "/dirt/ia_pikes_rev.dgf", \
+    "/dirt/ia_tahiti_d_new.dgf", "/dirt/ia_tahiti_d_new_rev.dgf", "/dirt/ia_tahiti_test7.dgf", \
+    "/dirt/ib_nn_dirt_2.dgf", "/dirt/ib_nn_dirt_3.dgf", "/dirt/ib_no_name_dirt.dgf", \
+    "/dirt/ib_no_name_dirt_rev.dgf", "/dirt/ib_pikes.dgf", "/dirt/ib_pikes_rev.dgf", \
+    "/dirt/ib_tahiti_d_new.dgf", "/dirt/ib_tahiti_d_new_rev.dgf", "/dirt/ib_tahiti_test7.dgf", \
+    "/dirt/ic_nn_dirt_2.dgf", "/dirt/ic_nn_dirt_3.dgf", "/dirt/ic_no_name_dirt.dgf", \
+    "/dirt/ic_no_name_dirt_rev.dgf", "/dirt/ic_pikes.dgf", "/dirt/ic_pikes_rev.dgf", \
+    "/dirt/ic_tahiti_d_new.dgf", "/dirt/ic_tahiti_d_new_rev.dgf", "/dirt/ic_tahiti_test7.dgf",
+#else
+#define GT2_VOL_PATHS_DIRT \
+    "/dirt/aa_nn_dirt_2", "/dirt/aa_nn_dirt_3", "/dirt/aa_no_name_dirt", \
+    "/dirt/aa_no_name_dirt_rev", "/dirt/aa_pikes", "/dirt/aa_pikes_rev", \
+    "/dirt/aa_tahiti_d_new", "/dirt/aa_tahiti_d_new_rev", "/dirt/aa_tahiti_test7", \
+    "/dirt/ab_nn_dirt_2", "/dirt/ab_nn_dirt_3", "/dirt/ab_no_name_dirt", \
+    "/dirt/ab_no_name_dirt_rev", "/dirt/ab_pikes", "/dirt/ab_pikes_rev", \
+    "/dirt/ab_tahiti_d_new", "/dirt/ab_tahiti_d_new_rev", "/dirt/ab_tahiti_test7", \
+    "/dirt/ac_nn_dirt_2", "/dirt/ac_nn_dirt_3", "/dirt/ac_no_name_dirt", \
+    "/dirt/ac_no_name_dirt_rev", "/dirt/ac_pikes", "/dirt/ac_pikes_rev", \
+    "/dirt/ac_tahiti_d_new", "/dirt/ac_tahiti_d_new_rev", "/dirt/ac_tahiti_test7", \
+    "/dirt/ea_nn_dirt_2", "/dirt/ea_nn_dirt_3", "/dirt/ea_no_name_dirt", \
+    "/dirt/ea_no_name_dirt_rev", "/dirt/ea_pikes", "/dirt/ea_pikes_rev", \
+    "/dirt/ea_tahiti_d_new", "/dirt/ea_tahiti_d_new_rev", "/dirt/ea_tahiti_test7", \
+    "/dirt/eb_nn_dirt_2", "/dirt/eb_nn_dirt_3", "/dirt/eb_no_name_dirt", \
+    "/dirt/eb_no_name_dirt_rev", "/dirt/eb_pikes", "/dirt/eb_pikes_rev", \
+    "/dirt/eb_tahiti_d_new", "/dirt/eb_tahiti_d_new_rev", "/dirt/eb_tahiti_test7", \
+    "/dirt/ec_nn_dirt_2", "/dirt/ec_nn_dirt_3", "/dirt/ec_no_name_dirt", \
+    "/dirt/ec_no_name_dirt_rev", "/dirt/ec_pikes", "/dirt/ec_pikes_rev", \
+    "/dirt/ec_tahiti_d_new", "/dirt/ec_tahiti_d_new_rev", "/dirt/ec_tahiti_test7", \
+    "/dirt/ia_nn_dirt_2", "/dirt/ia_nn_dirt_3", "/dirt/ia_no_name_dirt", \
+    "/dirt/ia_no_name_dirt_rev", "/dirt/ia_pikes", "/dirt/ia_pikes_rev", \
+    "/dirt/ia_tahiti_d_new", "/dirt/ia_tahiti_d_new_rev", "/dirt/ia_tahiti_test7", \
+    "/dirt/ib_nn_dirt_2", "/dirt/ib_nn_dirt_3", "/dirt/ib_no_name_dirt", \
+    "/dirt/ib_no_name_dirt_rev", "/dirt/ib_pikes", "/dirt/ib_pikes_rev", \
+    "/dirt/ib_tahiti_d_new", "/dirt/ib_tahiti_d_new_rev", "/dirt/ib_tahiti_test7", \
+    "/dirt/ic_nn_dirt_2", "/dirt/ic_nn_dirt_3", "/dirt/ic_no_name_dirt", \
+    "/dirt/ic_no_name_dirt_rev", "/dirt/ic_pikes", "/dirt/ic_pikes_rev", \
+    "/dirt/ic_tahiti_d_new", "/dirt/ic_tahiti_d_new_rev", "/dirt/ic_tahiti_test7",
+#endif
+
 #endif /* GT2_VOLUME_IDS_H */

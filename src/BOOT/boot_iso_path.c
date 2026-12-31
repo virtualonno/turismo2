@@ -1,10 +1,9 @@
 #include <strings.h>
-#include "boot_iso_path.h"
-#include "boot_course_resources.h"
+#include "boot/boot_iso_path.h"
+#include "boot/boot_course_resources.h"
 #include <memory.h>
-#include "boot_iso_reader.h"
-#include "crt_ncmp.h"
-#include "crt_ncpy.h"
+#include "boot/boot_iso_reader.h"
+#include "gt2_crt.h"
 #include "boot_internal.h"
 
 

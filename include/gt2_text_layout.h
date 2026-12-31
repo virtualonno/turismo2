@@ -240,4 +240,28 @@ extern char g_race_early_jp_type_1_label[], g_race_early_jp_type_2_label[], g_ra
     RACE_TEXT(0x187e, 0x18aa, 0), RACE_TEXT(0x1885, 0x18b1, 0), RACE_TEXT(0x188c, 0x18b8, 0)
 #endif
 
+#if GT2_HAS_AMPERSAND_AND_PLUS
+#define GT2_GTMENU_GLYPH_A_HASH_AND_AMPERSAND \
+    { GT2_GLYPH_CLUT + 0x4000f6, 851976U, 10 }, \
+    { GT2_GLYPH_CLUT + 0x400df6, 851977U, 10 }
+#define GT2_GTMENU_GLYPH_A_RPAREN_AND_PLUS \
+    { GT2_GLYPH_A_UV(0x400df6, 0x4018da), 1048582U, 10 }, \
+    { GT2_GLYPH_CLUT + 0x401970, 786443U, 10 }
+#define GT2_GTMENU_TABLE_A_HASH_AND_AMPERSAND \
+    { 35, { 1, 65525, 12 } }, \
+    { 38, { 0, 65525, 9 } }
+#define GT2_GTMENU_TABLE_A_RPAREN_AND_PLUS \
+    { 41, { 0, 65523, 6 } }, \
+    { 43, { 0, 65526, 11 } }
+#else
+#define GT2_GTMENU_GLYPH_A_HASH_AND_AMPERSAND \
+    { GT2_GLYPH_CLUT + 0x4000f6, 851976U, 10 }
+#define GT2_GTMENU_GLYPH_A_RPAREN_AND_PLUS \
+    { GT2_GLYPH_A_UV(0x400df6, 0x4018da), 1048582U, 10 }
+#define GT2_GTMENU_TABLE_A_HASH_AND_AMPERSAND \
+    { 35, { 1, 65525, 12 } }
+#define GT2_GTMENU_TABLE_A_RPAREN_AND_PLUS \
+    { 41, { 0, 65523, 6 } }
+#endif
+
 #endif /* GT2_TEXT_LAYOUT_H */

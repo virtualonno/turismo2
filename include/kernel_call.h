@@ -5,14 +5,6 @@
 #define KERNEL_JUMP(table, function) addiu t2, zero, table; jr t2; addiu t1, zero, function; nop
 #define SYSCALL(number) addiu a0, zero, number; syscall 0; jr ra; nop
 
-#ifndef _ASM_H
-/* A kernel call that returns to its caller, where KERNEL_JUMP leaves for good */
-KCALL	macro	table,function
-	addiu	t2,zero,\table
-	jalr	ra,t2
-	addiu	t1,zero,\function
-	endm
-#endif
 
 #define GetC0Table	86
 #define GetB0Table	87

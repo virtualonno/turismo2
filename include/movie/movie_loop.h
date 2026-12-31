@@ -1,0 +1,87 @@
+#ifndef MOVIE_LOOP_H
+#define MOVIE_LOOP_H
+
+#include <memory.h>
+#include "cd/cd_stream.h"
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+typedef struct MovieRing {
+    int flags;
+    short read_index;
+    short write_index;
+    short count;
+    short capacity;
+    unsigned long **frames;
+    unsigned long *write_ptr;
+    unsigned int frame;
+    int sector;
+} MovieRing;
+
+typedef struct MdecSlice {
+    unsigned short x;
+    unsigned short y;
+    unsigned short w;
+    unsigned short h;
+    unsigned char state;
+    unsigned char is24;
+    unsigned short slice_words;
+    unsigned short slices;
+    unsigned short slices_left;
+    int slice_buf[2];
+} MdecSlice;
+
+typedef struct MoviePlayer {
+    void (*prev_gpu_cb)(void);
+    void (*frame_done_cb)(void);
+    MovieRing ring;
+    MdecSlice slice;
+    short x;
+    short y;
+    short w;
+    short h;
+    unsigned long *rl_buf[2];
+    unsigned long *rl;
+} MoviePlayer;
+
+/* The decoder callback changes this state while the caller waits. */
+static inline unsigned char movie_player_slice_state(const volatile MoviePlayer *m)
+{
+    return m->slice.state;
+}
+
+typedef struct GpuSyncState {
+    unsigned int sync_header[3];
+    void (*sync_cb)(void);
+} GpuSyncState;
+
+extern GpuSyncState g_gpu_sync_state;
+extern int g_movie_sector_offsets[];
+extern int g_movie_base_lba;
+
+int irq_critical_lock(int state);
+int cd_stream_cmd(int cmd);
+void cd_stream_reset(void);
+int cd_get_sector(void *dst, int size);
+void gpu_dma_sync(void);
+void gpu_load_image(void *rect, void *data, int flags);
+void DecDCTReset(int mode);
+void DecDCTin(unsigned long *buf, int mode);
+void DecDCTout(unsigned long *buf, int size);
+int DecDCToutCallback(void (*func)());
+void *gtzip_decompress(void *dst, const void *src, int dst_size);
+
+void mdec_slice_init(MdecSlice *slice, int is24);
+void mdec_slice_set_size(MdecSlice *m, int width, int height);
+void movie_decode_start(MdecSlice *slice, int x, int y, unsigned long *bs);
+void mdec_slice_stop(MdecSlice *m);
+void mdec_decode_bitstream(unsigned short *in_hdr, unsigned short *out);
+
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif

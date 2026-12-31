@@ -1,9 +1,8 @@
-#include "boot_entry.h"
-#include "boot_volume_directory.h"
+#include "boot/boot_entry.h"
+#include "boot/boot_startup.h"
 #include "gt2_config.h"
 #include "gt2_volume_ids.h"
 #include <memory.h>
-#include "boot_archive_path.h"
 #include "boot_internal.h"
 
 /* Cache the configured archive path indices. Missing paths retain 0xffff; a directory match selects the record immediately after its indexed start. */
@@ -30,15 +29,6 @@ void boot_build_archive_path_indices(void)
         out++;
     }
 }
-
-struct VolumeDirectory {
-    char signature[8];
-    unsigned short offset_count;
-    unsigned short entry_count;
-    unsigned int reserved;
-    unsigned int offsets[(GT2_VOLUME_DIRECTORY_SIZE - 16) / 4];
-};
-extern struct VolumeDirectory g_volume_directory;
 
 /* Read the volume header and directory data into the archive buffer, retain the header separately, then move the directory from the sector-aligned second offset to the buffer base before resolving predefined paths. */
 void boot_load_volume_directory(void)
