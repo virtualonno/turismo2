@@ -1583,23 +1583,21 @@ int rotation_atan2_i32(int x, int y)
 }
 
 /* Expand an uncached JIS glyph into a 4-bit texture cell, clear its final row and mark the entry ready. */
-void cache_texture_glyph_4bpp(short *surface, unsigned char *entry)
+void cache_texture_glyph_4bpp(struct TextureState *surface, struct TextureGlyph *entry)
 {
-    unsigned int glyphCode = ((unsigned short *)entry)[6];
+    unsigned int glyphCode = entry->code;
     unsigned short *src, *end;
     unsigned char *dst;
     int stride, rowStrideBytes;
     unsigned short *table;
-    unsigned int ready;
 
     glyphCode &= 0x7f7f;
-    ready = entry[14];
-    if (ready)
+    if (entry->ready)
         return;
     src = (unsigned short *)getJisGlyphBitmap(glyphCode);
-    dst = texture_pixel_address_4bpp(surface, ((unsigned short *)entry)[4], ((unsigned short *)entry)[5]);
+    dst = texture_pixel_address_4bpp(surface, entry->x, entry->y);
     end = src + 15;
-    stride = surface[16];
+    stride = surface->glyphsPerRow;
     table = g_glyph_nibble_expansion;
     do { rowStrideBytes = stride * 8; } while (0);
     do {
@@ -1614,7 +1612,7 @@ void cache_texture_glyph_4bpp(short *surface, unsigned char *entry)
     } while (src != end);
     ((unsigned int *)dst)[0] = 0;
     ((unsigned int *)dst)[1] = 0;
-    entry[14] = 1;
+    entry->ready = 1;
 }
 
 PSX_ENTRY_cd_stream_reset();

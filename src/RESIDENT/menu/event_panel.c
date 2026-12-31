@@ -5,8 +5,7 @@
 #include "menu/event_panel.h"
 #include "render/gradient_rect.h"
 #include "menu/key_box.h"
-#include "menu/panel_label.h"
-#include "menu/level_range.h"
+#include "pad/pad_calibration.h"
 #include "render/text_draw.h"
 #include <strings.h>
 #include "gt2_crt.h"

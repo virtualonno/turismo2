@@ -321,15 +321,19 @@ static void race_view_render_single_screen(struct RaceSplitCamView *view)
 
 #define HALF_HEIGHT GT2_SCREEN_HALF_HEIGHT
 
+static __inline__ void race_view_apply_split_clip(char *view, struct RaceViewRect *clip)
+{
+    ot_layer_set_clip((struct ViewOtLayer *)(view + 164), clip);
+    ot_layer_set_clip((struct ViewOtLayer *)(view + 180), clip);
+}
+
 /* Clip both scene ordering-table layers to the selected screen half. */
 static void race_view_set_split_clip(char *view, int screen_half)
 {
     struct RaceViewRect bounds[2] = {
         {0, 0, 320, HALF_HEIGHT}, {0, HALF_HEIGHT, 320, HALF_HEIGHT}
     };
-    struct RaceViewRect *clip = (struct RaceViewRect *)(screen_half * sizeof(*clip) + (unsigned long)bounds);
-    ot_layer_set_clip((struct ViewOtLayer *)(view + 164), clip);
-    ot_layer_set_clip((struct ViewOtLayer *)(view + 180), clip);
+    race_view_apply_split_clip(view, &screen_half[bounds]);
 }
 
 /* Render the lower viewport and restore the first car's saved view values and state word. */

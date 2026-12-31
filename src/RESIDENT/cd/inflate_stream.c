@@ -1,6 +1,5 @@
 #include <setjmp.h>
 #include "inflate.h"
-#include "cd/inflate_tables.h"
 #include "psx_intrinsics.h"
 
 struct InflateState *g_inflate_stream_state __attribute__((section(".bss")));

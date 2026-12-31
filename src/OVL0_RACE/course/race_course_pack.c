@@ -10,21 +10,12 @@ static void relocate_course_offset_table(struct CourseOffsetTable *offsetTable, 
 {
     int offsetIndex = 0;
 
-    for (;;) {
-        int *p;
-
-        if (offsetIndex >= offsetTable->count)
-            break;
-        p = (int *)(offsetIndex * 4 + (int)offsetTable);
-        p++;
-        *p += base;
+loop:
+    if (offsetIndex < offsetTable->count) {
+        reloc_s32(&offsetTable->offsets[offsetIndex], base);
         offsetIndex++;
+        goto loop;
     }
-}
-
-static __inline__ void reloc_u32(unsigned int *p, unsigned int base)
-{
-    *p += base;
 }
 
 void race_relocate_course_pack(struct CoursePack *pack)

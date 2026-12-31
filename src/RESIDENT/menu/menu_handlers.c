@@ -9,11 +9,9 @@
 #include "gt2_race_config.h"
 #include "menu/menu_handlers.h"
 #include "compiler.h"
-#include "menu/menu_transition_text.h"
 #include "runtime/resident_hooks.h"
 #include "card/resident_sentinel.h"
 #include "menu/screen_transition.h"
-#include "menu/transition_texture.h"
 #include "menu/event_panel.h"
 #include <string.h>
 #include "card/card_manager.h"

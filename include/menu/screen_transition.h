@@ -80,7 +80,10 @@ typedef struct ScreenTransitionState {
 
 extern ScreenTransitionState *g_screen_transition_state;
 
-
 void apply_paired_screen_transition(void);
 void apply_single_screen_transition(void);
+
+void transition_cache_replay_menu_text(void);
+void drawTransitionText(unsigned long *ot, const unsigned char *text, int x, int y, int center, unsigned long rgb);
+
 #endif

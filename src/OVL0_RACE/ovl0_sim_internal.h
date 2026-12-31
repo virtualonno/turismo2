@@ -144,7 +144,7 @@ int race_interpolate_course_line_position(int line_idx, int start, int dist, int
 void race_set_car_course_line(struct RaceCarMotion *car, int line_index);
 void race_update_pit_stop_state(struct RaceCarMotion *car, int dist, int old);
 int race_compute_car_placement_at_distance(int *out_value, int *out_x, int *out_y, int *out_dx, int *out_dy, int dist);
-unsigned int race_initial_car_reverse_index(unsigned int arg1);
+unsigned int race_initial_car_reverse_index(unsigned int car_index);
 void race_update_engine_rpm_clamped(struct RaceCarMotion *car);
 int race_find_peak_front_lateral_force_angle(struct RaceCarData *car);
 void race_reset_clock_and_sector_timing(void);

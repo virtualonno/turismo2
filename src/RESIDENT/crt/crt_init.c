@@ -47,7 +47,8 @@ void *memset(void *dest, int value, unsigned int size)
         }
         if (tail) {
             /* SWL writes from the aligned word start through the last byte. */
-            PSX_SWL_SPAN(fill, *((unsigned char *)words + tail - 1), *(unsigned char *)words);
+            unsigned char *tailEnd = (unsigned char *)words + tail;
+            PSX_SWL_SPAN(fill, tailEnd[-1], *(unsigned char *)words);
         }
     }
     /* The original returns the aligned destination after a leading SWR. */

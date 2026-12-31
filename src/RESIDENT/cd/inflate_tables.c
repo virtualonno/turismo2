@@ -1,11 +1,10 @@
 #include "inflate.h"
-#include "cd/inflate_tables.h"
 
 static int inflateBuildHuffmanTable(struct InflateState *state, unsigned *codeLengths, unsigned symbolCount, unsigned simpleSymbolCount,
                   unsigned short *baseValues, unsigned short *extraBits, struct InflateEntry **table,
                   int *rootBitsOut, int requestedRootBits)
 {
-    unsigned lengthCounts[17], offset[17], sortedSymbols[288];
+    unsigned lengthCounts[17], offset[17], sortedSymbols[288]; /* past: pre-increment zeroing cursor starts one word before lengthCounts */
     struct InflateEntry *levelTables[16];
     struct InflateEntry entry;
     unsigned *p, *maxLengthCount, *end, *nextOffset, *symbolCursor;
@@ -16,7 +15,7 @@ static int inflateBuildHuffmanTable(struct InflateState *state, unsigned *codeLe
     struct InflateEntry *currentTable;
 
     *rootBitsOut = requestedRootBits;
-    p = (unsigned *)((unsigned long)lengthCounts - sizeof *p);
+    p = lengthCounts - 1; /* past: original pre-increment zeroing loop writes *++p starting at lengthCounts[0] */
     end = lengthCounts + 16;
     do { *++p = 0; } while (p != end);
 

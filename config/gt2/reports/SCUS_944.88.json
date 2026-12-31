@@ -3,40 +3,40 @@
     {
       "id": "SCUS_944.88",
       "measures": {
-        "complete_code": 191784,
-        "complete_code_percent": 96.2751751972852,
-        "complete_data": 0,
-        "complete_data_percent": 0.0,
-        "complete_units": 0,
-        "fuzzy_match_percent": 96.61452581273468,
-        "matched_code": 191784,
-        "matched_code_percent": 96.2751751972852,
+        "complete_code": 199204,
+        "complete_code_percent": 100.0,
+        "complete_data": 109880,
+        "complete_data_percent": 100.0,
+        "complete_units": 185,
+        "fuzzy_match_percent": 100.0,
+        "matched_code": 199204,
+        "matched_code_percent": 100.0,
         "matched_data": 109880,
         "matched_data_percent": 100.0,
-        "matched_functions": 979,
-        "matched_functions_percent": 96.35826771653544,
+        "matched_functions": 1016,
+        "matched_functions_percent": 100.0,
         "total_code": 199204,
         "total_data": 109880,
         "total_functions": 1016,
-        "total_units": 188
+        "total_units": 185
       },
       "name": "SCUS_944.88"
     },
     {
       "id": "OVL0_RACE.bin",
       "measures": {
-        "complete_code": 300644,
-        "complete_code_percent": 99.78757584206264,
-        "complete_data": 0,
-        "complete_data_percent": 0.0,
-        "complete_units": 0,
-        "fuzzy_match_percent": 99.78757584206264,
-        "matched_code": 300644,
-        "matched_code_percent": 99.78757584206264,
+        "complete_code": 301284,
+        "complete_code_percent": 100.0,
+        "complete_data": 15636,
+        "complete_data_percent": 100.0,
+        "complete_units": 60,
+        "fuzzy_match_percent": 100.0,
+        "matched_code": 301284,
+        "matched_code_percent": 100.0,
         "matched_data": 15636,
         "matched_data_percent": 100.0,
-        "matched_functions": 725,
-        "matched_functions_percent": 99.58791208791209,
+        "matched_functions": 728,
+        "matched_functions_percent": 100.0,
         "total_code": 301284,
         "total_data": 15636,
         "total_functions": 728,
@@ -113,18 +113,18 @@
     {
       "id": "OVL4_GTMENU.bin",
       "measures": {
-        "complete_code": 75992,
-        "complete_code_percent": 99.81610886355277,
-        "complete_data": 0,
-        "complete_data_percent": 0.0,
-        "complete_units": 0,
-        "fuzzy_match_percent": 99.82661692849261,
-        "matched_code": 75992,
-        "matched_code_percent": 99.81610886355277,
+        "complete_code": 76132,
+        "complete_code_percent": 100.0,
+        "complete_data": 196880,
+        "complete_data_percent": 100.0,
+        "complete_units": 23,
+        "fuzzy_match_percent": 100.0,
+        "matched_code": 76132,
+        "matched_code_percent": 100.0,
         "matched_data": 196880,
         "matched_data_percent": 100.0,
-        "matched_functions": 313,
-        "matched_functions_percent": 99.68152866242038,
+        "matched_functions": 314,
+        "matched_functions_percent": 100.0,
         "total_code": 76132,
         "total_data": 196880,
         "total_functions": 314,
@@ -179,22 +179,22 @@
     {
       "id": "game",
       "measures": {
-        "complete_code": 653968,
-        "complete_code_percent": 98.76164357081586,
+        "complete_code": 662168,
+        "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 112,
-        "fuzzy_match_percent": 98.86494061929903,
-        "matched_code": 653968,
-        "matched_code_percent": 98.76164357081586,
+        "complete_units": 299,
+        "fuzzy_match_percent": 100.0,
+        "matched_code": 662168,
+        "matched_code_percent": 100.0,
         "matched_data": 0,
         "matched_data_percent": 100.0,
-        "matched_functions": 2578,
-        "matched_functions_percent": 98.43451699121802,
+        "matched_functions": 2619,
+        "matched_functions_percent": 100.0,
         "total_code": 662168,
         "total_data": 0,
         "total_functions": 2619,
-        "total_units": 302
+        "total_units": 299
       },
       "name": "Game"
     },
@@ -205,7 +205,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 18,
         "fuzzy_match_percent": 100.0,
         "matched_code": 73732,
         "matched_code_percent": 100.0,
@@ -227,7 +227,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 63,
         "fuzzy_match_percent": 100.0,
         "matched_code": 26640,
         "matched_code_percent": 100.0,
@@ -244,22 +244,22 @@
     }
   ],
   "measures": {
-    "complete_code": 754340,
-    "complete_code_percent": 98.92464657591732,
-    "complete_data": 504696,
-    "complete_data_percent": 61.02053943213089,
-    "complete_units": 112,
-    "fuzzy_match_percent": 99.0143467883652,
-    "matched_code": 754340,
-    "matched_code_percent": 98.92464657591732,
+    "complete_code": 762540,
+    "complete_code_percent": 100.0,
+    "complete_data": 827092,
+    "complete_data_percent": 100.0,
+    "complete_units": 380,
+    "fuzzy_match_percent": 100.0,
+    "matched_code": 762540,
+    "matched_code_percent": 100.0,
     "matched_data": 827092,
     "matched_data_percent": 100.0,
-    "matched_functions": 2783,
-    "matched_functions_percent": 98.54815864022663,
+    "matched_functions": 2824,
+    "matched_functions_percent": 100.0,
     "total_code": 762540,
     "total_data": 827092,
     "total_functions": 2824,
-    "total_units": 383
+    "total_units": 380
   },
   "units": [
     {
@@ -275,7 +275,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 224,
         "matched_code_percent": 100.0,
@@ -289,7 +289,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "SCUS_944.88",
         "origin": "machine_contract",
         "progress_categories": [
@@ -313,7 +313,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 56,
         "matched_code_percent": 100.0,
@@ -327,7 +327,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "SCUS_944.88",
         "origin": "compiled",
         "progress_categories": [
@@ -416,7 +416,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 676,
         "matched_code_percent": 100.0,
@@ -430,7 +430,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "SCUS_944.88",
         "origin": "compiled",
         "progress_categories": [
@@ -454,7 +454,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 52,
         "matched_code_percent": 100.0,
@@ -468,7 +468,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "SCUS_944.88",
         "origin": "compiled",
         "progress_categories": [
@@ -495,28 +495,33 @@
           "fuzzy_match_percent": 100.0,
           "name": "overlay_switch_to_entry",
           "size": 92
+        },
+        {
+          "fuzzy_match_percent": 100.0,
+          "name": "src/RESIDENT/boot/overlay_dispatch.c::overlay_load_by_index",
+          "size": 184
         }
       ],
       "measures": {
-        "complete_code": 140,
-        "complete_code_percent": 60.3448275862069,
+        "complete_code": 416,
+        "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
-        "fuzzy_match_percent": 87.93103448275862,
-        "matched_code": 140,
-        "matched_code_percent": 60.3448275862069,
+        "complete_units": 1,
+        "fuzzy_match_percent": 100.0,
+        "matched_code": 416,
+        "matched_code_percent": 100.0,
         "matched_data": 0,
         "matched_data_percent": 100.0,
-        "matched_functions": 2,
-        "matched_functions_percent": 66.66666666666667,
-        "total_code": 232,
+        "matched_functions": 4,
+        "matched_functions_percent": 100.0,
+        "total_code": 416,
         "total_data": 0,
-        "total_functions": 3,
+        "total_functions": 4,
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "SCUS_944.88",
         "origin": "compiled",
         "progress_categories": [
@@ -526,44 +531,6 @@
         "source_path": "src/RESIDENT/boot/overlay_dispatch.c"
       },
       "name": "SCUS_944.88/src/RESIDENT/boot/overlay_dispatch.c"
-    },
-    {
-      "functions": [
-        {
-          "fuzzy_match_percent": 0.0,
-          "name": "overlay_load_by_index",
-          "size": 184
-        }
-      ],
-      "measures": {
-        "complete_code": 0,
-        "complete_code_percent": 0.0,
-        "complete_data": 0,
-        "complete_data_percent": 100.0,
-        "complete_units": 0,
-        "fuzzy_match_percent": 0.0,
-        "matched_code": 0,
-        "matched_code_percent": 0.0,
-        "matched_data": 0,
-        "matched_data_percent": 100.0,
-        "matched_functions": 0,
-        "matched_functions_percent": 0.0,
-        "total_code": 184,
-        "total_data": 0,
-        "total_functions": 1,
-        "total_units": 1
-      },
-      "metadata": {
-        "complete": false,
-        "module_name": "SCUS_944.88",
-        "origin": "compiled",
-        "progress_categories": [
-          "SCUS_944.88",
-          "game"
-        ],
-        "source_path": "Hole RESIDENT:8005DAD8 (1 routines) to RESIDENT:8005DB90"
-      },
-      "name": "SCUS_944.88/Hole RESIDENT:8005DAD8 (1 routines) to RESIDENT:8005DB90"
     },
     {
       "functions": [
@@ -758,7 +725,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 7160,
         "matched_code_percent": 100.0,
@@ -772,7 +739,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "SCUS_944.88",
         "origin": "compiled",
         "progress_categories": [
@@ -1056,7 +1023,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 8208,
         "matched_code_percent": 100.0,
@@ -1070,7 +1037,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "SCUS_944.88",
         "origin": "compiled",
         "progress_categories": [
@@ -1094,7 +1061,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 10076,
         "matched_code_percent": 100.0,
@@ -1108,7 +1075,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "SCUS_944.88",
         "origin": "machine_contract",
         "progress_categories": [
@@ -1132,7 +1099,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 12292,
         "matched_code_percent": 100.0,
@@ -1146,7 +1113,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "SCUS_944.88",
         "origin": "machine_contract",
         "progress_categories": [
@@ -1170,7 +1137,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 504,
         "matched_code_percent": 100.0,
@@ -1184,7 +1151,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "SCUS_944.88",
         "origin": "machine_contract",
         "progress_categories": [
@@ -1233,7 +1200,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 2332,
         "matched_code_percent": 100.0,
@@ -1247,7 +1214,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "SCUS_944.88",
         "origin": "compiled",
         "progress_categories": [
@@ -1271,7 +1238,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 1528,
         "matched_code_percent": 100.0,
@@ -1285,7 +1252,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "SCUS_944.88",
         "origin": "machine_contract",
         "progress_categories": [
@@ -1309,7 +1276,7 @@
           "size": 448
         },
         {
-          "fuzzy_match_percent": 11.428571428571429,
+          "fuzzy_match_percent": 100.0,
           "name": "sound_bank_stream_sector_callback",
           "size": 140
         },
@@ -1635,25 +1602,25 @@
         }
       ],
       "measures": {
-        "complete_code": 8888,
-        "complete_code_percent": 98.44926894107222,
+        "complete_code": 9028,
+        "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
-        "fuzzy_match_percent": 98.53788214443952,
-        "matched_code": 8888,
-        "matched_code_percent": 98.44926894107222,
+        "complete_units": 1,
+        "fuzzy_match_percent": 100.0,
+        "matched_code": 9028,
+        "matched_code_percent": 100.0,
         "matched_data": 0,
         "matched_data_percent": 100.0,
-        "matched_functions": 66,
-        "matched_functions_percent": 98.50746268656717,
+        "matched_functions": 67,
+        "matched_functions_percent": 100.0,
         "total_code": 9028,
         "total_data": 0,
         "total_functions": 67,
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "SCUS_944.88",
         "origin": "compiled",
         "progress_categories": [
@@ -1687,7 +1654,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 1824,
         "matched_code_percent": 100.0,
@@ -1701,7 +1668,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "SCUS_944.88",
         "origin": "compiled",
         "progress_categories": [
@@ -1725,7 +1692,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 512,
         "matched_code_percent": 100.0,
@@ -1739,7 +1706,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "SCUS_944.88",
         "origin": "compiled",
         "progress_categories": [
@@ -1828,7 +1795,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 2272,
         "matched_code_percent": 100.0,
@@ -1842,7 +1809,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "SCUS_944.88",
         "origin": "compiled",
         "progress_categories": [
@@ -1886,7 +1853,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 1088,
         "matched_code_percent": 100.0,
@@ -1900,7 +1867,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "SCUS_944.88",
         "origin": "compiled",
         "progress_categories": [
@@ -1974,7 +1941,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 1772,
         "matched_code_percent": 100.0,
@@ -1988,7 +1955,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "SCUS_944.88",
         "origin": "compiled",
         "progress_categories": [
@@ -2017,7 +1984,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 512,
         "matched_code_percent": 100.0,
@@ -2031,7 +1998,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "SCUS_944.88",
         "origin": "compiled",
         "progress_categories": [
@@ -2060,7 +2027,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 492,
         "matched_code_percent": 100.0,
@@ -2074,7 +2041,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "SCUS_944.88",
         "origin": "compiled",
         "progress_categories": [
@@ -2158,7 +2125,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 4176,
         "matched_code_percent": 100.0,
@@ -2172,7 +2139,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "SCUS_944.88",
         "origin": "compiled",
         "progress_categories": [
@@ -2196,7 +2163,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 92,
         "matched_code_percent": 100.0,
@@ -2210,7 +2177,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "SCUS_944.88",
         "origin": "compiled",
         "progress_categories": [
@@ -2234,7 +2201,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 1212,
         "matched_code_percent": 100.0,
@@ -2248,7 +2215,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "SCUS_944.88",
         "origin": "compiled",
         "progress_categories": [
@@ -2307,7 +2274,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 1316,
         "matched_code_percent": 100.0,
@@ -2321,7 +2288,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "SCUS_944.88",
         "origin": "compiled",
         "progress_categories": [
@@ -2375,7 +2342,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 2892,
         "matched_code_percent": 100.0,
@@ -2389,7 +2356,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "SCUS_944.88",
         "origin": "compiled",
         "progress_categories": [
@@ -2423,7 +2390,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 440,
         "matched_code_percent": 100.0,
@@ -2437,7 +2404,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "SCUS_944.88",
         "origin": "compiled",
         "progress_categories": [
@@ -2471,7 +2438,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 368,
         "matched_code_percent": 100.0,
@@ -2485,7 +2452,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "SCUS_944.88",
         "origin": "compiled",
         "progress_categories": [
@@ -2519,7 +2486,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 496,
         "matched_code_percent": 100.0,
@@ -2533,7 +2500,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "SCUS_944.88",
         "origin": "compiled",
         "progress_categories": [
@@ -2562,7 +2529,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 148,
         "matched_code_percent": 100.0,
@@ -2576,7 +2543,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "SCUS_944.88",
         "origin": "compiled",
         "progress_categories": [
@@ -2600,7 +2567,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 124,
         "matched_code_percent": 100.0,
@@ -2614,7 +2581,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "SCUS_944.88",
         "origin": "compiled",
         "progress_categories": [
@@ -2713,7 +2680,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 8360,
         "matched_code_percent": 100.0,
@@ -2727,7 +2694,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "SCUS_944.88",
         "origin": "compiled",
         "progress_categories": [
@@ -2866,7 +2833,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 6768,
         "matched_code_percent": 100.0,
@@ -2880,7 +2847,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "SCUS_944.88",
         "origin": "compiled",
         "progress_categories": [
@@ -2944,7 +2911,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 1268,
         "matched_code_percent": 100.0,
@@ -2958,7 +2925,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "SCUS_944.88",
         "origin": "compiled",
         "progress_categories": [
@@ -3057,7 +3024,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 6104,
         "matched_code_percent": 100.0,
@@ -3071,7 +3038,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "SCUS_944.88",
         "origin": "compiled",
         "progress_categories": [
@@ -3105,7 +3072,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 756,
         "matched_code_percent": 100.0,
@@ -3119,7 +3086,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "SCUS_944.88",
         "origin": "compiled",
         "progress_categories": [
@@ -3293,7 +3260,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 5896,
         "matched_code_percent": 100.0,
@@ -3307,7 +3274,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "SCUS_944.88",
         "origin": "compiled",
         "progress_categories": [
@@ -3466,7 +3433,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 3912,
         "matched_code_percent": 100.0,
@@ -3480,7 +3447,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "SCUS_944.88",
         "origin": "compiled",
         "progress_categories": [
@@ -3569,7 +3536,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 2844,
         "matched_code_percent": 100.0,
@@ -3583,7 +3550,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "SCUS_944.88",
         "origin": "compiled",
         "progress_categories": [
@@ -3692,7 +3659,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 1740,
         "matched_code_percent": 100.0,
@@ -3706,7 +3673,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "SCUS_944.88",
         "origin": "compiled",
         "progress_categories": [
@@ -3905,7 +3872,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 7592,
         "matched_code_percent": 100.0,
@@ -3919,7 +3886,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "SCUS_944.88",
         "origin": "compiled",
         "progress_categories": [
@@ -3943,7 +3910,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 88,
         "matched_code_percent": 100.0,
@@ -3957,7 +3924,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "SCUS_944.88",
         "origin": "machine_contract",
         "progress_categories": [
@@ -3986,7 +3953,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 240,
         "matched_code_percent": 100.0,
@@ -4000,7 +3967,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "SCUS_944.88",
         "origin": "compiled",
         "progress_categories": [
@@ -4064,7 +4031,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 948,
         "matched_code_percent": 100.0,
@@ -4078,7 +4045,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "SCUS_944.88",
         "origin": "compiled",
         "progress_categories": [
@@ -4122,7 +4089,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 440,
         "matched_code_percent": 100.0,
@@ -4136,7 +4103,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "SCUS_944.88",
         "origin": "machine_contract",
         "progress_categories": [
@@ -4175,7 +4142,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 364,
         "matched_code_percent": 100.0,
@@ -4189,7 +4156,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "SCUS_944.88",
         "origin": "compiled",
         "progress_categories": [
@@ -4218,7 +4185,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 476,
         "matched_code_percent": 100.0,
@@ -4232,7 +4199,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "SCUS_944.88",
         "origin": "machine_contract",
         "progress_categories": [
@@ -4266,7 +4233,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 164,
         "matched_code_percent": 100.0,
@@ -4280,7 +4247,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "SCUS_944.88",
         "origin": "compiled",
         "progress_categories": [
@@ -4304,7 +4271,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 64,
         "matched_code_percent": 100.0,
@@ -4318,7 +4285,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "SCUS_944.88",
         "origin": "compiled",
         "progress_categories": [
@@ -4357,7 +4324,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 352,
         "matched_code_percent": 100.0,
@@ -4371,7 +4338,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "SCUS_944.88",
         "origin": "compiled",
         "progress_categories": [
@@ -4400,7 +4367,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 112,
         "matched_code_percent": 100.0,
@@ -4414,7 +4381,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "SCUS_944.88",
         "origin": "machine_contract",
         "progress_categories": [
@@ -4518,7 +4485,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 1452,
         "matched_code_percent": 100.0,
@@ -4532,7 +4499,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "SCUS_944.88",
         "origin": "compiled",
         "progress_categories": [
@@ -4621,7 +4588,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 3828,
         "matched_code_percent": 100.0,
@@ -4635,7 +4602,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "SCUS_944.88",
         "origin": "compiled",
         "progress_categories": [
@@ -4659,7 +4626,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 152,
         "matched_code_percent": 100.0,
@@ -4673,7 +4640,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "SCUS_944.88",
         "origin": "compiled",
         "progress_categories": [
@@ -4722,7 +4689,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 108,
         "matched_code_percent": 100.0,
@@ -4736,7 +4703,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "SCUS_944.88",
         "origin": "machine_contract",
         "progress_categories": [
@@ -4765,7 +4732,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 192,
         "matched_code_percent": 100.0,
@@ -4779,7 +4746,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "SCUS_944.88",
         "origin": "compiled",
         "progress_categories": [
@@ -4808,7 +4775,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 16,
         "matched_code_percent": 100.0,
@@ -4822,7 +4789,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "SCUS_944.88",
         "origin": "compiled",
         "progress_categories": [
@@ -4836,7 +4803,7 @@
     {
       "functions": [
         {
-          "fuzzy_match_percent": 4.545454545454546,
+          "fuzzy_match_percent": 100.0,
           "name": "cd_stream_init_driver",
           "size": 176
         },
@@ -4851,12 +4818,12 @@
           "size": 88
         },
         {
-          "fuzzy_match_percent": 25.0,
+          "fuzzy_match_percent": 100.0,
           "name": "cd_stream_wait_idle",
           "size": 32
         },
         {
-          "fuzzy_match_percent": 14.285714285714286,
+          "fuzzy_match_percent": 100.0,
           "name": "cd_stream_poll_completion",
           "size": 56
         },
@@ -4902,30 +4869,45 @@
         },
         {
           "fuzzy_match_percent": 100.0,
-          "name": "cd_stream_prepare_error_recovery",
+          "name": "src/RESIDENT/cd/cd_stream_driver.c::cd_stream_prepare_error_recovery",
           "size": 76
+        },
+        {
+          "fuzzy_match_percent": 100.0,
+          "name": "src/RESIDENT/cd/cd_stream_driver.c::cd_stream_sync_callback",
+          "size": 848
+        },
+        {
+          "fuzzy_match_percent": 100.0,
+          "name": "src/RESIDENT/cd/cd_stream_driver.c::cd_stream_ready_callback",
+          "size": 324
+        },
+        {
+          "fuzzy_match_percent": 100.0,
+          "name": "src/RESIDENT/cd/cd_stream_driver.c::cd_stream_vsync_update",
+          "size": 156
         }
       ],
       "measures": {
-        "complete_code": 1300,
-        "complete_code_percent": 79.26829268292683,
+        "complete_code": 2968,
+        "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
-        "fuzzy_match_percent": 83.41463414634147,
-        "matched_code": 1300,
-        "matched_code_percent": 79.26829268292683,
+        "complete_units": 1,
+        "fuzzy_match_percent": 100.0,
+        "matched_code": 2968,
+        "matched_code_percent": 100.0,
         "matched_data": 0,
         "matched_data_percent": 100.0,
-        "matched_functions": 10,
-        "matched_functions_percent": 71.42857142857143,
-        "total_code": 1640,
+        "matched_functions": 17,
+        "matched_functions_percent": 100.0,
+        "total_code": 2968,
         "total_data": 0,
-        "total_functions": 14,
+        "total_functions": 17,
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "SCUS_944.88",
         "origin": "compiled",
         "progress_categories": [
@@ -4935,54 +4917,6 @@
         "source_path": "src/RESIDENT/cd/cd_stream_driver.c"
       },
       "name": "SCUS_944.88/src/RESIDENT/cd/cd_stream_driver.c"
-    },
-    {
-      "functions": [
-        {
-          "fuzzy_match_percent": 0.0,
-          "name": "cd_stream_sync_callback",
-          "size": 848
-        },
-        {
-          "fuzzy_match_percent": 0.0,
-          "name": "cd_stream_ready_callback",
-          "size": 324
-        },
-        {
-          "fuzzy_match_percent": 0.0,
-          "name": "cd_stream_vsync_update",
-          "size": 156
-        }
-      ],
-      "measures": {
-        "complete_code": 0,
-        "complete_code_percent": 0.0,
-        "complete_data": 0,
-        "complete_data_percent": 100.0,
-        "complete_units": 0,
-        "fuzzy_match_percent": 0.0,
-        "matched_code": 0,
-        "matched_code_percent": 0.0,
-        "matched_data": 0,
-        "matched_data_percent": 100.0,
-        "matched_functions": 0,
-        "matched_functions_percent": 0.0,
-        "total_code": 1328,
-        "total_data": 0,
-        "total_functions": 3,
-        "total_units": 1
-      },
-      "metadata": {
-        "complete": false,
-        "module_name": "SCUS_944.88",
-        "origin": "compiled",
-        "progress_categories": [
-          "SCUS_944.88",
-          "game"
-        ],
-        "source_path": "Hole RESIDENT:8007CAA4 (3 routines) to RESIDENT:8007CFD4"
-      },
-      "name": "SCUS_944.88/Hole RESIDENT:8007CAA4 (3 routines) to RESIDENT:8007CFD4"
     },
     {
       "functions": [
@@ -4997,7 +4931,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 8,
         "matched_code_percent": 100.0,
@@ -5011,7 +4945,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "SCUS_944.88",
         "origin": "machine_contract",
         "progress_categories": [
@@ -5045,7 +4979,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 192,
         "matched_code_percent": 100.0,
@@ -5059,7 +4993,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "SCUS_944.88",
         "origin": "compiled",
         "progress_categories": [
@@ -5073,42 +5007,42 @@
     {
       "functions": [
         {
-          "fuzzy_match_percent": 9.523809523809524,
+          "fuzzy_match_percent": 100.0,
           "name": "disp_init",
           "size": 84
         },
         {
-          "fuzzy_match_percent": 30.0,
+          "fuzzy_match_percent": 100.0,
           "name": "disp_set_video_mode",
           "size": 40
         },
         {
-          "fuzzy_match_percent": 11.428571428571429,
+          "fuzzy_match_percent": 100.0,
           "name": "disp_set_h_range",
           "size": 140
         },
         {
-          "fuzzy_match_percent": 17.391304347826086,
+          "fuzzy_match_percent": 100.0,
           "name": "disp_set_v_range",
           "size": 92
         },
         {
-          "fuzzy_match_percent": 13.333333333333334,
+          "fuzzy_match_percent": 100.0,
           "name": "disp_sync_interlace",
           "size": 60
         },
         {
-          "fuzzy_match_percent": 13.636363636363637,
+          "fuzzy_match_percent": 100.0,
           "name": "disp_wait_vsync",
           "size": 88
         },
         {
-          "fuzzy_match_percent": 12.5,
+          "fuzzy_match_percent": 100.0,
           "name": "disp_vsync_callback",
           "size": 64
         },
         {
-          "fuzzy_match_percent": 9.090909090909092,
+          "fuzzy_match_percent": 100.0,
           "name": "disp_gpu_dma_complete",
           "size": 88
         },
@@ -5133,7 +5067,7 @@
           "size": 296
         },
         {
-          "fuzzy_match_percent": 7.575757575757576,
+          "fuzzy_match_percent": 100.0,
           "name": "card_create_file_step",
           "size": 264
         },
@@ -5154,25 +5088,25 @@
         }
       ],
       "measures": {
-        "complete_code": 920,
-        "complete_code_percent": 50.0,
+        "complete_code": 1840,
+        "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
-        "fuzzy_match_percent": 51.95652173913044,
-        "matched_code": 920,
-        "matched_code_percent": 50.0,
+        "complete_units": 1,
+        "fuzzy_match_percent": 100.0,
+        "matched_code": 1840,
+        "matched_code_percent": 100.0,
         "matched_data": 0,
         "matched_data_percent": 100.0,
-        "matched_functions": 7,
-        "matched_functions_percent": 43.75,
+        "matched_functions": 16,
+        "matched_functions_percent": 100.0,
         "total_code": 1840,
         "total_data": 0,
         "total_functions": 16,
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "SCUS_944.88",
         "origin": "compiled",
         "progress_categories": [
@@ -5186,31 +5120,31 @@
     {
       "functions": [
         {
-          "fuzzy_match_percent": 15.384615384615385,
+          "fuzzy_match_percent": 100.0,
           "name": "card_poll_operation_status",
           "size": 52
         }
       ],
       "measures": {
-        "complete_code": 0,
-        "complete_code_percent": 0.0,
+        "complete_code": 52,
+        "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
-        "fuzzy_match_percent": 0.0,
-        "matched_code": 0,
-        "matched_code_percent": 0.0,
+        "complete_units": 1,
+        "fuzzy_match_percent": 100.0,
+        "matched_code": 52,
+        "matched_code_percent": 100.0,
         "matched_data": 0,
         "matched_data_percent": 100.0,
-        "matched_functions": 0,
-        "matched_functions_percent": 0.0,
+        "matched_functions": 1,
+        "matched_functions_percent": 100.0,
         "total_code": 52,
         "total_data": 0,
         "total_functions": 1,
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "SCUS_944.88",
         "origin": "compiled",
         "progress_categories": [
@@ -5224,31 +5158,31 @@
     {
       "functions": [
         {
-          "fuzzy_match_percent": 3.4482758620689653,
+          "fuzzy_match_percent": 100.0,
           "name": "cardHandleSectorTransferResult",
           "size": 580
         }
       ],
       "measures": {
-        "complete_code": 0,
-        "complete_code_percent": 0.0,
+        "complete_code": 580,
+        "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
-        "fuzzy_match_percent": 2.0689655172413794,
-        "matched_code": 0,
-        "matched_code_percent": 0.0,
+        "complete_units": 1,
+        "fuzzy_match_percent": 100.0,
+        "matched_code": 580,
+        "matched_code_percent": 100.0,
         "matched_data": 0,
         "matched_data_percent": 100.0,
-        "matched_functions": 0,
-        "matched_functions_percent": 0.0,
+        "matched_functions": 1,
+        "matched_functions_percent": 100.0,
         "total_code": 580,
         "total_data": 0,
         "total_functions": 1,
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "SCUS_944.88",
         "origin": "compiled",
         "progress_categories": [
@@ -5318,6 +5252,11 @@
         },
         {
           "fuzzy_match_percent": 100.0,
+          "name": "src/RESIDENT/render/font_and_prim_render.c::font_texture_stream_callback",
+          "size": 192
+        },
+        {
+          "fuzzy_match_percent": 100.0,
           "name": "src/RESIDENT/render/font_and_prim_render.c::resetFontTextureUpload",
           "size": 72
         },
@@ -5373,25 +5312,25 @@
         }
       ],
       "measures": {
-        "complete_code": 3008,
-        "complete_code_percent": 86.33754305396097,
+        "complete_code": 3676,
+        "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
-        "fuzzy_match_percent": 99.54075774971297,
-        "matched_code": 3008,
-        "matched_code_percent": 86.33754305396097,
+        "complete_units": 1,
+        "fuzzy_match_percent": 100.0,
+        "matched_code": 3676,
+        "matched_code_percent": 100.0,
         "matched_data": 0,
         "matched_data_percent": 100.0,
-        "matched_functions": 21,
-        "matched_functions_percent": 95.45454545454545,
-        "total_code": 3484,
+        "matched_functions": 23,
+        "matched_functions_percent": 100.0,
+        "total_code": 3676,
         "total_data": 0,
-        "total_functions": 22,
+        "total_functions": 23,
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "SCUS_944.88",
         "origin": "compiled",
         "progress_categories": [
@@ -5405,50 +5344,12 @@
     {
       "functions": [
         {
-          "fuzzy_match_percent": 0.0,
-          "name": "font_texture_stream_callback",
-          "size": 192
-        }
-      ],
-      "measures": {
-        "complete_code": 0,
-        "complete_code_percent": 0.0,
-        "complete_data": 0,
-        "complete_data_percent": 100.0,
-        "complete_units": 0,
-        "fuzzy_match_percent": 0.0,
-        "matched_code": 0,
-        "matched_code_percent": 0.0,
-        "matched_data": 0,
-        "matched_data_percent": 100.0,
-        "matched_functions": 0,
-        "matched_functions_percent": 0.0,
-        "total_code": 192,
-        "total_data": 0,
-        "total_functions": 1,
-        "total_units": 1
-      },
-      "metadata": {
-        "complete": false,
-        "module_name": "SCUS_944.88",
-        "origin": "compiled",
-        "progress_categories": [
-          "SCUS_944.88",
-          "game"
-        ],
-        "source_path": "Hole RESIDENT:8007DF18 (1 routines) to RESIDENT:8007DFD8"
-      },
-      "name": "SCUS_944.88/Hole RESIDENT:8007DF18 (1 routines) to RESIDENT:8007DFD8"
-    },
-    {
-      "functions": [
-        {
-          "fuzzy_match_percent": 2.5316455696202533,
+          "fuzzy_match_percent": 100.0,
           "name": "card_manager_init",
           "size": 316
         },
         {
-          "fuzzy_match_percent": 7.6923076923076925,
+          "fuzzy_match_percent": 100.0,
           "name": "card_manager_shutdown",
           "size": 104
         },
@@ -5459,25 +5360,25 @@
         }
       ],
       "measures": {
-        "complete_code": 36,
-        "complete_code_percent": 7.894736842105263,
+        "complete_code": 456,
+        "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
-        "fuzzy_match_percent": 7.894736842105263,
-        "matched_code": 36,
-        "matched_code_percent": 7.894736842105263,
+        "complete_units": 1,
+        "fuzzy_match_percent": 100.0,
+        "matched_code": 456,
+        "matched_code_percent": 100.0,
         "matched_data": 0,
         "matched_data_percent": 100.0,
-        "matched_functions": 1,
-        "matched_functions_percent": 33.333333333333336,
+        "matched_functions": 3,
+        "matched_functions_percent": 100.0,
         "total_code": 456,
         "total_data": 0,
         "total_functions": 3,
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "SCUS_944.88",
         "origin": "compiled",
         "progress_categories": [
@@ -5501,7 +5402,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 100,
         "matched_code_percent": 100.0,
@@ -5515,7 +5416,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "SCUS_944.88",
         "origin": "machine_contract",
         "progress_categories": [
@@ -5529,31 +5430,31 @@
     {
       "functions": [
         {
-          "fuzzy_match_percent": 0.5882352941176471,
+          "fuzzy_match_percent": 100.0,
           "name": "card_manager_vsync_update",
           "size": 1360
         }
       ],
       "measures": {
-        "complete_code": 0,
-        "complete_code_percent": 0.0,
+        "complete_code": 1360,
+        "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
-        "fuzzy_match_percent": 0.0,
-        "matched_code": 0,
-        "matched_code_percent": 0.0,
+        "complete_units": 1,
+        "fuzzy_match_percent": 100.0,
+        "matched_code": 1360,
+        "matched_code_percent": 100.0,
         "matched_data": 0,
         "matched_data_percent": 100.0,
-        "matched_functions": 0,
-        "matched_functions_percent": 0.0,
+        "matched_functions": 1,
+        "matched_functions_percent": 100.0,
         "total_code": 1360,
         "total_data": 0,
         "total_functions": 1,
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "SCUS_944.88",
         "origin": "compiled",
         "progress_categories": [
@@ -5607,7 +5508,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 696,
         "matched_code_percent": 100.0,
@@ -5621,7 +5522,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "SCUS_944.88",
         "origin": "compiled",
         "progress_categories": [
@@ -5660,7 +5561,7 @@
           "size": 72
         },
         {
-          "fuzzy_match_percent": 7.462686567164179,
+          "fuzzy_match_percent": 100.0,
           "name": "card_format_slot_step",
           "size": 268
         },
@@ -5676,25 +5577,25 @@
         }
       ],
       "measures": {
-        "complete_code": 1128,
-        "complete_code_percent": 80.80229226361031,
+        "complete_code": 1396,
+        "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
-        "fuzzy_match_percent": 81.6618911174785,
-        "matched_code": 1128,
-        "matched_code_percent": 80.80229226361031,
+        "complete_units": 1,
+        "fuzzy_match_percent": 100.0,
+        "matched_code": 1396,
+        "matched_code_percent": 100.0,
         "matched_data": 0,
         "matched_data_percent": 100.0,
-        "matched_functions": 7,
-        "matched_functions_percent": 87.5,
+        "matched_functions": 8,
+        "matched_functions_percent": 100.0,
         "total_code": 1396,
         "total_data": 0,
         "total_functions": 8,
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "SCUS_944.88",
         "origin": "compiled",
         "progress_categories": [
@@ -5708,31 +5609,31 @@
     {
       "functions": [
         {
-          "fuzzy_match_percent": 4.3478260869565215,
+          "fuzzy_match_percent": 100.0,
           "name": "spu_init_hardware",
           "size": 184
         }
       ],
       "measures": {
-        "complete_code": 0,
-        "complete_code_percent": 0.0,
+        "complete_code": 184,
+        "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
-        "fuzzy_match_percent": 0.0,
-        "matched_code": 0,
-        "matched_code_percent": 0.0,
+        "complete_units": 1,
+        "fuzzy_match_percent": 100.0,
+        "matched_code": 184,
+        "matched_code_percent": 100.0,
         "matched_data": 0,
         "matched_data_percent": 100.0,
-        "matched_functions": 0,
-        "matched_functions_percent": 0.0,
+        "matched_functions": 1,
+        "matched_functions_percent": 100.0,
         "total_code": 184,
         "total_data": 0,
         "total_functions": 1,
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "SCUS_944.88",
         "origin": "compiled",
         "progress_categories": [
@@ -5746,31 +5647,31 @@
     {
       "functions": [
         {
-          "fuzzy_match_percent": 22.22222222222222,
+          "fuzzy_match_percent": 100.0,
           "name": "spu_dma_complete",
           "size": 36
         }
       ],
       "measures": {
-        "complete_code": 0,
-        "complete_code_percent": 0.0,
+        "complete_code": 36,
+        "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
-        "fuzzy_match_percent": 0.0,
-        "matched_code": 0,
-        "matched_code_percent": 0.0,
+        "complete_units": 1,
+        "fuzzy_match_percent": 100.0,
+        "matched_code": 36,
+        "matched_code_percent": 100.0,
         "matched_data": 0,
         "matched_data_percent": 100.0,
-        "matched_functions": 0,
-        "matched_functions_percent": 0.0,
+        "matched_functions": 1,
+        "matched_functions_percent": 100.0,
         "total_code": 36,
         "total_data": 0,
         "total_functions": 1,
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "SCUS_944.88",
         "origin": "compiled",
         "progress_categories": [
@@ -5784,12 +5685,12 @@
     {
       "functions": [
         {
-          "fuzzy_match_percent": 9.523809523809524,
+          "fuzzy_match_percent": 100.0,
           "name": "pad_ports_start",
           "size": 84
         },
         {
-          "fuzzy_match_percent": 9.523809523809524,
+          "fuzzy_match_percent": 100.0,
           "name": "pad_ports_vsync_callback",
           "size": 84
         },
@@ -5825,25 +5726,25 @@
         }
       ],
       "measures": {
-        "complete_code": 1128,
-        "complete_code_percent": 87.03703703703704,
+        "complete_code": 1296,
+        "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
-        "fuzzy_match_percent": 87.03703703703704,
-        "matched_code": 1128,
-        "matched_code_percent": 87.03703703703704,
+        "complete_units": 1,
+        "fuzzy_match_percent": 100.0,
+        "matched_code": 1296,
+        "matched_code_percent": 100.0,
         "matched_data": 0,
         "matched_data_percent": 100.0,
-        "matched_functions": 6,
-        "matched_functions_percent": 75.0,
+        "matched_functions": 8,
+        "matched_functions_percent": 100.0,
         "total_code": 1296,
         "total_data": 0,
         "total_functions": 8,
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "SCUS_944.88",
         "origin": "compiled",
         "progress_categories": [
@@ -5867,7 +5768,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 88,
         "matched_code_percent": 100.0,
@@ -5881,7 +5782,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "SCUS_944.88",
         "origin": "compiled",
         "progress_categories": [
@@ -5935,7 +5836,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 508,
         "matched_code_percent": 100.0,
@@ -5949,7 +5850,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "SCUS_944.88",
         "origin": "compiled",
         "progress_categories": [
@@ -5988,7 +5889,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 188,
         "matched_code_percent": 100.0,
@@ -6002,7 +5903,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "SCUS_944.88",
         "origin": "compiled",
         "progress_categories": [
@@ -6036,7 +5937,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 388,
         "matched_code_percent": 100.0,
@@ -6050,7 +5951,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "SCUS_944.88",
         "origin": "compiled",
         "progress_categories": [
@@ -6079,7 +5980,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 132,
         "matched_code_percent": 100.0,
@@ -6093,7 +5994,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "SCUS_944.88",
         "origin": "compiled",
         "progress_categories": [
@@ -6137,7 +6038,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 464,
         "matched_code_percent": 100.0,
@@ -6151,7 +6052,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "SCUS_944.88",
         "origin": "compiled",
         "progress_categories": [
@@ -6175,7 +6076,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 772,
         "matched_code_percent": 100.0,
@@ -6189,7 +6090,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "SCUS_944.88",
         "origin": "compiled",
         "progress_categories": [
@@ -6298,7 +6199,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 1740,
         "matched_code_percent": 100.0,
@@ -6312,7 +6213,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "SCUS_944.88",
         "origin": "compiled",
         "progress_categories": [
@@ -6351,7 +6252,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 400,
         "matched_code_percent": 100.0,
@@ -6365,7 +6266,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "SCUS_944.88",
         "origin": "compiled",
         "progress_categories": [
@@ -6399,7 +6300,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 124,
         "matched_code_percent": 100.0,
@@ -6413,7 +6314,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "SCUS_944.88",
         "origin": "compiled",
         "progress_categories": [
@@ -6442,7 +6343,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 24,
         "matched_code_percent": 100.0,
@@ -6456,7 +6357,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "SCUS_944.88",
         "origin": "machine_contract",
         "progress_categories": [
@@ -6540,7 +6441,7 @@
           "size": 256
         },
         {
-          "fuzzy_match_percent": 14.285714285714286,
+          "fuzzy_match_percent": 100.0,
           "name": "cd_stream_reset",
           "size": 56
         },
@@ -6595,7 +6496,7 @@
           "size": 40
         },
         {
-          "fuzzy_match_percent": 13.333333333333334,
+          "fuzzy_match_percent": 100.0,
           "name": "cd_stream_reset_ring",
           "size": 60
         },
@@ -6615,12 +6516,12 @@
           "size": 20
         },
         {
-          "fuzzy_match_percent": 12.5,
+          "fuzzy_match_percent": 100.0,
           "name": "cd_stream_pop_sector",
           "size": 64
         },
         {
-          "fuzzy_match_percent": 5.714285714285714,
+          "fuzzy_match_percent": 100.0,
           "name": "cd_stream_wait_for_sector",
           "size": 140
         },
@@ -6641,25 +6542,25 @@
         }
       ],
       "measures": {
-        "complete_code": 4028,
-        "complete_code_percent": 92.64029438822448,
+        "complete_code": 4348,
+        "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
-        "fuzzy_match_percent": 92.64029438822448,
-        "matched_code": 4028,
-        "matched_code_percent": 92.64029438822448,
+        "complete_units": 1,
+        "fuzzy_match_percent": 100.0,
+        "matched_code": 4348,
+        "matched_code_percent": 100.0,
         "matched_data": 0,
         "matched_data_percent": 100.0,
-        "matched_functions": 30,
-        "matched_functions_percent": 88.23529411764706,
+        "matched_functions": 34,
+        "matched_functions_percent": 100.0,
         "total_code": 4348,
         "total_data": 0,
         "total_functions": 34,
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "SCUS_944.88",
         "origin": "compiled",
         "progress_categories": [
@@ -6693,7 +6594,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 672,
         "matched_code_percent": 100.0,
@@ -6707,7 +6608,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "SCUS_944.88",
         "origin": "machine_contract",
         "progress_categories": [
@@ -6731,7 +6632,7 @@
           "size": 68
         },
         {
-          "fuzzy_match_percent": 7.407407407407407,
+          "fuzzy_match_percent": 100.0,
           "name": "cd_stream_buffer_sector_callback",
           "size": 216
         },
@@ -6802,25 +6703,25 @@
         }
       ],
       "measures": {
-        "complete_code": 1384,
-        "complete_code_percent": 86.5,
+        "complete_code": 1600,
+        "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
-        "fuzzy_match_percent": 87.0,
-        "matched_code": 1384,
-        "matched_code_percent": 86.5,
+        "complete_units": 1,
+        "fuzzy_match_percent": 100.0,
+        "matched_code": 1600,
+        "matched_code_percent": 100.0,
         "matched_data": 0,
         "matched_data_percent": 100.0,
-        "matched_functions": 15,
-        "matched_functions_percent": 93.75,
+        "matched_functions": 16,
+        "matched_functions_percent": 100.0,
         "total_code": 1600,
         "total_data": 0,
         "total_functions": 16,
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "SCUS_944.88",
         "origin": "compiled",
         "progress_categories": [
@@ -6889,7 +6790,7 @@
           "size": 208
         },
         {
-          "fuzzy_match_percent": 11.11111111111111,
+          "fuzzy_match_percent": 100.0,
           "name": "cd_stream_ring_sector_callback",
           "size": 144
         },
@@ -6910,25 +6811,25 @@
         }
       ],
       "measures": {
-        "complete_code": 1204,
-        "complete_code_percent": 89.31750741839762,
+        "complete_code": 1348,
+        "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
-        "fuzzy_match_percent": 89.91097922848665,
-        "matched_code": 1204,
-        "matched_code_percent": 89.31750741839762,
+        "complete_units": 1,
+        "fuzzy_match_percent": 100.0,
+        "matched_code": 1348,
+        "matched_code_percent": 100.0,
         "matched_data": 0,
         "matched_data_percent": 100.0,
-        "matched_functions": 14,
-        "matched_functions_percent": 93.33333333333333,
+        "matched_functions": 15,
+        "matched_functions_percent": 100.0,
         "total_code": 1348,
         "total_data": 0,
         "total_functions": 15,
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "SCUS_944.88",
         "origin": "compiled",
         "progress_categories": [
@@ -6962,7 +6863,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 328,
         "matched_code_percent": 100.0,
@@ -6976,7 +6877,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "SCUS_944.88",
         "origin": "compiled",
         "progress_categories": [
@@ -7000,7 +6901,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 68,
         "matched_code_percent": 100.0,
@@ -7014,7 +6915,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "SCUS_944.88",
         "origin": "compiled",
         "progress_categories": [
@@ -7038,7 +6939,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 148,
         "matched_code_percent": 100.0,
@@ -7052,7 +6953,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "SCUS_944.88",
         "origin": "compiled",
         "progress_categories": [
@@ -7081,7 +6982,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 336,
         "matched_code_percent": 100.0,
@@ -7095,7 +6996,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "SCUS_944.88",
         "origin": "compiled",
         "progress_categories": [
@@ -7159,7 +7060,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 348,
         "matched_code_percent": 100.0,
@@ -7173,7 +7074,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "SCUS_944.88",
         "origin": "compiled",
         "progress_categories": [
@@ -7217,7 +7118,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 876,
         "matched_code_percent": 100.0,
@@ -7231,7 +7132,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "SCUS_944.88",
         "origin": "compiled",
         "progress_categories": [
@@ -7285,7 +7186,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 632,
         "matched_code_percent": 100.0,
@@ -7299,7 +7200,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "SCUS_944.88",
         "origin": "compiled",
         "progress_categories": [
@@ -7323,7 +7224,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 44,
         "matched_code_percent": 100.0,
@@ -7337,7 +7238,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "SCUS_944.88",
         "origin": "compiled",
         "progress_categories": [
@@ -7376,7 +7277,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 416,
         "matched_code_percent": 100.0,
@@ -7390,7 +7291,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "SCUS_944.88",
         "origin": "compiled",
         "progress_categories": [
@@ -7414,7 +7315,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 96,
         "matched_code_percent": 100.0,
@@ -7428,7 +7329,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "SCUS_944.88",
         "origin": "compiled",
         "progress_categories": [
@@ -7452,7 +7353,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 244,
         "matched_code_percent": 100.0,
@@ -7466,7 +7367,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "SCUS_944.88",
         "origin": "compiled",
         "progress_categories": [
@@ -7500,7 +7401,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 6744,
         "matched_code_percent": 100.0,
@@ -7514,7 +7415,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "SCUS_944.88",
         "origin": "compiled",
         "progress_categories": [
@@ -7538,7 +7439,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 56,
         "matched_code_percent": 100.0,
@@ -7552,7 +7453,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "SCUS_944.88",
         "origin": "compiled",
         "progress_categories": [
@@ -7581,7 +7482,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 228,
         "matched_code_percent": 100.0,
@@ -7595,7 +7496,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "SCUS_944.88",
         "origin": "compiled",
         "progress_categories": [
@@ -7619,7 +7520,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 28,
         "matched_code_percent": 100.0,
@@ -7633,7 +7534,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "SCUS_944.88",
         "origin": "compiled",
         "progress_categories": [
@@ -7667,7 +7568,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 312,
         "matched_code_percent": 100.0,
@@ -7681,7 +7582,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "SCUS_944.88",
         "origin": "compiled",
         "progress_categories": [
@@ -7805,7 +7706,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 1432,
         "matched_code_percent": 100.0,
@@ -7819,7 +7720,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "SCUS_944.88",
         "origin": "compiled",
         "progress_categories": [
@@ -7843,7 +7744,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 36,
         "matched_code_percent": 100.0,
@@ -7857,7 +7758,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "SCUS_944.88",
         "origin": "compiled",
         "progress_categories": [
@@ -7881,7 +7782,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 1492,
         "matched_code_percent": 100.0,
@@ -7895,7 +7796,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "SCUS_944.88",
         "origin": "compiled",
         "progress_categories": [
@@ -7929,7 +7830,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 248,
         "matched_code_percent": 100.0,
@@ -7943,7 +7844,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "SCUS_944.88",
         "origin": "compiled",
         "progress_categories": [
@@ -7967,7 +7868,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 52,
         "matched_code_percent": 100.0,
@@ -7981,7 +7882,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "SCUS_944.88",
         "origin": "compiled",
         "progress_categories": [
@@ -8005,7 +7906,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 48,
         "matched_code_percent": 100.0,
@@ -8019,7 +7920,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "SCUS_944.88",
         "origin": "compiled",
         "progress_categories": [
@@ -8043,7 +7944,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 96,
         "matched_code_percent": 100.0,
@@ -8057,7 +7958,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "SCUS_944.88",
         "origin": "compiled",
         "progress_categories": [
@@ -8081,7 +7982,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 28,
         "matched_code_percent": 100.0,
@@ -8095,7 +7996,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "SCUS_944.88",
         "origin": "compiled",
         "progress_categories": [
@@ -8119,7 +8020,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 64,
         "matched_code_percent": 100.0,
@@ -8133,7 +8034,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "SCUS_944.88",
         "origin": "compiled",
         "progress_categories": [
@@ -8157,7 +8058,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 64,
         "matched_code_percent": 100.0,
@@ -8171,7 +8072,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "SCUS_944.88",
         "origin": "compiled",
         "progress_categories": [
@@ -8195,7 +8096,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 112,
         "matched_code_percent": 100.0,
@@ -8209,7 +8110,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "SCUS_944.88",
         "origin": "compiled",
         "progress_categories": [
@@ -8233,7 +8134,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 176,
         "matched_code_percent": 100.0,
@@ -8247,7 +8148,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "SCUS_944.88",
         "origin": "compiled",
         "progress_categories": [
@@ -8271,7 +8172,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 20,
         "matched_code_percent": 100.0,
@@ -8285,7 +8186,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "SCUS_944.88",
         "origin": "compiled",
         "progress_categories": [
@@ -8309,7 +8210,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 80,
         "matched_code_percent": 100.0,
@@ -8323,7 +8224,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "SCUS_944.88",
         "origin": "compiled",
         "progress_categories": [
@@ -8382,7 +8283,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 3024,
         "matched_code_percent": 100.0,
@@ -8396,7 +8297,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "SCUS_944.88",
         "origin": "compiled",
         "progress_categories": [
@@ -8420,7 +8321,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 112,
         "matched_code_percent": 100.0,
@@ -8434,7 +8335,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "SCUS_944.88",
         "origin": "compiled",
         "progress_categories": [
@@ -8458,7 +8359,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 128,
         "matched_code_percent": 100.0,
@@ -8472,7 +8373,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "SCUS_944.88",
         "origin": "compiled",
         "progress_categories": [
@@ -8501,7 +8402,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 96,
         "matched_code_percent": 100.0,
@@ -8515,7 +8416,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "SCUS_944.88",
         "origin": "compiled",
         "progress_categories": [
@@ -8539,7 +8440,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 124,
         "matched_code_percent": 100.0,
@@ -8553,7 +8454,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "SCUS_944.88",
         "origin": "compiled",
         "progress_categories": [
@@ -8577,7 +8478,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 68,
         "matched_code_percent": 100.0,
@@ -8591,7 +8492,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "SCUS_944.88",
         "origin": "compiled",
         "progress_categories": [
@@ -8695,7 +8596,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 1680,
         "matched_code_percent": 100.0,
@@ -8709,7 +8610,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "SCUS_944.88",
         "origin": "compiled",
         "progress_categories": [
@@ -8743,7 +8644,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 256,
         "matched_code_percent": 100.0,
@@ -8757,7 +8658,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "SCUS_944.88",
         "origin": "compiled",
         "progress_categories": [
@@ -8786,7 +8687,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 16,
         "matched_code_percent": 100.0,
@@ -8800,7 +8701,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "SCUS_944.88",
         "origin": "assembly",
         "progress_categories": [
@@ -8829,7 +8730,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 64,
         "matched_code_percent": 100.0,
@@ -8843,7 +8744,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "SCUS_944.88",
         "origin": "compiled",
         "progress_categories": [
@@ -8872,7 +8773,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 16,
         "matched_code_percent": 100.0,
@@ -8886,7 +8787,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "SCUS_944.88",
         "origin": "assembly",
         "progress_categories": [
@@ -8915,7 +8816,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 16,
         "matched_code_percent": 100.0,
@@ -8929,7 +8830,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "SCUS_944.88",
         "origin": "assembly",
         "progress_categories": [
@@ -8958,7 +8859,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 16,
         "matched_code_percent": 100.0,
@@ -8972,7 +8873,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "SCUS_944.88",
         "origin": "assembly",
         "progress_categories": [
@@ -9001,7 +8902,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 16,
         "matched_code_percent": 100.0,
@@ -9015,7 +8916,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "SCUS_944.88",
         "origin": "assembly",
         "progress_categories": [
@@ -9079,7 +8980,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 544,
         "matched_code_percent": 100.0,
@@ -9093,7 +8994,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "SCUS_944.88",
         "origin": "assembly",
         "progress_categories": [
@@ -9122,7 +9023,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 16,
         "matched_code_percent": 100.0,
@@ -9136,7 +9037,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "SCUS_944.88",
         "origin": "assembly",
         "progress_categories": [
@@ -9165,7 +9066,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 16,
         "matched_code_percent": 100.0,
@@ -9179,7 +9080,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "SCUS_944.88",
         "origin": "assembly",
         "progress_categories": [
@@ -9213,7 +9114,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 128,
         "matched_code_percent": 100.0,
@@ -9227,7 +9128,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "SCUS_944.88",
         "origin": "assembly",
         "progress_categories": [
@@ -9256,7 +9157,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 16,
         "matched_code_percent": 100.0,
@@ -9270,7 +9171,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "SCUS_944.88",
         "origin": "assembly",
         "progress_categories": [
@@ -9294,7 +9195,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 176,
         "matched_code_percent": 100.0,
@@ -9308,7 +9209,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "SCUS_944.88",
         "origin": "compiled",
         "progress_categories": [
@@ -9337,7 +9238,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 272,
         "matched_code_percent": 100.0,
@@ -9351,7 +9252,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "SCUS_944.88",
         "origin": "compiled",
         "progress_categories": [
@@ -9380,7 +9281,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 208,
         "matched_code_percent": 100.0,
@@ -9394,7 +9295,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "SCUS_944.88",
         "origin": "compiled",
         "progress_categories": [
@@ -9423,7 +9324,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 224,
         "matched_code_percent": 100.0,
@@ -9437,7 +9338,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "SCUS_944.88",
         "origin": "compiled",
         "progress_categories": [
@@ -9461,7 +9362,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 64,
         "matched_code_percent": 100.0,
@@ -9475,7 +9376,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "SCUS_944.88",
         "origin": "compiled",
         "progress_categories": [
@@ -9514,7 +9415,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 368,
         "matched_code_percent": 100.0,
@@ -9528,7 +9429,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "SCUS_944.88",
         "origin": "compiled",
         "progress_categories": [
@@ -9692,7 +9593,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 7792,
         "matched_code_percent": 100.0,
@@ -9706,7 +9607,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "SCUS_944.88",
         "origin": "compiled",
         "progress_categories": [
@@ -9785,7 +9686,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 2624,
         "matched_code_percent": 100.0,
@@ -9799,7 +9700,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "SCUS_944.88",
         "origin": "compiled",
         "progress_categories": [
@@ -9823,7 +9724,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 32,
         "matched_code_percent": 100.0,
@@ -9837,7 +9738,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "SCUS_944.88",
         "origin": "compiled",
         "progress_categories": [
@@ -9886,7 +9787,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 336,
         "matched_code_percent": 100.0,
@@ -9900,7 +9801,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "SCUS_944.88",
         "origin": "compiled",
         "progress_categories": [
@@ -9929,7 +9830,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 32,
         "matched_code_percent": 100.0,
@@ -9943,7 +9844,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "SCUS_944.88",
         "origin": "compiled",
         "progress_categories": [
@@ -9972,7 +9873,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 32,
         "matched_code_percent": 100.0,
@@ -9986,7 +9887,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "SCUS_944.88",
         "origin": "compiled",
         "progress_categories": [
@@ -10025,7 +9926,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 960,
         "matched_code_percent": 100.0,
@@ -10039,7 +9940,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "SCUS_944.88",
         "origin": "compiled",
         "progress_categories": [
@@ -10063,7 +9964,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 256,
         "matched_code_percent": 100.0,
@@ -10077,7 +9978,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "SCUS_944.88",
         "origin": "compiled",
         "progress_categories": [
@@ -10161,7 +10062,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 5504,
         "matched_code_percent": 100.0,
@@ -10175,7 +10076,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "SCUS_944.88",
         "origin": "compiled",
         "progress_categories": [
@@ -10209,7 +10110,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 144,
         "matched_code_percent": 100.0,
@@ -10223,7 +10124,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "SCUS_944.88",
         "origin": "assembly",
         "progress_categories": [
@@ -10262,7 +10163,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 224,
         "matched_code_percent": 100.0,
@@ -10276,7 +10177,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "SCUS_944.88",
         "origin": "assembly",
         "progress_categories": [
@@ -10375,7 +10276,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 1728,
         "matched_code_percent": 100.0,
@@ -10389,7 +10290,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "SCUS_944.88",
         "origin": "compiled",
         "progress_categories": [
@@ -10418,7 +10319,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 528,
         "matched_code_percent": 100.0,
@@ -10432,7 +10333,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "SCUS_944.88",
         "origin": "compiled",
         "progress_categories": [
@@ -10476,7 +10377,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 288,
         "matched_code_percent": 100.0,
@@ -10490,7 +10391,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "SCUS_944.88",
         "origin": "compiled",
         "progress_categories": [
@@ -10534,7 +10435,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 672,
         "matched_code_percent": 100.0,
@@ -10548,7 +10449,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "SCUS_944.88",
         "origin": "compiled",
         "progress_categories": [
@@ -10577,7 +10478,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 16,
         "matched_code_percent": 100.0,
@@ -10591,7 +10492,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "SCUS_944.88",
         "origin": "assembly",
         "progress_categories": [
@@ -10615,7 +10516,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 16,
         "matched_code_percent": 100.0,
@@ -10629,7 +10530,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "SCUS_944.88",
         "origin": "assembly",
         "progress_categories": [
@@ -10658,7 +10559,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 16,
         "matched_code_percent": 100.0,
@@ -10672,7 +10573,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "SCUS_944.88",
         "origin": "assembly",
         "progress_categories": [
@@ -10701,7 +10602,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 16,
         "matched_code_percent": 100.0,
@@ -10715,7 +10616,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "SCUS_944.88",
         "origin": "assembly",
         "progress_categories": [
@@ -10739,7 +10640,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 16,
         "matched_code_percent": 100.0,
@@ -10753,7 +10654,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "SCUS_944.88",
         "origin": "assembly",
         "progress_categories": [
@@ -10782,7 +10683,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 16,
         "matched_code_percent": 100.0,
@@ -10796,7 +10697,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "SCUS_944.88",
         "origin": "assembly",
         "progress_categories": [
@@ -10825,7 +10726,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 16,
         "matched_code_percent": 100.0,
@@ -10839,7 +10740,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "SCUS_944.88",
         "origin": "assembly",
         "progress_categories": [
@@ -10868,7 +10769,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 16,
         "matched_code_percent": 100.0,
@@ -10882,7 +10783,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "SCUS_944.88",
         "origin": "assembly",
         "progress_categories": [
@@ -10911,7 +10812,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 16,
         "matched_code_percent": 100.0,
@@ -10925,7 +10826,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "SCUS_944.88",
         "origin": "assembly",
         "progress_categories": [
@@ -10954,7 +10855,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 16,
         "matched_code_percent": 100.0,
@@ -10968,7 +10869,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "SCUS_944.88",
         "origin": "assembly",
         "progress_categories": [
@@ -11032,7 +10933,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 656,
         "matched_code_percent": 100.0,
@@ -11046,7 +10947,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "SCUS_944.88",
         "origin": "compiled",
         "progress_categories": [
@@ -11075,7 +10976,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 16,
         "matched_code_percent": 100.0,
@@ -11089,7 +10990,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "SCUS_944.88",
         "origin": "assembly",
         "progress_categories": [
@@ -11118,7 +11019,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 16,
         "matched_code_percent": 100.0,
@@ -11132,7 +11033,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "SCUS_944.88",
         "origin": "assembly",
         "progress_categories": [
@@ -11161,7 +11062,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 16,
         "matched_code_percent": 100.0,
@@ -11175,7 +11076,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "SCUS_944.88",
         "origin": "assembly",
         "progress_categories": [
@@ -11204,7 +11105,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 16,
         "matched_code_percent": 100.0,
@@ -11218,7 +11119,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "SCUS_944.88",
         "origin": "assembly",
         "progress_categories": [
@@ -11247,7 +11148,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 16,
         "matched_code_percent": 100.0,
@@ -11261,7 +11162,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "SCUS_944.88",
         "origin": "assembly",
         "progress_categories": [
@@ -11295,7 +11196,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 32,
         "matched_code_percent": 100.0,
@@ -11309,7 +11210,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "SCUS_944.88",
         "origin": "assembly",
         "progress_categories": [
@@ -11338,7 +11239,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 16,
         "matched_code_percent": 100.0,
@@ -11352,7 +11253,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "SCUS_944.88",
         "origin": "assembly",
         "progress_categories": [
@@ -11381,7 +11282,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 16,
         "matched_code_percent": 100.0,
@@ -11395,7 +11296,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "SCUS_944.88",
         "origin": "assembly",
         "progress_categories": [
@@ -11424,7 +11325,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 112,
         "matched_code_percent": 100.0,
@@ -11438,7 +11339,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "SCUS_944.88",
         "origin": "assembly",
         "progress_categories": [
@@ -11477,7 +11378,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 160,
         "matched_code_percent": 100.0,
@@ -11491,7 +11392,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "SCUS_944.88",
         "origin": "assembly",
         "progress_categories": [
@@ -11520,7 +11421,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 16,
         "matched_code_percent": 100.0,
@@ -11534,7 +11435,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "SCUS_944.88",
         "origin": "assembly",
         "progress_categories": [
@@ -11563,7 +11464,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 16,
         "matched_code_percent": 100.0,
@@ -11577,7 +11478,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "SCUS_944.88",
         "origin": "assembly",
         "progress_categories": [
@@ -11606,7 +11507,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 16,
         "matched_code_percent": 100.0,
@@ -11620,7 +11521,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "SCUS_944.88",
         "origin": "assembly",
         "progress_categories": [
@@ -11649,7 +11550,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 16,
         "matched_code_percent": 100.0,
@@ -11663,7 +11564,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "SCUS_944.88",
         "origin": "assembly",
         "progress_categories": [
@@ -11692,7 +11593,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 16,
         "matched_code_percent": 100.0,
@@ -11706,7 +11607,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "SCUS_944.88",
         "origin": "assembly",
         "progress_categories": [
@@ -11735,7 +11636,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 16,
         "matched_code_percent": 100.0,
@@ -11749,7 +11650,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "SCUS_944.88",
         "origin": "assembly",
         "progress_categories": [
@@ -11778,7 +11679,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 16,
         "matched_code_percent": 100.0,
@@ -11792,7 +11693,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "SCUS_944.88",
         "origin": "assembly",
         "progress_categories": [
@@ -11826,7 +11727,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 32,
         "matched_code_percent": 100.0,
@@ -11840,7 +11741,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "SCUS_944.88",
         "origin": "assembly",
         "progress_categories": [
@@ -11989,7 +11890,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 7880,
         "matched_code_percent": 100.0,
@@ -12003,7 +11904,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "OVL0_RACE.bin",
         "origin": "compiled",
         "progress_categories": [
@@ -12052,7 +11953,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 1020,
         "matched_code_percent": 100.0,
@@ -12066,7 +11967,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "OVL0_RACE.bin",
         "origin": "compiled",
         "progress_categories": [
@@ -12175,7 +12076,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 4264,
         "matched_code_percent": 100.0,
@@ -12189,7 +12090,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "OVL0_RACE.bin",
         "origin": "compiled",
         "progress_categories": [
@@ -12218,7 +12119,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 992,
         "matched_code_percent": 100.0,
@@ -12232,7 +12133,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "OVL0_RACE.bin",
         "origin": "compiled",
         "progress_categories": [
@@ -12261,7 +12162,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 1348,
         "matched_code_percent": 100.0,
@@ -12275,7 +12176,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "OVL0_RACE.bin",
         "origin": "compiled",
         "progress_categories": [
@@ -12314,7 +12215,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 1044,
         "matched_code_percent": 100.0,
@@ -12328,7 +12229,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "OVL0_RACE.bin",
         "origin": "compiled",
         "progress_categories": [
@@ -12462,7 +12363,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 5892,
         "matched_code_percent": 100.0,
@@ -12476,7 +12377,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "OVL0_RACE.bin",
         "origin": "compiled",
         "progress_categories": [
@@ -12630,7 +12531,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 3088,
         "matched_code_percent": 100.0,
@@ -12644,7 +12545,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "OVL0_RACE.bin",
         "origin": "compiled",
         "progress_categories": [
@@ -12688,7 +12589,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 1124,
         "matched_code_percent": 100.0,
@@ -12702,7 +12603,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "OVL0_RACE.bin",
         "origin": "compiled",
         "progress_categories": [
@@ -12751,7 +12652,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 860,
         "matched_code_percent": 100.0,
@@ -12765,7 +12666,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "OVL0_RACE.bin",
         "origin": "compiled",
         "progress_categories": [
@@ -12829,7 +12730,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 1312,
         "matched_code_percent": 100.0,
@@ -12843,7 +12744,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "OVL0_RACE.bin",
         "origin": "compiled",
         "progress_categories": [
@@ -12932,7 +12833,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 3456,
         "matched_code_percent": 100.0,
@@ -12946,7 +12847,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "OVL0_RACE.bin",
         "origin": "compiled",
         "progress_categories": [
@@ -13015,17 +12916,17 @@
           "size": 164
         },
         {
-          "fuzzy_match_percent": 7.142857142857143,
+          "fuzzy_match_percent": 100.0,
           "name": "race_init_row_reveal_task",
           "size": 112
         },
         {
-          "fuzzy_match_percent": 20.0,
+          "fuzzy_match_percent": 100.0,
           "name": "race_remove_row_reveal_task",
           "size": 40
         },
         {
-          "fuzzy_match_percent": 1.639344262295082,
+          "fuzzy_match_percent": 100.0,
           "name": "race_update_row_reveal_task",
           "size": 488
         },
@@ -13046,25 +12947,25 @@
         }
       ],
       "measures": {
-        "complete_code": 6848,
-        "complete_code_percent": 91.45299145299145,
+        "complete_code": 7488,
+        "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
-        "fuzzy_match_percent": 91.45299145299145,
-        "matched_code": 6848,
-        "matched_code_percent": 91.45299145299145,
+        "complete_units": 1,
+        "fuzzy_match_percent": 100.0,
+        "matched_code": 7488,
+        "matched_code_percent": 100.0,
         "matched_data": 0,
         "matched_data_percent": 100.0,
-        "matched_functions": 14,
-        "matched_functions_percent": 82.3529411764706,
+        "matched_functions": 17,
+        "matched_functions_percent": 100.0,
         "total_code": 7488,
         "total_data": 0,
         "total_functions": 17,
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "OVL0_RACE.bin",
         "origin": "compiled",
         "progress_categories": [
@@ -13088,7 +12989,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 9764,
         "matched_code_percent": 100.0,
@@ -13102,7 +13003,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "OVL0_RACE.bin",
         "origin": "machine_contract",
         "progress_categories": [
@@ -13126,7 +13027,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 13948,
         "matched_code_percent": 100.0,
@@ -13140,7 +13041,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "OVL0_RACE.bin",
         "origin": "machine_contract",
         "progress_categories": [
@@ -13199,7 +13100,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 6260,
         "matched_code_percent": 100.0,
@@ -13213,7 +13114,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "OVL0_RACE.bin",
         "origin": "compiled",
         "progress_categories": [
@@ -13237,7 +13138,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 9356,
         "matched_code_percent": 100.0,
@@ -13251,7 +13152,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "OVL0_RACE.bin",
         "origin": "machine_contract",
         "progress_categories": [
@@ -13275,7 +13176,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 14012,
         "matched_code_percent": 100.0,
@@ -13289,7 +13190,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "OVL0_RACE.bin",
         "origin": "machine_contract",
         "progress_categories": [
@@ -13363,7 +13264,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 1488,
         "matched_code_percent": 100.0,
@@ -13377,7 +13278,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "OVL0_RACE.bin",
         "origin": "compiled",
         "progress_categories": [
@@ -13411,7 +13312,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 424,
         "matched_code_percent": 100.0,
@@ -13425,7 +13326,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "OVL0_RACE.bin",
         "origin": "compiled",
         "progress_categories": [
@@ -13449,7 +13350,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 64,
         "matched_code_percent": 100.0,
@@ -13463,7 +13364,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "OVL0_RACE.bin",
         "origin": "compiled",
         "progress_categories": [
@@ -13512,7 +13413,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 1660,
         "matched_code_percent": 100.0,
@@ -13526,7 +13427,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "OVL0_RACE.bin",
         "origin": "compiled",
         "progress_categories": [
@@ -13615,7 +13516,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 4824,
         "matched_code_percent": 100.0,
@@ -13629,7 +13530,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "OVL0_RACE.bin",
         "origin": "compiled",
         "progress_categories": [
@@ -13728,7 +13629,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 4248,
         "matched_code_percent": 100.0,
@@ -13742,7 +13643,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "OVL0_RACE.bin",
         "origin": "compiled",
         "progress_categories": [
@@ -13776,7 +13677,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 880,
         "matched_code_percent": 100.0,
@@ -13790,7 +13691,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "OVL0_RACE.bin",
         "origin": "compiled",
         "progress_categories": [
@@ -13919,7 +13820,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 9892,
         "matched_code_percent": 100.0,
@@ -13933,7 +13834,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "OVL0_RACE.bin",
         "origin": "compiled",
         "progress_categories": [
@@ -14037,7 +13938,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 10028,
         "matched_code_percent": 100.0,
@@ -14051,7 +13952,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "OVL0_RACE.bin",
         "origin": "compiled",
         "progress_categories": [
@@ -14115,7 +14016,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 4132,
         "matched_code_percent": 100.0,
@@ -14129,7 +14030,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "OVL0_RACE.bin",
         "origin": "compiled",
         "progress_categories": [
@@ -14168,7 +14069,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 780,
         "matched_code_percent": 100.0,
@@ -14182,7 +14083,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "OVL0_RACE.bin",
         "origin": "compiled",
         "progress_categories": [
@@ -14306,7 +14207,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 10672,
         "matched_code_percent": 100.0,
@@ -14320,7 +14221,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "OVL0_RACE.bin",
         "origin": "compiled",
         "progress_categories": [
@@ -14379,7 +14280,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 4220,
         "matched_code_percent": 100.0,
@@ -14393,7 +14294,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "OVL0_RACE.bin",
         "origin": "compiled",
         "progress_categories": [
@@ -14462,7 +14363,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 4588,
         "matched_code_percent": 100.0,
@@ -14476,7 +14377,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "OVL0_RACE.bin",
         "origin": "compiled",
         "progress_categories": [
@@ -14655,7 +14556,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 11840,
         "matched_code_percent": 100.0,
@@ -14669,7 +14570,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "OVL0_RACE.bin",
         "origin": "compiled",
         "progress_categories": [
@@ -14723,7 +14624,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 3108,
         "matched_code_percent": 100.0,
@@ -14737,7 +14638,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "OVL0_RACE.bin",
         "origin": "compiled",
         "progress_categories": [
@@ -14876,7 +14777,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 12572,
         "matched_code_percent": 100.0,
@@ -14890,7 +14791,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "OVL0_RACE.bin",
         "origin": "compiled",
         "progress_categories": [
@@ -14954,7 +14855,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 3664,
         "matched_code_percent": 100.0,
@@ -14968,7 +14869,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "OVL0_RACE.bin",
         "origin": "compiled",
         "progress_categories": [
@@ -15167,7 +15068,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 11336,
         "matched_code_percent": 100.0,
@@ -15181,7 +15082,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "OVL0_RACE.bin",
         "origin": "compiled",
         "progress_categories": [
@@ -15315,7 +15216,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 9488,
         "matched_code_percent": 100.0,
@@ -15329,7 +15230,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "OVL0_RACE.bin",
         "origin": "compiled",
         "progress_categories": [
@@ -15413,7 +15314,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 5460,
         "matched_code_percent": 100.0,
@@ -15427,7 +15328,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "OVL0_RACE.bin",
         "origin": "compiled",
         "progress_categories": [
@@ -15471,7 +15372,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 5556,
         "matched_code_percent": 100.0,
@@ -15485,7 +15386,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "OVL0_RACE.bin",
         "origin": "compiled",
         "progress_categories": [
@@ -15519,7 +15420,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 660,
         "matched_code_percent": 100.0,
@@ -15533,7 +15434,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "OVL0_RACE.bin",
         "origin": "compiled",
         "progress_categories": [
@@ -15587,7 +15488,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 6688,
         "matched_code_percent": 100.0,
@@ -15601,7 +15502,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "OVL0_RACE.bin",
         "origin": "compiled",
         "progress_categories": [
@@ -15625,7 +15526,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 84,
         "matched_code_percent": 100.0,
@@ -15639,7 +15540,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "OVL0_RACE.bin",
         "origin": "compiled",
         "progress_categories": [
@@ -15773,7 +15674,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 4856,
         "matched_code_percent": 100.0,
@@ -15787,7 +15688,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "OVL0_RACE.bin",
         "origin": "compiled",
         "progress_categories": [
@@ -15821,7 +15722,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 204,
         "matched_code_percent": 100.0,
@@ -15835,7 +15736,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "OVL0_RACE.bin",
         "origin": "compiled",
         "progress_categories": [
@@ -15869,7 +15770,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 164,
         "matched_code_percent": 100.0,
@@ -15883,7 +15784,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "OVL0_RACE.bin",
         "origin": "compiled",
         "progress_categories": [
@@ -16007,7 +15908,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 5628,
         "matched_code_percent": 100.0,
@@ -16021,7 +15922,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "OVL0_RACE.bin",
         "origin": "compiled",
         "progress_categories": [
@@ -16090,7 +15991,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 3332,
         "matched_code_percent": 100.0,
@@ -16104,7 +16005,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "OVL0_RACE.bin",
         "origin": "compiled",
         "progress_categories": [
@@ -16233,7 +16134,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 8208,
         "matched_code_percent": 100.0,
@@ -16247,7 +16148,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "OVL0_RACE.bin",
         "origin": "compiled",
         "progress_categories": [
@@ -16381,7 +16282,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 7160,
         "matched_code_percent": 100.0,
@@ -16395,7 +16296,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "OVL0_RACE.bin",
         "origin": "compiled",
         "progress_categories": [
@@ -16424,7 +16325,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 284,
         "matched_code_percent": 100.0,
@@ -16438,7 +16339,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "OVL0_RACE.bin",
         "origin": "compiled",
         "progress_categories": [
@@ -16567,7 +16468,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 7520,
         "matched_code_percent": 100.0,
@@ -16581,7 +16482,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "OVL0_RACE.bin",
         "origin": "compiled",
         "progress_categories": [
@@ -16680,7 +16581,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 1040,
         "matched_code_percent": 100.0,
@@ -16694,7 +16595,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "OVL0_RACE.bin",
         "origin": "compiled",
         "progress_categories": [
@@ -16803,7 +16704,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 8844,
         "matched_code_percent": 100.0,
@@ -16817,7 +16718,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "OVL0_RACE.bin",
         "origin": "compiled",
         "progress_categories": [
@@ -16916,7 +16817,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 7908,
         "matched_code_percent": 100.0,
@@ -16930,7 +16831,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "OVL0_RACE.bin",
         "origin": "compiled",
         "progress_categories": [
@@ -17139,7 +17040,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 13140,
         "matched_code_percent": 100.0,
@@ -17153,7 +17054,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "OVL0_RACE.bin",
         "origin": "compiled",
         "progress_categories": [
@@ -17307,7 +17208,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 9900,
         "matched_code_percent": 100.0,
@@ -17321,7 +17222,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "OVL0_RACE.bin",
         "origin": "compiled",
         "progress_categories": [
@@ -17350,7 +17251,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 856,
         "matched_code_percent": 100.0,
@@ -17364,7 +17265,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "OVL0_RACE.bin",
         "origin": "compiled",
         "progress_categories": [
@@ -17393,7 +17294,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 144,
         "matched_code_percent": 100.0,
@@ -17407,7 +17308,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "OVL0_RACE.bin",
         "origin": "compiled",
         "progress_categories": [
@@ -17446,7 +17347,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 632,
         "matched_code_percent": 100.0,
@@ -17460,7 +17361,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "OVL0_RACE.bin",
         "origin": "compiled",
         "progress_categories": [
@@ -23680,7 +23581,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 872,
         "matched_code_percent": 100.0,
@@ -23694,7 +23595,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "OVL4_GTMENU.bin",
         "origin": "compiled",
         "progress_categories": [
@@ -23718,7 +23619,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 420,
         "matched_code_percent": 100.0,
@@ -23732,7 +23633,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "OVL4_GTMENU.bin",
         "origin": "compiled",
         "progress_categories": [
@@ -23756,7 +23657,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 68,
         "matched_code_percent": 100.0,
@@ -23770,7 +23671,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "OVL4_GTMENU.bin",
         "origin": "compiled",
         "progress_categories": [
@@ -23799,7 +23700,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 120,
         "matched_code_percent": 100.0,
@@ -23813,7 +23714,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "OVL4_GTMENU.bin",
         "origin": "compiled",
         "progress_categories": [
@@ -23852,7 +23753,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 2376,
         "matched_code_percent": 100.0,
@@ -23866,7 +23767,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "OVL4_GTMENU.bin",
         "origin": "compiled",
         "progress_categories": [
@@ -23895,7 +23796,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 592,
         "matched_code_percent": 100.0,
@@ -23909,7 +23810,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "OVL4_GTMENU.bin",
         "origin": "compiled",
         "progress_categories": [
@@ -23968,7 +23869,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 10696,
         "matched_code_percent": 100.0,
@@ -23982,7 +23883,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "OVL4_GTMENU.bin",
         "origin": "compiled",
         "progress_categories": [
@@ -24006,7 +23907,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 56,
         "matched_code_percent": 100.0,
@@ -24020,7 +23921,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "OVL4_GTMENU.bin",
         "origin": "compiled",
         "progress_categories": [
@@ -24044,7 +23945,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 116,
         "matched_code_percent": 100.0,
@@ -24058,7 +23959,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "OVL4_GTMENU.bin",
         "origin": "compiled",
         "progress_categories": [
@@ -24162,7 +24063,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 5304,
         "matched_code_percent": 100.0,
@@ -24176,7 +24077,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "OVL4_GTMENU.bin",
         "origin": "compiled",
         "progress_categories": [
@@ -24235,7 +24136,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 888,
         "matched_code_percent": 100.0,
@@ -24249,7 +24150,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "OVL4_GTMENU.bin",
         "origin": "compiled",
         "progress_categories": [
@@ -24483,7 +24384,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 12264,
         "matched_code_percent": 100.0,
@@ -24497,7 +24398,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "OVL4_GTMENU.bin",
         "origin": "compiled",
         "progress_categories": [
@@ -24716,7 +24617,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 6260,
         "matched_code_percent": 100.0,
@@ -24730,7 +24631,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "OVL4_GTMENU.bin",
         "origin": "compiled",
         "progress_categories": [
@@ -24839,7 +24740,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 2036,
         "matched_code_percent": 100.0,
@@ -24853,7 +24754,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "OVL4_GTMENU.bin",
         "origin": "compiled",
         "progress_categories": [
@@ -24987,7 +24888,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 4652,
         "matched_code_percent": 100.0,
@@ -25001,7 +24902,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "OVL4_GTMENU.bin",
         "origin": "compiled",
         "progress_categories": [
@@ -25090,7 +24991,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 8008,
         "matched_code_percent": 100.0,
@@ -25104,7 +25005,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "OVL4_GTMENU.bin",
         "origin": "compiled",
         "progress_categories": [
@@ -25258,7 +25159,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 5360,
         "matched_code_percent": 100.0,
@@ -25272,7 +25173,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "OVL4_GTMENU.bin",
         "origin": "compiled",
         "progress_categories": [
@@ -25321,7 +25222,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 1880,
         "matched_code_percent": 100.0,
@@ -25335,7 +25236,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "OVL4_GTMENU.bin",
         "origin": "compiled",
         "progress_categories": [
@@ -25444,7 +25345,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 2764,
         "matched_code_percent": 100.0,
@@ -25458,7 +25359,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "OVL4_GTMENU.bin",
         "origin": "compiled",
         "progress_categories": [
@@ -25482,7 +25383,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 304,
         "matched_code_percent": 100.0,
@@ -25496,7 +25397,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "OVL4_GTMENU.bin",
         "origin": "compiled",
         "progress_categories": [
@@ -25545,7 +25446,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 1740,
         "matched_code_percent": 100.0,
@@ -25559,7 +25460,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "OVL4_GTMENU.bin",
         "origin": "compiled",
         "progress_categories": [
@@ -25743,7 +25644,7 @@
           "size": 32
         },
         {
-          "fuzzy_match_percent": 11.428571428571429,
+          "fuzzy_match_percent": 100.0,
           "name": "gtmenu_texture_stream_sector_callback",
           "size": 140
         },
@@ -25874,25 +25775,25 @@
         }
       ],
       "measures": {
-        "complete_code": 8060,
-        "complete_code_percent": 98.29268292682927,
+        "complete_code": 8200,
+        "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
-        "fuzzy_match_percent": 98.39024390243902,
-        "matched_code": 8060,
-        "matched_code_percent": 98.29268292682927,
+        "complete_units": 1,
+        "fuzzy_match_percent": 100.0,
+        "matched_code": 8200,
+        "matched_code_percent": 100.0,
         "matched_data": 0,
         "matched_data_percent": 100.0,
-        "matched_functions": 59,
-        "matched_functions_percent": 98.33333333333333,
+        "matched_functions": 60,
+        "matched_functions_percent": 100.0,
         "total_code": 8200,
         "total_data": 0,
         "total_functions": 60,
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "OVL4_GTMENU.bin",
         "origin": "compiled",
         "progress_categories": [
@@ -25966,7 +25867,7 @@
         "complete_code_percent": 100.0,
         "complete_data": 0,
         "complete_data_percent": 100.0,
-        "complete_units": 0,
+        "complete_units": 1,
         "fuzzy_match_percent": 100.0,
         "matched_code": 1156,
         "matched_code_percent": 100.0,
@@ -25980,7 +25881,7 @@
         "total_units": 1
       },
       "metadata": {
-        "complete": false,
+        "complete": true,
         "module_name": "OVL4_GTMENU.bin",
         "origin": "compiled",
         "progress_categories": [

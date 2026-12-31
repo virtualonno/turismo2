@@ -78,6 +78,9 @@ void cd_stream_wait_idle(void);
 int cd_stream_poll_completion(void);
 int cd_get_sector(void *dst, int size);
 int cd_stream_wait_until_idle(void (*idle)(void));
+
+int cd_stream_seek_bytes(int file, int offset, int mode);
+
 void cd_stream_prepare_buffer_read(int file, int sector, int size, int flags);
 int cd_stream_request_sequence(CdStreamDriverContext *driver, int index);
 unsigned int cd_stream_clear_request_state(CdStreamDriverContext *driver);

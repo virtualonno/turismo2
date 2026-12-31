@@ -28,12 +28,6 @@ static unsigned short glyph_nibble_coverage[16] = {
     0x0044, 0x0c44, 0x0484, 0x1084,
 };
 
-struct TextureGlyph {
-    unsigned char glyph_cache_state[8];
-    unsigned short x, y, code;
-    unsigned char ready;
-};
-
 /* Six 5-bit coverage values become three bytes; clamp full coverage to 15. */
 static inline void pack_glyph_half(unsigned char *dst, int start, unsigned int pixels)
 {

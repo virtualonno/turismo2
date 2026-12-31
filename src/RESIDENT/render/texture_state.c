@@ -76,33 +76,26 @@ void resetTextureGlyphCache(struct TextureState *state)
 
 struct TextureGlyph *findOrAllocateTextureGlyph(struct TextureState *state, int code)
 {
-    struct Node {
-        struct Node *child[2];
-        short x, y;
-        unsigned short code;
-        unsigned char ready, mode;
-        short clut, page;
-        unsigned char u, v, glyph_uv_reserved[2];
-    } *node, *parent, **link;
+    struct TextureGlyph *node, *parent, **link;
     int mask, bit, col, row, u, v, columnCount, page, clut, x, y;
 
-    node = (struct Node *)state->glyphRoot;
+    node = state->glyphRoot;
     parent = 0;
     bit = 0;
     for (mask = 1; node; mask <<= 1) {
         int key = node->code;
-        struct Node *next;
+        struct TextureGlyph *next;
         bit = code & mask;
         link = bit ? &node->child[1] : &node->child[0];
         next = *link;
         parent = node;
         if (code == key)
-            return (struct TextureGlyph *)node;
+            return node;
         node = next;
     }
-    node = (struct Node *)state->cursor;
-    state->cursor = (struct TextureGlyph *)(node + 1);
-    link = (struct Node **)&state->glyphRoot;
+    node = state->cursor;
+    state->cursor = node + 1;
+    link = &state->glyphRoot;
     if (parent) {
         link = parent->child;
         if (bit)
@@ -142,5 +135,5 @@ struct TextureGlyph *findOrAllocateTextureGlyph(struct TextureState *state, int 
     }
     state->nextGlyphColumn = col;
     state->nextGlyphRow = row;
-    return (struct TextureGlyph *)node;
+    return node;
 }

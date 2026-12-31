@@ -575,14 +575,11 @@ void race_render_visible_course_objects(unsigned int view_context, unsigned int 
 void race_relocate_course_offsets(struct Offsets *course_offsets, int load_base)
 {
     int slot_index = 0;
-    int *offset_slot;
 
     course_offsets->base += load_base;
 loop:
     if (slot_index < 8) {
-        offset_slot = (int *)(slot_index * 4 + (int)course_offsets);
-        offset_slot++;
-        *offset_slot += load_base;
+        reloc_s32(&course_offsets->slots[slot_index], load_base);
         slot_index++;
         goto loop;
     }

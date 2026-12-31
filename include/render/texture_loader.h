@@ -3,11 +3,13 @@
 
 #include "render/texture_state.h"
 
+typedef void (*TextureGlyphRasterizer)(struct TextureState *, struct TextureGlyph *);
+
 struct TextureLoader {
     struct TextureState state;
-    unsigned char second[0x1800];
-    unsigned char first[0x8000];
-    void (*rasterize_glyph)();
+    struct TextureGlyph glyphs[256];
+    unsigned short pixels[0x4000];
+    TextureGlyphRasterizer rasterize_glyph;
 };
 
 extern void texture_loader_upload_glyph_atlas(struct TextureState *state);

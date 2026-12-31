@@ -43,6 +43,13 @@ struct SkyScratch {
     unsigned char *verts;
 };
 
+struct SkyScratchView {
+    unsigned char sky_transform_state[100];
+    unsigned int *volatile ot;
+    unsigned char sky_ordering_table_gap[8];
+    unsigned char *volatile verts;
+};
+
 struct RaceRowRevealTask {
     unsigned char row_reveal_state[8];
     void (*callback)(struct RaceRowRevealTask *);
@@ -185,7 +192,7 @@ static void race_configure_engine_voice_pair(unsigned char *engine)
 
 int sound_bank_play_sample(int *, int, int, int, int);
 
-unsigned int sound_bank_get_sample(int *arg1, unsigned int arg2);
+unsigned int sound_bank_get_sample(int *bank_ref, unsigned int sample_index);
 unsigned int sound_effect_voice_init(unsigned char *, unsigned int);
 
 /* Initialize both engine sounds in mode zero or only the second in mode one, then bind four effect voices to shared bank samples. */
@@ -287,7 +294,7 @@ void race_update_car_voice(struct RaceCarVoiceState *voice)
     }
 }
 
-unsigned int sound_effect_voice_stop(unsigned char *arg1);
+void sound_effect_voice_stop(unsigned char *sound);
 
 /* Stop both engines in mode zero or only the second in mode one, then stop all four effect voices. */
 void race_stop_car_voice(struct RaceCarVoiceState *voice)
@@ -531,7 +538,7 @@ static void race_draw_sky_horizon(unsigned int *ordering_table_entry, RaceSkyVie
 #define SKY_QUAD_BODY(TYPE, XY0, XY1, XY2, XY3) \
     TYPE *p = ptr; \
     int buf = race_sky_primitive_buffer_index; \
-    volatile struct SkyScratch *spad = PSX_SCRATCH(volatile struct SkyScratch); \
+    struct SkyScratchView *spad = PSX_SCRATCH(struct SkyScratchView); \
     unsigned int *ot = spad->ot; \
     TYPE *end = p + count; \
     if (count != 0) { \
@@ -591,7 +598,7 @@ static inline unsigned char *draw_sky_f3(SkyFlatTriangleRecord *ptr, RaceSkyMesh
     /* GTE/scratchpad memory barrier before reading PSX_SCRATCH. */
     __asm__ volatile ("" : : : "memory");
     {
-        volatile struct SkyScratch *spad = PSX_SCRATCH(volatile struct SkyScratch);
+        struct SkyScratchView *spad = PSX_SCRATCH(struct SkyScratchView);
         int count = mesh->f3_count;
         SKY_TRI_LOOP(SkyFlatTriangleRecord, 8, 12, 16)
     }
@@ -607,7 +614,7 @@ static inline unsigned char *draw_sky_g3(SkyG3Record *ptr, RaceSkyMeshHeader *me
     /* GTE/scratchpad memory barrier before reading PSX_SCRATCH. */
     __asm__ volatile ("" : : : "memory");
     {
-        volatile struct SkyScratch *spad = PSX_SCRATCH(volatile struct SkyScratch);
+        struct SkyScratchView *spad = PSX_SCRATCH(struct SkyScratchView);
         int count = mesh->g3_count;
         SKY_TRI_LOOP(SkyG3Record, 8, 16, 24)
     }
@@ -623,7 +630,7 @@ static inline unsigned char *draw_sky_ft3(SkyFT3Record *ptr, RaceSkyMeshHeader *
     /* GTE/scratchpad memory barrier before reading PSX_SCRATCH. */
     __asm__ volatile ("" : : : "memory");
     {
-        volatile struct SkyScratch *spad = PSX_SCRATCH(volatile struct SkyScratch);
+        struct SkyScratchView *spad = PSX_SCRATCH(struct SkyScratchView);
         int count = mesh->ft3_count;
         SKY_TRI_LOOP(SkyFT3Record, 8, 16, 24)
     }
@@ -639,7 +646,7 @@ static inline unsigned char *draw_sky_gt3(SkyGT3Record *ptr, RaceSkyMeshHeader *
     /* GTE/scratchpad memory barrier before reading PSX_SCRATCH. */
     __asm__ volatile ("" : : : "memory");
     {
-        volatile struct SkyScratch *spad = PSX_SCRATCH(volatile struct SkyScratch);
+        struct SkyScratchView *spad = PSX_SCRATCH(struct SkyScratchView);
         int count = mesh->gt3_count;
         SKY_TRI_LOOP(SkyGT3Record, 8, 20, 32)
     }

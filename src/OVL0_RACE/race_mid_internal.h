@@ -552,8 +552,6 @@ extern unsigned long *enqueueTextureGlyphQuad(struct SpriteTile *, unsigned long
 struct TextureState;
 struct TextureGlyph;
 extern struct TextureGlyph *findOrAllocateTextureGlyph(struct TextureState *, int);
-extern void cache_texture_glyph_4bpp(short *, unsigned char *);
-extern void glyph_rasterize_4bpp(void *, void *);
 extern signed char *packed_directory_get_name_entry(struct PackedTableDirectory *group, int row);
 extern char *stride_table_get_row(struct StrideTable *table, int index);
 extern void build_packed_car_record(unsigned char *source, CarRecord *paint);

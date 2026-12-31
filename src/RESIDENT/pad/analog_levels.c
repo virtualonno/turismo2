@@ -1,9 +1,7 @@
-#include "pad/pad_calibrate_centered_axis.h"
+#include "pad/pad_calibration.h"
 #include "pad/pad_buttons.h"
 #include "pad/pad_axes.h"
 
-#include "menu/level_range.h"
-#include "menu/level_mapping.h"
 #include "../resident_internal.h"
 static struct LevelMapping pad_level_threshold_map[3] = {
     { 0x0080, 1, 9 },

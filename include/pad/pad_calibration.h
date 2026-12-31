@@ -1,7 +1,12 @@
 #ifndef PAD_CALIBRATION_H
 #define PAD_CALIBRATION_H
 
-#include "menu/level_range.h"
+struct LevelRange {
+    unsigned char low;
+    unsigned char low_flags;
+    unsigned char high;
+    unsigned char high_flags;
+};
 
 #ifdef __cplusplus
 extern "C" {
@@ -20,6 +25,9 @@ struct PadCalibrationSaveView {
 };
 
 extern struct LevelCalibration pad_level_calibrations[2];
+
+void loadPadLevelCalibrations(unsigned char *src);
+int pad_calibrate_centered_axis(int port, int channel, int value);
 
 #ifdef __cplusplus
 }

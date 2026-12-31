@@ -5,7 +5,6 @@
 
 #include "render/gpu_ports.h"
 #include "render/debug_text_and_gpu_utils.h"
-#include "cd/inflate_tables.h"
 #include "render/vector_copy.h"
 #include "gte_inline.h"
 #include "psx_hw.h"

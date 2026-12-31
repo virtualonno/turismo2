@@ -1,4 +1,4 @@
-#include "pad/pad_calibrate_centered_axis.h"
+#include "pad/pad_calibration.h"
 #include "../resident_internal.h"
 
 int pad_calibrate_centered_axis(int port, int channel, int value)

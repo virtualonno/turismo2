@@ -6,7 +6,6 @@
 #include "menu/screen_transition.h"
 #include "race_ui/race_key_text.h"
 #include "menu/menu_handlers.h"
-#include "menu/transition_texture.h"
 #include "race/race_block_base.h"
 #include "menu/screen_transition_modes.h"
 #include "../resident_internal.h"

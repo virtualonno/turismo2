@@ -2,7 +2,6 @@
 #include "menu/global_text.h"
 #include "gt2_config.h"
 #include "gt2_text_layout.h"
-#include "menu/menu_transition_text.h"
 #include "menu/screen_transition.h"
 #include "../resident_internal.h"
 

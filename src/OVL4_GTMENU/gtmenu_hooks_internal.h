@@ -506,10 +506,10 @@ unsigned int GTMenu_HasCarModificationSetting(unsigned int car_id, CarRecord *se
 unsigned char *GTMenu_BuildInitialCarPartFlags(unsigned int car_id, unsigned char *flags_out);
 unsigned int count_available_setting_16_upgrades(unsigned char *car_state);
 void build_selected_car_part_refs(struct PartData *parts, struct PartRefs *refs);
-unsigned int GTMenu_IsCarTable17ValueBelowThree(unsigned int arg1);
+unsigned int GTMenu_IsCarTable17ValueBelowThree(unsigned int car_id);
 unsigned int GTMenuGetIndexedDisplayText(unsigned int index);
 
-void GTMenuQueueMusicChange(int arg1);
+void GTMenuQueueMusicChange(int track_id);
 unsigned int GTMenuIsLicenseGroupComplete(unsigned int group);
 int GTMenuGetHighestCompletedLicenseGroup(void);
 int GTMenuGetEventLicenseIndex(int index);
@@ -528,7 +528,7 @@ void GTMenuSumGarageCarCredits(unsigned int *high, unsigned int *low);
 int GTMenuFindMostPowerfulGarageCarIndex(void);
 int GTMenuCountLicenseTestsByGrade(int type);
 
-void GTMenuCopyPreviewCarVariantText(CarPaletteState *state, unsigned int arg2);
+void GTMenuCopyPreviewCarVariantText(CarPaletteState *preview, unsigned int dest);
 unsigned int gtmenu_draw_centered_car_preview_sprite(CarPaletteState *preview, unsigned int ot, int center_x, int center_y);
 void gtmenu_draw_car_color_swatches(CarPaletteState *preview, unsigned int ot, int x, int y);
 void gtmenu_render_car_preview(CarPaletteState *state, struct GTMenuPreviewDrawCtx *draw, GTMenuPreviewCamera *camera);

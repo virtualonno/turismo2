@@ -108,9 +108,7 @@ int arcade_selection_update(struct ArcadeSelection *selection, ArcadeSelectionIn
     if (selection->slide_axis == 1) {
         slide_ticks = 2;
     }
-    candidate_index = 0;
-    do {
-    tick:
+    for (candidate_index = 0; ; candidate_index++) {
         if (candidate_index < slide_ticks) {
             if (selection->slide_frames_remaining > 0) {
                 selection->slide_frames_remaining--;
@@ -123,10 +121,10 @@ int arcade_selection_update(struct ArcadeSelection *selection, ArcadeSelectionIn
                 previous_entry->row = -1;
                 previous_entry->column = -1;
             }
-            candidate_index++;
-            goto tick;
+        } else {
+            break;
         }
-    } while (0);
+    }
     if (selection->enabled_columns && !((char *)selection->enabled_columns)[candidate_index = selection->current.column]) {
         candidate_index = selection->column_counts[selection->current.row];
         previous_index = 0;

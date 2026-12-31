@@ -181,7 +181,7 @@ void race_prepare_license_test_text(unsigned int group, int testIndex)
     ((struct RaceResultState *)g_race_result_state)->count = count;
     font = (struct TextureLoader *)g_race_double_byte_font;
     if (!g_race_block_base[0]) {
-        font->rasterize_glyph = (void (*)())cache_texture_glyph_4bpp;
+        font->rasterize_glyph = cache_texture_glyph_4bpp;
         resetTextureGlyphCache(&font->state);
         texture_loader_rasterize_glyph_codes(&font->state, ((struct RaceResultState *)g_race_result_state)->main);
         i = 0;
@@ -193,7 +193,7 @@ void race_prepare_license_test_text(unsigned int group, int testIndex)
             texture_loader_rasterize_glyph_codes(&font->state, line);
             i++;
         }
-        font->rasterize_glyph = (void (*)())glyph_rasterize_4bpp;
+        font->rasterize_glyph = glyph_rasterize_4bpp;
     } else {
 #if GT2_HAS_LICENSE_INSTRUCTION_TEXT
         int j = 0;

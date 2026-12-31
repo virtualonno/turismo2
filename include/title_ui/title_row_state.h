@@ -1,6 +1,14 @@
 #ifndef TITLE_ROW_STATE_H
 #define TITLE_ROW_STATE_H
 
+struct TitleRowContext {
+    short *list;
+    unsigned long *draw;
+    int input_arg;
+    short x;
+    short y;
+};
+
 struct TitleRowStyle {
     unsigned char flags;
     unsigned char brightness;

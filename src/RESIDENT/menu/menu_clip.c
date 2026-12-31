@@ -1,5 +1,5 @@
 #include "menu/menu_draw.h"
-#include "menu/key_rect.h"
+#include "menu/key_box.h"
 #include "cd/cd_stream_state.h"
 #include "cd/cd_stream.h"
 #include "render/font_and_prim_render.h"

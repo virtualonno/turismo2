@@ -70,13 +70,24 @@ and [build-identities.md](build-identities.md).
 ## Hardware boundary in C
 
 COP2/GTE inline operations are confined to [include/gte_inline.h](../include/gte_inline.h), MIPS
-R3000A processor, OT splice, unaligned word, and stack-pivot primitives are confined to
-[include/psx_intrinsics.h](../include/psx_intrinsics.h), and the 47 fallthrough entry thunks are
+R3000A processor, OT splice, unaligned word, and stack-pivot (`PSX_START_INFLATE`, called from
+`src/RESIDENT/cd/inflate_stream.c`) primitives are confined to
+[include/psx_intrinsics.h](../include/psx_intrinsics.h), and all 47 fallthrough entry thunks are
 confined to [include/psx_thunks.h](../include/psx_thunks.h). Memory-mapped hardware register
 structures in [include/psx_hw.h](../include/psx_hw.h) contain pure C declarations with no inline
-assembly. Two source files retain narrow non-hardware symbol declarations for their link contracts:
-`src/OVL1_TITLE/menu/title_menu_dispatch.c` aliases one global symbol, and
-`src/OVL4_GTMENU/gtmenu_state_accessor.c` names a fallthrough label.
+assembly. Outside the 18 retained game `.s` units and those three headers, compiled game C and C++
+units under `src/` contain zero symbol-alias or fallthrough `__asm__` declarations and retain
+exactly 10 empty `__asm__ volatile` scheduling and register-liveness barriers:
+
+- `src/RESIDENT/car/engine_curve.c` (`6` barriers): `__asm__ volatile ("" : : "r"(a), "r"(b));`
+  across `fixed_mul_q{12,16,8}_low32_trunc{,_shift}`, keeping `a` and `b` live across the sign-bias
+  XOR so GCC 2.8.1 allocates the bias in `$v1` instead of overwriting `$a0`.
+- `src/OVL0_RACE/render/race_car_geometry_sound_and_sky.c` (`4` barriers):
+  `__asm__ volatile ("" : : : "memory");` in `draw_sky_f3()`, `draw_sky_g3()`, `draw_sky_ft3()`,
+  and `draw_sky_gt3()`, preventing GCC 2.8.1 from hoisting the Scratchpad base `0x1F800000` ahead of
+  the primitive-buffer index reload.
+
+See [kept-constructs.md](kept-constructs.md) for the full audited catalog.
 
 ## Open provenance questions
 

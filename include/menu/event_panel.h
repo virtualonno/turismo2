@@ -19,8 +19,17 @@ struct PanelInfo {
     char reserved[10];
     short number;
 };
-void drawEventPanel(struct MenuDrawStyle *, unsigned long *, KeyText *, struct PanelInfo *, int, int, int, int);
 
+struct PanelLabel {
+    unsigned long *ot;
+    KeyText *text;
+    short style, fade;
+    unsigned int color, mark;
+};
+
+void drawEventPanelLabel(struct PanelLabel *label, char *name, int width, int x, int y);
+
+void drawEventPanel(struct MenuDrawStyle *, unsigned long *, KeyText *, struct PanelInfo *, int, int, int, int);
 
 extern unsigned int eventPanelDividerColor;
 extern unsigned int eventPanelActionTextColor;

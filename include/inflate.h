@@ -19,4 +19,10 @@ struct InflateState {
     unsigned extra;
 };
 
+struct SectorWindow;
+
+void inflateGzipStream(struct InflateState *s);
+int InflateCdStream(unsigned char *dest, int offset, unsigned size);
+struct SectorWindow *cd_stream_refill_inflate_sector(struct SectorWindow *window);
+
 #endif

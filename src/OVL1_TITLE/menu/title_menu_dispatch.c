@@ -1,5 +1,5 @@
 #include "../title_storage.h"
-#include "title_ui/title_menu_select.h"
+#include "title_ui/title_menu_controller.h"
 #include "../title_internal.h"
 #include "menu/screen_transition.h"
 

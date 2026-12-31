@@ -1218,7 +1218,7 @@ void arcade_record_draw_color_swatches(ArcadeRecord *rec, unsigned long *ot, int
 void arcade_update_graph_panel_item(struct ArcadeGraph *item);
 void arcade_init_graph_panel_item(struct ArcadeGraphInitEntry *out, const struct ArcadeGraphInitParams *in);
 void arcade_begin_graph_panel_item_exit(unsigned int item);
-void arcade_hide_graph_panel_item(unsigned int arg1);
+void arcade_hide_graph_panel_item(unsigned int item);
 void arcade_start_graph_panel_item(struct ArcadeGraph *item);
 void arcade_format_power_text(char *dst, int val);
 void arcade_record_set_entries(ArcadeRecord *rec, int count, const short *entries);

@@ -9,7 +9,7 @@ bytes.
 ## Investigation dossiers
 
 Deep, topic-scoped investigations with formal arithmetic, register/memory layouts, and six-disc
-comparison matrices live in four dedicated dossiers under `docs/findings/`:
+comparison matrices live in ten dedicated dossiers under `docs/findings/`:
 
 | Dossier | Kind | Focus |
 | --- | --- | --- |
@@ -17,6 +17,12 @@ comparison matrices live in four dedicated dossiers under `docs/findings/`:
 | [Regional and disc revision deltas](findings/regional-and-disc-revisions.md) | `regional-delta` | Six-disc Nov–Dec 1999 mastering lineage, turbo boost Q12 reciprocal fix, point-to-point finish overwrite, Garage overflow and save-repair guard, 98.20% -> 100.00% -> 100.91% completion denominator, 508 PS -> 500 HP trap, and PAL 50 Hz adaptations |
 | [Vehicle physics and simulation anomalies](findings/physics-and-simulation-anomalies.md) | `mechanics` | Repeated FL cornering-drag reads, braking `time_step_q16` accel bug, GT1 roll-damper pitch-inertia mismatch, lost negative slip magnitude in feedback, 810 kg physics floor, massless time-scale collisions, slipstream 75% downforce cut, AYC drag, and stale Scratchpad `dt` |
 | [Hidden mechanics and cut content](findings/hidden-mechanics-and-cut-content.md) | `unused-content` | `"GET KIDS PRIZE!"` live grade 1, 5-Normal Arcade Reverse unlocks, `RaceDevelopment` harness, cut `A3S`–`A3C` difficulty tier, dormant 60 fps path, internal `"test"` track codenames, VSync prize RNG, HSV paint re-roll, and 8-BMW wheel exclusions |
+| [Completion accounting, prize draws, and career economy](findings/completion-accounting-and-prize-draws.md) | `mechanics` | Complete 248-event completion inventory (98.20% / 100.00% / 100.91%), `GTMenuCareerStatBlock` quit and credit-carry defects, Fermat-prime (`65537`) VSync RNG mirroring, two-stage prize-car draws with license forfeiture, 600-day used-car cycle, and 4-bit regional exclusion masks |
+| [Garage encoding, hybrid car hydration, and integer dyno pipelines](findings/garage-encoding-and-hybrid-mechanics.md) | `mechanics` | 164-byte `GarageEntry` & 132-byte `CarRecord` layouts, unchecked 16-bit stride-table hybrid indexing, 32-bit spec-assembler bytecode VM, `bonus == 255 -> 519` sentinel, `u16` wraparound, `override_setting` `25 -> 26` (`9.75x`) power cliff, Turbo preview `CAR_TABLE_LSD` bug, and integer dyno truncation |
+| [AI braking inversion, timestep catch-up, tire wear, and endurance pit stops](findings/ai-catchup-tire-wear-and-endurance-pits.md) | `mechanics` | Drivetrain-indexed AI lookahead & pure pursuit, worn-tire braking-distance inversion (`-43.75%` at `0.75` wear), `dt` rubber-banding & pit-lane asymmetry, `G = 175` wear kink, piecewise Preset 1/2 wear & RGB ramp (`wear = 139,180` pit trigger), `100 km/h` speed trap, and JP vs US/EU pit-wall rescue |
+| [Two-disc overlay architecture, 0-byte retail heap, and Scratchpad pipeline](findings/two-disc-overlay-and-scratchpad-pipeline.md) | `hardware-trap` | Six-disc `GT2.OVL` symmetry & 0-byte European `OVL0_RACE -> RESIDENT` clearance, four disc-routing constants & four Memory Card bridges, 2 MiB RAM map & 0-byte retail heap trick, `setjmp`/`longjmp` & `$sp`-pivot gzip coroutine, and 1 KiB Scratchpad pipeline across eight GTE renderers and four physics passes |
+| [Event Synthesizer, license grading, and Machine Tests](findings/event-synthesizer-license-grading-and-machine-tests.md) | `mechanics` | Event Synthesizer (`FREERACE`/`FREECHAMP`) quadratic matchmaking, unconditional `racing_flag = 0` filter, `"new_paramaS"` 1/39 Apricot Hill course-0 fallback, `G400`/`G1000`/`GMAX` modes & 0-day dispatch, 5-tier license Kid/mercy-pass FSM, 2-byte target-time decoding, and `1138` NTSC vs `1707` PAL stop-zone speed window |
+| [Fixed-point tire slip, aerodynamics, drivetrain topologies, and ABS/TCS](findings/fixed-point-tire-slip-aero-and-drivetrain-model.md) | `mechanics` | Closed-form Q12/Q16 longitudinal & lateral tire slip with friction-ellipse coupling, JP `568` vs US/EU `70` (`8.11×`) deadband & `SCPS-10116` turbo deltas, 7 `CarDrivetrainType` topologies & `652` (`1 / 2pi`) RPM coupling, 75% slipstream drag/downforce cut, and proportional ABS + TCS controllers |
 
 ## Controller inputs, hardware paths, and media forensics
 
@@ -190,14 +196,18 @@ Proof: `src/OVL1_TITLE/menu/title_menu_controller.c`, `title_save_load_tick()`.
 
 ### Event Synthesizer Apricot Hill typo falls back to course index 0
 
-Entry 7 of the 39-track Event Synthesizer random course table in
-`src/OVL4_GTMENU/gtmenu_events_music_and_eligibility.c` misspells Apricot Hill's internal course
-name (`"new_parmaS"`) as `"new_paramaS"`. When selected, `find_course_id_by_name_and_flags()` fails
-to match any course entry and silently falls back to course index 0.
+Entry 7 of the 39-track Event Synthesizer random course table
+(`g_gtmenu_random_course_names_and_license_formats` in
+`src/OVL4_GTMENU/gtmenu_events_music_and_eligibility.c`) misspells Apricot Hill's internal course
+name (`"new_parmaS"`, key `0x7EB5CA9F`) as `"new_paramaS"` (key `0xAD436BB2`). When selected on
+1/39 (`2.56%`) of `"none"` rolls, `find_course_index()` misses every entry in `g_course_table` and
+silently falls back to course index `0`. See
+[Event Synthesizer, license grading, and Machine Tests](findings/event-synthesizer-license-grading-and-machine-tests.md)
+for the complete matchmaking and course-resolution trace.
 
 Basis: source
 Builds: japan-arcade; usa-arcade; japan-sim; europe-arcade; europe-sim; usa-sim
-Proof: `src/OVL4_GTMENU/gtmenu_events_music_and_eligibility.c`, `find_course_id_by_name_and_flags()`.
+Proof: `src/OVL4_GTMENU/gtmenu_events_music_and_eligibility.c`, `g_gtmenu_random_course_names_and_license_formats`, `GTMenuPickRandomEventFallbackName()`, `src/RESIDENT/render/debug_text_and_gpu_utils.c`, `compute_name_key()`, `src/RESIDENT/car/resident_car_settings.c`, `find_course_index()`.
 
 ### US Arcade track-length display prints raw meters with a feet suffix
 

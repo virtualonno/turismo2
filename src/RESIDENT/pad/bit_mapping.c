@@ -1,7 +1,6 @@
-#include "bit_mapping.h"
 #include "runtime/runtime_hooks.h"
 #include <memory.h>
-#include "menu/level_mapping.h"
+#include "pad/pad_buttons.h"
 #include "title_ui/title_selection_types.h"
 struct PadRepeat { char delay, limit; };
 static struct PadRepeat s_default_pad_repeat = { 30, 37 };

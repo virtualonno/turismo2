@@ -1,7 +1,7 @@
 #include "menu/menu_draw.h"
 #include "gt2_config.h"
 #include "gt2_timing.h"
-#include "menu/key_rect.h"
+#include "menu/key_box.h"
 #include "menu/level_meter.h"
 #include <sys/types.h>
 

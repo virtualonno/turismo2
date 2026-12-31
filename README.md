@@ -122,10 +122,10 @@ A complete verification run ends with `Verified 47 executable(s) cleanly.` In Gi
 | Path | Holds |
 | --- | --- |
 | `src/` | `BOOT`, `RESIDENT` (12 domain subdirs), `OVL0_RACE` (9), `OVL1_TITLE` (5), `OVL2_ARCADE` (4), `OVL3_CARPREP`..`OVL5_MOVIE`, and reconstructed PsyQ runtime (`src/lib/`, 9 subdirs) |
-| `include/` | 346 headers (`17` domain subdirectories + `27` root headers and `kernel.inc`): shared structs, capability manifests (`gt2_config.h`, `gt2_units.h`, `gt2_timing.h`), GTE/MIPS headers |
+| `include/` | 330 files (`329` `.h` headers + `kernel.inc` across `17` domain subdirectories and `27` root files): shared structs, capability manifests (`gt2_config.h`, `gt2_units.h`, `gt2_timing.h`), GTE/MIPS headers |
 | `config/gt2/` | Build matrix (`builds.tsv`), `.LNK` scripts, symbol tables, tool/library manifests, and match reports |
 | `build.sh` | Standalone POSIX rebuild and SHA-256 verification driver |
-| `docs/` | Technical monograph, 20 subsystem chapters, 4 investigation dossiers, and forensic appendices |
+| `docs/` | Technical monograph, 20 subsystem chapters, 10 investigation dossiers, and forensic appendices |
 | `assets/` | Redrawn PC-98 style regional cover artwork |
 
 ## Documents
@@ -135,7 +135,7 @@ A complete verification run ends with `Verified 47 executable(s) cleanly.` In Gi
 | Document | Subject |
 | --- | --- |
 | [Program map](docs/program-map.md) | Six-build 2 MiB RAM map, `RESIDENT`/`GT2.OVL` inflation flow, 18-class C++ tree, and subsystem index |
-| [Preservation findings](docs/findings.md) | Master findings catalog and index of all four deep investigation dossiers |
+| [Preservation findings](docs/findings.md) | Master findings catalog and index of all ten deep investigation dossiers |
 | [Build history and regional differences](docs/history.md) | Nov–Dec 1999 mastering lineage, capability macros, NTSC/PAL timing tables, and regional deltas |
 | [Binary formats and disc containers](docs/formats.md) | `GT2.OVL`, `GT2.VOL`, 30-bit car codes, `gzip`/`gtzip`, `"IS"` MDEC, `INST`/`SEQG`/`ENGN`, and saves |
 | [Runtime verification and shiftability](docs/runtime-verification.md) | 9-scenario / 12,070-frame lockstep runtime suite and 47/47 PS1 relocation shift-checking |
@@ -148,6 +148,12 @@ A complete verification run ends with `Verified 47 executable(s) cleanly.` In Gi
 | [Regional and disc revision deltas](docs/findings/regional-and-disc-revisions.md) | `regional-delta` | Six-disc Nov–Dec 1999 fixes, turbo Q12 reciprocal, Garage overflow & repair, 98.20%/100.91% completion math, and PAL 50 Hz adaptations |
 | [Vehicle physics and simulation anomalies](docs/findings/physics-and-simulation-anomalies.md) | `mechanics` | Repeated FL cornering-drag reads, braking `time_step_q16` accel bug, GT1 roll-damper mismatch, feedback slip-sign bug, 810 kg floor, massless impacts, and AYC drag |
 | [Hidden mechanics and cut content](docs/findings/hidden-mechanics-and-cut-content.md) | `unused-content` | `"GET KIDS PRIZE!"` grade 1, 5-Normal Reverse unlocks, cut `A3S`–`A3C` tier, dormant 60 fps path, `RaceDevelopment`, and prize RNG |
+| [Completion accounting, prize draws, and career economy](docs/findings/completion-accounting-and-prize-draws.md) | `mechanics` | 248-event completion inventory, career stat-block quit & credit-carry defects, Fermat-prime (`65537`) VSync RNG mirroring, prize-car forfeiture, and 600-day used-car cycle |
+| [Garage encoding, hybrid car hydration, and integer dyno pipelines](docs/findings/garage-encoding-and-hybrid-mechanics.md) | `mechanics` | 164 B `GarageEntry` / 132 B `CarRecord` layouts, unchecked hybrid indexing & 32-bit spec VM, `bonus == 255` sentinel, `override 25 -> 26` cliff, and integer dyno trace |
+| [AI braking inversion, timestep catch-up, tire wear, and endurance pit stops](docs/findings/ai-catchup-tire-wear-and-endurance-pits.md) | `mechanics` | Worn-tire AI braking inversion (`-43.75%`), `dt` catch-up & pit-lane asymmetry, `G = 175` wear kink, Preset 1/2 wear & RGB telemetry, and endurance pit FSM |
+| [Two-disc overlay architecture, 0-byte retail heap, and Scratchpad pipeline](docs/findings/two-disc-overlay-and-scratchpad-pipeline.md) | `hardware-trap` | 0-byte European `OVL0_RACE` clearance, 4 disc-routing constants & Memory Card bridges, 0-byte retail heap trick, `$sp`-pivot gzip coroutine, and 1 KiB Scratchpad pipeline |
+| [Event Synthesizer, license grading, and Machine Tests](docs/findings/event-synthesizer-license-grading-and-machine-tests.md) | `mechanics` | Quadratic power-to-weight matchmaking & `racing_flag = 0` filter, `"new_paramaS"` 1/39 Apricot Hill fallback, `G400`/`G1000`/`GMAX` modes, 5-tier Kid/mercy-pass FSM, 2-byte target-time decoding, and PAL 50% wider stop-speed limit |
+| [Fixed-point tire slip, aerodynamics, drivetrain topologies, and ABS/TCS](docs/findings/fixed-point-tire-slip-aero-and-drivetrain-model.md) | `mechanics` | Closed-form Q12/Q16 longitudinal & lateral tire slip, JP `568` vs US/EU `70` (`8.11×`) slip deadband & turbo deltas, 7 drivetrain topologies, 75% slipstream drag/downforce cut, and proportional ABS + TCS |
 
 ### Subsystem chapters (`docs/systems/`)
 

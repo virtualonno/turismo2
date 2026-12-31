@@ -9,7 +9,7 @@
 #include <sys/types.h>
 #include <memory.h>
 #include <libcd.h>
-#include "menu/key_rect.h"
+#include "menu/key_box.h"
 #include "cd/cd_position.h"
 #include "render/display_state.h"
 #include "runtime/runtime_hooks.h"

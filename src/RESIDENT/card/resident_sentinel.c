@@ -12,7 +12,6 @@
 #include "menu/menu_handlers.h"
 #include "menu/menu_slider_reset_state.h"
 #include "runtime/resident_hooks.h"
-#include "menu/transition_texture.h"
 #include "menu/event_panel.h"
 #include "menu/transition_triple.h"
 #include "../resident_internal.h"

@@ -355,6 +355,11 @@ int title_copy_read_source_replay_directory(int phase, int arg)
     return result;
 }
 
+static __inline__ void set_slot_field(short *p, short v)
+{
+    *p = v;
+}
+
 /* Drives the memory-card replay multi-select copy screen across init, pad
  * input, sector-capacity checks, and draw phases for up to 32 replay slots. */
 int title_copy_select_replay_entries(int phase, int arg)
@@ -377,35 +382,20 @@ int title_copy_select_replay_entries(int phase, int arg)
         g_title_save_entry_list[3] = selected;
         for (;;) {
             int snapshot;
-            char *item;
-            char *fields, *last;
             if (i >= count)
                 break;
-            item = (char *)(i * 6 + (int)state);
-            item += 920;
-            *(short *)item = 0;
+            set_slot_field(&i[state->slot_items].kind, 0);
             r = title_can_toggle_save_selection(i, &value);
-            fields = (char *)(i * 6 + (int)state);
-            fields += 922;
-            last = (char *)(i * 6 + (int)state);
-            last += 924;
             snapshot = value;
-            *(short *)fields = r;
-            *(short *)last = snapshot;
+            set_slot_field(&i[state->slot_items].ok, r);
+            set_slot_field(&i[state->slot_items].status, snapshot);
             i++;
         }
         {
-            char *item = (char *)(i * 6 + (int)state);
-            char *fields, *last;
-            item += 920;
-            *(short *)item = 2;
+            set_slot_field(&i[state->slot_items].kind, 2);
             r = title_count_selected_saves() > 0;
-            fields = (char *)(i * 6 + (int)state);
-            fields += 922;
-            last = (char *)(i * 6 + (int)state);
-            last += 924;
-            *(short *)fields = r;
-            *(short *)last = 3;
+            set_slot_field(&i[state->slot_items].ok, r);
+            set_slot_field(&i[state->slot_items].status, 3);
         }
         failed = title_are_replay_transfer_cards_ready(1) != 1;
         if (failed)

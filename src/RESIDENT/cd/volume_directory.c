@@ -2,8 +2,8 @@
 #include "boot/resident_boot_common.h"
 #include "gt2_config.h"
 #include "gt2_volume_ids.h"
-#include "cd/cd_stream_seek.h"
-#include "cd/load_gtzip_tim.h"
+#include "cd/cd_stream.h"
+#include "inflate.h"
 #include "cd/volume_directory.h"
 
 #define VOLUME_DIRECTORY_SIZE GT2_VOLUME_DIRECTORY_SIZE

@@ -1,11 +1,5 @@
-typedef struct {
-    unsigned char pad0[4];
-    unsigned char (*act)[5];
-    unsigned char pad8[225];
-    unsigned char numAct;
-} PadInfo;
+#include "pad/libpad_direct.h"
 
-extern PadInfo *(*_padFuncPort2Info)(int);
 
 int PadInfoAct(int port, int actno, int term)
 {
@@ -14,9 +8,9 @@ int PadInfoAct(int port, int actno, int term)
 
     p = _padFuncPort2Info(port);
     if (actno < 0) {
-        return p->numAct;
+        return p->count;
     }
-    if (actno >= p->numAct) {
+    if (actno >= p->count) {
         return 0;
     }
     act = p->act[actno];

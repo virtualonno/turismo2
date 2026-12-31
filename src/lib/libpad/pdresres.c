@@ -1,37 +1,7 @@
 #include "pad/libpad_int.h"
+#include "pad/libpad_direct.h"
 
 typedef unsigned char Byte;
-typedef struct PadDir PadInfo;
-
-typedef struct PadComb {
-    Byte len;
-    Byte pad[3];
-    Byte *data;
-} PadComb;
-
-struct PadDir {
-    unsigned short *info;
-    Byte (*act)[5];
-    PadComb *modes;
-    PadInfo *sub;
-    PadInfo *self;
-    void (*send)(PadInfo *);
-    int (*recv)(PadInfo *);
-    int cmd_param_words[3];
-    Byte *tx, *param, *output;
-    Byte txlen, outlen, paramlen, cmd, prev;
-    Byte mtapFlag, unused[2];
-    Byte *rx;
-    Byte *buffer;
-    Byte len, pos, step, index, comb_remaining, state, retry, sio_status_flags;
-    int failures;
-    Byte flag, gap[6], enable[6], map[6], data[128];
-    Byte mode_count, current_mode, mode_detail;
-    unsigned short engine;
-    Byte type, count, comb_count, query_substate;
-    unsigned short size, previous;
-};
-
 typedef struct IntRegs {
     volatile unsigned int stat;
     volatile unsigned int mask;
@@ -39,12 +9,12 @@ typedef struct IntRegs {
 
 typedef struct SioRegs {
     volatile unsigned char data;
-    unsigned char pad1[3];
+    unsigned char data_reserved[3];
     volatile unsigned short stat;
-    unsigned short pad2;
+    unsigned short stat_high;
     volatile unsigned short mode;
     volatile unsigned short ctrl;
-    unsigned short pad3;
+    unsigned short ctrl_reserved;
     volatile unsigned short baud;
 } SioRegs;
 
@@ -604,8 +574,8 @@ static int padRecvActInfo(PadInfo *p)
 void _padCmdParaMode(PadInfo *p, int mode)
 {
     p->cmd = 0x43;
-    p->param = (Byte *)&p->cmd_param_words[2];
-    *(Byte *)&p->cmd_param_words[2] = mode;
+    p->param = p->command_param;
+    p->command_param[0] = mode;
     p->paramlen = 1;
 }
 
@@ -619,24 +589,24 @@ static void padCmdQueryModel(PadInfo *p)
 static void padCmdQueryMode(PadInfo *p, int index)
 {
     p->cmd = 0x4c;
-    p->param = (Byte *)&p->cmd_param_words[2];
-    *(Byte *)&p->cmd_param_words[2] = index;
+    p->param = p->command_param;
+    p->command_param[0] = index;
     p->paramlen = 1;
 }
 
 static void padCmdQueryAct(PadInfo *p, int index)
 {
     p->cmd = 0x46;
-    p->param = (Byte *)&p->cmd_param_words[2];
-    *(Byte *)&p->cmd_param_words[2] = index;
+    p->param = p->command_param;
+    p->command_param[0] = index;
     p->paramlen = 1;
 }
 
 static void padCmdQueryComb(PadInfo *p, int index)
 {
     p->cmd = 0x47;
-    p->param = (Byte *)&p->cmd_param_words[2];
-    *(Byte *)&p->cmd_param_words[2] = index;
+    p->param = p->command_param;
+    p->command_param[0] = index;
     p->paramlen = 1;
 }
 

@@ -1,4 +1,4 @@
-#include "cd/sector_read.h"
+#include "inflate.h"
 #include "../resident_internal.h"
 
 struct SectorWindow {

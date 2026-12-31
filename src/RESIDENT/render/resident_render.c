@@ -12,7 +12,6 @@
 #include "menu/key_box.h"
 #include <strings.h>
 #include "car/car_gear_ratios.h"
-#include "menu/panel_label.h"
 #include "render/clip_gouraud_polygon.h"
 #include "audio/spu_dma_transfer.h"
 #include "runtime/vsync_list.h"

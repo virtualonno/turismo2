@@ -75,14 +75,11 @@ void race_setup_sector_gte_transform(struct RaceTransformOrigin *origin, struct 
 static void race_relocate_node_offsets(struct Offsets *nodeOffsets, int relocationBase)
 {
     int slotIndex = 0;
-    int *slotOffsetPtr;
 
     nodeOffsets->base += relocationBase;
 loop:
     if (slotIndex < 8) {
-        slotOffsetPtr = (int *)(slotIndex * 4 + (int)nodeOffsets);
-        slotOffsetPtr++;
-        *slotOffsetPtr += relocationBase;
+        reloc_s32(&nodeOffsets->slots[slotIndex], relocationBase);
         slotIndex++;
         goto loop;
     }
@@ -100,6 +97,11 @@ struct RaceNodeGrid {
     unsigned int cells[16];
 };
 
+static __inline__ unsigned int *node_grid_cell(unsigned int *p)
+{
+    return p;
+}
+
 static void race_relocate_node_grid(struct RaceNodeGrid *grid, unsigned int relocationBase)
 {
     int cellIndex = 0;
@@ -109,8 +111,7 @@ static void race_relocate_node_grid(struct RaceNodeGrid *grid, unsigned int relo
         unsigned int *cellAddressPtr;
         if (cellIndex >= 16)
             break;
-        cellAddressPtr = (unsigned int *)(cellIndex * 4 + (unsigned int)grid);
-        cellAddressPtr += 10;
+        cellAddressPtr = node_grid_cell(&cellIndex[grid->cells]);
         cellEntryCount = grid->counts[cellIndex];
         entryIndex = 0;
         *cellAddressPtr += relocationBase;
@@ -189,6 +190,7 @@ void race_course_section_relocation_noop(unsigned int sectionAddress, unsigned i
 
 struct RaceModelLodEntry { unsigned int squaredThreshold, offset; };
 struct RaceModelLodTable { unsigned int count; struct RaceModelLodEntry entries[1]; };
+struct OffsetDirectory { unsigned int count; unsigned int entries[1]; };
 
 static void race_relocate_model_lod_table(struct RaceModelLodTable *lodTable, unsigned int relocationBase)
 {
@@ -197,9 +199,7 @@ static void race_relocate_model_lod_table(struct RaceModelLodTable *lodTable, un
     entryIndex = 0;
 loop:
     if (entryIndex < lodTable->count) {
-        unsigned int *modelOffsetPtr = (unsigned int *)(entryIndex * 8 + (unsigned long)lodTable);
-        modelOffsetPtr += 2;
-        *modelOffsetPtr += relocationBase;
+        reloc_u32(&lodTable->entries[entryIndex].offset, relocationBase);
         ++entryIndex;
         goto loop;
     }
@@ -211,9 +211,7 @@ void race_relocate_model_lod_directory(unsigned int *directory, unsigned int rel
     unsigned int *directoryCursor = directory;
 loop:
     if (tableIndex < *directory) {
-        unsigned int *lodTableAddressPtr = (unsigned int *)(tableIndex * 4 + (unsigned long)directory);
-        ++lodTableAddressPtr;
-        *lodTableAddressPtr += relocationBase;
+        reloc_u32(&((struct OffsetDirectory *)directory)->entries[tableIndex], relocationBase);
         race_relocate_model_lod_table((struct RaceModelLodTable *)directoryCursor[1], relocationBase);
         ++directoryCursor;
         ++tableIndex;
@@ -225,17 +223,12 @@ void race_relocate_course_offset_directory(unsigned int *directory, unsigned int
 {
     unsigned int tableIndex = 0;
     unsigned int *directoryCursor = directory;
-
-    for (;;) {
-        unsigned int *courseOffsetTableAddressPtr;
-
-        if (tableIndex >= *directory)
-            break;
-        courseOffsetTableAddressPtr = (unsigned int *)(tableIndex * 4 + (unsigned long)directory);
-        ++courseOffsetTableAddressPtr;
-        *courseOffsetTableAddressPtr += relocationBase;
+loop:
+    if (tableIndex < *directory) {
+        reloc_u32(&((struct OffsetDirectory *)directory)->entries[tableIndex], relocationBase);
         race_relocate_course_offsets((struct Offsets *)directoryCursor[1], relocationBase);
         ++directoryCursor;
         ++tableIndex;
+        goto loop;
     }
 }

@@ -3,7 +3,6 @@
 #include "menu/screen_transition.h"
 #include "render/texture_state.h"
 #include "render/sprite_prim.h"
-#include "menu/transition_texture.h"
 #include "../resident_internal.h"
 struct TextureState;
 void transition_reset_glyph_cache(void)

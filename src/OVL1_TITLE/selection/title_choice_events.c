@@ -2,9 +2,8 @@
 #include "../title_storage.h"
 #include "gt2_config.h"
 #include "gt2_text_layout.h"
-#include "title_ui/title_choice_events.h"
 #include "title_ui/title_select_list.h"
-#include "title_ui/title_choice_menu.h"
+#include "title_ui/title_choice.h"
 #if GT2_QUIRK_TITLE_CURSOR_BINDING
 #include "title/title_overlay_late_us_arcade.h"
 #define TITLE_DRAW_CURSOR title_draw_cursor
@@ -16,7 +15,6 @@
 #include "title/title_entries.h"
 #include "title/title_us_arcade_variant.h"
 #include "render/vector_copy.h"
-#include "title_ui/title_selection.h"
 #include "../title_internal.h"
 
 enum {

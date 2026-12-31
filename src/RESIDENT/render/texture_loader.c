@@ -2,15 +2,9 @@
 #include "render/texture_loader.h"
 #include "../resident_internal.h"
 
-struct TextureState;
-
-
-struct TextureGlyph;
-void glyph_rasterize_4bpp(struct TextureState *state, struct TextureGlyph *entry);
-
 void texture_loader_init_4bpp(struct TextureLoader *loader, int x, int y, int width, int height, int clut_x, int clut_y)
 {
-    setTextureGlyphBuffers(&loader->state, loader->first, loader->second, 0);
+    setTextureGlyphBuffers(&loader->state, loader->pixels, loader->glyphs, 0);
     setTextureGlyphAtlasRect(&loader->state, x, y, width, height);
     loader->state.clut = (clut_x >> 4) + (clut_y << 6);
     resetTextureGlyphCache(&loader->state);

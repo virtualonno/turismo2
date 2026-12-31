@@ -1,26 +1,30 @@
 # Kept compiler constructs
 
-Across all 16,913 routines in Gran Turismo 2, zero `register` variable pins remain. All
-compiled-unit COP2/GTE (`mfc2`/`mtc2`/`ctc2`/`cfc2`/`lwc2`/`swc2`/`c2`) operations live in
-`include/gte_inline.h`, and all 24-bit GPU ordering-table tag splices (`lwl`/`swl`),
-unaligned 32-bit loads/stores, asynchronous `HI`/`LO` multiply/divide ops, and `$sp` capture
-live in `include/psx_intrinsics.h` (`include/psx_hw.h` holds pure MMIO register definitions with
-zero inline assembly). The 47 fallthrough entries are defined in
-`include/psx_thunks.h`; `PSX_START_INFLATE` in `include/psx_intrinsics.h` switches stacks.
-See [assembly.md](assembly.md) for the entry and coroutine contracts. The remaining inline
-constructs include symbol aliases, six register-liveness barriers in `engine_curve.c` and
-four scratchpad memory barriers in the race sky renderer.
+Across all 16,913 routines in Gran Turismo 2, zero `register` variable pins and zero local scalar
+`volatile` Scratchpad casts remain. All compiled-unit COP2/GTE
+(`mfc2`/`mtc2`/`ctc2`/`cfc2`/`lwc2`/`swc2`/`c2`) operations live in `include/gte_inline.h`, all
+24-bit GPU ordering-table tag splices (`lwl`/`swl`), unaligned 32-bit loads/stores, asynchronous
+`HI`/`LO` multiply/divide ops, `$sp` capture, and the `PSX_START_INFLATE` stack-switching pivot
+(called from `src/RESIDENT/cd/inflate_stream.c`) live in `include/psx_intrinsics.h`, and all 47
+fallthrough entries live in `include/psx_thunks.h` (`include/psx_hw.h` holds pure MMIO register
+definitions with zero inline assembly). See [assembly.md](assembly.md) for the entry and coroutine
+contracts. Outside the 18 retained game `.s` units and those three headers, compiled game sources
+under `src/` retain exactly 10 `__asm__` constructs: six empty register-liveness barriers in
+`src/RESIDENT/car/engine_curve.c` (`fixed_mul_q{12,16,8}_low32_trunc{,_shift}`) and four Scratchpad
+(`0x1f800000`) `"memory"` barriers in `src/OVL0_RACE/render/race_car_geometry_sound_and_sky.c`
+(`draw_sky_f3()`, `draw_sky_g3()`, `draw_sky_ft3()`, `draw_sky_gt3()`).
 A small set of routines (audited below) retains explicit
 `do { ... } while (0);` scheduling/allocation boundaries, `volatile` loads, `goto` layouts, or
 duplicated/dead branches where every tested plainer form compiles to different bytes under GCC
 2.8.1 (a negative result about what was tried, not a proof that no plainer C exists). Hardware
 COP2/GTE macros (`include/gte_inline.h`), MIPS R3000A primitives (`include/psx_intrinsics.h`), and GNU
 C++ 2.8.1 computed-`goto` tables have real machine semantics and are not compiler workarounds.
-In addition, 26 empirically GCC 2.8.1-pinned integer-offset pointer casts
-(`(T *)(offset + (unsigned int)base)` across 14 source files) are retained where typed or `char *`
-pointer arithmetic reverses the `addu` operand order under GCC 2.8.1.
+In addition, 8 empirically GCC 2.8.1-pinned integer-offset pointer casts
+(`(T *)(offset + (unsigned int)base)` across 7 routines in 6 source files, reduced from 26 across
+14 files after rewriting 18 sites in pure typed C) are retained where typed or `char *` pointer
+arithmetic reverses the `addu` operand order or alters register assignment under GCC 2.8.1.
 
-73 constructs in 49 routines: 66 whose cause is established and 7 whose cause is not.
+81 constructs in 56 routines: 74 whose cause is established and 7 whose cause is not.
 
 ## What the original has, and why
 
@@ -132,6 +136,23 @@ A declaration nothing uses whose presence still changes how the compiler lays ou
 
 - `src/RESIDENT/render/resident_font_and_math.c`, `ComputeSquareRoot`: `int scratch[2];`
   Removing the unused scratch array eliminates the eight-byte stack frame and changes early returns.
+
+An integer-offset pointer cast indexing a typed struct or array where every typed or byte-pointer arithmetic form reverses the addition operands or changes register allocation under GCC 2.8.1. (8)
+
+- `src/BOOT/boot_iso_path.c`, `boot_find_iso_directory_record`: `(unsigned char *)(first + (unsigned int)ctx)`
+  Typed split-buffer indexing, byte-pointer addition, and inline helper parameters all reverse the register operands of the addition or change instruction scheduling across all six builds.
+- `src/OVL0_RACE/camera/camera_path.c`, `camera_find_car_by_rank`: `(char *)(setup_offset + (int)entries)`
+  Typed car array indexing, reversed array subscripting, and byte-pointer addition swap the two addition operands or fold the base offset differently across all six builds.
+- `src/OVL0_RACE/hud/race_hud_race_display_and_sprites.c`, `race_hud_init`: `(struct RaceSimulationCarEntry *)(offset + (unsigned int)cars)`
+  Typed car array indexing, reversed array subscripting, and byte-pointer addition swap the two addition operands in the address computation across all six builds.
+- `src/OVL0_RACE/hud/race_hud_race_display_and_sprites.c`, `race_hud_update`: `(struct RaceSimulationCarEntry *)(offset + (unsigned int)state)`
+  Typed car array indexing, reversed array subscripting, and byte-pointer addition swap the two addition operands or change offset folding across all six builds.
+- `src/OVL0_RACE/physics/car_drivetrain_tires_and_sim_init.c`, `race_update_drivetrains_and_tire_forces`: `(struct DriveScratchCar *)(offset + (unsigned int)scratch)`; `(struct DriveScratchCar *)(offset + (unsigned int)work)`
+  Typed scratchpad car array indexing, reversed array subscripting, and byte-pointer addition swap the two addition operands or change register assignment across all six builds.
+- `src/OVL0_RACE/physics/car_update_control_and_recording.c`, `race_update_car_control_inputs`: `(unsigned char *)(offset + (unsigned int)control)`
+  Typed scratchpad flag array indexing, reversed array subscripting, and byte-pointer addition swap the two addition operands in the address computation across all six builds.
+- `src/RESIDENT/save/save_records_and_garage.c`, `reset_name_slots`: `(struct NameSlot *)(offset + (unsigned int)table)`
+  Typed name-slot indexing, reversed array subscripting, and byte-pointer addition swap the two addition operands or alter loop strength reduction across all six builds.
 
 ## Kept with the cause not established
 

@@ -184,17 +184,24 @@ static void car_check_test_failure_and_stop_zone(struct RaceCarMotion *car)
     }
 }
 
-/* Decode an indexed two-byte record time into milliseconds; the second byte counts hundredths. */
-int race_decode_record_time_ms(unsigned char *record, int index)
+struct RecordTimeRow {
+    unsigned char times[1][2];
+};
+
+static __inline__ int decode_packed_record_time(unsigned char *packed_time)
 {
-    unsigned char *packed_time;
     unsigned char minutes, seconds;
 
-    record += 38;
-    packed_time = (unsigned char *)(index * 2 + (int)record);
     minutes = packed_time[0] / 100;
     seconds = packed_time[0] - minutes * 100;
     return minutes * 60000 + seconds * 1000 + packed_time[1] * 10;
+}
+
+/* Decode an indexed two-byte record time into milliseconds; the second byte counts hundredths. */
+int race_decode_record_time_ms(unsigned char *record, int index)
+{
+    record += 38;
+    return decode_packed_record_time(index[((struct RecordTimeRow *)record)->times]);
 }
 
 /* Evaluate a piecewise-linear curve with endpoint clamping. */
@@ -460,8 +467,7 @@ static void car_update_steering_input_state(struct RaceCarMotion *car, struct Ra
 
 static int race_get_car_playback_status(void);
 
-/* Advances one simulation tick of aero loads, tire wear, slip angles, player
- * or AI inputs, and scratchpad longitudinal wheel-slip preparation for all cars. */
+/* Advance per-car countdown/impact timers, aerodynamics, engine curves, tire grip, and player/AI controls. */
 static void race_update_car_control_inputs(struct RaceSimulationCarEntry *cars, int count)
 {
     int i, n, flag = g_race_start_countdown_frames != 0;

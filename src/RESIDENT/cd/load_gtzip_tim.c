@@ -3,14 +3,9 @@
 #include "gt2_volume_ids.h"
 #include "gt2_race_config.h"
 #include "inflate.h"
-#include "cd/inflate_tables.h"
-#include "cd/load_gtzip_tim.h"
 #include "runtime/runtime_hooks.h"
-#include "cd/sector_read.h"
 #include "cd/cd_stream.h"
 #include "../resident_internal.h"
-
-struct SectorWindow;
 
 #define WINDOW_SECTORS GT2_GTZIP_WINDOW_SECTORS
 

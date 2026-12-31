@@ -176,12 +176,17 @@ int race_advance_lap_record_ring(void)
     return index;
 }
 
+struct RaceLapRecord {
+    int car_snapshot_header[56];
+    struct InputStream input_stream;
+    unsigned char input_stream_payload[4096];
+};
+
 struct CarStreamSlot {
     unsigned char stream_slot_state[252];
     short count, index;
-    unsigned char stream_slot_gap[480 - 256];
-    struct InputStream buffer;
-    unsigned char stream_slot_tail[0x4518 - 480 - sizeof(struct InputStream)];
+    struct RaceLapRecord laps[4];
+    unsigned char stream_slot_tail[0x4518 - 256 - 4 * sizeof(struct RaceLapRecord)];
 };
 
 /* Returns the race configuration embedded in the game state. */
@@ -201,12 +206,6 @@ static __inline__ char *game_car_settings_slot(struct RaceGameState *state, int 
 {
     return (char *)state + (0x14fda + idx * 448);
 }
-
-struct RaceLapRecord {
-    int car_snapshot_header[56];
-    struct InputStream input_stream;
-    unsigned char input_stream_payload[4096];
-};
 
 struct RaceLapRecordGroupView {
     unsigned char lap_record_state[252];
@@ -497,7 +496,7 @@ void race_init_session_car(struct RaceSimulationCarEntry *car, int index, unsign
             playback_mode = RACE_PLAYBACK_MODE_RECORDED;
         } else {
             struct CarStreamSlot *slot = (struct CarStreamSlot *)((char *)gs + (RACE_LAP_LOG_OFFSET + car->car_slot_index * (int)sizeof(struct CarStreamSlot)));
-            struct InputStream *buffer = &slot->buffer;
+            struct InputStream *buffer = &slot->laps[0].input_stream;
             struct InputStream *stream;
             car->input_stream = buffer;
             stream = buffer;
@@ -586,7 +585,7 @@ static void race_init_lap_record_stream(struct RaceSimulationCarEntry *state)
     } else {
         state->replay_record_index = 0;
     }
-    state->input_stream = &slot->buffer;
+    state->input_stream = &slot->laps[0].input_stream;
     reset_car_buffer(state->input_stream, g_split_recording_disabled != 0, 4096);
 }
 
@@ -599,7 +598,7 @@ int race_select_replay_slot(struct RaceSimulationCarEntry *state, int index)
     if (index >= slot->count)
         return 1;
     state->replay_record_index = index;
-    state->input_stream = (struct InputStream *)(index * 4348 + (int)slot + 480);
+    state->input_stream = &slot->laps[index].input_stream;
     reset_car_buffer(state->input_stream, 1, 4096);
     return 0;
 }

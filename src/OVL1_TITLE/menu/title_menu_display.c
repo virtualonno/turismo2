@@ -9,7 +9,7 @@
 #include "title_ui/title_text.h"
 #include "title_ui/title_menu_display.h"
 #include "title_ui/title_glyph_quad.h"
-#include "title_ui/title_menu_select.h"
+#include "title_ui/title_menu_controller.h"
 #include "menu/screen_transition.h"
 #include "title_ui/title_card_prompts.h"
 #include "title_ui/title_texture.h"

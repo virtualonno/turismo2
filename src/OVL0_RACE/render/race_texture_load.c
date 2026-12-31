@@ -55,17 +55,32 @@ static void race_load_course_assets(char *state, int course_index)
     race_load_auxiliary_course_pack(state, auxiliary_pack_index);
 }
 
+struct RaceSpritePackEntry {
+    unsigned int tim_offset;
+    unsigned int reserved[2];
+};
+
+struct RaceSpritePack {
+    unsigned int header[4];
+    struct RaceSpritePackEntry entries[6];
+};
+
+static __inline__ unsigned int read_tim_offset(unsigned int *p)
+{
+    return *p;
+}
+
 static void race_load_course_sprite_textures(char *state)
 {
     char *race_data = state + 4;
-    unsigned int *sprite_pack = (unsigned int *)(state + 0xe5700);
+    struct RaceSpritePack *sprite_pack = (struct RaceSpritePack *)(state + 0xe5700);
     unsigned int tim_offset;
     unsigned char *tim;
     struct RaceTimBlock *tim_block;
-    int course_flags, sprite_entry_index, sprite_entry_offset;
+    int course_flags, sprite_entry_index;
     volume_read_file(GT2_VOL_RACE_SPRITES, (unsigned char *)sprite_pack);
-    race_load_sprite_texture_pair((struct SpriteList *)(state + 0x450c), sprite_pack);
-    tim_offset = sprite_pack[4];
+    race_load_sprite_texture_pair((struct SpriteList *)(state + 0x450c), (unsigned int *)sprite_pack);
+    tim_offset = sprite_pack->entries[0].tim_offset;
     tim = (unsigned char *)sprite_pack + tim_offset;
     tim_block = (struct RaceTimBlock *)(tim + 8);
     tim_block->rect.x = 368;
@@ -78,10 +93,7 @@ static void race_load_course_sprite_textures(char *state)
     sprite_entry_index = 3;
     if (course_flags & 1) sprite_entry_index = 5;
     if (course_flags & 2) sprite_entry_index = 4;
-    do {
-        sprite_entry_offset = sprite_entry_index * 12;
-    } while (0);
-    tim_offset = ((unsigned int *)(sprite_entry_offset + (unsigned int)sprite_pack))[4];
+    tim_offset = read_tim_offset(&sprite_entry_index[sprite_pack->entries].tim_offset);
     tim = (unsigned char *)sprite_pack + tim_offset;
     tim_block = (struct RaceTimBlock *)(tim + 8);
     tim_block->rect.x = 368;

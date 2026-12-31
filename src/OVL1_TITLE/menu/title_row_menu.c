@@ -5,7 +5,6 @@
 #include "title/title.h"
 #include "title/title_hooks.h"
 #include "title_ui/title_menu_display.h"
-#include "title_ui/title_row_context.h"
 #include "title_ui/title_row_state.h"
 #include "../title_internal.h"
 
