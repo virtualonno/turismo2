@@ -1,6 +1,6 @@
 key	value
 origin	0x8005d5c0
 groups	1
-flags	'-N' '-G' '8' '-T' 'layout.ld' '-e' '_start'
+flags	'-N' '-G' '8' '-T' 'layout.ld' '-e' 'crt0_resident_entry'
 bss_origin	-
 sbss_origin	0x801c9180

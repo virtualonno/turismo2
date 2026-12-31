@@ -3,11 +3,11 @@ obj	0	0	OVL4_GTMENU/license_formats.obj
 obj	0	1	OVL4_GTMENU/menu_name.obj
 obj	0	2	OVL4_GTMENU/menu_race_entry.obj
 obj	0	3	OVL4_GTMENU/menu_race_setup.obj
-obj	0	4	OVL1_TITLE/title_min_max.obj
-obj	0	5	OVL1_TITLE/menu_race_selection.obj
-obj	0	6	OVL1_TITLE/menu_car_entries.obj
-obj	0	7	OVL1_TITLE/menu_car_parts.obj
-obj	0	8	OVL1_TITLE/menu_font_load.obj
+obj	0	4	OVL1_TITLE/core/title_min_max.obj
+obj	0	5	OVL1_TITLE/race/menu_race_selection.obj
+obj	0	6	OVL1_TITLE/race/menu_car_entries.obj
+obj	0	7	OVL1_TITLE/race/menu_car_parts.obj
+obj	0	8	OVL1_TITLE/render/menu_font_load.obj
 obj	0	9	OVL4_GTMENU/gtmenu_overlay_unit.obj
 obj	0	10	OVL4_GTMENU/gtmenu_screen.obj
 obj	0	11	OVL4_GTMENU/gtmenu_text.obj
