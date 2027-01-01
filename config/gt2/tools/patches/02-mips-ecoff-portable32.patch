@@ -1,0 +1,93 @@
+--- a/bfd/hash.c
++++ b/bfd/hash.c
+@@ -20,6 +20,7 @@
+ 
+ #include "bfd.h"
+ #include "sysdep.h"
++#include <stdint.h>
+ #include "libbfd.h"
+ #include "objalloc.h"
+ 
+@@ -361,7 +362,8 @@
+      boolean copy;
+ {
+   register const unsigned char *s;
+-  register unsigned long hash;
++  /* Preserve the 32-bit host linker's symbol traversal order. */
++  register uint32_t hash;
+   register unsigned int c;
+   struct bfd_hash_entry *hashp;
+   unsigned int len;
+--- a/bfd/ecoff.c
++++ b/bfd/ecoff.c
+@@ -4139,13 +4139,42 @@
+       if (! ret)
+ 	return false;
+ 
+-      /* Combine the register masks.  */
+-      ecoff_data (abfd)->gprmask |= ecoff_data (input_bfd)->gprmask;
+-      ecoff_data (abfd)->fprmask |= ecoff_data (input_bfd)->fprmask;
+-      ecoff_data (abfd)->cprmask[0] |= ecoff_data (input_bfd)->cprmask[0];
+-      ecoff_data (abfd)->cprmask[1] |= ecoff_data (input_bfd)->cprmask[1];
+-      ecoff_data (abfd)->cprmask[2] |= ecoff_data (input_bfd)->cprmask[2];
+-      ecoff_data (abfd)->cprmask[3] |= ecoff_data (input_bfd)->cprmask[3];
++      /* BFD's private data belongs to the input flavour.  ELF input has
++         ELF tdata, not ECOFF tdata; its MIPS32 register masks are encoded
++         as six target-endian 32-bit words in .reginfo.  Do not propagate
++         the input gp: this link has already selected the output gp.  */
++      if (bfd_get_flavour (input_bfd) == bfd_target_ecoff_flavour)
++        {
++          ecoff_data (abfd)->gprmask |= ecoff_data (input_bfd)->gprmask;
++          ecoff_data (abfd)->fprmask |= ecoff_data (input_bfd)->fprmask;
++          ecoff_data (abfd)->cprmask[0] |= ecoff_data (input_bfd)->cprmask[0];
++          ecoff_data (abfd)->cprmask[1] |= ecoff_data (input_bfd)->cprmask[1];
++          ecoff_data (abfd)->cprmask[2] |= ecoff_data (input_bfd)->cprmask[2];
++          ecoff_data (abfd)->cprmask[3] |= ecoff_data (input_bfd)->cprmask[3];
++        }
++      else if (bfd_get_flavour (input_bfd) == bfd_target_elf_flavour
++               && bfd_get_arch (input_bfd) == bfd_arch_mips
++               && bfd_get_arch_info (input_bfd)->bits_per_address == 32)
++        {
++          asection *regs = bfd_get_section_by_name (input_bfd, ".reginfo");
++          if (regs != (asection *) NULL)
++            {
++              bfd_byte raw[24];
++              unsigned int i;
++              if (bfd_section_size (input_bfd, regs) != sizeof raw)
++                {
++                  bfd_set_error (bfd_error_bad_value);
++                  return false;
++                }
++              if (! bfd_get_section_contents (input_bfd, regs, raw, 0,
++                                              sizeof raw))
++                return false;
++              ecoff_data (abfd)->gprmask |= bfd_h_get_32 (input_bfd, raw);
++              for (i = 0; i < 4; ++i)
++                ecoff_data (abfd)->cprmask[i] |=
++                  bfd_h_get_32 (input_bfd, raw + 4 * (i + 1));
++            }
++        }
+     }
+ 
+   /* Write out the external symbols.  */
+--- a/ld/ldlang.c
++++ b/ld/ldlang.c
+@@ -593,7 +593,17 @@
+ 	  ++len;
+ 	}
+ 
+-      minfo ("0x%V", m->length);
++      /* The implicit span in a PS1 map is the 32-bit target address
++         space.  Do not print the host library's all-ones sentinel as
++         an address range.  Explicit script lengths are left alone.  */
++      if (strcmp (m->name, "*default*") == 0
++          && m->length == ~(bfd_size_type) 0
++          && bfd_get_flavour (output_bfd) == bfd_target_ecoff_flavour
++          && bfd_get_arch (output_bfd) == bfd_arch_mips
++          && bfd_get_arch_info (output_bfd)->bits_per_address == 32)
++        minfo ("0xffffffff");
++      else
++        minfo ("0x%V", m->length);
+       if (m->flags || m->not_flags)
+ 	{
+ #ifndef BFD64

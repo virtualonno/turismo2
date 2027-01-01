@@ -12,7 +12,7 @@ runtime overlay (`OVL0_RACE`).
 | --- | --- | ---: | --- | --- |
 | PlayStation BIOS | `0x80000000..0x8000FFFF` | 64.0 KiB | Permanent | Kernel vectors, IRQ dispatch, memory card and CD-ROM BIOS state. |
 | Overlay slot | `0x80010000..0x8005D5FF` | 309.5 KiB | Replaced per switch | Initially holds `BOOT`; overwritten at runtime by `OVL0_RACE`..`OVL5_MOVIE`. |
-| `RESIDENT` kernel | `0x8005D600..0x800A8D5B` | 301.8 KiB | Permanent | `crt0`, overlay dispatcher, gzip/LZSS, CD stream VM, GTE car renderers, 24-voice SPU engine, C++ view loops, memory cards, `CRUNTIME.LIB`, PsyQ 4.6/4.7. |
+| `RESIDENT` kernel | `0x8005D600..0x800A8D5B` | 301.8 KiB | Permanent | `crt0`, overlay dispatcher, gzip/LZSS, CD stream VM, GTE car renderers, 24-voice SPU engine, C++ view loops, memory cards, `CRUNTIME.LIB`, Sony Runtime Library 4.6/4.7. |
 | Shared overlay BSS scratch | `0x800A8D5C..0x801C93AF` | 1,153.6 KiB | Cleared per switch | `.sbss`/`.bss` of whichever overlay is active; temporarily stages ~290 KiB `GT2.OVL` on retail 2 MiB consoles. |
 | `RESIDENT` persistent BSS | `0x801C93B0..0x801F0D5F` | 158.4 KiB | Zeroed once in `crt0` | Survives all overlay switches (`g_volume_directory`, `g_overlay_archive_table`, `g_cd_stream_state`, `g_sound_voice_state`, `g_game_state`, `g_display_vsync_state`, `g_card_manager_state`, `g_pad_ports_state`). |
 | CRT block heap and stack | `0x801F0D60..0x801FFF00` | 60.7 KiB | Permanent | 0 B heap on 5 of 6 retail 2 MiB discs (3,680 B on `japan/arcade`), reserving 64 KiB stack headroom below `0x801FFF00`; expands to ~6 MiB on 8 MiB devkits. |
@@ -67,7 +67,7 @@ flowchart TD
 
 ## Custom ISO-9660 scanner and `GT2.VOL` / `GT2.OVL` indexing
 
-Gran Turismo 2 never links PsyQ `CdSearchFile`. `BOOT` embeds its own ISO-9660 reader
+Gran Turismo 2 never links Sony Runtime Library `CdSearchFile`. `BOOT` embeds its own ISO-9660 reader
 (`src/BOOT/boot_iso_*.c`, `src/BOOT/boot_disc_index.c`) layered on `cd_stream_seek_sector`
 (`src/RESIDENT/cd/cd_stream_seek.c`, falling through into `cd_stream_seek_bytes()`):
 

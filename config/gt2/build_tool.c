@@ -3030,10 +3030,27 @@ typedef struct {
     char *file;
     char *sha256;
     char *kit_var;
-    int is_dos;
+    int is_dos; /* 0 = win32, 1 = dos, 2 = host (native override) */
     char *kit_dir;
+    char *override_path;
     char resolved[4096];
 } PbTool;
+
+static const char *pb_tool_mode_name(int mode) {
+    if (mode == 1) return "dos";
+    if (mode == 2) return "host";
+    return "win32";
+}
+
+static int pb_ends_with_exe_ci(const char *path) {
+    size_t n = strlen(path);
+    if (n < 4u) return 0;
+    const char *e = path + n - 4u;
+    return e[0] == '.'
+        && (e[1] == 'e' || e[1] == 'E')
+        && (e[2] == 'x' || e[2] == 'X')
+        && (e[3] == 'e' || e[3] == 'E');
+}
 
 typedef struct {
     char *scope;
@@ -3206,7 +3223,7 @@ static int pb_run_tool(
     PbStrVec av = { NULL, 0u, 0u };
     char nat_tool[4096];
     bt_to_native_path(tool_path, nat_tool, sizeof(nat_tool));
-    if (is_dos) {
+    if (is_dos == 1) {
         if (ctx->dos_runner_bin[0]) {
             pb_sv_push(&av, ctx->dos_runner_bin);
             if (ctx->dos_runner_args[0]) pb_sv_push_ws(&av, ctx->dos_runner_args);
@@ -3221,6 +3238,8 @@ static int pb_run_tool(
             pb_sv_free(&av);
             return 1;
         }
+    } else if (is_dos == 2 && !pb_ends_with_exe_ci(tool_path)) {
+        pb_sv_push(&av, nat_tool);
     } else {
         if (ctx->win32_runner[0]) {
             pb_sv_push_ws(&av, ctx->win32_runner);
@@ -3244,9 +3263,9 @@ static int pb_run_tool(
     }
     av.items[av.len] = NULL;
 
-    if (is_dos) bt_mutex_lock(&ctx->dos_lock);
+    if (is_dos == 1) bt_mutex_lock(&ctx->dos_lock);
     int rc = bt_spawn((const char *const *)av.items, cwd, tmpdir, stdout_path, stderr_path);
-    if (is_dos) bt_mutex_unlock(&ctx->dos_lock);
+    if (is_dos == 1) bt_mutex_unlock(&ctx->dos_lock);
     pb_sv_free(&av);
     return rc;
 }
@@ -3315,7 +3334,7 @@ static int pb_run_cpp_with_retry(
 ) {
     int rc = 1;
     for (int attempt = 0; attempt < 3; attempt++) {
-        rc = pb_run_tool(ctx, 0, ctx->t_cpp->resolved, args, n_args, cwd, tmpdir, err_path, err_path);
+        rc = pb_run_tool(ctx, ctx->t_cpp->is_dos, ctx->t_cpp->resolved, args, n_args, cwd, tmpdir, err_path, err_path);
         if (rc == 0 || !pb_is_transient_cpp_crash(rc)) break;
     }
     return rc;
@@ -3520,10 +3539,10 @@ static int pb_compile_unit_worker(size_t idx, void *vctx) {
         Sha256Ctx sc;
         sha256_init(&sc);
         const char *kparts[] = {
-            "c", "v2", ctx->tool_sha, isha, u->cc1_path, u->cc1_dos ? "dos" : "win32",
-            u->cflags, u->as_path, u->as_dos ? "dos" : "win32", u->div_checks ? "yes" : "no",
+            "c", "v2", ctx->tool_sha, isha, u->cc1_path, pb_tool_mode_name(u->cc1_dos),
+            u->cflags, u->as_path, pb_tool_mode_name(u->as_dos), u->div_checks ? "yes" : "no",
             u->src_prefix ? "yes" : "no", ctx->t_dmpsx ? ctx->t_dmpsx->resolved : "",
-            ctx->t_dmpsx ? (ctx->t_dmpsx->is_dos ? "dos" : "win32") : ""
+            ctx->t_dmpsx ? pb_tool_mode_name(ctx->t_dmpsx->is_dos) : ""
         };
         for (size_t i = 0; i < sizeof(kparts) / sizeof(kparts[0]); i++) {
             sha256_update(&sc, (const uint8_t *)kparts[i], strlen(kparts[i]) + 1u);
@@ -4045,6 +4064,7 @@ static int pb_ps1_build(const char *plan_path) {
             t->kit_var = xstrdup(cols[4]);
             t->is_dos = atoi(cols[5]);
             t->kit_dir = xstrdup(cols[6]);
+            t->override_path = (nc >= 8u && cols[7][0]) ? xstrdup(cols[7]) : xstrdup("");
         }
     }
     fclose(pf);
@@ -4072,6 +4092,16 @@ static int pb_ps1_build(const char *plan_path) {
     int tool_err = 0;
     for (size_t i = 0; i < ctx.n_tools; i++) {
         PbTool *t = &ctx.tools[i];
+        if (t->override_path[0]) {
+            if (!bt_file_exists(t->override_path)) {
+                fprintf(stderr, "error: native override for %s not found: %s\n", t->file, t->override_path);
+                tool_err = 1;
+            } else {
+                snprintf(t->resolved, sizeof(t->resolved), "%s", t->override_path);
+                t->is_dos = 2;
+            }
+            continue;
+        }
         PbStrVec roots = { NULL, 0u, 0u };
         if (t->kit_dir[0]) pb_sv_push(&roots, t->kit_dir);
         for (size_t j = 0; j < ctx.kit_roots.len; j++) pb_sv_push(&roots, ctx.kit_roots.items[j]);
@@ -4505,12 +4535,1249 @@ static int pb_ps1_build(const char *plan_path) {
     return 0;
 }
 
+/* ---- Pure ISO C99 GNU gzip 1.2.4 -9 deflate & gzip-table container packer ---- */
+
+#define GZ124_WSIZE 0x8000u
+#define GZ124_WMASK (GZ124_WSIZE - 1u)
+#define GZ124_HASH_BITS 15u
+#define GZ124_HASH_SIZE (1u << GZ124_HASH_BITS)
+#define GZ124_HASH_MASK (GZ124_HASH_SIZE - 1u)
+#define GZ124_H_SHIFT ((GZ124_HASH_BITS + GZ124_MIN_MATCH - 1u) / GZ124_MIN_MATCH)
+#define GZ124_MIN_MATCH 3u
+#define GZ124_MAX_MATCH 258u
+#define GZ124_MIN_LOOKAHEAD (GZ124_MAX_MATCH + GZ124_MIN_MATCH + 1u)
+#define GZ124_MAX_DIST (GZ124_WSIZE - GZ124_MIN_LOOKAHEAD)
+#define GZ124_NIL 0u
+
+#define GZ124_MAX_BITS 15
+#define GZ124_MAX_BL_BITS 7
+#define GZ124_LENGTH_CODES 29
+#define GZ124_LITERALS 256
+#define GZ124_END_BLOCK 256
+#define GZ124_L_CODES (GZ124_LITERALS + 1 + GZ124_LENGTH_CODES)
+#define GZ124_D_CODES 30
+#define GZ124_BL_CODES 19
+#define GZ124_HEAP_SIZE (2 * GZ124_L_CODES + 1)
+
+#define GZ124_STORED_BLOCK 0
+#define GZ124_STATIC_TREES 1
+#define GZ124_DYN_TREES 2
+#define GZ124_LIT_BUFSIZE 0x8000u
+#define GZ124_DIST_BUFSIZE 0x8000u
+#define GZ124_REP_3_6 16
+#define GZ124_REPZ_3_10 17
+#define GZ124_REPZ_11_138 18
+
+typedef struct {
+    union {
+        uint16_t freq;
+        uint16_t code;
+    } fc;
+    union {
+        uint16_t dad;
+        uint16_t len;
+    } dl;
+} Gz124CtData;
+
+typedef struct {
+    Gz124CtData *dyn_tree;
+    Gz124CtData *static_tree;
+    const int *extra_bits;
+    int extra_base;
+    int elems;
+    int max_length;
+    int max_code;
+} Gz124TreeDesc;
+
+static const int GZ124_EXTRA_LBITS[GZ124_LENGTH_CODES] = {
+    0,0,0,0,0,0,0,0,1,1,1,1,2,2,2,2,3,3,3,3,4,4,4,4,5,5,5,5,0
+};
+static const int GZ124_EXTRA_DBITS[GZ124_D_CODES] = {
+    0,0,0,0,1,1,2,2,3,3,4,4,5,5,6,6,7,7,8,8,9,9,10,10,11,11,12,12,13,13
+};
+static const int GZ124_EXTRA_BLBITS[GZ124_BL_CODES] = {
+    0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,2,3,7
+};
+static const uint8_t GZ124_BL_ORDER[GZ124_BL_CODES] = {
+    16,17,18,0,8,7,9,6,10,5,11,4,12,3,13,2,14,1,15
+};
+
+typedef struct {
+    const uint8_t *in_ptr;
+    size_t in_len;
+    size_t in_pos;
+
+    uint8_t *out_buf;
+    size_t out_cap;
+    size_t out_len;
+
+    uint16_t bi_buf;
+    int bi_valid;
+
+    /* Extra guard tail keeps unrolled longest_match reads strictly in bounds near EOF. */
+    uint8_t window[2u * GZ124_WSIZE + GZ124_MAX_MATCH + 16u];
+    uint16_t prev[GZ124_WSIZE];
+    uint16_t head[GZ124_HASH_SIZE];
+    unsigned ins_h;
+    long block_start;
+    unsigned strstart;
+    unsigned match_start;
+    int eofile;
+    unsigned lookahead;
+    unsigned prev_length;
+    unsigned max_chain_length;
+    unsigned max_lazy_match;
+    unsigned good_match;
+    int nice_match;
+
+    Gz124CtData dyn_ltree[GZ124_HEAP_SIZE];
+    Gz124CtData dyn_dtree[2 * GZ124_D_CODES + 1];
+    Gz124CtData static_ltree[GZ124_L_CODES + 2];
+    Gz124CtData static_dtree[GZ124_D_CODES];
+    Gz124CtData bl_tree[2 * GZ124_BL_CODES + 1];
+
+    Gz124TreeDesc l_desc;
+    Gz124TreeDesc d_desc;
+    Gz124TreeDesc bl_desc;
+
+    uint16_t bl_count[GZ124_MAX_BITS + 1];
+    int heap[2 * GZ124_L_CODES + 1];
+    int heap_len;
+    int heap_max;
+    uint8_t depth[2 * GZ124_L_CODES + 1];
+
+    uint8_t length_code[GZ124_MAX_MATCH - GZ124_MIN_MATCH + 1];
+    uint8_t dist_code[512];
+    int base_length[GZ124_LENGTH_CODES];
+    int base_dist[GZ124_D_CODES];
+
+    uint8_t l_buf[GZ124_LIT_BUFSIZE];
+    uint16_t d_buf[GZ124_DIST_BUFSIZE];
+    uint8_t flag_buf[GZ124_LIT_BUFSIZE / 8u];
+    unsigned last_lit;
+    unsigned last_dist;
+    unsigned last_flags;
+    uint8_t flags;
+    uint8_t flag_bit;
+
+    uint32_t opt_len;
+    uint32_t static_len;
+    uint32_t compressed_len;
+    uint32_t input_len;
+} Gz124State;
+
+static void gz124_out_byte(Gz124State *s, uint8_t b) {
+    if (s->out_len == s->out_cap) {
+        s->out_cap = s->out_cap ? s->out_cap * 2u : 65536u;
+        s->out_buf = (uint8_t *)xrealloc(s->out_buf, s->out_cap);
+    }
+    s->out_buf[s->out_len++] = b;
+}
+
+static void gz124_out_short(Gz124State *s, uint16_t w) {
+    gz124_out_byte(s, (uint8_t)(w & 0xffu));
+    gz124_out_byte(s, (uint8_t)((w >> 8) & 0xffu));
+}
+
+static void gz124_send_bits(Gz124State *s, int value, int length) {
+    if (s->bi_valid > 16 - length) {
+        s->bi_buf |= (uint16_t)((unsigned)value << s->bi_valid);
+        gz124_out_short(s, s->bi_buf);
+        s->bi_buf = (uint16_t)((unsigned)value >> (16 - s->bi_valid));
+        s->bi_valid += length - 16;
+    } else {
+        s->bi_buf |= (uint16_t)((unsigned)value << s->bi_valid);
+        s->bi_valid += length;
+    }
+}
+
+static unsigned gz124_bi_reverse(unsigned code, int len) {
+    unsigned res = 0u;
+    do {
+        res |= code & 1u;
+        code >>= 1;
+        res <<= 1;
+    } while (--len > 0);
+    return res >> 1;
+}
+
+static void gz124_bi_windup(Gz124State *s) {
+    if (s->bi_valid > 8) {
+        gz124_out_short(s, s->bi_buf);
+    } else if (s->bi_valid > 0) {
+        gz124_out_byte(s, (uint8_t)s->bi_buf);
+    }
+    s->bi_buf = 0u;
+    s->bi_valid = 0;
+}
+
+static void gz124_copy_block(Gz124State *s, const uint8_t *buf, unsigned len, int header) {
+    gz124_bi_windup(s);
+    if (header) {
+        gz124_out_short(s, (uint16_t)len);
+        gz124_out_short(s, (uint16_t)~len);
+    }
+    while (len--) {
+        gz124_out_byte(s, *buf++);
+    }
+}
+
+static void gz124_gen_codes(Gz124State *s, Gz124CtData *tree, int max_code) {
+    uint16_t next_code[GZ124_MAX_BITS + 1];
+    uint16_t code = 0u;
+    int bits, n;
+    for (bits = 1; bits <= GZ124_MAX_BITS; bits++) {
+        code = (uint16_t)((code + s->bl_count[bits - 1]) << 1);
+        next_code[bits] = code;
+    }
+    for (n = 0; n <= max_code; n++) {
+        int len = tree[n].dl.len;
+        if (len == 0) continue;
+        tree[n].fc.code = (uint16_t)gz124_bi_reverse(next_code[len]++, len);
+    }
+}
+
+static void gz124_init_block(Gz124State *s) {
+    int n;
+    for (n = 0; n < GZ124_L_CODES; n++) s->dyn_ltree[n].fc.freq = 0u;
+    for (n = 0; n < GZ124_D_CODES; n++) s->dyn_dtree[n].fc.freq = 0u;
+    for (n = 0; n < GZ124_BL_CODES; n++) s->bl_tree[n].fc.freq = 0u;
+    s->dyn_ltree[GZ124_END_BLOCK].fc.freq = 1u;
+    s->opt_len = 0u;
+    s->static_len = 0u;
+    s->last_lit = 0u;
+    s->last_dist = 0u;
+    s->last_flags = 0u;
+    s->flags = 0u;
+    s->flag_bit = 1u;
+}
+
+static void gz124_ct_init(Gz124State *s) {
+    int n, length = 0, code, dist, bits;
+    s->compressed_len = 0u;
+    s->input_len = 0u;
+
+    for (code = 0; code < GZ124_LENGTH_CODES - 1; code++) {
+        s->base_length[code] = length;
+        for (n = 0; n < (1 << GZ124_EXTRA_LBITS[code]); n++) {
+            s->length_code[length++] = (uint8_t)code;
+        }
+    }
+    s->length_code[length - 1] = (uint8_t)code;
+
+    dist = 0;
+    for (code = 0; code < 16; code++) {
+        s->base_dist[code] = dist;
+        for (n = 0; n < (1 << GZ124_EXTRA_DBITS[code]); n++) {
+            s->dist_code[dist++] = (uint8_t)code;
+        }
+    }
+    dist >>= 7;
+    for (; code < GZ124_D_CODES; code++) {
+        s->base_dist[code] = dist << 7;
+        for (n = 0; n < (1 << (GZ124_EXTRA_DBITS[code] - 7)); n++) {
+            s->dist_code[256 + dist++] = (uint8_t)code;
+        }
+    }
+
+    for (bits = 0; bits <= GZ124_MAX_BITS; bits++) s->bl_count[bits] = 0u;
+    n = 0;
+    while (n <= 143) { s->static_ltree[n++].dl.len = 8u; s->bl_count[8]++; }
+    while (n <= 255) { s->static_ltree[n++].dl.len = 9u; s->bl_count[9]++; }
+    while (n <= 279) { s->static_ltree[n++].dl.len = 7u; s->bl_count[7]++; }
+    while (n <= 287) { s->static_ltree[n++].dl.len = 8u; s->bl_count[8]++; }
+    gz124_gen_codes(s, s->static_ltree, GZ124_L_CODES + 1);
+
+    for (n = 0; n < GZ124_D_CODES; n++) {
+        s->static_dtree[n].dl.len = 5u;
+        s->static_dtree[n].fc.code = (uint16_t)gz124_bi_reverse((unsigned)n, 5);
+    }
+
+    s->l_desc.dyn_tree = s->dyn_ltree;
+    s->l_desc.static_tree = s->static_ltree;
+    s->l_desc.extra_bits = GZ124_EXTRA_LBITS;
+    s->l_desc.extra_base = GZ124_LITERALS + 1;
+    s->l_desc.elems = GZ124_L_CODES;
+    s->l_desc.max_length = GZ124_MAX_BITS;
+    s->l_desc.max_code = 0;
+
+    s->d_desc.dyn_tree = s->dyn_dtree;
+    s->d_desc.static_tree = s->static_dtree;
+    s->d_desc.extra_bits = GZ124_EXTRA_DBITS;
+    s->d_desc.extra_base = 0;
+    s->d_desc.elems = GZ124_D_CODES;
+    s->d_desc.max_length = GZ124_MAX_BITS;
+    s->d_desc.max_code = 0;
+
+    s->bl_desc.dyn_tree = s->bl_tree;
+    s->bl_desc.static_tree = NULL;
+    s->bl_desc.extra_bits = GZ124_EXTRA_BLBITS;
+    s->bl_desc.extra_base = 0;
+    s->bl_desc.elems = GZ124_BL_CODES;
+    s->bl_desc.max_length = GZ124_MAX_BL_BITS;
+    s->bl_desc.max_code = 0;
+
+    gz124_init_block(s);
+}
+
+#define GZ124_SMALLER(tree, n, m) \
+    ((tree)[n].fc.freq < (tree)[m].fc.freq || \
+     ((tree)[n].fc.freq == (tree)[m].fc.freq && s->depth[n] <= s->depth[m]))
+
+static void gz124_pqdownheap(Gz124State *s, Gz124CtData *tree, int k) {
+    int v = s->heap[k];
+    int j = k << 1;
+    while (j <= s->heap_len) {
+        if (j < s->heap_len && GZ124_SMALLER(tree, s->heap[j + 1], s->heap[j])) j++;
+        if (GZ124_SMALLER(tree, v, s->heap[j])) break;
+        s->heap[k] = s->heap[j];
+        k = j;
+        j <<= 1;
+    }
+    s->heap[k] = v;
+}
+
+static void gz124_gen_bitlen(Gz124State *s, Gz124TreeDesc *desc) {
+    Gz124CtData *tree = desc->dyn_tree;
+    const int *extra = desc->extra_bits;
+    int base = desc->extra_base;
+    int max_code = desc->max_code;
+    int max_length = desc->max_length;
+    Gz124CtData *stree = desc->static_tree;
+    int h, n, m, bits, xbits;
+    uint16_t f;
+    int overflow = 0;
+
+    for (bits = 0; bits <= GZ124_MAX_BITS; bits++) s->bl_count[bits] = 0u;
+    tree[s->heap[s->heap_max]].dl.len = 0u;
+
+    for (h = s->heap_max + 1; h < GZ124_HEAP_SIZE; h++) {
+        n = s->heap[h];
+        bits = (int)tree[tree[n].dl.dad].dl.len + 1;
+        if (bits > max_length) { bits = max_length; overflow++; }
+        tree[n].dl.len = (uint16_t)bits;
+        if (n > max_code) continue;
+        s->bl_count[bits]++;
+        xbits = 0;
+        if (n >= base) xbits = extra[n - base];
+        f = tree[n].fc.freq;
+        s->opt_len += (uint32_t)f * (uint32_t)(bits + xbits);
+        if (stree) s->static_len += (uint32_t)f * (uint32_t)(stree[n].dl.len + xbits);
+    }
+    if (overflow == 0) return;
+
+    do {
+        bits = max_length - 1;
+        while (s->bl_count[bits] == 0u) bits--;
+        s->bl_count[bits]--;
+        s->bl_count[bits + 1] = (uint16_t)(s->bl_count[bits + 1] + 2u);
+        s->bl_count[max_length]--;
+        overflow -= 2;
+    } while (overflow > 0);
+
+    for (bits = max_length; bits != 0; bits--) {
+        n = (int)s->bl_count[bits];
+        while (n != 0) {
+            m = s->heap[--h];
+            if (m > max_code) continue;
+            if (tree[m].dl.len != (uint16_t)bits) {
+                s->opt_len = (uint32_t)((int32_t)s->opt_len + ((int32_t)bits - (int32_t)tree[m].dl.len) * (int32_t)tree[m].fc.freq);
+                tree[m].dl.len = (uint16_t)bits;
+            }
+            n--;
+        }
+    }
+}
+
+static void gz124_build_tree(Gz124State *s, Gz124TreeDesc *desc) {
+    Gz124CtData *tree = desc->dyn_tree;
+    Gz124CtData *stree = desc->static_tree;
+    int elems = desc->elems;
+    int n, m;
+    int max_code = -1;
+    int node = elems;
+
+    s->heap_len = 0;
+    s->heap_max = GZ124_HEAP_SIZE;
+
+    for (n = 0; n < elems; n++) {
+        if (tree[n].fc.freq != 0u) {
+            s->heap[++s->heap_len] = max_code = n;
+            s->depth[n] = 0u;
+        } else {
+            tree[n].dl.len = 0u;
+        }
+    }
+
+    while (s->heap_len < 2) {
+        int new_node = s->heap[++s->heap_len] = (max_code < 2 ? ++max_code : 0);
+        tree[new_node].fc.freq = 1u;
+        s->depth[new_node] = 0u;
+        s->opt_len--;
+        if (stree) s->static_len -= (uint32_t)stree[new_node].dl.len;
+    }
+    desc->max_code = max_code;
+
+    for (n = s->heap_len / 2; n >= 1; n--) gz124_pqdownheap(s, tree, n);
+
+    do {
+        n = s->heap[1];
+        s->heap[1] = s->heap[s->heap_len--];
+        gz124_pqdownheap(s, tree, 1);
+        m = s->heap[1];
+
+        s->heap[--s->heap_max] = n;
+        s->heap[--s->heap_max] = m;
+
+        tree[node].fc.freq = (uint16_t)(tree[n].fc.freq + tree[m].fc.freq);
+        s->depth[node] = (uint8_t)((s->depth[n] >= s->depth[m] ? s->depth[n] : s->depth[m]) + 1u);
+        tree[n].dl.dad = tree[m].dl.dad = (uint16_t)node;
+        s->heap[1] = node++;
+        gz124_pqdownheap(s, tree, 1);
+    } while (s->heap_len >= 2);
+
+    s->heap[--s->heap_max] = s->heap[1];
+    gz124_gen_bitlen(s, desc);
+    gz124_gen_codes(s, tree, max_code);
+}
+
+static void gz124_scan_tree(Gz124State *s, Gz124CtData *tree, int max_code) {
+    int n;
+    int prevlen = -1;
+    int curlen;
+    int nextlen = (int)tree[0].dl.len;
+    int count = 0;
+    int max_count = 7;
+    int min_count = 4;
+
+    if (nextlen == 0) { max_count = 138; min_count = 3; }
+    tree[max_code + 1].dl.len = 0xffffu;
+
+    for (n = 0; n <= max_code; n++) {
+        curlen = nextlen;
+        nextlen = (int)tree[n + 1].dl.len;
+        if (++count < max_count && curlen == nextlen) {
+            continue;
+        } else if (count < min_count) {
+            s->bl_tree[curlen].fc.freq = (uint16_t)(s->bl_tree[curlen].fc.freq + (uint16_t)count);
+        } else if (curlen != 0) {
+            if (curlen != prevlen) s->bl_tree[curlen].fc.freq++;
+            s->bl_tree[GZ124_REP_3_6].fc.freq++;
+        } else if (count <= 10) {
+            s->bl_tree[GZ124_REPZ_3_10].fc.freq++;
+        } else {
+            s->bl_tree[GZ124_REPZ_11_138].fc.freq++;
+        }
+        count = 0;
+        prevlen = curlen;
+        if (nextlen == 0) {
+            max_count = 138; min_count = 3;
+        } else if (curlen == nextlen) {
+            max_count = 6; min_count = 3;
+        } else {
+            max_count = 7; min_count = 4;
+        }
+    }
+}
+
+static void gz124_send_tree(Gz124State *s, Gz124CtData *tree, int max_code) {
+    int n;
+    int prevlen = -1;
+    int curlen;
+    int nextlen = (int)tree[0].dl.len;
+    int count = 0;
+    int max_count = 7;
+    int min_count = 4;
+
+    if (nextlen == 0) { max_count = 138; min_count = 3; }
+
+    for (n = 0; n <= max_code; n++) {
+        curlen = nextlen;
+        nextlen = (int)tree[n + 1].dl.len;
+        if (++count < max_count && curlen == nextlen) {
+            continue;
+        } else if (count < min_count) {
+            do { gz124_send_bits(s, s->bl_tree[curlen].fc.code, s->bl_tree[curlen].dl.len); } while (--count != 0);
+        } else if (curlen != 0) {
+            if (curlen != prevlen) {
+                gz124_send_bits(s, s->bl_tree[curlen].fc.code, s->bl_tree[curlen].dl.len);
+                count--;
+            }
+            gz124_send_bits(s, s->bl_tree[GZ124_REP_3_6].fc.code, s->bl_tree[GZ124_REP_3_6].dl.len);
+            gz124_send_bits(s, count - 3, 2);
+        } else if (count <= 10) {
+            gz124_send_bits(s, s->bl_tree[GZ124_REPZ_3_10].fc.code, s->bl_tree[GZ124_REPZ_3_10].dl.len);
+            gz124_send_bits(s, count - 3, 3);
+        } else {
+            gz124_send_bits(s, s->bl_tree[GZ124_REPZ_11_138].fc.code, s->bl_tree[GZ124_REPZ_11_138].dl.len);
+            gz124_send_bits(s, count - 11, 7);
+        }
+        count = 0;
+        prevlen = curlen;
+        if (nextlen == 0) {
+            max_count = 138; min_count = 3;
+        } else if (curlen == nextlen) {
+            max_count = 6; min_count = 3;
+        } else {
+            max_count = 7; min_count = 4;
+        }
+    }
+}
+
+static int gz124_build_bl_tree(Gz124State *s) {
+    int max_blindex;
+    gz124_scan_tree(s, s->dyn_ltree, s->l_desc.max_code);
+    gz124_scan_tree(s, s->dyn_dtree, s->d_desc.max_code);
+    gz124_build_tree(s, &s->bl_desc);
+    for (max_blindex = GZ124_BL_CODES - 1; max_blindex >= 3; max_blindex--) {
+        if (s->bl_tree[GZ124_BL_ORDER[max_blindex]].dl.len != 0u) break;
+    }
+    s->opt_len += (uint32_t)(3 * (max_blindex + 1) + 5 + 5 + 4);
+    return max_blindex;
+}
+
+static void gz124_send_all_trees(Gz124State *s, int lcodes, int dcodes, int blcodes) {
+    int rank;
+    gz124_send_bits(s, lcodes - 257, 5);
+    gz124_send_bits(s, dcodes - 1, 5);
+    gz124_send_bits(s, blcodes - 4, 4);
+    for (rank = 0; rank < blcodes; rank++) {
+        gz124_send_bits(s, s->bl_tree[GZ124_BL_ORDER[rank]].dl.len, 3);
+    }
+    gz124_send_tree(s, s->dyn_ltree, lcodes - 1);
+    gz124_send_tree(s, s->dyn_dtree, dcodes - 1);
+}
+
+static void gz124_compress_block(Gz124State *s, Gz124CtData *ltree, Gz124CtData *dtree) {
+    unsigned dist;
+    int lc;
+    unsigned lx = 0u;
+    unsigned dx = 0u;
+    unsigned fx = 0u;
+    uint8_t flag = 0u;
+    unsigned code;
+    int extra;
+
+    if (s->last_lit != 0u) do {
+        if ((lx & 7u) == 0u) flag = s->flag_buf[fx++];
+        lc = (int)s->l_buf[lx++];
+        if ((flag & 1u) == 0u) {
+            gz124_send_bits(s, ltree[lc].fc.code, ltree[lc].dl.len);
+        } else {
+            code = s->length_code[lc];
+            gz124_send_bits(s, ltree[code + GZ124_LITERALS + 1u].fc.code, ltree[code + GZ124_LITERALS + 1u].dl.len);
+            extra = GZ124_EXTRA_LBITS[code];
+            if (extra != 0) {
+                lc -= s->base_length[code];
+                gz124_send_bits(s, lc, extra);
+            }
+            dist = s->d_buf[dx++];
+            code = (dist < 256u) ? s->dist_code[dist] : s->dist_code[256u + (dist >> 7)];
+            gz124_send_bits(s, dtree[code].fc.code, dtree[code].dl.len);
+            extra = GZ124_EXTRA_DBITS[code];
+            if (extra != 0) {
+                dist -= (unsigned)s->base_dist[code];
+                gz124_send_bits(s, (int)dist, extra);
+            }
+        }
+        flag >>= 1;
+    } while (lx < s->last_lit);
+
+    gz124_send_bits(s, ltree[GZ124_END_BLOCK].fc.code, ltree[GZ124_END_BLOCK].dl.len);
+}
+
+static void gz124_flush_block(Gz124State *s, const uint8_t *buf, uint32_t stored_len, int eof) {
+    uint32_t opt_lenb, static_lenb;
+    int max_blindex;
+
+    s->flag_buf[s->last_flags] = s->flags;
+    gz124_build_tree(s, &s->l_desc);
+    gz124_build_tree(s, &s->d_desc);
+    max_blindex = gz124_build_bl_tree(s);
+
+    opt_lenb = (s->opt_len + 3u + 7u) >> 3;
+    static_lenb = (s->static_len + 3u + 7u) >> 3;
+    s->input_len += stored_len;
+
+    if (static_lenb <= opt_lenb) opt_lenb = static_lenb;
+
+    if (stored_len + 4u <= opt_lenb && buf != NULL) {
+        gz124_send_bits(s, (GZ124_STORED_BLOCK << 1) + eof, 3);
+        s->compressed_len = (s->compressed_len + 3u + 7u) & ~7u;
+        s->compressed_len += (stored_len + 4u) << 3;
+        gz124_copy_block(s, buf, (unsigned)stored_len, 1);
+    } else if (static_lenb == opt_lenb) {
+        gz124_send_bits(s, (GZ124_STATIC_TREES << 1) + eof, 3);
+        gz124_compress_block(s, s->static_ltree, s->static_dtree);
+        s->compressed_len += 3u + s->static_len;
+    } else {
+        gz124_send_bits(s, (GZ124_DYN_TREES << 1) + eof, 3);
+        gz124_send_all_trees(s, s->l_desc.max_code + 1, s->d_desc.max_code + 1, max_blindex + 1);
+        gz124_compress_block(s, s->dyn_ltree, s->dyn_dtree);
+        s->compressed_len += 3u + s->opt_len;
+    }
+    gz124_init_block(s);
+    if (eof) {
+        gz124_bi_windup(s);
+        s->compressed_len += 7u;
+    }
+}
+
+static int gz124_ct_tally(Gz124State *s, int dist, int lc) {
+    s->l_buf[s->last_lit++] = (uint8_t)lc;
+    if (dist == 0) {
+        s->dyn_ltree[lc].fc.freq++;
+    } else {
+        dist--;
+        s->dyn_ltree[s->length_code[lc] + GZ124_LITERALS + 1].fc.freq++;
+        s->dyn_dtree[(dist < 256) ? s->dist_code[dist] : s->dist_code[256 + (dist >> 7)]].fc.freq++;
+        s->d_buf[s->last_dist++] = (uint16_t)dist;
+        s->flags |= s->flag_bit;
+    }
+    s->flag_bit = (uint8_t)(s->flag_bit << 1);
+    if ((s->last_lit & 7u) == 0u) {
+        s->flag_buf[s->last_flags++] = s->flags;
+        s->flags = 0u;
+        s->flag_bit = 1u;
+    }
+    if ((s->last_lit & 0xfffu) == 0u) {
+        uint32_t out_length = (uint32_t)s->last_lit * 8u;
+        uint32_t in_length = (uint32_t)s->strstart - (uint32_t)s->block_start;
+        int dcode;
+        for (dcode = 0; dcode < GZ124_D_CODES; dcode++) {
+            out_length += (uint32_t)s->dyn_dtree[dcode].fc.freq * (uint32_t)(5 + GZ124_EXTRA_DBITS[dcode]);
+        }
+        out_length >>= 3;
+        if (s->last_dist < s->last_lit / 2u && out_length < in_length / 2u) {
+            return 1;
+        }
+    }
+    return (s->last_lit == GZ124_LIT_BUFSIZE - 1u || s->last_dist == GZ124_DIST_BUFSIZE);
+}
+
+static unsigned gz124_read_buf(Gz124State *s, uint8_t *buf, unsigned size) {
+    size_t rem = s->in_len - s->in_pos;
+    unsigned n;
+    if (rem == 0u) return 0u;
+    n = (rem < (size_t)size) ? (unsigned)rem : size;
+    memcpy(buf, s->in_ptr + s->in_pos, n);
+    s->in_pos += n;
+    return n;
+}
+
+static void gz124_fill_window(Gz124State *s) {
+    unsigned n, m;
+    unsigned more = (unsigned)(2u * GZ124_WSIZE - (uint32_t)s->lookahead - (uint32_t)s->strstart);
+    if (more == (unsigned)-1) {
+        more--;
+    } else if (s->strstart >= GZ124_WSIZE + GZ124_MAX_DIST) {
+        memcpy(s->window, s->window + GZ124_WSIZE, GZ124_WSIZE);
+        s->match_start -= GZ124_WSIZE;
+        s->strstart -= GZ124_WSIZE;
+        s->block_start -= (long)GZ124_WSIZE;
+        for (n = 0u; n < GZ124_HASH_SIZE; n++) {
+            m = s->head[n];
+            s->head[n] = (uint16_t)(m >= GZ124_WSIZE ? m - GZ124_WSIZE : GZ124_NIL);
+        }
+        for (n = 0u; n < GZ124_WSIZE; n++) {
+            m = s->prev[n];
+            s->prev[n] = (uint16_t)(m >= GZ124_WSIZE ? m - GZ124_WSIZE : GZ124_NIL);
+        }
+        more += GZ124_WSIZE;
+    }
+    if (!s->eofile) {
+        n = gz124_read_buf(s, s->window + s->strstart + s->lookahead, more);
+        if (n == 0u) {
+            s->eofile = 1;
+        } else {
+            s->lookahead += n;
+        }
+    }
+}
+
+static int gz124_longest_match(Gz124State *s, unsigned cur_match) {
+    unsigned chain_length = s->max_chain_length;
+    uint8_t *scan = s->window + s->strstart;
+    uint8_t *match;
+    int len;
+    int best_len = (int)s->prev_length;
+    unsigned limit = s->strstart > GZ124_MAX_DIST ? s->strstart - GZ124_MAX_DIST : GZ124_NIL;
+    uint8_t *strend = s->window + s->strstart + GZ124_MAX_MATCH;
+    uint8_t scan_end1 = scan[best_len - 1];
+    uint8_t scan_end = scan[best_len];
+    int nice = s->nice_match;
+
+    if (s->prev_length >= s->good_match) {
+        chain_length >>= 2;
+    }
+
+    do {
+        match = s->window + cur_match;
+        if (match[best_len] != scan_end ||
+            match[best_len - 1] != scan_end1 ||
+            *match != *scan ||
+            *++match != scan[1]) {
+            continue;
+        }
+        scan += 2;
+        match++;
+        do {
+        } while (*++scan == *++match && *++scan == *++match &&
+                 *++scan == *++match && *++scan == *++match &&
+                 *++scan == *++match && *++scan == *++match &&
+                 *++scan == *++match && *++scan == *++match &&
+                 scan < strend);
+        len = (int)(GZ124_MAX_MATCH - (unsigned)(strend - scan));
+        scan = strend - GZ124_MAX_MATCH;
+
+        if (len > best_len) {
+            s->match_start = cur_match;
+            best_len = len;
+            if (len >= nice) break;
+            scan_end1 = scan[best_len - 1];
+            scan_end = scan[best_len];
+        }
+    } while ((cur_match = s->prev[cur_match & GZ124_WMASK]) > limit && --chain_length != 0u);
+
+    return best_len;
+}
+
+#define GZ124_INSERT_STRING(s, str, match_head) do { \
+    (s)->ins_h = (((s)->ins_h << GZ124_H_SHIFT) ^ (s)->window[(str) + GZ124_MIN_MATCH - 1u]) & GZ124_HASH_MASK; \
+    (match_head) = (s)->prev[(str) & GZ124_WMASK] = (s)->head[(s)->ins_h]; \
+    (s)->head[(s)->ins_h] = (uint16_t)(str); \
+} while (0)
+
+static void gz124_deflate_level9(Gz124State *s) {
+    unsigned hash_head;
+    unsigned prev_match = 0u;
+    int flush;
+    int match_available = 0;
+    unsigned match_length = GZ124_MIN_MATCH - 1u;
+    unsigned j;
+
+    s->good_match = 32u;
+    s->max_lazy_match = 258u;
+    s->nice_match = 258;
+    s->max_chain_length = 4096u;
+
+    memset(s->head, 0, sizeof(s->head));
+    memset(s->window, 0, sizeof(s->window));
+    s->strstart = 0u;
+    s->block_start = 0;
+    s->eofile = 0;
+    s->lookahead = gz124_read_buf(s, s->window, 2u * GZ124_WSIZE);
+    if (s->lookahead == 0u) {
+        s->eofile = 1;
+    } else {
+        while (s->lookahead < GZ124_MIN_LOOKAHEAD && !s->eofile) gz124_fill_window(s);
+    }
+    s->ins_h = 0u;
+    for (j = 0u; j < GZ124_MIN_MATCH - 1u; j++) {
+        s->ins_h = ((s->ins_h << GZ124_H_SHIFT) ^ s->window[j]) & GZ124_HASH_MASK;
+    }
+
+    while (s->lookahead != 0u) {
+        GZ124_INSERT_STRING(s, s->strstart, hash_head);
+        s->prev_length = match_length;
+        prev_match = s->match_start;
+        match_length = GZ124_MIN_MATCH - 1u;
+
+        if (hash_head != GZ124_NIL && s->prev_length < s->max_lazy_match &&
+            s->strstart - hash_head <= GZ124_MAX_DIST) {
+            match_length = (unsigned)gz124_longest_match(s, hash_head);
+            if (match_length > s->lookahead) match_length = s->lookahead;
+            if (match_length == GZ124_MIN_MATCH && s->strstart - s->match_start > 4096u) {
+                match_length--;
+            }
+        }
+        if (s->prev_length >= GZ124_MIN_MATCH && match_length <= s->prev_length) {
+            flush = gz124_ct_tally(s, (int)(s->strstart - 1u - prev_match), (int)(s->prev_length - GZ124_MIN_MATCH));
+            s->lookahead -= s->prev_length - 1u;
+            s->prev_length -= 2u;
+            do {
+                s->strstart++;
+                GZ124_INSERT_STRING(s, s->strstart, hash_head);
+            } while (--s->prev_length != 0u);
+            match_available = 0;
+            match_length = GZ124_MIN_MATCH - 1u;
+            s->strstart++;
+            if (flush) {
+                gz124_flush_block(s, s->block_start >= 0 ? s->window + s->block_start : NULL,
+                                  (uint32_t)((long)s->strstart - s->block_start), 0);
+                s->block_start = (long)s->strstart;
+            }
+        } else if (match_available) {
+            if (gz124_ct_tally(s, 0, s->window[s->strstart - 1u])) {
+                gz124_flush_block(s, s->block_start >= 0 ? s->window + s->block_start : NULL,
+                                  (uint32_t)((long)s->strstart - s->block_start), 0);
+                s->block_start = (long)s->strstart;
+            }
+            s->strstart++;
+            s->lookahead--;
+        } else {
+            match_available = 1;
+            s->strstart++;
+            s->lookahead--;
+        }
+        while (s->lookahead < GZ124_MIN_LOOKAHEAD && !s->eofile) gz124_fill_window(s);
+    }
+    if (match_available) {
+        (void)gz124_ct_tally(s, 0, s->window[s->strstart - 1u]);
+    }
+    gz124_flush_block(s, s->block_start >= 0 ? s->window + s->block_start : NULL,
+                      (uint32_t)((long)s->strstart - s->block_start), 1);
+}
+
+static uint32_t gz124_crc32(const uint8_t *data, size_t len) {
+    uint32_t crc = 0xffffffffu;
+    size_t i;
+    for (i = 0u; i < len; i++) {
+        int b;
+        crc ^= data[i];
+        for (b = 0; b < 8; b++) {
+            crc = (crc >> 1) ^ ((crc & 1u) ? 0xedb88320u : 0u);
+        }
+    }
+    return ~crc;
+}
+
+static uint8_t *gz124_compress(const uint8_t *in, size_t in_len, uint32_t mtime, size_t *out_len) {
+    Gz124State *s = (Gz124State *)calloc(1u, sizeof(Gz124State));
+    uint32_t crc, isz;
+    uint8_t *res;
+    if (!s) die("out of memory");
+    s->in_ptr = in;
+    s->in_len = in_len;
+
+    gz124_out_byte(s, 0x1fu);
+    gz124_out_byte(s, 0x8bu);
+    gz124_out_byte(s, 0x08u);
+    gz124_out_byte(s, 0x00u);
+    gz124_out_byte(s, (uint8_t)(mtime & 0xffu));
+    gz124_out_byte(s, (uint8_t)((mtime >> 8) & 0xffu));
+    gz124_out_byte(s, (uint8_t)((mtime >> 16) & 0xffu));
+    gz124_out_byte(s, (uint8_t)((mtime >> 24) & 0xffu));
+    gz124_out_byte(s, 0x02u);
+    gz124_out_byte(s, 0x03u);
+
+    gz124_ct_init(s);
+    gz124_deflate_level9(s);
+
+    crc = gz124_crc32(in, in_len);
+    isz = (uint32_t)(in_len & 0xffffffffu);
+    gz124_out_byte(s, (uint8_t)(crc & 0xffu));
+    gz124_out_byte(s, (uint8_t)((crc >> 8) & 0xffu));
+    gz124_out_byte(s, (uint8_t)((crc >> 16) & 0xffu));
+    gz124_out_byte(s, (uint8_t)((crc >> 24) & 0xffu));
+    gz124_out_byte(s, (uint8_t)(isz & 0xffu));
+    gz124_out_byte(s, (uint8_t)((isz >> 8) & 0xffu));
+    gz124_out_byte(s, (uint8_t)((isz >> 16) & 0xffu));
+    gz124_out_byte(s, (uint8_t)((isz >> 24) & 0xffu));
+
+    res = s->out_buf;
+    *out_len = s->out_len;
+    free(s);
+    return res;
+}
+
+static void gzip124_cmd(const char *in_path, const char *out_path, const char *mtime_hex) {
+    size_t in_len = 0u, out_len = 0u;
+    uint32_t mtime = mtime_hex ? (uint32_t)parse_hex_u64(mtime_hex) : 0u;
+    uint8_t *in_data = read_file_all(in_path, &in_len);
+    uint8_t *out_data = gz124_compress(in_data, in_len, mtime, &out_len);
+    write_file_all(out_path, out_data, out_len);
+    free(out_data);
+    free(in_data);
+}
+
+static void pack_gzip_container_cmd(int argc, char **argv) {
+    const char *out_path = argv[2];
+    size_t slots = (size_t)parse_dec_u64(argv[3]);
+    size_t count = (size_t)(argc - 4) / 2u;
+    size_t i, table_bytes;
+    ByteBuf out = { NULL, 0u, 0u };
+    if (argc < 6 || ((argc - 4) % 2) != 0 || slots == 0u || count > slots) {
+        die("usage: build_tool pack-gzip-container <out> <slots> <in0> <mtime0_hex> [...]");
+    }
+    table_bytes = slots * 8u;
+    out.data = (uint8_t *)calloc(table_bytes, 1u);
+    if (!out.data) die("out of memory");
+    out.len = table_bytes;
+    out.cap = table_bytes;
+
+    for (i = 0u; i < count; i++) {
+        const char *in_path = argv[4 + i * 2u];
+        uint32_t mtime = (uint32_t)parse_hex_u64(argv[5 + i * 2u]);
+        size_t in_len = 0u, gz_len = 0u;
+        uint8_t *in_data = read_file_all(in_path, &in_len);
+        uint8_t *gz_data = gz124_compress(in_data, in_len, mtime, &gz_len);
+        size_t off;
+        while ((out.len & 3u) != 0u) bb_push(&out, 0u);
+        off = out.len;
+        if (off > 0xffffffffu || gz_len > 0xffffffffu) die("gzip-table container exceeds 32-bit size");
+        wr_u32le(out.data + i * 8u, (uint32_t)off);
+        wr_u32le(out.data + i * 8u + 4u, (uint32_t)gz_len);
+        bb_append(&out, gz_data, gz_len);
+        free(gz_data);
+        free(in_data);
+    }
+    while ((out.len & 3u) != 0u) bb_push(&out, 0u);
+    write_file_all(out_path, out.data, out.len);
+    free(out.data);
+}
+
+/* ---- Pure ISO C99 PSLZ backward LZ77 compressor and container verification ---- */
+
+#define PSLZ_HEADER_SIZE 0x800u
+#define PSLZ_MAX_BODY (16u * 1024u * 1024u)
+#define PSLZ_MAGIC 0x5a4c5350u
+#define PSLZ_DESCRIPTOR 0x1cu
+#define PSLZ_STUB_SIZE 0x18cu
+#define PSLZ_STUB_BODY_OFF (PSLZ_DESCRIPTOR + 8u)
+#define PSLZ_STUB_BODY_LEN (PSLZ_STUB_SIZE - PSLZ_STUB_BODY_OFF)
+#define PSLZ_LUI_A0 0x3c040000u
+#define PSLZ_ORI_A0 0x34840000u
+#define PSLZ_WINDOW 0x8000u
+#define PSLZ_LONGEST 258u
+#define PSLZ_CHAIN 128u
+#define PSLZ_CHAIN_AFTER_GOOD 32u
+#define PSLZ_GOOD 8u
+#define PSLZ_NICE 128u
+#define PSLZ_SHORT_REACH 0x80u
+#define PSLZ_NIL 0xffffffffu
+
+static uint8_t *pslz_compress(const uint8_t *body, size_t n, size_t *out_len) {
+    uint8_t *r = (uint8_t *)xmalloc(n ? n : 1u);
+    uint32_t *head = (uint32_t *)xmalloc(65536u * sizeof(uint32_t));
+    size_t prev_len = n < PSLZ_WINDOW ? (n ? n : 1u) : PSLZ_WINDOW;
+    uint32_t *prev = (uint32_t *)xmalloc(prev_len * sizeof(uint32_t));
+    ByteBuf out = { NULL, 0u, 0u };
+    size_t i, flags_at = 0u, items = 8u, pos = 0u, inserted = 0u, last = 0u;
+
+    for (i = 0u; i < n; i++) r[i] = body[n - 1u - i];
+    for (i = 0u; i < 65536u; i++) head[i] = PSLZ_NIL;
+    for (i = 0u; i < prev_len; i++) prev[i] = PSLZ_NIL;
+
+    while (pos < n) {
+        size_t cap, length = 2u, distance = 0u;
+        while (inserted < pos) {
+            if (inserted + 1u < n) {
+                size_t k = ((size_t)r[inserted] << 8) | (size_t)r[inserted + 1u];
+                prev[inserted & (PSLZ_WINDOW - 1u)] = head[k];
+                head[k] = (uint32_t)inserted;
+            }
+            inserted++;
+        }
+        cap = n - pos;
+        if (cap > PSLZ_LONGEST) cap = PSLZ_LONGEST;
+        if (cap >= 3u) {
+            size_t budget = (last >= PSLZ_GOOD) ? PSLZ_CHAIN_AFTER_GOOD : PSLZ_CHAIN;
+            size_t k = ((size_t)r[pos] << 8) | (size_t)r[pos + 1u];
+            uint32_t candidate = head[k];
+            while (candidate != PSLZ_NIL && budget > 0u) {
+                size_t c = (size_t)candidate;
+                if (pos - c > PSLZ_WINDOW) break;
+                if (r[pos + length] == r[c + length]) {
+                    size_t m = 2u;
+                    while (m < cap && r[pos + m] == r[c + m]) m++;
+                    if (m > length) {
+                        size_t nice_cap = cap < PSLZ_NICE ? cap : PSLZ_NICE;
+                        length = m;
+                        distance = pos - c;
+                        if (m >= nice_cap) break;
+                    }
+                }
+                budget--;
+                candidate = prev[c & (PSLZ_WINDOW - 1u)];
+            }
+        }
+        if (items == 8u) {
+            flags_at = out.len;
+            bb_push(&out, 0u);
+            items = 0u;
+        }
+        if (length >= 3u && !(length == 3u && distance > PSLZ_SHORT_REACH)) {
+            size_t d = distance - 1u;
+            out.data[flags_at] |= (uint8_t)(1u << items);
+            bb_push(&out, (uint8_t)(length - 3u));
+            if (d < 0x80u) {
+                bb_push(&out, (uint8_t)d);
+            } else {
+                bb_push(&out, (uint8_t)((d >> 8) | 0x80u));
+                bb_push(&out, (uint8_t)(d & 0xffu));
+            }
+            pos += length;
+            last = length;
+        } else {
+            bb_push(&out, r[pos]);
+            pos++;
+            last = 0u;
+        }
+        items++;
+    }
+    for (i = 0u; i < out.len / 2u; i++) {
+        uint8_t tmp = out.data[i];
+        out.data[i] = out.data[out.len - 1u - i];
+        out.data[out.len - 1u - i] = tmp;
+    }
+    free(prev);
+    free(head);
+    free(r);
+    *out_len = out.len;
+    return out.data;
+}
+
+static int pslz_layout(size_t stream_len, size_t body_len, size_t *desc_out, size_t *stub_end_out, uint32_t words_out[2]) {
+    size_t desc = (stream_len + 3u) & ~(size_t)3u;
+    size_t stub_aligned = (PSLZ_STUB_SIZE + 15u) & ~(size_t)15u;
+    size_t stub_end;
+    if (desc < stream_len || desc + stub_aligned > body_len) return 0;
+    stub_end = desc + PSLZ_STUB_SIZE;
+    if (PSLZ_HEADER_SIZE + stub_end > 0xffffffffu) return 0;
+    *desc_out = desc;
+    *stub_end_out = stub_end;
+    words_out[0] = PSLZ_HEADER_SIZE;
+    words_out[1] = (uint32_t)(PSLZ_HEADER_SIZE + stub_end);
+    return 1;
+}
+
+static int pslz_find_descriptor(const uint8_t *data, size_t len, size_t *desc_file_off) {
+    uint32_t pc0, t_addr, lui, ori, desc_va;
+    size_t at, off;
+    if (len < PSLZ_HEADER_SIZE || memcmp(data, "PS-X EXE", 8u) != 0) return 0;
+    pc0 = rd_u32le(data + 0x10u);
+    t_addr = rd_u32le(data + 0x18u);
+    if (pc0 < t_addr) return 0;
+    at = (size_t)(pc0 - t_addr) + PSLZ_HEADER_SIZE;
+    if (at < PSLZ_HEADER_SIZE + PSLZ_DESCRIPTOR || at + 8u > len) return 0;
+    lui = rd_u32le(data + at);
+    ori = rd_u32le(data + at + 4u);
+    if ((lui & 0xffff0000u) != PSLZ_LUI_A0 || (ori & 0xffff0000u) != PSLZ_ORI_A0) return 0;
+    desc_va = (lui << 16) | (ori & 0xffffu);
+    if ((uint32_t)(desc_va + PSLZ_DESCRIPTOR) != pc0) return 0;
+    off = at - PSLZ_DESCRIPTOR;
+    if (off + PSLZ_STUB_SIZE > len) return 0;
+    if (rd_u32le(data + off) != PSLZ_MAGIC) return 0;
+    if (rd_u32le(data + off + 20u) != PSLZ_STUB_SIZE) return 0;
+    *desc_file_off = off;
+    return 1;
+}
+
+static void pslz_words_cmd(const char *path) {
+    size_t n = 0u, body_len, stream_len = 0u, desc = 0u, stub_end = 0u;
+    uint8_t *img = read_file_all(path, &n);
+    uint32_t words[2], i;
+    uint8_t *stream;
+    if (n < PSLZ_HEADER_SIZE || memcmp(img, "PS-X EXE", 8u) != 0) {
+        die("invalid unpacked PS-X EXE image for PSLZ");
+    }
+    body_len = (size_t)rd_u32le(img + 0x1cu);
+    if (body_len == 0u || body_len > PSLZ_MAX_BODY
+        || (body_len % PSLZ_HEADER_SIZE) != 0u
+        || n != PSLZ_HEADER_SIZE + body_len
+        || rd_u32le(img + 0x20u) != 0u
+        || rd_u32le(img + 0x24u) != 0u) {
+        die("invalid unpacked PS-X EXE image for PSLZ");
+    }
+    stream = pslz_compress(img + PSLZ_HEADER_SIZE, body_len, &stream_len);
+    free(stream);
+    if (!pslz_layout(stream_len, body_len, &desc, &stub_end, words)) {
+        die("packed PSLZ text does not fit below the unpacked end");
+    }
+    for (i = 0u; i < 2u; i++) {
+        uint32_t prior = rd_u32le(img + 8u + i * 4u);
+        if (prior != 0u && prior != words[i]) {
+            die("unpacked PS-X EXE contains a conflicting PSLZ word");
+        }
+        wr_u32le(img + 8u + i * 4u, words[i]);
+    }
+    write_file_all(path, img, n);
+    free(img);
+}
+
+static int pslz_stub_sha256_cmd(const char *path) {
+    size_t n = 0u, desc_off = 0u;
+    uint8_t *data = read_file_all(path, &n);
+    char hex[65];
+    if (!pslz_find_descriptor(data, n, &desc_off)) {
+        free(data);
+        return 1;
+    }
+    sha256_bytes(data + desc_off + PSLZ_STUB_BODY_OFF, PSLZ_STUB_BODY_LEN, hex);
+    puts(hex);
+    free(data);
+    return 0;
+}
+
+static void pslz_verify_inplace_unpack(
+    const uint8_t *packed,
+    size_t packed_len,
+    const uint8_t *expected_body,
+    size_t body_len,
+    size_t stream_len
+) {
+    size_t mem_len = body_len > (packed_len - PSLZ_HEADER_SIZE) ? body_len : (packed_len - PSLZ_HEADER_SIZE);
+    uint8_t *mem = (uint8_t *)calloc(mem_len ? mem_len : 1u, 1u);
+    int64_t src, dst;
+    if (!mem) die("out of memory");
+    memcpy(mem, packed + PSLZ_HEADER_SIZE, packed_len - PSLZ_HEADER_SIZE);
+    src = (int64_t)stream_len - 1;
+    dst = (int64_t)body_len - 1;
+    while (src < dst) {
+        uint8_t flags;
+        int bit;
+        if (src < 0 || (size_t)src >= mem_len) die("PSLZ verify stream out of bounds");
+        flags = mem[src--];
+        for (bit = 0; bit < 8; bit++) {
+            uint8_t v;
+            if (src >= dst) break;
+            if (src < 0 || (size_t)src >= mem_len) die("PSLZ verify stream out of bounds");
+            v = mem[src--];
+            if ((flags & 1u) == 0u) {
+                if (dst < 0 || (size_t)dst >= body_len) die("PSLZ verify literal out of bounds");
+                mem[dst--] = v;
+            } else {
+                int64_t dist, from;
+                unsigned count;
+                if (src < 0 || (size_t)src >= mem_len) die("PSLZ verify distance out of bounds");
+                dist = (int64_t)mem[src--];
+                if ((dist & 0x80) != 0) {
+                    if (src < 0 || (size_t)src >= mem_len) die("PSLZ verify distance out of bounds");
+                    dist = ((dist & 0x7f) << 8) | (int64_t)mem[src--];
+                }
+                from = dst + dist + 1;
+                for (count = 0u; count < (unsigned)v + 3u; count++) {
+                    if (dst < 0 || (size_t)dst >= body_len || from < 0 || (size_t)from >= body_len) {
+                        die("PSLZ verify match out of bounds");
+                    }
+                    mem[dst--] = mem[from--];
+                }
+            }
+            flags >>= 1;
+        }
+    }
+    if (memcmp(mem, expected_body, body_len) != 0) {
+        free(mem);
+        die("PSLZ in-place unpack verification failed");
+    }
+    free(mem);
+}
+
+static void pslz_pack_cmd(
+    const char *unpacked_path,
+    const char *donor_path,
+    const char *out_path,
+    const char *expected_stub_sha
+) {
+    size_t unp_len = 0u, donor_len = 0u, donor_desc = 0u, body_len, stream_len = 0u, desc = 0u, stub_end = 0u, text;
+    uint8_t *unp = read_file_all(unpacked_path, &unp_len);
+    uint8_t *donor = read_file_all(donor_path, &donor_len);
+    uint8_t *stream, *out;
+    uint32_t words[2], t_addr, orig_pc0, d_va, desc_words[9], i;
+    char stub_sha[65];
+
+    if (!pslz_find_descriptor(donor, donor_len, &donor_desc)) {
+        die("donor file is not a valid PSLZ executable");
+    }
+    sha256_bytes(donor + donor_desc + PSLZ_STUB_BODY_OFF, PSLZ_STUB_BODY_LEN, stub_sha);
+    if (expected_stub_sha && expected_stub_sha[0] != '\0' && strcmp(expected_stub_sha, "-") != 0
+        && !hex_eq_ci(stub_sha, expected_stub_sha)) {
+        die("donor PSLZ stub SHA-256 mismatch");
+    }
+    if (unp_len < PSLZ_HEADER_SIZE || memcmp(unp, "PS-X EXE", 8u) != 0) {
+        die("invalid unpacked PS-X EXE for pslz-pack");
+    }
+    orig_pc0 = rd_u32le(unp + 0x10u);
+    t_addr = rd_u32le(unp + 0x18u);
+    body_len = (size_t)rd_u32le(unp + 0x1cu);
+    if (body_len == 0u || body_len > PSLZ_MAX_BODY
+        || unp_len != PSLZ_HEADER_SIZE + body_len
+        || rd_u32le(unp + 0x20u) != 0u
+        || rd_u32le(unp + 0x24u) != 0u) {
+        die("invalid unpacked PS-X EXE header for pslz-pack");
+    }
+    stream = pslz_compress(unp + PSLZ_HEADER_SIZE, body_len, &stream_len);
+    if (!pslz_layout(stream_len, body_len, &desc, &stub_end, words)) {
+        free(stream);
+        die("packed PSLZ text does not fit below the unpacked end");
+    }
+    for (i = 0u; i < 2u; i++) {
+        uint32_t prior = rd_u32le(unp + 8u + i * 4u);
+        if (prior != 0u && prior != words[i]) {
+            free(stream);
+            die("unpacked PS-X EXE contains a conflicting PSLZ word");
+        }
+    }
+    text = (stub_end + PSLZ_HEADER_SIZE - 1u) & ~(size_t)(PSLZ_HEADER_SIZE - 1u);
+    out = (uint8_t *)calloc(PSLZ_HEADER_SIZE + text, 1u);
+    if (!out) die("out of memory");
+    memcpy(out, unp, PSLZ_HEADER_SIZE);
+    wr_u32le(out + 0x08u, words[0]);
+    wr_u32le(out + 0x0cu, words[1]);
+    wr_u32le(out + 0x10u, (uint32_t)(t_addr + (uint32_t)(desc + PSLZ_DESCRIPTOR)));
+    wr_u32le(out + 0x1cu, (uint32_t)text);
+    wr_u32le(out + 0x20u, (uint32_t)(t_addr + (uint32_t)text));
+    wr_u32le(out + 0x24u, (uint32_t)(text - stub_end));
+    memcpy(out + PSLZ_HEADER_SIZE, stream, stream_len);
+
+    d_va = (uint32_t)(t_addr + (uint32_t)desc);
+    desc_words[0] = PSLZ_MAGIC;
+    desc_words[1] = (uint32_t)(t_addr + (uint32_t)body_len - 1u);
+    desc_words[2] = (uint32_t)body_len;
+    desc_words[3] = (uint32_t)(t_addr + (uint32_t)stream_len - 1u);
+    desc_words[4] = (uint32_t)(t_addr + (uint32_t)body_len);
+    desc_words[5] = PSLZ_STUB_SIZE;
+    desc_words[6] = orig_pc0;
+    desc_words[7] = PSLZ_LUI_A0 | (d_va >> 16);
+    desc_words[8] = PSLZ_ORI_A0 | (d_va & 0xffffu);
+    for (i = 0u; i < 9u; i++) {
+        wr_u32le(out + PSLZ_HEADER_SIZE + desc + i * 4u, desc_words[i]);
+    }
+    memcpy(out + PSLZ_HEADER_SIZE + desc + PSLZ_STUB_BODY_OFF, donor + donor_desc + PSLZ_STUB_BODY_OFF, PSLZ_STUB_BODY_LEN);
+
+    pslz_verify_inplace_unpack(out, PSLZ_HEADER_SIZE + text, unp + PSLZ_HEADER_SIZE, body_len, stream_len);
+    write_file_all(out_path, out, PSLZ_HEADER_SIZE + text);
+
+    free(out);
+    free(stream);
+    free(donor);
+    free(unp);
+}
+
 int main(int argc, char **argv) {
     (void)wr_u16le;
     if (argc >= 2) {
         if (strcmp(argv[1], "ps1-build") == 0) {
             need_argc(argc, 3, "ps1-build <plan.tsv>");
             return pb_ps1_build(argv[2]);
+        }
+        if (strcmp(argv[1], "gzip124") == 0) {
+            if (argc != 4 && argc != 5) {
+                die("usage: build_tool gzip124 <in> <out> [mtime_hex]");
+            }
+            gzip124_cmd(argv[2], argv[3], argc == 5 ? argv[4] : NULL);
+            return 0;
+        }
+        if (strcmp(argv[1], "pack-gzip-container") == 0) {
+            pack_gzip_container_cmd(argc, argv);
+            return 0;
+        }
+        if (strcmp(argv[1], "pslz-words") == 0) {
+            need_argc(argc, 3, "pslz-words <unpacked.exe>");
+            pslz_words_cmd(argv[2]);
+            return 0;
+        }
+        if (strcmp(argv[1], "pslz-stub-sha256") == 0) {
+            need_argc(argc, 3, "pslz-stub-sha256 <packed.exe>");
+            return pslz_stub_sha256_cmd(argv[2]);
+        }
+        if (strcmp(argv[1], "pslz-pack") == 0) {
+            if (argc != 5 && argc != 6) {
+                die("usage: build_tool pslz-pack <unpacked.exe> <donor_packed.exe> <out_packed.exe> [stub_sha256]");
+            }
+            pslz_pack_cmd(argv[2], argv[3], argv[4], argc == 6 ? argv[5] : NULL);
+            return 0;
         }
         if (strcmp(argv[1], "read-u32-le") == 0) {
             need_argc(argc, 4, "read-u32-le <file> <offset>");
@@ -4589,10 +5856,10 @@ int main(int argc, char **argv) {
     }
     fprintf(
         stderr,
-        "usage: build_tool <read-u32-le|inspect-sn-obj|pack-sn-lib|patch-kit-lib|"
-        "cpe-to-exe|ecoff-to-exe|stage-group-archive|emit-stated-s|emit-order-sbss-bss|"
-        "emit-per-object-bss|emit-ps1-asset|extract-ps1-asset|sha256|verify-sha256|"
-        "slice|emit-array> ...\n"
+        "usage: build_tool <ps1-build|gzip124|pack-gzip-container|pslz-words|pslz-stub-sha256|"
+        "pslz-pack|read-u32-le|inspect-sn-obj|pack-sn-lib|patch-kit-lib|cpe-to-exe|ecoff-to-exe|"
+        "stage-group-archive|emit-stated-s|emit-order-sbss-bss|emit-per-object-bss|"
+        "emit-ps1-asset|extract-ps1-asset|sha256|verify-sha256|slice|emit-array> ...\n"
     );
     return 2;
 }

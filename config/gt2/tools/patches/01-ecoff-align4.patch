@@ -1,0 +1,11 @@
+--- a/bfd/ecoff.c
++++ b/bfd/ecoff.c
+@@ -141,7 +141,7 @@
+      bfd *abfd;
+      asection *section;
+ {
+-  section->alignment_power = 4;
++  section->alignment_power = 2;
+ 
+   if (strcmp (section->name, _TEXT) == 0
+       || strcmp (section->name, _INIT) == 0

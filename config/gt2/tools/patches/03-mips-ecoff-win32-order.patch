@@ -1,0 +1,128 @@
+--- a/bfd/ecoff.c
++++ b/bfd/ecoff.c
+@@ -2032,6 +2032,96 @@ ecoff_sort_hdrs (arg1, arg2)
+     return 0;
+ }
+ 
++/* Order equal section keys deterministically across host C libraries so
++   Linux, macOS, and Windows produce identical MIPS ECOFF section tables.  */
++static void
++win32_order_swap (asection **sections, long a, long b)
++{
++  asection *tmp = sections[a];
++  sections[a] = sections[b];
++  sections[b] = tmp;
++}
++
++static int
++win32_order_cmp (asection **sections, long a, long b)
++{
++  return ecoff_sort_hdrs (&sections[a], &sections[b]);
++}
++
++static void
++win32_order_sections (asection **sections, long first, long last)
++{
++  while (last > first)
++    {
++      long count = last - first + 1;
++      long pivot, left, right;
++      if (count <= 8)
++        {
++          for (; last > first; --last)
++            {
++              long k, best = first;
++              for (k = first + 1; k <= last; ++k)
++                if (win32_order_cmp (sections, k, best) > 0)
++                  best = k;
++              win32_order_swap (sections, best, last);
++            }
++          return;
++        }
++
++      /* Median sentinels bound the scans, including when keys tie.  */
++      pivot = first + count / 2;
++      if (win32_order_cmp (sections, first, pivot) > 0)
++        win32_order_swap (sections, first, pivot);
++      if (win32_order_cmp (sections, first, last) > 0)
++        win32_order_swap (sections, first, last);
++      if (win32_order_cmp (sections, pivot, last) > 0)
++        win32_order_swap (sections, pivot, last);
++
++      left = first;
++      right = last;
++      for (;;)
++        {
++          if (left < pivot)
++            do { ++left; }
++            while (left < pivot && win32_order_cmp (sections, left, pivot) <= 0);
++          if (left >= pivot)
++            do { ++left; }
++            while (left <= last && win32_order_cmp (sections, left, pivot) <= 0);
++          do { --right; }
++          while (right > pivot && win32_order_cmp (sections, right, pivot) > 0);
++
++          if (right < left)
++            break;
++          win32_order_swap (sections, left, right);
++          if (right == pivot)
++            pivot = left;
++        }
++
++      /* Skip the run of keys equal to the pivot before continuing.  */
++      ++right;
++      if (right > pivot)
++        do { --right; }
++        while (right > pivot && win32_order_cmp (sections, right, pivot) == 0);
++      if (right <= pivot)
++        do { --right; }
++        while (right > first && win32_order_cmp (sections, right, pivot) == 0);
++
++      /* Only recurse into the smaller partition; stack growth is bounded
++         even when one side is empty or many section addresses coincide.  */
++      if (right - first < last - left)
++        {
++          win32_order_sections (sections, first, right);
++          first = left;
++        }
++      else
++        {
++          win32_order_sections (sections, left, last);
++          last = right;
++        }
++    }
++}
++
+ /* Calculate the file position for each section, and set
+    reloc_filepos.  */
+ 
+@@ -2047,6 +2137,15 @@ ecoff_compute_section_file_positions (abfd)
+   boolean rdata_in_text;
+   boolean first_data, first_nonalloc;
+   const bfd_vma round = ecoff_backend (abfd)->round;
++  const boolean reference_order =
++    strcmp (bfd_get_target (abfd), "ecoff-littlemips") == 0;
++
++  /* The MIPS ECOFF file header stores a 16-bit section count.  */
++  if (reference_order && abfd->section_count > 65535)
++    {
++      bfd_set_error (bfd_error_invalid_operation);
++      return false;
++    }
+ 
+   sofar = _bfd_ecoff_sizeof_headers (abfd, false);
+   file_sofar = sofar;
+@@ -2062,8 +2161,11 @@ ecoff_compute_section_file_positions (abfd)
+     sorted_hdrs[i] = current;
+   BFD_ASSERT (i == abfd->section_count);
+ 
+-  qsort (sorted_hdrs, abfd->section_count, sizeof (asection *),
+-	 ecoff_sort_hdrs);
++  if (reference_order)
++    win32_order_sections (sorted_hdrs, 0, (long) abfd->section_count - 1);
++  else
++    qsort (sorted_hdrs, abfd->section_count, sizeof (asection *),
++           ecoff_sort_hdrs);
+ 
+   /* Some versions of the OSF linker put the .rdata section in the
+      text segment, and some do not.  */

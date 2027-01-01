@@ -5,7 +5,8 @@ Polyphony Digital / Sony Computer Entertainment, 1999) for the PlayStation (PS1 
 One C, C++, and MIPS assembly source tree reproduces all 47 distinct executable images across
 six retail discs — Japan, North America, and Europe Arcade Mode and Simulation / Gran Turismo Mode —
 covering `BOOT`, the permanent `RESIDENT` kernel, all six `GT2.OVL` runtime overlays
-(`OVL0_RACE` through `OVL5_MOVIE`), and all 63 linked Sony PsyQ 4.6 and 4.7 Runtime Library modules.
+(`OVL0_RACE` through `OVL5_MOVIE`), and all 63 linked Sony PlayStation Programmer Tool Runtime
+Library 4.6 and 4.7 modules.
 
 Read the [technical monograph](https://virtualonno.github.io/turismo2/) or browse the
 [program map](docs/program-map.md) for the memory map, overlay lifecycle, and full subsystem index.
@@ -51,7 +52,7 @@ Complete executable, overlay, disc, and toolchain SHA-256 digests live in
 Gran Turismo 2 replaces Gran Turismo 1's five self-replacing BIOS `Exec` binaries with one
 permanent `RESIDENT` kernel anchored at `pc0` above a shared `0x80010000` overlay slot sized to
 a 16-byte-aligned `OVL0_RACE` image (~309.5 KiB on `usa/sim`). At startup, `BOOT` brings up hardware,
-renders the regional splash logos, scans ISO-9660 directly without PsyQ `CdSearchFile`, indexes
+renders the regional splash logos, scans ISO-9660 directly without Sony `CdSearchFile`, indexes
 `GT2.VOL` and `GT2.OVL`, and hands control to `overlay_dispatch_entry()`, which captures a root
 `setjmp` context. Every mode transition calls `overlay_switch_to_entry()` to silence the 24 SPU
 voices, inflate the target `gzip -9` overlay into `0x80010000` (staging `GT2.OVL` temporarily in
@@ -67,8 +68,8 @@ verified runtime scenarios.
 - **Whole-image reproduction (`47/47` distinct executables across all 6 retail discs).** All 6 main
   PS-X executables (`BOOT` + `RESIDENT`) and all 35 distinct `GT2.OVL` overlay binaries (36 disc
   slots) relink byte-exact from source with their recorded retail SHA-256 digests. All 63 linked
-  Sony PsyQ 4.6 and 4.7 Runtime Library modules (173 routines, 26,640 B) are reconstructed under
-  `src/lib/` and linked from source.
+  Sony PlayStation Programmer Tool Runtime Library 4.6 and 4.7 modules (173 routines, 26,640 B)
+  are reconstructed under `src/lib/` and linked from source.
 - **Relocation shiftability (`47/47`).** All 47 executables and overlays link cleanly under uniform
   origin shifts (`+0x100` and `+0x1000` byte deltas across GNU `ld` `LNK` origins, raw overlay load
   addresses, BSS/SBSS ranges, and main-RAM base symbols), proving main-RAM references resolve via
@@ -93,10 +94,10 @@ verified runtime scenarios.
 
 | Source measure | Count / scope |
 | --- | --- |
-| Compiled C/C++ source units | `331` (`308` game C/C++ units across 8 programs + `23` Sony PsyQ C units) |
+| Compiled C/C++ source units | `331` (`308` game C/C++ units across 8 programs + `23` Sony Runtime Library C units) |
 | Retained game `.s` units | `18` across four provenance classes in [docs/assembly.md](docs/assembly.md) |
 | Linker export bridge | `1` zero-instruction unit, `src/RESIDENT/overlay_exports.s` (81 `xref` exports) |
-| Standard-library/runtime `.s` units | `40` Sony PsyQ modules under `src/lib/` |
+| Standard-library/runtime `.s` units | `40` Sony Runtime Library modules under `src/lib/` |
 | Data-only assembly units / synthetic `src/data/` splits | `0` / `0` |
 | Total source units | `390` |
 | Hardware intrinsic headers | `include/gte_inline.h` (COP2/GTE), `include/psx_intrinsics.h` (MIPS/OT/stack), `include/psx_thunks.h` (47 fallthrough entries), `include/psx_hw.h` (pure MMIO) |
@@ -104,16 +105,28 @@ verified runtime scenarios.
 ## The build
 
 No retail disc images, original executables, Sony SDK archives, or compiler binaries are committed.
-The period build uses PsyQ 4.4 GNU C/C++ `2.8.1` (`CC1PSX.EXE` / `CC1PLPSX.EXE`, `-O2 -G0` with
-`-frtti -fno-exceptions -fvtable-thunks` for C++), PsyQ 4.6 GNU C `2.95.2` for the 17
-`CRUNTIME.LIB` units, GNU `as` and 4-byte-aligned GNU `ld` `2.9.1`, `ASMPSX`, and PsyQ 4.6/4.7
-runtime recipes. Exact recipes and inputs live in [docs/building.md](docs/building.md).
+The retail discs witness a Unix MIPS build pipeline (`GT2.OVL` RFC 1952 `gzip -9` streams stamped
+`OS = 3` Unix—reproducing all 36/36 overlays and 6/6 `GT2.OVL` containers bit-for-bit under 1993
+Unix GNU `gzip 1.2.4`—GNU `as` and 4-byte-aligned GNU `ld` `2.9.1` ECOFF + `eco2exe` rather than SN
+Systems `PSYLINK`, and Sony PlayStation Programmer Tool Runtime Library 4.6/4.7 archives built
+with Sony's Unix MIPS `gcc 2.7.2` / `2.8.1` / `egcs`/`2.95.x` toolchain). To reproduce all 47
+executables byte-for-byte via upstream GCC backend codegen equivalence, this repository pins SN
+Systems' Win32 PsyQ 4.4 GNU C/C++ `2.8.1 SN32 BUILD 4.0.0010` (`CC1PSX.EXE` / `CC1PLPSX.EXE`,
+`-O2 -G0` with `-frtti -fno-exceptions -fvtable-thunks` for C++), Win32 PsyQ 4.6 GNU C
+`2.95.2 19991024 BUILD 4.0.0030` for the 17 `CRUNTIME.LIB` units, source-buildable GNU `as` and
+4-byte-aligned GNU `ld` `2.9.1`, `ASMPSX`, and Sony Runtime Library 4.6/4.7 recipes. Exact recipes
+and inputs live in [docs/building.md](docs/building.md).
 
 ```sh
 sh build.sh --help
 ```
 
-A complete verification run ends with `Verified 47 executable(s) cleanly.` In GitHub Actions,
+A complete verification run compiles the zero-dependency ISO C99 helper (`config/gt2/build_tool.c`),
+discovers host-built GNU `as` and GNU `ld` `2.9.1` portably (buildable from upstream
+`binutils-2.9.1` via `config/gt2/tools/build-gnu-ld-ecoff.sh` and `config/gt2/tools/patches/`),
+verifies all 47 executables (`Verified 47 executable(s) cleanly.`), and packs and SHA-256-verifies
+all 6 retail `GT2.OVL` containers via pure C99 GNU `gzip 1.2.4` deflate against
+`config/gt2/containers.tsv` (`Verified 6 packed container(s) cleanly.`). In GitHub Actions,
 `.github/workflows/verify.yml` stages and uploads exported
 `objdiff` match reports from verified local builds without compiling proprietary inputs in CI.
 
@@ -121,9 +134,9 @@ A complete verification run ends with `Verified 47 executable(s) cleanly.` In Gi
 
 | Path | Holds |
 | --- | --- |
-| `src/` | `BOOT`, `RESIDENT` (12 domain subdirs), `OVL0_RACE` (9), `OVL1_TITLE` (5), `OVL2_ARCADE` (4), `OVL3_CARPREP`..`OVL5_MOVIE`, and reconstructed PsyQ runtime (`src/lib/`, 9 subdirs) |
+| `src/` | `BOOT`, `RESIDENT` (12 domain subdirs), `OVL0_RACE` (9), `OVL1_TITLE` (5), `OVL2_ARCADE` (4), `OVL3_CARPREP`..`OVL5_MOVIE`, and reconstructed Sony Runtime Library modules (`src/lib/`, 9 subdirs) |
 | `include/` | 330 files (`329` `.h` headers + `kernel.inc` across `17` domain subdirectories and `27` root files): shared structs, capability manifests (`gt2_config.h`, `gt2_units.h`, `gt2_timing.h`), GTE/MIPS headers |
-| `config/gt2/` | Build matrix (`builds.tsv`), `.LNK` scripts, symbol tables, tool/library manifests, and match reports |
+| `config/gt2/` | Build matrix (`builds.tsv`), container table (`containers.tsv`), `.LNK` scripts, symbol tables, tool/library manifests, ISO C99 `build_tool.c`, `tools/build-gnu-ld-ecoff.sh` + patches, and match reports |
 | `build.sh` | Standalone POSIX rebuild and SHA-256 verification driver |
 | `docs/` | Technical monograph, 20 subsystem chapters, 10 investigation dossiers, and forensic appendices |
 | `assets/` | Redrawn PC-98 style regional cover artwork |
@@ -185,7 +198,7 @@ All 20 subsystem chapters are indexed by layer in the [program map](docs/program
 | Document | Subject |
 | --- | --- |
 | [Building and toolchain](docs/building.md) | Period compilers, 4-byte-aligned GNU `ld` 2.9.1, classless C++ witnesses, and `build.sh` |
-| [Build identities](docs/build-identities.md) | SHA-256 digests and sizes for all 6 discs, 47 executables, `GT2.OVL` tables, and PsyQ libraries |
+| [Build identities](docs/build-identities.md) | SHA-256 digests and sizes for all 6 discs, 47 executables, `GT2.OVL` tables, and Sony Runtime Libraries |
 | [Assembly provenance](docs/assembly.md) | Evidence classification for all 18 retained game `.s` units, `overlay_exports.s`, and 40 SDK `.s` units |
 | [Kept compiler constructs](docs/kept-constructs.md) | Audited catalog of source constructs required by GCC 2.8.1 code generation |
 | [Naming conventions and provenance](docs/names.md) | Evidence hierarchy separating RTTI, Sony SDK, GCC runtime, embedded strings, and descriptive names |

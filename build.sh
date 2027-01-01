@@ -8,12 +8,16 @@ NEEDS_DOS=0
 NEEDS_DIRECT_CC=0
 NEEDS_GNU_AS=1
 NEEDS_EXTERNAL_TOOLS=0
+GNU_AS_VAR='GNU_AS_2_9_1'
+NATIVE_OVERRIDE_VARS='CPP_2_8_1 CC1_2_8_1 CC1PLUS_2_8_1 CC1_2_95_2'
 HAS_ASSETS=1; HAS_STATED=0; HAS_UNIT_RECIPES=1; COMMONS_ORDER=''
 usage() {
     cat <<'EOF'
 Usage: sh build.sh [--build-dir DIR] [--report DIR] [-j|--jobs N] [PROGRAM...]
-Kits (psyq-4.4): PSYQ_4_4, GNU_LD_2_9_1_ECOFF_ALIGN4, PSYQ_4_6 | PSYQ_ROOTS / PSYQ_ROOTS_LINES
-Host: HOST_CC (C99 compiler), JOBS (default: CPU count), WIN32_RUNNER, GNU_AS
+Kits (psyq-4.4): PSYQ_4_4, PSYQ_4_6 | PSYQ_ROOTS / PSYQ_ROOTS_LINES
+Host GNU tools: GNU_LD_2_9_1_ECOFF_ALIGN4 / GNU_LD (build: sh config/gt2/tools/build-gnu-ld-ecoff.sh), GNU_AS_2_9_1 / GNU_AS
+Native open-source compiler overrides (optional; host binary, skips period .exe SHA-256): CPP_2_8_1, CC1_2_8_1, CC1PLUS_2_8_1, CC1_2_95_2
+Host: HOST_CC (C99 compiler), JOBS (default: CPU count), WIN32_RUNNER
 Retail executables: <PROGRAM>_EXE (see config/gt2/link/programs.tsv) or ORIG_DIR
 EOF
 }
@@ -139,6 +143,23 @@ ensure_host_tool() {
     printf '%s\n' "$_ht_sha" > "$_ht_stamp"
     printf '%s\n' "$_ht_exe"
 }
+resolve_native_override() {
+    _ov_var="$1" _ov_val="$2"
+    if [ -f "$_ov_val" ]; then
+        case "$_ov_val" in
+            *.exe|*.EXE) ;;
+            *) [ -x "$_ov_val" ] || { echo "error: $_ov_var is not executable: $_ov_val" >&2; return 1; } ;;
+        esac
+        _ov_dir=$(resolve_physical_dir "$(dirname "$_ov_val")" 2>/dev/null) || { echo "error: $_ov_var invalid path: $_ov_val" >&2; return 1; }
+        printf '%s/%s\n' "$_ov_dir" "$(basename "$_ov_val")"
+        return 0
+    elif command -v "$_ov_val" >/dev/null 2>&1; then
+        command -v "$_ov_val"
+        return 0
+    fi
+    echo "error: $_ov_var does not name an executable binary: $_ov_val" >&2
+    return 1
+}
 detect_jobs() {
     if [ -n "${JOBS:-}" ]; then
         printf '%s\n' "$JOBS"
@@ -196,7 +217,13 @@ run_parallel_jobs() {
 }
 TAB=$(printf '\t'); CR=$(printf '\r')
 run_win32() { if [ -n "${WIN32_RUNNER:-}" ]; then $WIN32_RUNNER "$@"; elif [ "$IS_WINDOWS" = "1" ]; then "$@"; else echo "error: Win32 tool requires WIN32_RUNNER on this host" >&2; exit 1; fi; }
-run_tool() { shift; run_win32 "$@"; }
+run_host() {
+    case "$1" in
+        *.exe|*.EXE) if [ "$IS_WINDOWS" = "1" ]; then "$@"; else run_win32 "$@"; fi ;;
+        *) "$@" ;;
+    esac
+}
+run_tool() { _os="$1"; shift; if [ "$_os" = "host" ]; then run_host "$@"; else run_win32 "$@"; fi; }
 str_sha256() {
     if command -v sha256sum >/dev/null 2>&1; then _sh_h=$(sha256sum)
     elif command -v shasum >/dev/null 2>&1; then _sh_h=$(shasum -a 256)
@@ -245,7 +272,13 @@ kit_root_lines() {
 find_tool() {
     _fname="$1" _want="$2" _kvar="$3"; shift 3; _listf="$BUILD_DIR/tmp/find_tool.list" _wrong=""
     while IFS= read -r _dir; do
-        [ -n "$_dir" ] && [ -d "$_dir" ] || continue; _dir=$(resolve_physical_dir "$_dir" 2>/dev/null) || continue
+        [ -n "$_dir" ] || continue
+        if [ -f "$_dir" ]; then
+            _pdir=$(resolve_physical_dir "$(dirname "$_dir")" 2>/dev/null) || continue
+            _cand="$_pdir/$(basename "$_dir")"; _got=$(file_sha256 "$_cand")
+            if [ "$_got" = "$_want" ]; then printf '%s\n' "$_cand"; return 0; fi; _wrong="$_wrong $_cand($_got)"; continue
+        fi
+        [ -d "$_dir" ] || continue; _dir=$(resolve_physical_dir "$_dir" 2>/dev/null) || continue
         find "$_dir" -type f -iname "$_fname" 2>/dev/null > "$_listf" || true
         while IFS= read -r _cand; do
             [ -n "$_cand" ] || continue; _got=$(file_sha256 "$_cand")
@@ -257,16 +290,102 @@ KIT_ROOT_LINES
     if [ -n "$_wrong" ]; then echo "error: $_fname expected sha256 $_want (set $_kvar), found:$_wrong" >&2
     else echo "error: $_fname (sha256 $_want) not found (set $_kvar, PSYQ_ROOTS_LINES or PSYQ_ROOTS)" >&2; fi; return 1
 }
+find_host_gnu_tool() {
+    _label="$1" _kvar="$2" _avar="$3" _names="$4" _pnames="$5" _hint="$6"; shift 6
+    _listf="$BUILD_DIR/tmp/find_gnu.list"
+    for _val in "$@"; do
+        [ -n "$_val" ] || continue
+        if [ -f "$_val" ]; then
+            _pdir=$(resolve_physical_dir "$(dirname "$_val")" 2>/dev/null) || continue
+            printf '%s/%s\n' "$_pdir" "$(basename "$_val")"; return 0
+        fi
+        if [ -d "$_val" ]; then
+            _dir=$(resolve_physical_dir "$_val" 2>/dev/null) || continue
+            for _n in $_names; do
+                for _sub in "" "/bin"; do
+                    _cand="$_dir$_sub/$_n"
+                    if [ -f "$_cand" ]; then
+                        case "$_cand" in
+                            *.exe|*.EXE) printf '%s\n' "$_cand"; return 0 ;;
+                            *) [ -x "$_cand" ] && { printf '%s\n' "$_cand"; return 0; } ;;
+                        esac
+                    fi
+                done
+            done
+            for _n in $_names; do
+                find "$_dir" -type f -iname "$_n" 2>/dev/null > "$_listf" || true
+                while IFS= read -r _cand; do
+                    [ -n "$_cand" ] || continue
+                    case "$_cand" in
+                        *.exe|*.EXE) printf '%s\n' "$_cand"; return 0 ;;
+                        *) [ -x "$_cand" ] && { printf '%s\n' "$_cand"; return 0; } ;;
+                    esac
+                done < "$_listf"
+            done
+        elif command -v "$_val" >/dev/null 2>&1; then
+            command -v "$_val"; return 0
+        fi
+    done
+    for _pn in $_pnames; do
+        if command -v "$_pn" >/dev/null 2>&1; then
+            command -v "$_pn"; return 0
+        fi
+    done
+    while IFS= read -r _dir; do
+        [ -n "$_dir" ] && [ -d "$_dir" ] || continue
+        _dir=$(resolve_physical_dir "$_dir" 2>/dev/null) || continue
+        for _n in $_names; do
+            find "$_dir" -type f -iname "$_n" 2>/dev/null > "$_listf" || true
+            while IFS= read -r _cand; do
+                [ -n "$_cand" ] || continue
+                case "$_cand" in
+                    *.exe|*.EXE) printf '%s\n' "$_cand"; return 0 ;;
+                    *) [ -x "$_cand" ] && { printf '%s\n' "$_cand"; return 0; } ;;
+                esac
+            done < "$_listf"
+        done
+    done <<KIT_ROOT_LINES
+$(kit_root_lines "")
+KIT_ROOT_LINES
+    if [ -n "$_hint" ]; then
+        echo "error: $_label not found (set $_kvar or $_avar, put $_pnames on PATH, or build from upstream GNU binutils via: sh $_hint)" >&2
+    else
+        echo "error: $_label not found (set $_kvar or $_avar, or put $_pnames on PATH)" >&2
+    fi
+    return 1
+}
 TOOL_ERR=0
-TOOL_CPP_0=$(find_tool 'CPPPSX.EXE' 'ba19129fc31a1ea8f2c4dba9301b87dc76ee27650ed246dcf5037205e700643f' PSYQ_4_4 "${PSYQ_4_4:-}") || TOOL_ERR=1
+if [ -n "${CPP_2_8_1:-}" ]; then
+    TOOL_CPP_0=$(resolve_native_override CPP_2_8_1 "$CPP_2_8_1") && TOOLOS_CPP_0=host || TOOL_ERR=1
+else
+    TOOL_CPP_0=$(find_tool 'CPPPSX.EXE' 'ba19129fc31a1ea8f2c4dba9301b87dc76ee27650ed246dcf5037205e700643f' PSYQ_4_4 "${PSYQ_4_4:-}") || TOOL_ERR=1
+    TOOLOS_CPP_0=win32
+fi
 TOOL_ASMPSX_1=$(find_tool 'ASMPSX.EXE' 'c4d686bd6ec9035b3b2295429e765f90b3d997a7f2666790008676ce4d0e85fa' PSYQ_4_4 "${PSYQ_4_4:-}") || TOOL_ERR=1
-TOOL_LINK_2=$(find_tool 'ld.exe' 'dde2f1c1c93dae8282eb875c12e8c634e737c0d3f61210656b696969115ab9aa' GNU_LD_2_9_1_ECOFF_ALIGN4 "${GNU_LD_2_9_1_ECOFF_ALIGN4:-}") || TOOL_ERR=1
-TOOL_CC1_3=$(find_tool 'CC1PSX.EXE' '26eb8259fa3e077d1980eb1e0c942006752135953dd03173200bf99ef6f5b6c9' PSYQ_4_4 "${PSYQ_4_4:-}") || TOOL_ERR=1
-TOOL_CC1PLUS_4=$(find_tool 'CC1PLPSX.EXE' '70319c94de27924f5720af361afd2aa7e6de051a7718e0c1a7f07b57fa92109c' PSYQ_4_4 "${PSYQ_4_4:-}") || TOOL_ERR=1
-TOOL_CC1_5=$(find_tool 'CC1PSX.EXE' '0755e509f148b6018e97e89e798493af37c290a44fc97ecd1ec661182ed56e65' PSYQ_4_6 "${PSYQ_4_6:-}") || TOOL_ERR=1
-TOOLOS_CPP_0=win32; TOOLOS_ASMPSX_1=win32; TOOLOS_LINK_2=win32; TOOLOS_CC1_3=win32; TOOLOS_CC1PLUS_4=win32; TOOLOS_CC1_5=win32
-[ "$TOOL_ERR" = "0" ] || { echo "error: one or more required period tools are missing or mismatched" >&2; exit 1; }
-T_CPP="$TOOL_CPP_0"; T_DMPSX=""; T_DMPSX_OS=""; T_LINK="$TOOL_LINK_2"; T_LINK_OS="$TOOLOS_LINK_2"
+TOOLOS_ASMPSX_1=win32
+TOOL_LINK_2=$(find_host_gnu_tool 'gnu-ld-2.9.1-ecoff-align4' GNU_LD_2_9_1_ECOFF_ALIGN4 GNU_LD 'mipsel-unknown-ecoff-ld mipsel-unknown-ecoff-ld.exe mipsel-sony-ecoff-ld mipsel-sony-ecoff-ld.exe ld ld.exe' 'mipsel-unknown-ecoff-ld mipsel-sony-ecoff-ld' 'config/gt2/tools/build-gnu-ld-ecoff.sh' "${GNU_LD_2_9_1_ECOFF_ALIGN4:-}" "${GNU_LD:-}") || TOOL_ERR=1
+TOOLOS_LINK_2=host
+if [ -n "${CC1_2_8_1:-}" ]; then
+    TOOL_CC1_3=$(resolve_native_override CC1_2_8_1 "$CC1_2_8_1") && TOOLOS_CC1_3=host || TOOL_ERR=1
+else
+    TOOL_CC1_3=$(find_tool 'CC1PSX.EXE' '26eb8259fa3e077d1980eb1e0c942006752135953dd03173200bf99ef6f5b6c9' PSYQ_4_4 "${PSYQ_4_4:-}") || TOOL_ERR=1
+    TOOLOS_CC1_3=win32
+fi
+if [ -n "${CC1PLUS_2_8_1:-}" ]; then
+    TOOL_CC1PLUS_4=$(resolve_native_override CC1PLUS_2_8_1 "$CC1PLUS_2_8_1") && TOOLOS_CC1PLUS_4=host || TOOL_ERR=1
+else
+    TOOL_CC1PLUS_4=$(find_tool 'CC1PLPSX.EXE' '70319c94de27924f5720af361afd2aa7e6de051a7718e0c1a7f07b57fa92109c' PSYQ_4_4 "${PSYQ_4_4:-}") || TOOL_ERR=1
+    TOOLOS_CC1PLUS_4=win32
+fi
+if [ -n "${CC1_2_95_2:-}" ]; then
+    TOOL_CC1_5=$(resolve_native_override CC1_2_95_2 "$CC1_2_95_2") && TOOLOS_CC1_5=host || TOOL_ERR=1
+else
+    TOOL_CC1_5=$(find_tool 'CC1PSX.EXE' '0755e509f148b6018e97e89e798493af37c290a44fc97ecd1ec661182ed56e65' PSYQ_4_6 "${PSYQ_4_6:-}") || TOOL_ERR=1
+    TOOLOS_CC1_5=win32
+fi
+T_GNU_AS=$(find_host_gnu_tool 'gnu-as-2.9.1' GNU_AS_2_9_1 GNU_AS 'mipsel-unknown-elf-as mipsel-unknown-elf-as.exe mipsel-unknown-ecoff-as mipsel-unknown-ecoff-as.exe as as.exe' 'mipsel-unknown-elf-as mipsel-unknown-ecoff-as' '' "${GNU_AS_2_9_1:-}" "${GNU_AS:-}") || TOOL_ERR=1
+[ "$TOOL_ERR" = "0" ] || { echo "error: one or more required tools are missing or mismatched" >&2; exit 1; }
+T_CPP="$TOOL_CPP_0"; T_CPP_OS="$TOOLOS_CPP_0"; T_DMPSX=""; T_DMPSX_OS=""; T_LINK="$TOOL_LINK_2"; T_LINK_OS="$TOOLOS_LINK_2"
 T_ASMPSX="$TOOL_ASMPSX_1"
 eval "PRIMARY_KIT=\${PSYQ_4_4:-}"; INCLUDE_KIT="${PSYQ_4_6:-}"
 find_sdk_subdir() {
@@ -336,7 +455,7 @@ compile_c() {
     _lang="-lang-c" _input="in.i" _pp="-D__GNUC__=2 -Dmips -D__mips__ -D__mips -Dpsx -D__psx__ -D__psx -D_PSYQ -D__EXTENSIONS__ -D_MIPSEL -D__CHAR_UNSIGNED__ -D_LANGUAGE_C -DLANGUAGE_C"
     if [ "${4:-c}" = "cxx" ]; then _lang="-lang-c++"; _input="unit.ii"; _pp="$R_CXX_PP"; fi
     _cc1_k="$_cc1" _as_k="$_as"
-    _rkey=$(printf '%s\n' "c" "$_src" "$_cc1_k" "$_cc1os" "$_cflags" "$_as_k" "$_asos" "$_div" "$_pflag" "$_def" "$_hinc" "$_lang" "$_pp" "${T_DMPSX:-}" "${T_DMPSX_OS:-}" "${R_ASFLAGS:-}" "${GNU_AS:-}" "${GEN_EPOCH:-0}" | str_sha256)
+    _rkey=$(printf '%s\n' "c" "$_src" "$_cc1_k" "$_cc1os" "$_cflags" "$_as_k" "$_asos" "$_div" "$_pflag" "$_def" "$_hinc" "$_lang" "$_pp" "${T_CPP:-}" "${T_CPP_OS:-}" "${T_DMPSX:-}" "${T_DMPSX_OS:-}" "${R_ASFLAGS:-}" "${T_GNU_AS:-${GNU_AS:-}}" "${GEN_EPOCH:-0}" | str_sha256)
     if cache_get "$RUN_CACHE/r_${_rkey}" "$_out"; then return 0; fi
     rm -rf "$_w" && mkdir -p "$_w"; _sdir="$(host_path "$(dirname "$_src")")"
     _gflag=""; for _cf in $_cflags; do case "$_cf" in -G[0-9]*) case "${_cf#-G}" in *[!0-9]*) ;; *) _gflag="$_cf" ;; esac ;; esac; done
@@ -346,23 +465,23 @@ compile_c() {
     _divflag=""; [ "$_div" = "no" ] && _divflag="-0"; _as_p=""; [ "$_pflag" = "yes" ] && _as_p="-P"
     (
         cd "$_w"; _hw="$(host_path "$_w")"; export TMPDIR="$_hw" TMP="$_hw" TEMP="$_hw"
-        run_win32 "$T_CPP" -undef "$_lang" $_pp $_opt_def $_dflag "-I${_sdir}/" "-I${_hinc}/" "-I${H_GEN}/" "-I${H_SDK}/" "$(host_path "$_src")" "$_input"
+        run_tool "$T_CPP_OS" "$T_CPP" -undef "$_lang" $_pp $_opt_def $_dflag "-I${_sdir}/" "-I${_hinc}/" "-I${H_GEN}/" "-I${H_SDK}/" "$(host_path "$_src")" "$_input"
         _isha=$(file_sha256 "$_input")
-        _pkey=$(printf '%s\n' "c" "${OBJCACHE_VER:-v1}" "$_isha" "$_cc1_k" "$_cc1os" "$_cflags" "$_as_k" "$_asos" "$_div" "$_pflag" "$_lang" "${T_DMPSX:-}" "${T_DMPSX_OS:-}" "${R_ASFLAGS:-}" "${GNU_AS:-}" | str_sha256)
+        _pkey=$(printf '%s\n' "c" "${OBJCACHE_VER:-v1}" "$_isha" "$_cc1_k" "$_cc1os" "$_cflags" "$_as_k" "$_asos" "$_div" "$_pflag" "$_lang" "${T_DMPSX:-}" "${T_DMPSX_OS:-}" "${R_ASFLAGS:-}" "${T_GNU_AS:-${GNU_AS:-}}" | str_sha256)
         _pbase="$BUILD_DIR/objcache/p_${_pkey}"
         if cache_get "$_pbase" "$_out"; then
             cache_put "$RUN_CACHE/r_${_rkey}" "$_wid" "$_out" "${_out}.meta"
             exit 0
         fi
         run_tool "$_cc1os" "$_cc1" -quiet $_cflags "$_input" -o "in.s"
-        if [ "$_asos" = "gnu-as" ]; then "${GNU_AS:-mipsel-unknown-elf-as}" -EL -mips1 $_gflag ${R_ASFLAGS:-} "in.s" -o "out.obj"; : > "out.meta"; cache_put "$_pbase" "$_wid" "out.obj" "out.meta"; cache_put "$RUN_CACHE/r_${_rkey}" "$_wid" "out.obj" "out.meta"; cp "out.obj" "$_out"; cp "out.meta" "${_out}.meta"; exit 0; fi
+        if [ "$_asos" = "gnu-as" ]; then run_tool host "$T_GNU_AS" -EL -mips1 $_gflag ${R_ASFLAGS:-} "in.s" -o "out.obj"; : > "out.meta"; cache_put "$_pbase" "$_wid" "out.obj" "out.meta"; cache_put "$RUN_CACHE/r_${_rkey}" "$_wid" "out.obj" "out.meta"; cp "out.obj" "$_out"; cp "out.meta" "${_out}.meta"; exit 0; fi
         echo "error: unsupported assembler $_asos" >&2; exit 1
     )
 }
 assemble_s() {
     _src="$1" _out="$2" _as="$3" _asos="$4" _cflags="$5" _div="$6" _pflag="$7" _def="$8" _hinc="$9"; shift 9; _w="$1"; _wid="${_w##*/}"
     _as_k="$_as"
-    _rkey=$(printf '%s\n' "s" "$_src" "$_as_k" "$_asos" "$_cflags" "$_div" "$_pflag" "$_def" "$_hinc" "${T_ASMPSX:-}" "${T_DMPSX:-}" "${T_DMPSX_OS:-}" "${R_ASFLAGS:-}" "${GNU_AS:-}" "${GEN_EPOCH:-0}" | str_sha256)
+    _rkey=$(printf '%s\n' "s" "$_src" "$_as_k" "$_asos" "$_cflags" "$_div" "$_pflag" "$_def" "$_hinc" "${T_CPP:-}" "${T_CPP_OS:-}" "${T_ASMPSX:-}" "${T_DMPSX:-}" "${T_DMPSX_OS:-}" "${R_ASFLAGS:-}" "${T_GNU_AS:-${GNU_AS:-}}" "${GEN_EPOCH:-0}" | str_sha256)
     if cache_get "$RUN_CACHE/r_${_rkey}" "$_out"; then return 0; fi
     rm -rf "$_w" && mkdir -p "$_w"; _sdir="$(host_path "$(dirname "$_src")")"
     _gflag=""; for _cf in $_cflags; do case "$_cf" in -G[0-9]*) case "${_cf#-G}" in *[!0-9]*) ;; *) _gflag="$_cf" ;; esac ;; esac; done
@@ -373,7 +492,7 @@ assemble_s() {
         cp "$_src" "raw.s"; _in="raw.s"
         if grep -Eq '^[[:space:]]*#[[:space:]]*(include|define|undef|if|ifdef|ifndef|elif|else|endif)\b' "raw.s"; then
             _dflag=""; [ "$_def" = "-" ] || for _d in $_def; do _dflag="$_dflag -D$_d"; done
-            run_win32 "$T_CPP" -undef -lang-asm -traditional -P -D__GNUC__=2 -Dmips -D__mips__ -D__mips -Dpsx -D__psx__ -D__psx -D_PSYQ -D__EXTENSIONS__ -D_MIPSEL -D__CHAR_UNSIGNED__ -D_LANGUAGE_ASSEMBLY -DLANGUAGE_ASSEMBLY $_opt_def $_dflag "-I${_sdir}/" "-I${_hinc}/" "-I${H_GEN}/" "-I${H_SDK}/" "raw.s" "pp.s"
+            run_tool "$T_CPP_OS" "$T_CPP" -undef -lang-asm -traditional -P -D__GNUC__=2 -Dmips -D__mips__ -D__mips -Dpsx -D__psx__ -D__psx -D_PSYQ -D__EXTENSIONS__ -D_MIPSEL -D__CHAR_UNSIGNED__ -D_LANGUAGE_ASSEMBLY -DLANGUAGE_ASSEMBLY $_opt_def $_dflag "-I${_sdir}/" "-I${_hinc}/" "-I${H_GEN}/" "-I${H_SDK}/" "raw.s" "pp.s"
             _in="pp.s"
         fi
         _use_asmpsx=0; _eflag=""; _raw_inc=0; _inc_ctx=""; _pdir="$BUILD_DIR/objcache"
@@ -387,14 +506,14 @@ assemble_s() {
             _pdir="$RUN_CACHE"
         fi
         _isha=$(file_sha256 "$_in")
-        _pkey=$(printf '%s\n' "s" "${OBJCACHE_VER:-v1}" "$_isha" "$_as_k" "$_asos" "$_gflag" "$_div" "$_pflag" "$_use_asmpsx" "$_eflag" "$_raw_inc" "$_inc_ctx" "${T_ASMPSX:-}" "${T_DMPSX:-}" "${T_DMPSX_OS:-}" "${R_ASFLAGS:-}" "${GNU_AS:-}" | str_sha256)
+        _pkey=$(printf '%s\n' "s" "${OBJCACHE_VER:-v1}" "$_isha" "$_as_k" "$_asos" "$_gflag" "$_div" "$_pflag" "$_use_asmpsx" "$_eflag" "$_raw_inc" "$_inc_ctx" "${T_ASMPSX:-}" "${T_DMPSX:-}" "${T_DMPSX_OS:-}" "${R_ASFLAGS:-}" "${T_GNU_AS:-${GNU_AS:-}}" | str_sha256)
         _pbase="$_pdir/p_${_pkey}"
         if cache_get "$_pbase" "$_out"; then
             cache_put "$RUN_CACHE/r_${_rkey}" "$_wid" "$_out" "${_out}.meta"
             exit 0
         fi
         if [ "$_use_asmpsx" = "0" ]; then
-            if [ "$_asos" = "gnu-as" ]; then "${GNU_AS:-mipsel-unknown-elf-as}" -EL -mips1 $_gflag ${R_ASFLAGS:-} "$_in" -o "out.obj"; : > "out.meta"; cache_put "$_pbase" "$_wid" "out.obj" "out.meta"; cache_put "$RUN_CACHE/r_${_rkey}" "$_wid" "out.obj" "out.meta"; cp "out.obj" "$_out"; cp "out.meta" "${_out}.meta"; exit 0; fi
+            if [ "$_asos" = "gnu-as" ]; then run_tool host "$T_GNU_AS" -EL -mips1 $_gflag ${R_ASFLAGS:-} "$_in" -o "out.obj"; : > "out.meta"; cache_put "$_pbase" "$_wid" "out.obj" "out.meta"; cache_put "$RUN_CACHE/r_${_rkey}" "$_wid" "out.obj" "out.meta"; cp "out.obj" "$_out"; cp "out.meta" "${_out}.meta"; exit 0; fi
         fi
         if [ "$_use_asmpsx" = "0" ]; then
             run_tool "$_asos" "$_as" -q $_as_p $_gflag $_divflag "$_in" -o "out.obj"; inspect_sn_obj "out.obj" > "out.meta"
@@ -521,8 +640,10 @@ build_program() {
     _gotsha=$(file_sha256 "$_ldir/out.psx")
     [ "$_gotsha" = "$_wantsha" ] || { echo "error: $_prog ($_exename) sha256 mismatch: got $_gotsha, expected $_wantsha" >&2; exit 1; }
     mv "$_ldir/out.psx" "$_outpath"
+    printf '%s\t%s\n' "$_prog" "$_outpath" >> "$BUILD_DIR/tmp/built_progs.tsv"
     echo "  $_prog ($_exename): $_gotsha OK ($_oi units; $_kit_libs kit libraries)"; VERIFIED=$((VERIFIED + 1))
 }
+: > "$BUILD_DIR/tmp/built_progs.tsv"
 VERIFIED=0
 while IFS="$TAB" read -r _p_prog _p_exe _p_evar _p_cmd _p_objs _p_hdrs _p_def _p_sha _p_marker _p_bname _p_linkid _p_corder _p_bwalk _p_outsub _p_ldef _p_fmt _p_load; do
     case "$_p_prog" in ''|'#'*|program) continue ;; esac
@@ -535,6 +656,46 @@ while IFS="$TAB" read -r _p_prog _p_exe _p_evar _p_cmd _p_objs _p_hdrs _p_def _p
 done < "$ROOT/$CONFIG_DIR/link/programs.tsv"
 [ "$VERIFIED" -gt 0 ] || { echo "error: no matching program selected ($WANT_BUILDS)" >&2; exit 1; }
 echo "Verified $VERIFIED executable(s) cleanly."
+CONTAINERS_VERIFIED=0; PSLZ_PACK_SKIPPED=0; _cached_stub_sha=""; _cached_donor=""
+while IFS="$TAB" read -r _c_name _c_build _c_fmt _c_outsub _c_members _c_sha; do
+    case "$_c_name" in ''|'#'*|container) continue ;; esac
+    _c_sha="${_c_sha%"$CR"}"
+    [ "$_c_outsub" = "-" ] && _c_outsub=""
+    _cout="$BUILD_DIR/out/${_c_outsub:+${_c_outsub}/}$_c_name"
+    _ctmp="$BUILD_DIR/tmp/container_${CONTAINERS_VERIFIED}.bin"
+    if [ "$_c_fmt" = "gzip-table" ]; then
+        _c_slots=0; _c_missing=0; _c_present=0
+        set --
+        _old_ifs="$IFS"; IFS=,
+        for _item in $_c_members; do
+            IFS="$_old_ifs"
+            _mp="${_item%@*}"; _mmt="${_item#*@}"
+            _mpath=$(awk -F '\t' -v p="$_mp" '$1==p { print $2; exit }' "$BUILD_DIR/tmp/built_progs.tsv")
+            if [ -n "$_mpath" ] && [ -f "$_mpath" ]; then
+                set -- "$@" "$(tool_path "$_mpath")" "$_mmt"
+                _c_present=$((_c_present + 1))
+            else
+                _c_missing=1
+            fi
+            _c_slots=$((_c_slots + 1))
+        done
+        IFS="$_old_ifs"
+        if [ "$_c_missing" = "1" ]; then
+            [ "$_c_present" -gt 0 ] && echo "  container ${_c_build}/${_c_name}: skipped (not all member overlays were selected in this run)"
+            continue
+        fi
+        "$BUILD_TOOL" pack-gzip-container "$(tool_path "$_ctmp")" "$_c_slots" "$@"
+        _gotsha=$(file_sha256 "$_ctmp")
+        [ "$_gotsha" = "$_c_sha" ] || { echo "error: container ${_c_build}/${_c_name} sha256 mismatch: got $_gotsha, expected $_c_sha" >&2; exit 1; }
+        mkdir -p "$(dirname "$_cout")"; mv "$_ctmp" "$_cout"
+        echo "  container ${_c_build}/${_c_name}: $_gotsha OK ($_c_slots streams)"
+        CONTAINERS_VERIFIED=$((CONTAINERS_VERIFIED + 1))
+    else
+        echo "error: unknown container format $_c_fmt in $CONFIG_DIR/containers.tsv" >&2; exit 1
+    fi
+done < "$ROOT/$CONFIG_DIR/containers.tsv"
+if [ "$CONTAINERS_VERIFIED" -gt 0 ]; then echo "Verified $CONTAINERS_VERIFIED packed container(s) cleanly."; fi
+if [ "$PSLZ_PACK_SKIPPED" -gt 0 ]; then echo "Note: set PSLZ_DONOR (or ORIG_DIR) to any retail disc PSLZ executable to also pack and verify $PSLZ_PACK_SKIPPED retail PSLZ disc executable(s)."; fi
 
 if [ -n "$REPORT_DIR" ]; then
     if [ "$VERIFIED" -eq 47 ]; then

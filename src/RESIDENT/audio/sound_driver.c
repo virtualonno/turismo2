@@ -685,15 +685,7 @@ void seq_step_tracks(struct GtosSequence *seq)
                 int vel = *p++;
                 int dur;
                 cmd &= SEQ_CMD_NOTE_MASK;
-                dur = *p++;
-                if (dur & SEQ_VLQ_MORE) {
-                    int b;
-                    dur &= SEQ_VLQ_DATA_MASK;
-                    do {
-                        b = *p++;
-                        dur = (dur << 7) + (b & SEQ_VLQ_DATA_MASK);
-                    } while (b & SEQ_VLQ_MORE);
-                }
+                SEQ_READ_VLQ(p, dur);
                 seq_note_on(seq, trk, cmd, vel, dur + seq->ticks + trk->delta);
             } else if (cmd & SEQ_CMD_PITCH) {
                 trk->pitch = (((cmd & SEQ_CMD_PITCH_MASK) << 8) | *p++) - 8192;
@@ -739,15 +731,7 @@ void seq_step_tracks(struct GtosSequence *seq)
                     break;
                 }
             }
-            cmd = *p++;
-            if (cmd & SEQ_VLQ_MORE) {
-                int b;
-                cmd &= SEQ_VLQ_DATA_MASK;
-                do {
-                    b = *p++;
-                    cmd = (cmd << 7) + (b & SEQ_VLQ_DATA_MASK);
-                } while (b & SEQ_VLQ_MORE);
-            }
+            SEQ_READ_VLQ(p, cmd);
             trk->delta += cmd;
         }
 done_trk:

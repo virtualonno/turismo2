@@ -11,32 +11,45 @@ order: 10
 
 # Compiler archaeology and ABI contracts
 
-Gran Turismo 2's 47 retail executables preserve a layered 1999 PlayStation toolchain history:
-game C and C++ units compiled with PsyQ 4.4's GNU C/C++ 2.8.1 SN32 (`-frtti -fno-exceptions
--fvtable-thunks`), a 17-unit `CRUNTIME.LIB` compiled with PsyQ 4.6's GNU C 2.95.2 (`19991024`),
-`libgcc2` RTTI compiled without vtable thunks, 63 Sony PsyQ 4.6/4.7 modules compiled under three
-GCC 2.7.2/4.x recipes, and a 4-byte-aligned GNU `as`/`ld` 2.9.1 ECOFF link. Every finding below is
-verified directly against the matched source tree and pinned compilers across all six retail discs.
+Gran Turismo 2's 47 retail executables preserve a layered 1999 Unix PlayStation toolchain history:
+game C and C++ units witnessing GNU C/C++ 2.8.1 (`-frtti -fno-exceptions -fvtable-thunks`), a
+17-unit `CRUNTIME.LIB` witnessing EGCS / GCC 2.95.2 (`base_alias_check`), `libgcc2` RTTI compiled
+without vtable thunks, 63 Sony PlayStation Programmer Tool Runtime Library 4.6/4.7 modules built
+with Sony's Unix MIPS toolchain (`gcc 2.7.2` / `gcc 2.8.1` / `egcs`/`gcc 2.95.x`), a 4-byte-aligned
+GNU `as`/`ld` 2.9.1 ECOFF link + `eco2exe` (never SN Systems `PSYLINK`), and RFC 1952 `gzip -9`
+streams in `GT2.OVL` carrying `OS = 3` (Unix) whose 36 of 36 streams and 6 of 6 containers
+reproduce bit-for-bit under 1993 Unix **GNU `gzip 1.2.4`** (uniquely witnessed on `japan/arcade`
+`OVL0_RACE.bin`, where `gzip 1.2.4` `deflate.c` leaves stale byte `raw[283144] = 0x10` unzeroed in
+`window[]` past EOF and does not clamp `nice_match` to `lookahead = 26`, picking `dist = 196` over
+`dist = 36` at token `#6906` for a `+3`-bit / `+1`-byte / `align4` shift relative to modern
+`gzip`). To rebuild retail objects byte-for-byte, this
+repository pins SN Systems' Win32 PsyQ 4.4 (`CC1PSX.EXE`/`CC1PLPSX.EXE`, `2.8.1 SN32 BUILD 4.0.0010`) and PsyQ
+4.6 (`CC1PSX.EXE`, `2.95.2 19991024 BUILD 4.0.0030`); those binaries match strictly through
+**upstream GCC backend codegen equivalence**, not as evidence that Polyphony Digital compiled GT2
+with Win32 PsyQ. Every finding below is verified directly against the matched source tree and pinned
+reconstruction compilers across all six retail discs.
 
-## Period compiler mix and code-generation witnesses
+## Compiler mix, Unix build evidence, and reconstruction equivalence
 
-| Code layer | Units | Period compiler | Key ABI / codegen signature |
+| Code layer | Units | Binary codegen / pinned reconstruction compiler | Key ABI / codegen signature |
 | --- | ---: | --- | --- |
-| Game C (`BOOT`, `RESIDENT`, `OVL0`–`OVL5`) | 257 | PsyQ 4.4 `CC1PSX.EXE` (GCC 2.8.1 SN32) | `-O2 -G0 -mgas -msplit-addresses -fsigned-char -mhard-float` |
-| Game C++ (18 classes + 5 classless units) | 28 | PsyQ 4.4 `CC1PLPSX.EXE` (G++ 2.8.1 SN32) | `-frtti -fno-exceptions -fvtable-thunks` (4-byte vtable slots) |
-| `CRUNTIME.LIB` (`src/RESIDENT/CRUNTIME.LST`) | 17 | PsyQ 4.6 `CC1PSX.EXE` (GCC 2.95.2 `19991024`) | EGCS `alias.c` `base_alias_check` stack-restore reordering |
-| `libgcc2` and RTTI (`rtti_cast.cpp`, `libgcc_division.c`) | 6 | PsyQ 4.4 `CC1PSX`/`CC1PLPSX` (`libgcc` recipe) | `-fexceptions`, classic 8-byte vtable entries without `-fvtable-thunks`, checked `divu` |
-| Sony PsyQ 4.6/4.7 C modules (`src/lib/`) | 23 | GCC 2.7.2 Sony Runtime Library builds | Three per-archive recipes (`runtime-library-4-1`, `4-6-cd-pad`, `ecoff-v1`) |
+| Game C (`BOOT`, `RESIDENT`, `OVL0`–`OVL5`) | 257 | GCC 2.8.1 (pinned PsyQ 4.4 `CC1PSX.EXE`, `2.8.1 SN32 BUILD 4.0.0010`) | `-O2 -G0 -mgas -msplit-addresses -fsigned-char -mhard-float` |
+| Game C++ (18 classes + 5 classless units) | 28 | G++ 2.8.1 (pinned PsyQ 4.4 `CC1PLPSX.EXE`, `2.8.1 SN32 BUILD 4.0.0010`) | `-frtti -fno-exceptions -fvtable-thunks` (4-byte vtable slots) |
+| `CRUNTIME.LIB` (`src/RESIDENT/CRUNTIME.LST`) | 17 | EGCS / GCC 2.95.2 (pinned PsyQ 4.6 `CC1PSX.EXE`, `2.95.2 19991024 BUILD 4.0.0030`) | EGCS `alias.c` `base_alias_check` stack-restore reordering |
+| `libgcc2` and RTTI (`rtti_cast.cpp`, `libgcc_division.c`) | 6 | GCC/G++ 2.8.1 (pinned PsyQ 4.4 `CC1PSX`/`CC1PLPSX`, `libgcc` recipe) | `-fexceptions`, classic 8-byte vtable entries without `-fvtable-thunks`, checked `divu` |
+| Sony Runtime Library 4.6/4.7 C modules (`src/lib/`) | 23 | Sony Unix MIPS `gcc 2.7.2` / `2.8.1` recipes | Three per-archive recipes (`runtime-library-4-1`, `4-6-cd-pad`, `ecoff-v1`) |
 
-### CRUNTIME.LIB compilation with PsyQ 4.6 GCC 2.95.2 base-alias scheduling
+### CRUNTIME.LIB compilation with GCC 2.95.2 base-alias scheduling
 
 The 17 own-code C runtime and heap units listed in `src/RESIDENT/CRUNTIME.LST` (`crt_init.c`
-through `hp_merge.c`) were compiled with PsyQ 4.6's GCC 2.95.2 (`19991024 Build 4.0.0030`) rather
-than PsyQ 4.4's GCC 2.8.1 (`Build 4.0.0009`). In `crt_vsprintf()` (`src/RESIDENT/crt/crt_vspr.c`), the
-retail epilogue schedules `lw $ra, 20($sp)` ahead of the NUL-terminator store `sb $zero, 0($s0)`.
-GCC 2.8.1 cannot legally perform that reorder because `base_alias_check` (distinguishing `$sp`-based
-stack slots from pointer arguments in `alias.c`) was introduced in EGCS / GCC 2.95. Compiling all
-17 units with PsyQ 4.6's `CC1PSX.EXE` reproduces every byte identically across all six discs.
+through `hp_merge.c`) witness EGCS / GCC 2.95.x scheduling rather than GCC 2.8.1. In
+`crt_vsprintf()` (`src/RESIDENT/crt/crt_vspr.c`), the retail epilogue schedules `lw $ra, 20($sp)`
+ahead of the NUL-terminator store `sb $zero, 0($s0)`. GCC 2.8.1 cannot legally perform that reorder
+because `base_alias_check` (distinguishing `$sp`-based stack slots from pointer arguments in
+`alias.c`) was introduced in EGCS / GCC 2.95. Reconstructing all 17 units with the pinned PsyQ 4.6
+`CC1PSX.EXE` (`2.95.2 19991024 BUILD 4.0.0030`) rather than PsyQ 4.4's `CC1PSX.EXE`
+(`2.8.1 SN32 BUILD 4.0.0010`) reproduces every byte identically across all six discs via upstream
+GCC 2.95.2 backend equivalence.
 
 Basis: source, toolchain
 Builds: japan-arcade; usa-arcade; japan-sim; europe-arcade; europe-sim; usa-sim
@@ -108,8 +121,9 @@ Proof: `src/RESIDENT/rtti_cast.cpp`, `src/RESIDENT/menu/screen_view_loop.cpp`, `
 
 ### Five classless translation units requiring the C++ front end
 
-Testing 16 classless units under `CC1PSX.EXE` (`-O2 -G0`) proves that 11 produce byte-identical
-output as C while five require `CC1PLPSX.EXE` even without classes: `menu_car_parts.cpp` (+4 B in
+Testing 16 classless units under the pinned GCC 2.8.1 C compiler (`CC1PSX.EXE`, `-O2 -G0`) proves
+that 11 produce byte-identical output as C while five require the G++ 2.8.1 C++ front end
+(`CC1PLPSX.EXE`) even without classes: `menu_car_parts.cpp` (+4 B in
 `GTMenuBuildRandomCarEntry`..`GTMenuGetWheelFilenameKey` plus in-place diffs in
 `GTMenuBuildCarPartsCache()`), `title_race_entries.cpp` (+8 B across the `CarRecord` reference
 loop), `ordering_table.cpp` (+8 B with first diffs in `ot_pool_finalize()`), `menu_race_codes.cpp`
@@ -147,8 +161,8 @@ Proof: `config/gt2/builds.tsv`, `config/gt2/RESIDENT.LNK`, `config/gt2/OVL0_RACE
 Gran Turismo 2 isolates every hardware and ABI boundary behind four clean-room interfaces:
 1. **COP2/GTE inline primitives (`include/gte_inline.h`):** Direct register-allocated `c2 0x<imm25>`
    opcodes (`RTPS`, `RTPT`, `MVMVA`, `NCLIP`, `INTPL`, `SQR0`, `GPF`, `GPL`) and `mtc2`/`mfc2`/
-   `ctc2`/`cfc2` macros with explicit leading-`nop` suffixes (`_N1`, `_B`, `_NR`) avoiding PsyQ
-   `inline_c.h`'s fixed `$t4`–`$t6` clobbers.
+   `ctc2`/`cfc2` macros with explicit leading-`nop` suffixes (`_N1`, `_B`, `_NR`) avoiding Sony
+   Runtime Library `inline_c.h`'s fixed `$t4`–`$t6` clobbers.
 2. **MIPS R3000A primitives (`include/psx_intrinsics.h`):** 24-bit GPU ordering-table tag splices
    (`PSX_OT_LINK` via `lwl`/`swl` at byte `+2` preserving the upper word-count byte), unaligned
    32-bit word loads/stores (`lwr`/`lwl`/`swr`/`swl`), overlapped `MIPS_DIV_START`/`MIPS_MFLO`

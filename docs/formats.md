@@ -40,7 +40,7 @@ field name="slot 5 (OVL5_MOVIE)" offset=0x28 size=8 type="{u32 off, u32 sz}" fil
 | Offset | Size | Field | Semantics |
 | --- | ---: | --- | --- |
 | `0x00..0x2F` | 48 B | `entries[6]` | Six `(offset, compressed_size)` pairs for slots 0 (`OVL0_RACE`) through 5 (`OVL5_MOVIE`) |
-| `0x30..end` | ~285–290 KiB | `streams[6]` | Six standard RFC 1952 `gzip -9` streams (`FLG = 0x00`, `XFL = 2`, `OS = 3` Unix), each zero-padded to a 4-byte boundary |
+| `0x30..end` | ~285–290 KiB | `streams[6]` | Six standard RFC 1952 `gzip -9` streams (`FLG = 0x00`, `XFL = 2`, `OS = 3` Unix), each zero-padded to a 4-byte boundary; all 36/36 streams and 6/6 `GT2.OVL` containers reproduce bit-for-bit under 1993 Unix GNU `gzip 1.2.4` (including `japan/arcade` `OVL0_RACE.bin`'s EOF `fill_window`/`longest_match` signature) |
 
 | Slot | Overlay | Role |
 | ---: | --- | --- |
@@ -50,6 +50,12 @@ field name="slot 5 (OVL5_MOVIE)" offset=0x28 size=8 type="{u32 off, u32 sz}" fil
 | 3 | `OVL3_CARPREP` | Arcade-to-race car/color/opponent preparation bridge |
 | 4 | `OVL4_GTMENU` | Gran Turismo Mode map, dealerships, garage, tuning, events, licenses |
 | 5 | `OVL5_MOVIE` | Full-motion MDEC movie player |
+
+Why `BOOT` + `OVL0`–`OVL5` instead of `OVL0`–`OVL6`: `GT2.OVL`'s 48-byte `entries[6]` table and
+`src/RESIDENT/boot/overlay_dispatch.c` (`struct OverlayArchive` and `s_overlay_default_entries[6]`)
+index strictly slots `0..5`. The one-shot `BOOT` program is linked directly into the prefix of each
+main PS-X executable (`0x80010000..pc0`) ahead of `RESIDENT` and is overwritten by `GT2.OVL`
+overlays once initialization finishes, so it never occupies an `OVL` index inside `GT2.OVL`.
 
 On retail 2 MiB consoles, `overlay_load_by_index_body()` (entered via the `overlay_load_by_index`
 thunk) reads the full `GT2.OVL` synchronously into

@@ -271,17 +271,16 @@ struct GtosSequencer {
 #define SEQ_OP_TEMPO            6
 #define SEQ_LOOP_INFINITE       255
 
-#define READ_DELTA(tr) \
+/* Decode a 7-bit-per-byte variable-length quantity from a track stream pointer. */
+#define SEQ_READ_VLQ(ptr, dst) \
     do { \
-        int b = *(tr)->ptr++; \
-        (tr)->delta = b; \
-        if (b & 0x80) { \
-            (tr)->delta &= 0x7f; \
+        unsigned char _vlq_b; \
+        if (((dst) = *(ptr)++) & SEQ_VLQ_MORE) { \
+            (dst) &= SEQ_VLQ_DATA_MASK; \
             do { \
-                b = *(tr)->ptr; \
-                (tr)->delta = (b & 0x7f) + ((tr)->delta << 7); \
-                (tr)->ptr++; \
-            } while (b & 0x80); \
+                _vlq_b = *(ptr)++; \
+                (dst) = ((dst) << 7) + (_vlq_b & SEQ_VLQ_DATA_MASK); \
+            } while (_vlq_b & SEQ_VLQ_MORE); \
         } \
     } while (0)
 

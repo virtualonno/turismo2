@@ -47,17 +47,7 @@ void seq_open(struct GtosSequence *seq, struct SeqHdr *hdr, void *inst)
     for (i = 0; i < 16; i++) {
         trk = &seq->trk[i];
         trk->ptr = (unsigned char *)hdr->tracks[i];
-        do {
-            unsigned char b;
-            if ((trk->delta = *trk->ptr++) & SEQ_VLQ_MORE) {
-                trk->delta &= SEQ_VLQ_DATA_MASK;
-                do {
-                    unsigned int d = trk->delta << 7;
-                    b = *trk->ptr++;
-                    trk->delta = d + (b & SEQ_VLQ_DATA_MASK);
-                } while (b & SEQ_VLQ_MORE);
-            }
-        } while (0);
+        SEQ_READ_VLQ(trk->ptr, trk->delta);
         trk->vol = 0x4000;
         trk->cur_vol = seq->cur_vol;
         trk->pitch = 0;

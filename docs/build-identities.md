@@ -73,10 +73,16 @@ zero-padded boundary before `pc0`) and is relinked independently as its own exec
 Each disc's `GT2.OVL` begins with a 48-byte (`0x30`-byte) little-endian directory of six
 `(u32 offset, u32 compressed_size)` pairs, followed immediately at `0x30` by six `gzip -9` streams
 (`FLG = 0x00`, `XFL = 2`, `OS = 3` Unix), each zero-padded to a 4-byte boundary. Re-compressing all
-36 unpacked overlays with GNU `gzip -9 -n` (restoring the recorded 4-byte `mtime` and `OS = 3`)
-reproduces 35 of 36 overlays byte for byte (5 of 6 `GT2.OVL` containers round-trip identically);
-only `japan/arcade` `OVL0_RACE.bin` differs by 1 byte in the final deflate flush block (144,269 B
-original vs 144,268 B under modern GNU `gzip`, inflating to identical bytes).
+36 unpacked overlays with 1993 Unix **GNU `gzip 1.2.4`** (`-9 -n`, restoring the recorded 4-byte
+`mtime` and `OS = 3`) reproduces **all 36 of 36 overlays and all 6 of 6 retail `GT2.OVL` containers
+bit-for-bit identical**. Modern GNU `gzip -9 -n` reproduces 35 of 36 overlays (5 of 6 `GT2.OVL`
+containers) and differs by 1 byte on `japan/arcade` `OVL0_RACE.bin` (`144,269 B` retail vs
+`144,268 B` modern `gzip`, inflating to identical bytes): in GNU `gzip 1.2.4` `deflate.c`,
+`fill_window` slides `window[]` without clearing stale bytes from 32,768 bytes earlier
+(`raw[283144] = 0x10`) past EOF and `longest_match` does not clamp `nice_match` to
+`lookahead = 26`, causing token `#6906` (the final match before EOB) to pick `dist = 196` over
+`dist = 36` (`+3` bits -> `+1` byte -> 4-byte `align4` shift). That exact EOF-window signature
+confirms Polyphony Digital compressed `GT2.OVL` on Unix using GNU `gzip 1.2.4` (`OS = 3`).
 
 ### `usa/sim`: `SCUS_944.88` (USA Simulation Mode, Rev 2)
 
@@ -115,7 +121,7 @@ original vs 144,268 B under modern GNU `gzip`, inflating to identical bytes).
 
 | Idx | Overlay | `GT2.OVL` offset | Compressed | Raw size (hex / dec) | Gzip mtime (UTC) | Raw SHA-256 | GNU `gzip -9` exact |
 | ---: | --- | --- | ---: | --- | --- | --- | --- |
-| 0 | `OVL0_RACE.bin` | `0x00030` | 144,269 B | `0x4d208` (315,912 B) | `1999-11-28T18:59:29Z` | `d55895e2c444eeb1e20ca9bba1597051e5a520ec8df6e1bb275330b814e3c570` | No (1 B final-block delta) |
+| 0 | `OVL0_RACE.bin` | `0x00030` | 144,269 B | `0x4d208` (315,912 B) | `1999-11-28T18:59:29Z` | `d55895e2c444eeb1e20ca9bba1597051e5a520ec8df6e1bb275330b814e3c570` | Yes (`gzip 1.2.4`; -1 B on modern `gzip`) |
 | 1 | `OVL1_TITLE.bin` | `0x233c0` | 41,913 B | `0x3baf8` (244,472 B) | `1999-11-28T18:59:29Z` | `0928b2a24d801c764657dfc35efcf15ff34788e0c9a160a0f36065b404797e99` | Yes |
 | 2 | `OVL2_ARCADE.bin` | `0x2d77c` | 52,557 B | `0x410b4` (266,420 B) | `1999-11-28T18:59:29Z` | `81dc0ca81b838f147c22a1be46445259590efd6f1f58df189ce212d33608ce00` | Yes |
 | 3 | `OVL3_CARPREP.bin` | `0x3a4cc` | 5,196 B | `0x02cec` (11,500 B) | `1999-11-28T18:59:30Z` | `1c2b55a71db770e0a8daa7e679bc86a9db3a6f67ecf3e02931513ae46ece57a4` | Yes |
@@ -144,16 +150,27 @@ original vs 144,268 B under modern GNU `gzip`, inflating to identical bytes).
 | 4 | `OVL4_GTMENU.bin` | `0x3c81c` | 38,444 B | `0x429e0` (272,864 B) | `1999-12-28T08:26:35Z` | `cf90979a988b60a9ae826aed42637f21529d18ed7e056dd4dbb108e4b2f725cb` | Yes |
 | 5 | `OVL5_MOVIE.bin` | `0x45e48` | 3,590 B | `0x020c4` (8,388 B) | `1999-12-28T08:26:35Z` | `3e0bc54ecca997d8e0e5034e61960a2885a64592742d05f394fb5d419f9bb142` | Yes |
 
-## Pinned compiler, assembler, linker, and Sony Runtime Library digests
+## Pinned reconstruction compiler, assembler, linker, and Sony Runtime Library digests
+
+The SN Systems Win32 PsyQ 4.4 and 4.6 binaries below are the pinned reconstruction compilers whose
+upstream GCC 2.8.1 and 2.95.2 backends produce byte-identical objects to the retail images (their
+use here reflects backend codegen equivalence, not a claim that Polyphony Digital compiled GT2 on
+Win32 PsyQ; the retail discs carry Unix GNU `gzip 1.2.4` `OS = 3` overlay streams, GNU `as`/`ld`
+2.9.1 ECOFF + `eco2exe` links rather than `PSYLINK`, and Sony PlayStation Programmer Tool Runtime
+Library 4.6/4.7 archives built with Sony's Unix MIPS toolchain). Build strings match the version
+text embedded in each pinned executable. GNU `as` 2.9.1 (`mipsel-unknown-elf`) and 4-byte-aligned
+GNU `ld` 2.9.1 (`mipsel-unknown-ecoff`) are open-source and build directly from upstream GNU
+`binutils-2.9.1` source; the `as.exe` and `ld.exe` SHA-256 digests below record the local Windows
+builds pinned in this workspace rather than proprietary period binaries.
 
 | Tool / Archive | Version / Role | SHA-256 |
 | --- | --- | --- |
-| `CPPPSX.EXE` | PsyQ 4.4 Win32 preprocessor (`2.8.1 SN32 Build 4.0.0010`) | `ba19129fc31a1ea8f2c4dba9301b87dc76ee27650ed246dcf5037205e700643f` |
-| `CC1PSX.EXE` (4.4) | GNU C `2.8.1 SN32 Build 4.0.0009` (game C units) | `26eb8259fa3e077d1980eb1e0c942006752135953dd03173200bf99ef6f5b6c9` |
-| `CC1PLPSX.EXE` (4.4) | GNU C++ `2.8.1 SN32 Build 4.0.0009` (game C++ units) | `70319c94de27924f5720af361afd2aa7e6de051a7718e0c1a7f07b57fa92109c` |
-| `CC1PSX.EXE` (4.6) | GNU C `2.95.2 19991024 Build 4.0.0030` (`RESIDENT/CRUNTIME.LIB`) | `0755e509f148b6018e97e89e798493af37c290a44fc97ecd1ec661182ed56e65` |
-| `as.exe` | GNU `as` 2.9.1 (`mipsel-unknown-elf`, 4-byte section align) | `10f3f2f28628b633255806622c34726e889070f97f47563c4645b69df3f36802` |
-| `ld.exe` | GNU `ld` 2.9.1 (`mipsel-unknown-ecoff`, 4-byte section align) | `dde2f1c1c93dae8282eb875c12e8c634e737c0d3f61210656b696969115ab9aa` |
+| `CPPPSX.EXE` | PsyQ 4.4 Win32 preprocessor (`2.8.1 SN32 BUILD 4.0.0010`) | `ba19129fc31a1ea8f2c4dba9301b87dc76ee27650ed246dcf5037205e700643f` |
+| `CC1PSX.EXE` (4.4) | PsyQ 4.4 Win32 GNU C (`2.8.1 SN32 BUILD 4.0.0010`, game C reconstruction) | `26eb8259fa3e077d1980eb1e0c942006752135953dd03173200bf99ef6f5b6c9` |
+| `CC1PLPSX.EXE` (4.4) | PsyQ 4.4 Win32 GNU C++ (`2.8.1 SN32 BUILD 4.0.0010`, game C++ reconstruction) | `70319c94de27924f5720af361afd2aa7e6de051a7718e0c1a7f07b57fa92109c` |
+| `CC1PSX.EXE` (4.6) | PsyQ 4.6 Win32 GNU C (`2.95.2 19991024 BUILD 4.0.0030`, `RESIDENT/CRUNTIME.LIB` reconstruction) | `0755e509f148b6018e97e89e798493af37c290a44fc97ecd1ec661182ed56e65` |
+| `as.exe` | Source-built GNU `as` 2.9.1 (`mipsel-unknown-elf`, 4-byte section align; from upstream `binutils-2.9.1`) | `10f3f2f28628b633255806622c34726e889070f97f47563c4645b69df3f36802` |
+| `ld.exe` | Source-built GNU `ld` 2.9.1 (`mipsel-unknown-ecoff`, 4-byte section align; from upstream `binutils-2.9.1`) | `dde2f1c1c93dae8282eb875c12e8c634e737c0d3f61210656b696969115ab9aa` |
 | `LIBAPI.LIB` (4.6) | Sony Runtime Library 4.6 BIOS/event/syscall wrappers | `00fdde1cae2b1ba8affe3f339ea420789fb1726e426d0f1a105b1b0b4d011076` |
 | `LIBC.LIB` (4.6) | Sony Runtime Library 4.6 BIOS C library stubs | `9bad4da5c55fdd0a40d734215cdca4962dc0ff383c6d8199fea112448868f46d` |
 | `LIBC2.LIB` (4.6) | Sony Runtime Library 4.6 extended C library | `487d28bec55982ba213d649b50e6da9a20288baadc25709b5ec9cfbefc2e2ab6` |

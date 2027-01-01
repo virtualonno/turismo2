@@ -17,8 +17,8 @@ used only when extra devkit RAM is present, and the 1 KiB Scratchpad data cache.
 
 ## `CRUNTIME.LIB` best-fit block heap and stack guard
 
-The 17-unit `CRUNTIME.LIB` archive (`src/RESIDENT/CRUNTIME.LST`, compiled under PsyQ 4.6 GCC
-2.95.2) implements a doubly-linked 16-byte-aligned block allocator over 16-byte `HeapBlock` headers
+The 17-unit `CRUNTIME.LIB` archive (`src/RESIDENT/CRUNTIME.LST`, witnessing GCC 2.95.2 codegen and
+reproduced via SN Systems' pinned Win32 PsyQ 4.6 `CC1PSX.EXE`) implements a doubly-linked 16-byte-aligned block allocator over 16-byte `HeapBlock` headers
 (`{ next, prev, size, flag }`):
 
 - **Initialization (`src/RESIDENT/memory/hp_init.c`):** `crt_init_heap()` aligns `_end` up to 16 bytes

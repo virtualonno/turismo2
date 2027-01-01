@@ -7,7 +7,7 @@ remapping, incremental formatting, IEEE 802.3 CRC-32 protection, and Gran Turism
 ## Resident Memory Card driver
 
 `card_manager_init` (`src/RESIDENT/render/draw_entry.c`, via `PSX_ENTRY_card_manager_init`) opens
-nine `EvMdINTR` PsyQ events (`HwCARD` / `SwCARD`, routed through the 9-entry handler table
+nine `EvMdINTR` Sony Runtime Library events (`HwCARD` / `SwCARD`, routed through the 9-entry handler table
 `card_event_flag_handlers()` in `src/RESIDENT/card/card_events.s`) into `g_card_manager_state` and
 registers `card_manager_vsync_update` (`src/RESIDENT/card/card_vsync.c`) at VSync priority
 `0xFFFE0000`, alternating polls between Port 1 (`chan = 0`) and Port 2 (`chan = 16`). Active

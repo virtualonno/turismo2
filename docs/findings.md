@@ -13,7 +13,7 @@ comparison matrices live in ten dedicated dossiers under `docs/findings/`:
 
 | Dossier | Kind | Focus |
 | --- | --- | --- |
-| [Compiler archaeology and ABI contracts](findings/compiler-archaeology-and-abi.md) | `toolchain` | GCC 2.8.1 vs PsyQ 4.6 GCC 2.95.2 `CRUNTIME.LIB`, `heap_free()` coalescing bug, unaligned `memset()` return value, GNU `as` 2.9.1 `divu`, C++ vtable-thunk ABI, classless C++ witnesses, PS1 shiftability (`+0x100`/`+0x1000`), and GTE/thunk/export contracts |
+| [Compiler archaeology and ABI contracts](findings/compiler-archaeology-and-abi.md) | `toolchain` | GCC 2.8.1 vs GCC 2.95.2 `CRUNTIME.LIB`, Unix build evidence vs Win32 PsyQ backend equivalence, `heap_free()` coalescing bug, unaligned `memset()` return value, GNU `as` 2.9.1 `divu`, C++ vtable-thunk ABI, classless C++ witnesses, PS1 shiftability (`+0x100`/`+0x1000`), and GTE/thunk/export contracts |
 | [Regional and disc revision deltas](findings/regional-and-disc-revisions.md) | `regional-delta` | Six-disc Nov–Dec 1999 mastering lineage, turbo boost Q12 reciprocal fix, point-to-point finish overwrite, Garage overflow and save-repair guard, 98.20% -> 100.00% -> 100.91% completion denominator, 508 PS -> 500 HP trap, and PAL 50 Hz adaptations |
 | [Vehicle physics and simulation anomalies](findings/physics-and-simulation-anomalies.md) | `mechanics` | Repeated FL cornering-drag reads, braking `time_step_q16` accel bug, GT1 roll-damper pitch-inertia mismatch, lost negative slip magnitude in feedback, 810 kg physics floor, massless time-scale collisions, slipstream 75% downforce cut, AYC drag, and stale Scratchpad `dt` |
 | [Hidden mechanics and cut content](findings/hidden-mechanics-and-cut-content.md) | `unused-content` | `"GET KIDS PRIZE!"` live grade 1, 5-Normal Arcade Reverse unlocks, `RaceDevelopment` harness, cut `A3S`–`A3C` difficulty tier, dormant 60 fps path, internal `"test"` track codenames, VSync prize RNG, HSV paint re-roll, and 8-BMW wheel exclusions |
@@ -73,7 +73,7 @@ Basis: source
 Builds: japan-arcade; usa-arcade; japan-sim; europe-arcade; europe-sim; usa-sim
 Proof: `src/RESIDENT/pad/pad_vibration.c`, `pad_update_directional_force()`, `pad_update_vibration_levels()`, `pad_single_actuator_alignment`, `pad_dual_actuator_alignment`.
 
-### 8 MiB development-unit GT2.OVL RAM cache and 35-of-36 gzip round-trip
+### 8 MiB development-unit GT2.OVL RAM cache and 36-of-36 GNU gzip 1.2.4 round-trip
 
 At startup, `boot_load_gt2_overlay()` (`src/BOOT/boot_overlay_loader.c`) calls
 `heap_alloc_best_fit(size)` for the full ~285–290 KiB `GT2.OVL` container. On retail 2 MiB
@@ -81,10 +81,16 @@ consoles, the allocation returns `NULL` and only the 48-byte overlay directory i
 `g_overlay_archive_table`, forcing every mode switch to read `GT2.OVL` from CD into `_edata`. On
 8 MiB PlayStation development units (`0x80200000+`), the allocation succeeds and caches the entire
 `GT2.OVL` in upper RAM for memory-to-memory overlay inflation. Independently, re-packing all 36
-unpacked retail overlays with GNU `gzip -9 -n` (restoring the 4-byte `mtime` and `OS = 3`)
-reproduces 35 of 36 streams (5 of 6 `GT2.OVL` containers) byte for byte; only `japan/arcade`
-`OVL0_RACE.bin` differs by 1 byte in its final deflate flush block (144,269 B retail vs 144,268 B
-modern `gzip`), inflating to identical bytes.
+unpacked retail overlays with 1993 Unix **GNU `gzip 1.2.4`** (`-9 -n`, restoring the 4-byte `mtime`
+and `OS = 3`) reproduces **all 36 of 36 streams and all 6 of 6 retail `GT2.OVL` containers
+bit-for-bit identical**. Modern GNU `gzip -9 -n` reproduces 35 of 36 streams (5 of 6 containers),
+differing by 1 byte on `japan/arcade` `OVL0_RACE.bin` (`144,269 B` retail vs `144,268 B` modern
+`gzip`, inflating to identical bytes): in GNU `gzip 1.2.4` `deflate.c`, `fill_window` slides
+`window[]` without zeroing stale bytes from 32,768 bytes earlier (`raw[283144] = 0x10`) past EOF
+and `longest_match` does not clamp `nice_match` to `lookahead = 26`, causing token `#6906` (the
+final match before EOB) to pick `dist = 196` over `dist = 36` (`+3` bits -> `+1` byte -> 4-byte
+`align4` shift) — direct binary proof that `GT2.OVL` was built on Unix with GNU `gzip 1.2.4`
+(`OS = 3`).
 
 Basis: source, retail-media
 Builds: japan-arcade; usa-arcade; japan-sim; europe-arcade; europe-sim; usa-sim

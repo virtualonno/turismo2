@@ -1,6 +1,6 @@
 # Controllers, analog calibration, and force feedback
 
-Gran Turismo 2 links eight Sony PsyQ 4.7 `LIBPAD` modules (`src/lib/libpad/`: `pddirini.c`,
+Gran Turismo 2 links eight Sony PlayStation Programmer Tool Runtime Library 4.7 `LIBPAD` modules (`src/lib/libpad/`: `pddirini.c`,
 `pdmaiini.c`, `pdent2.c`, `pdent4.c`, `pdcmd1.c`, `pdcmd2.c`, `pdresres.c`, `pddirres.c`) behind a
 layered resident controller stack (`src/RESIDENT/pad/`) that polls both controller ports on VSync,
 normalizes digital, DualShock, Dual Analog, NeGcon, and Namco JogCon hardware protocols, and drives

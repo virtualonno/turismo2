@@ -24,12 +24,12 @@ view-loop and menu classes carry their verified retail names (matching
 | `OVL4_GTMENU` | `GTMenu`, `GTLoadingMenu`, `GTBattleMenu` |
 | `OVL5_MOVIE` | `psxMovieLoop` |
 
-### 2. Sony PsyQ 4.6 and 4.7 Runtime Library symbols (`src/lib/`)
+### 2. Sony PlayStation Programmer Tool Runtime Library 4.6 and 4.7 symbols (`src/lib/`)
 
 All 173 linked Sony library routines (`CdInit`, `CdGetSector`, `InitCARD`, `StartCARD`,
 `PadInitDirect`, `PadGetState`, `PadInfoAct`, `PadSetAct`, `PadSetActAlign`, `DecDCTReset`,
-`InitGeom`, `VSync`, `DMACallback`, `ResetCallback`, `Krom2RawAdd`, and the remaining linked PsyQ
-API) retain Sony's original API names and archive module filenames (`pddirini.c`, `pdmaiini.c`,
+`InitGeom`, `VSync`, `DMACallback`, `ResetCallback`, `Krom2RawAdd`, and the remaining linked Sony
+Runtime Library API) retain Sony's original API names and archive module filenames (`pddirini.c`, `pdmaiini.c`,
 `a07.s`, `c171.s`, `s_014.c`).
 
 ### 3. GCC 2.8.1 runtime and `tinfo.cc` symbols

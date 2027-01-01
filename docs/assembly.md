@@ -1,8 +1,9 @@
 # Assembly provenance
 
-The tree contains 390 source units: 331 compiled C or C++ units (308 game units and 23 Sony PsyQ
-library units), 18 retained game assembly units, one zero-instruction linker export bridge, and 40
-Sony PsyQ library assembly units. A matching byte stream proves the output under the pinned
+The tree contains 390 source units: 331 compiled C or C++ units (308 game units and 23 Sony
+PlayStation Programmer Tool Runtime Library units), 18 retained game assembly units, one
+zero-instruction linker export bridge, and 40 Sony Runtime Library assembly units. A matching byte
+stream proves the output under the pinned
 toolchain, not the original source language. The 18 retained game units fall into four evidence
 classes indexed below alongside their `usa/sim` binary address witnesses (see
 [build-identities.md](build-identities.md) and `config/gt2/builds.tsv` for all six disc builds).
@@ -33,7 +34,7 @@ classes indexed below alongside their `usa/sim` binary address witnesses (see
 ### Structured linker export bridge
 
 `src/RESIDENT/overlay_exports.s` emits no machine instructions: it holds 81 `xref` export
-directives anchoring Sony PsyQ SDK routines and `CRUNTIME.LIB` symbols in their retail
+directives anchoring Sony Runtime Library routines and `CRUNTIME.LIB` symbols in their retail
 link-extraction order so all six dynamically inflated overlays resolve resident exports through
 the exported resident base-symbol tables.
 
@@ -55,14 +56,15 @@ The eight COP2/GTE renderers (71,480 bytes total: 24,400 B in `RESIDENT` and 47,
 ## Standard-library and runtime assembly (40 units)
 
 The 40 assembly units under `src/lib/` are kept separate from game provenance. They reconstruct
-Sony PsyQ 4.6 Runtime Library modules linked from source under their archive recipes:
+Sony PlayStation Programmer Tool Runtime Library 4.6 modules linked from source under their archive
+recipes:
 
 | Library area | `.s` units | Provenance |
 | --- | ---: | --- |
-| `src/lib/api/` | 23 | PsyQ 4.6 `LIBAPI` startup, event, interrupt, pad, BIOS call, and SDK patch modules |
-| `src/lib/c2/` | 5 | PsyQ 4.6 `LIBC2` runtime modules (`bcopy`, `bzero`, `strncmp`, `printf`, `puts`) |
-| `src/lib/card/` | 10 | PsyQ 4.6 `LIBCARD` memory-card protocol, event, and patch modules |
-| `src/lib/gte/` | 2 | PsyQ 4.6 `LIBGTE` geometry initialization modules |
+| `src/lib/api/` | 23 | Runtime Library 4.6 `LIBAPI` startup, event, interrupt, pad, BIOS call, and SDK patch modules |
+| `src/lib/c2/` | 5 | Runtime Library 4.6 `LIBC2` runtime modules (`bcopy`, `bzero`, `strncmp`, `printf`, `puts`) |
+| `src/lib/card/` | 10 | Runtime Library 4.6 `LIBCARD` memory-card protocol, event, and patch modules |
+| `src/lib/gte/` | 2 | Runtime Library 4.6 `LIBGTE` geometry initialization modules |
 
 The exact archive members, release recipes, and digests are recorded in [building.md](building.md)
 and [build-identities.md](build-identities.md).

@@ -6,19 +6,34 @@ tree. No retail disc images, executables, Sony SDK archives, or third-party comp
 to this repository; the build tables under `config/gt2/` and `build.sh` specify every pinned input
 and expected SHA-256 digest.
 
+## Historical retail environment versus pinned reconstruction toolchain
+
+The retail disc binaries point to a Unix MIPS build pipeline rather than SN Systems' Win32 PsyQ
+linker: `GT2.OVL` stores RFC 1952 `gzip -9` streams stamped with `OS = 3` (Unix), all 47
+executables link with GNU `as` 2.9.1 + 4-byte-aligned GNU `ld` 2.9.1 ECOFF + `eco2exe` (never SN
+Systems `PSYLINK`), and Sony's PlayStation Programmer Tool Runtime Library 4.6/4.7 archives
+(`LIB*.LIB`) were built with Sony's Unix MIPS toolchain (`gcc 2.7.2` / `gcc 2.8.1` / `egcs`/`gcc
+2.95.x`).
+
+This repository pins Win32 PsyQ 4.4 (`CC1PSX.EXE` / `CC1PLPSX.EXE`, `2.8.1 SN32 BUILD 4.0.0010`)
+and PsyQ 4.6 (`CC1PSX.EXE`, `2.95.2 19991024 BUILD 4.0.0030`) as its **reconstruction compilers**
+because their upstream GCC 2.8.1 and GCC 2.95.2 backends produce byte-identical codegen to the
+retail objects. Byte-exact reproduction with those Win32 binaries establishes upstream GCC backend
+equivalence, not that Polyphony Digital compiled Gran Turismo 2 with Win32 PsyQ.
+
 ## Build pipeline overview
 
-| Stage | Period tool | Flags / role |
+| Stage | Pinned reconstruction tool | Flags / role |
 | --- | --- | --- |
-| Preprocess | `CPPPSX.EXE` (PsyQ 4.4, `2.8.1 SN32 Build 4.0.0010`) | Preprocesses C and C++ units against `include/` and Sony Runtime Library 4.6/4.7 headers. |
-| Compile (game C) | `CC1PSX.EXE` (PsyQ 4.4, GNU C `2.8.1 SN32 Build 4.0.0009`) | `-O2 -G0 -mgas -msplit-addresses -fsigned-char -mhard-float` for own-code C units (`src/BOOT/`, `src/RESIDENT/`, `src/OVL*`). |
-| Compile (game C++) | `CC1PLPSX.EXE` (PsyQ 4.4, GNU C++ `2.8.1 SN32 Build 4.0.0009`) | `-O2 -G0 -mgas -msplit-addresses -fsigned-char -mhard-float -frtti -fno-exceptions -fvtable-thunks` for 28 game C++ units (`-frtti` emits `type_info` tables matching `tinfo.cc`). |
+| Preprocess | `CPPPSX.EXE` (PsyQ 4.4, `2.8.1 SN32 BUILD 4.0.0010`) | Preprocesses C and C++ units against `include/` and Sony Runtime Library 4.6/4.7 headers. |
+| Compile (game C) | `CC1PSX.EXE` (PsyQ 4.4, GNU C `2.8.1 SN32 BUILD 4.0.0010`) | `-O2 -G0 -mgas -msplit-addresses -fsigned-char -mhard-float` for own-code C units (`src/BOOT/`, `src/RESIDENT/`, `src/OVL*`). |
+| Compile (game C++) | `CC1PLPSX.EXE` (PsyQ 4.4, GNU C++ `2.8.1 SN32 BUILD 4.0.0010`) | `-O2 -G0 -mgas -msplit-addresses -fsigned-char -mhard-float -frtti -fno-exceptions -fvtable-thunks` for 28 game C++ units (`-frtti` emits `type_info` tables matching `tinfo.cc`). |
 | Compile (`libgcc2` & RTTI) | `CC1PSX.EXE` / `CC1PLPSX.EXE` (PsyQ 4.4, `libgcc` recipe) | `-O2 -G0 -mgas -msplit-addresses -fsigned-char -mhard-float -fexceptions` (plus `-frtti` without `-fvtable-thunks` for `src/RESIDENT/rtti_cast.cpp`, emitting classic 8-byte vtable entries and `.eh_frame`, with divide checks enabled for `src/RESIDENT/libgcc_division.c`). |
-| Compile (`CRUNTIME.LIB`) | `CC1PSX.EXE` (PsyQ 4.6, GNU C `2.95.2 19991024 Build 4.0.0030`) | `-O2 -G0 -mgas -msplit-addresses -fsigned-char -mhard-float` for the 17 own-code C runtime and heap units listed in `src/RESIDENT/CRUNTIME.LST`. |
-| Compile (Sony SDK C) | `CC1PSX.EXE` (GNU C 2.7.2 Sony Runtime Library builds) | Three per-archive `-O2 -G0` recipes (`runtime-library-4-1`, `runtime-library-4-6-cd-pad`, `runtime-library-ecoff-v1-psyq-4.4-cc1psx`) reproducing all 23 C modules under `src/lib/`. |
+| Compile (`CRUNTIME.LIB`) | `CC1PSX.EXE` (PsyQ 4.6, GNU C `2.95.2 19991024 BUILD 4.0.0030`) | `-O2 -G0 -mgas -msplit-addresses -fsigned-char -mhard-float` for the 17 own-code C runtime and heap units listed in `src/RESIDENT/CRUNTIME.LST`. |
+| Compile (Sony SDK C) | Sony Unix MIPS GCC `2.7.2` / pinned PsyQ `CC1PSX.EXE` | Three per-archive `-O2 -G0` recipes (`runtime-library-4-1`, `runtime-library-4-6-cd-pad`, `runtime-library-ecoff-v1-psyq-4.4-cc1psx`) reproducing all 23 C modules under `src/lib/`. |
 | Assemble (game & C/C++) | GNU `as` 2.9.1 (`mipsel-unknown-elf`, 4-byte section align) | `-mips1 -G 0` with unpadded 4-byte section alignment (`sh_addralign = 4`). |
 | Assemble (hand-written `.s` & SDK) | `ASMPSX` / `ASPSX` / Unix MIPS `as` | Assembles hand-written MIPS assembly units (`src/RESIDENT/*.s`, `src/OVL0_RACE/*.s`, and `src/lib/*/*.s`). |
-| Link | GNU `ld` 2.9.1 (`mipsel-unknown-ecoff`, 4-byte section align) | Links `RESIDENT` at `pc0` and each overlay (`BOOT`, `OVL0_RACE`..`OVL5_MOVIE`) at `0x80010000` using the `.LNK` object order under `config/gt2/` and `eco2exe` PS-X EXE header generation. |
+| Link | GNU `ld` 2.9.1 (`mipsel-unknown-ecoff`, 4-byte section align) | Links `RESIDENT` at `pc0` and each overlay (`BOOT`, `OVL0_RACE`..`OVL5_MOVIE`) at `0x80010000` using the `.LNK` object order under `config/gt2/` and `eco2exe` PS-X EXE header generation (never SN Systems `PSYLINK`). |
 
 ### Why GNU `as` 2.9.1 and 4-byte-aligned GNU `ld` 2.9.1
 
@@ -37,14 +52,16 @@ Stock GNU binutils pads ECOFF input sections to 16 bytes in `_bfd_ecoff_new_sect
 
 In `crt_vsprintf()` (`src/RESIDENT/crt/crt_vspr.c`), the retail binary schedules `lw $ra, 20($sp)`
 ahead of `sb $zero, 0($s0)` through EGCS's `alias.c` base-alias pass, which GCC 2.8.1 lacks;
-compiling all 17 units of `CRUNTIME.LIB` (`src/RESIDENT/CRUNTIME.LST`) with PsyQ 4.6's GCC 2.95.2
-(`19991024`) matches every byte across all six discs. See
+reconstructing all 17 units of `CRUNTIME.LIB` (`src/RESIDENT/CRUNTIME.LST`) with the pinned PsyQ
+4.6 GCC 2.95.2 (`19991024 BUILD 4.0.0030`) matches every byte across all six discs via upstream
+GCC 2.95.2 backend equivalence. See
 [compiler archaeology](findings/compiler-archaeology-and-abi.md) for the full codegen evidence.
 
 ## Source dialect and declarations
 
-The source tree is written directly in period 1999 GNU C89 and GNU C++98 against Sony PsyQ 4.6 and
-4.7 headers, with build differences routed through `include/gt2_config.h` and its companion
+The source tree is written directly in period 1999 GNU C89 and GNU C++98 against Sony
+PlayStation Programmer Tool Runtime Library 4.6 and 4.7 headers, with build differences routed
+through `include/gt2_config.h` and its companion
 manifest headers (`include/gt2_units.h`, `include/gt2_timing.h`, `include/gt2_volume_ids.h`,
 `include/gt2_hud_layout.h`, `include/gt2_text_layout.h`, `include/gt2_race_config.h`,
 `include/gt2_boot_config.h`). Shared struct layouts and cross-unit declarations live under
@@ -75,19 +92,20 @@ Simulation, Europe Arcade.
 
 ## Sony Runtime Library mix
 
-Every linked Sony PsyQ Runtime Library module (63 modules, 173 routines, 26,640 bytes of code) is
-reconstructed in `src/lib/` and linked from source (23 C modules and 40 assembly modules):
+Every linked Sony PlayStation Programmer Tool Runtime Library module (63 modules, 173 routines,
+26,640 bytes of code, distinct from SN Systems' PsyQ kit) is reconstructed in `src/lib/` and linked
+from source (23 C modules and 40 assembly modules):
 
 | Library | Release | Units (`C` + `.s`) | Recipe / notes |
 | --- | --- | ---: | --- |
-| `LIBAPI` | PsyQ 4.6 | 24 (1 + 23) | BIOS, event, interrupt, and pad low-level wrappers (`runtime-library-4-1` for `PAD`) |
-| `LIBC` / `LIBC2` | PsyQ 4.6 | 5 (0 + 5) | BIOS C stubs (`bcopy`, `bzero`, `strncmp`, `printf`, `puts`) |
-| `LIBCARD` | PsyQ 4.6 | 12 (2 + 10) | Memory card protocol and event modules (`runtime-library-4-1` + `runtime-library-ecoff-v1-psyq-4.4-cc1psx`) |
-| `LIBCD` | PsyQ 4.6 | 7 (7 + 0) | CD-ROM driver (`runtime-library-4-1` for `EVENT`, `runtime-library-4-6-cd-pad` for `BIOS_1`..`S_016`) |
-| `LIBETC` | PsyQ 4.6 | 4 (4 + 0) | Interrupt, DMA, VBlank, and VSync callbacks (`runtime-library-4-1`) |
-| `LIBGTE` | PsyQ 4.6 | 2 (0 + 2) | GTE geometry initialization (`InitGeom`, `_patch_gte`) |
-| `LIBPAD` | PsyQ 4.7 | 8 (8 + 0) | Updated DualShock and JogCon stack (`src/lib/libpad/`: `pddirini.c`..`pddirres.c`, `runtime-library-4-6-cd-pad`) |
-| `LIBPRESS` | PsyQ 4.6 | 1 (1 + 0) | MDEC decoder (`DecDCTReset`, `DecDCTin`, `DecDCTout`, `runtime-library-4-1`) |
+| `LIBAPI` | Runtime Library 4.6 | 24 (1 + 23) | BIOS, event, interrupt, and pad low-level wrappers (`runtime-library-4-1` for `PAD`) |
+| `LIBC` / `LIBC2` | Runtime Library 4.6 | 5 (0 + 5) | BIOS C stubs (`bcopy`, `bzero`, `strncmp`, `printf`, `puts`) |
+| `LIBCARD` | Runtime Library 4.6 | 12 (2 + 10) | Memory card protocol and event modules (`runtime-library-4-1` + `runtime-library-ecoff-v1-psyq-4.4-cc1psx`) |
+| `LIBCD` | Runtime Library 4.6 | 7 (7 + 0) | CD-ROM driver (`runtime-library-4-1` for `EVENT`, `runtime-library-4-6-cd-pad` for `BIOS_1`..`S_016`) |
+| `LIBETC` | Runtime Library 4.6 | 4 (4 + 0) | Interrupt, DMA, VBlank, and VSync callbacks (`runtime-library-4-1`) |
+| `LIBGTE` | Runtime Library 4.6 | 2 (0 + 2) | GTE geometry initialization (`InitGeom`, `_patch_gte`) |
+| `LIBPAD` | Runtime Library 4.7 | 8 (8 + 0) | Updated DualShock and JogCon stack (`src/lib/libpad/`: `pddirini.c`..`pddirres.c`, `runtime-library-4-6-cd-pad`) |
+| `LIBPRESS` | Runtime Library 4.6 | 1 (1 + 0) | MDEC decoder (`DecDCTReset`, `DecDCTin`, `DecDCTout`, `runtime-library-4-1`) |
 
 Unreferenced archives `LIBGPU.LIB`, `LIBSND.LIB`, and `LIBSPU.LIB` remain listed in
 `config/gt2/RESIDENT.LNK` but pull zero modules because Gran Turismo 2 uses its own direct GP0/DMA
@@ -110,11 +128,15 @@ executables:
 sh build.sh --help
 ```
 
-`sh build.sh --help` prints every required kit variable, tool variable, runner, and optional
-program selector (`[PROGRAM...]`). Every build input and every linked executable is verified
-against its expected SHA-256 recorded in `config/gt2/builds.tsv`, `config/gt2/tools.tsv`,
-`config/gt2/libraries.tsv`, `config/gt2/headers.sha256`, and
-[build-identities.md](build-identities.md).
+`sh build.sh --help` prints every required kit variable, portable host GNU `as`/`ld` discovery
+variable (`config/gt2/tools/build-gnu-ld-ecoff.sh` and `config/gt2/tools/patches/` build the
+patched `binutils-2.9.1` MIPS ECOFF linker on any host without pinning a private `ld.exe` binary
+hash), runner, and optional program selector (`[PROGRAM...]`). Every build input and every linked
+executable is verified against its expected SHA-256 recorded in `config/gt2/builds.tsv`,
+`config/gt2/tools.tsv`, `config/gt2/libraries.tsv`, `config/gt2/headers.sha256`, and
+[build-identities.md](build-identities.md); the zero-dependency ISO C99 helper
+(`config/gt2/build_tool.c`) then packs and SHA-256-verifies all 6 retail `GT2.OVL` overlay
+containers via pure C99 GNU `gzip 1.2.4` deflate against `config/gt2/containers.tsv`.
 
 `.github/workflows/verify.yml` runs on pushes to `main`/`master` and manual dispatch (skipping on
 forks) to stage and upload the committed `objdiff` match reports under `config/gt2/reports/`
