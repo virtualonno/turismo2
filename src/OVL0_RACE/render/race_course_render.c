@@ -338,12 +338,12 @@ static void race_render_course_object_list(unsigned int view_context, unsigned i
                         if (tree_depth1_or_ot_index >= 4096)
                             tree_depth1_or_ot_index = 4095;
                         ot_ptr = ot_base + (tree_depth1_or_ot_index << 2);
-                        do {
+                        {
                             unsigned int addr = (unsigned int)prim << 8;
-                            PSX_OT_GET_TAG(rotation_angle_z, ot_ptr);
+                            PSX_OT_GET_TAG_V(rotation_angle_z, ot_ptr);
                             PSX_OT_SET_TAG(ot_ptr, addr);
                             PSX_OT_SET_TAG(prim, rotation_angle_z);
-                        } while (0);
+                        }
                         prim += 40;
                     }
                     tree_record += 28;

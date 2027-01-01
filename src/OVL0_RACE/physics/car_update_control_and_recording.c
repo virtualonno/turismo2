@@ -764,8 +764,6 @@ static void race_update_car_motion_and_orientation(struct RaceSimulationCarEntry
 
 static void race_interpolate_recorded_car_pose(unsigned int);
 static void race_advance_motion_snapshot(unsigned int);
-static void car_adjust_time_scale_for_gap(struct RaceCarMotion *, struct RaceCarMotion *);
-static void race_apply_pair_catchup_scales(struct RaceCarMotion *, struct RaceCarMotion *);
 
 /* Return the race type from the active race block. */
 static inline int race_current_mode(void)

@@ -332,17 +332,17 @@ static void race_setup_draw_item_row(RaceSetupItemDescriptor *const item, unsign
     drawTextWithFixedWidthDigits(text, label, x, y, 1, -3, 0);
     switch (item->index) {
     case 8:
-        get_car_setting_values_and_bounds(data, 9, range);
+        get_car_setting_values_and_bounds(data, 9, (RaceSetupValueRange *)range);
         race_setup_draw_slider_bar(draw, range, fade, rangeX, y - 16, -1, 112, g_race_setup_gear_slider_left_label, g_race_setup_gear_slider_left_label + RIGHT_LABEL, 1);
         break;
     case 23:
         other = 15;
     case 22:
-        if (get_car_setting_values_and_bounds(data, other, range) > 0)
+        if (get_car_setting_values_and_bounds(data, other, (RaceSetupValueRange *)range) > 0)
             race_setup_draw_slider_bar(draw, range, fade, rangeX, y - 16, -1, 112, g_race_setup_slider_endpoint_labels, g_race_setup_slider_endpoint_labels + 24, 1);
         break;
     case 21:
-        if (get_car_setting_values_and_bounds(data, 13, range) > 0)
+        if (get_car_setting_values_and_bounds(data, 13, (RaceSetupValueRange *)range) > 0)
             race_setup_draw_slider_bar(draw, range, fade, rangeX, y - 16, -1, 112, g_race_setup_slider_endpoint_labels, g_race_setup_slider_endpoint_labels + 24, 1);
         break;
     case 18:
@@ -367,7 +367,7 @@ static void race_setup_draw_item_row(RaceSetupItemDescriptor *const item, unsign
         pos = 0;
         first = x + 106;
         second = x + 178;
-        count = get_car_setting_values_and_bounds(data, id, ranges);
+        count = get_car_setting_values_and_bounds(data, id, (RaceSetupValueRange *)ranges);
         for (i = 0; i < count; i++) {
             show = 0;
             if (ranges[i][3] == left) {

@@ -146,7 +146,7 @@ int title_load_mode_prompt(int phase)
         menu->flag = 1;
         switch (state->mode) {
         case TITLE_LOAD_MODE_REPLAY:
-            prompt_text = g_titleLoadMode1PromptText;
+            prompt_text = g_titleLoadReplayPromptText;
             break;
         case TITLE_LOAD_MODE_SAVE:
             prompt_text = g_titleLoadGT1PromptText;

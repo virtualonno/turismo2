@@ -155,7 +155,7 @@ struct TransmissionBoundsView {
     unsigned char max_auto;
 };
 
-int get_car_setting_values_and_bounds(unsigned char *state, unsigned int setting, SettingValue *values);
+int get_car_setting_values_and_bounds(unsigned char *state, unsigned int setting, RaceSetupValueRange *values);
 
 /* Returns whether any of the three differential tuning categories exposes an adjustable value. */
 int has_adjustable_differential_settings(unsigned char *state)
@@ -225,7 +225,7 @@ struct State;
 static int g_differential_setting_offsets[6] = { 110, 111, 112, 113, 114, 115 };
 
 /* Applies one tuning category to the selected car, linking damper values when necessary and recalculating ratios for an automatic gear setting. */
-void apply_car_setting_values(unsigned char *state, unsigned int setting, SettingValue *values, int count)
+void apply_car_setting_values(unsigned char *state, unsigned int setting, RaceSetupValueRange *values, int count)
 {
     int i, j, k;
     unsigned short ratios[8];
@@ -329,7 +329,7 @@ static short g_differential_setting_indices[6] = { 0, 1, 2, 3, 4, 5 };
 
 /* Reads current values and hardware min/max bounds for a tuning category
  * (springs, ride height, dampers, camber, stabilizers, brakes, LSD, gears, aero). */
-int get_car_setting_values_and_bounds(unsigned char *state, unsigned int setting, SettingValue *values)
+int get_car_setting_values_and_bounds(unsigned char *state, unsigned int setting, RaceSetupValueRange *values)
 {
     int count = -1;
     int i, j;
@@ -437,7 +437,7 @@ int get_car_setting_values_and_bounds(unsigned char *state, unsigned int setting
     case CAR_SETTING_GEAR_RATIOS:
         if (((CarSource *)state)->grades.transmission >= 3) {
             struct TransmissionBoundsView *part = (struct TransmissionBoundsView *)&((CarSource *)state)->transmission[((CarSource *)state)->grades.transmission];
-            process_gear_ratio_bounds(state, ratios, min_ratios, max_ratios);
+            process_gear_ratio_bounds((struct GearRatioBoundsState *)state, ratios, min_ratios, max_ratios);
             for (i = 0; i < (int)get_installed_gear_count(state); i++) {
                 values->value = ((struct GearSettings *)state)->ratio[i + 1];
                 values->max = max_ratios[i + 1];
@@ -607,7 +607,7 @@ void reset_car_setting_to_defaults(unsigned char *state, unsigned int setting)
             ((struct GearSettings *)state)->ratio[i + 1] = (i + part->ratio)[0];
         }
         if (check_gear_ratio_settings((struct State *)state, ((CarSource *)state)->grades.transmission)) {
-            process_gear_ratio_bounds(state, ratios, min_ratios, max_ratios);
+            process_gear_ratio_bounds((struct GearRatioBoundsState *)state, ratios, min_ratios, max_ratios);
             for (j = 0; j < 8; j++) {
                 ((struct GearSettings *)state)->ratio[j] = ratios[j];
             }

@@ -334,12 +334,10 @@ void drawFontGlyph(struct GlyphText *font, int c, int x, int y)
         p->clut = text->tex.part.clut + ((accent >> 27) & 3);
         p->w = ((accent >> 16) & 31) << 1;
         p->h = (accent >> 21) & 63;
-        do {
-            PSX_OT_GET_TAG(old, mark_ot);
-            p->tag.bytes.code = 5;
-            PSX_OT_SET_TAG(p, old);
-            PSX_OT_SET_TAG(mark_ot, (unsigned long)p << 8);
-        } while (0);
+        PSX_OT_GET_TAG_V(old, mark_ot);
+        p->tag.bytes.code = 5;
+        PSX_OT_SET_TAG(p, old);
+        PSX_OT_SET_TAG(mark_ot, (unsigned long)p << 8);
     }
     ++p;
     g_prim_buf_ptr = (unsigned long *)p;

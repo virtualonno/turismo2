@@ -5,6 +5,7 @@
 #include "psx_scratchpad.h"
 #include "../race_mid_internal.h"
 #include "race/race_session.h"
+#include "race_ui/session_name.h"
 #include "render/projection_api.h"
 #include "cd/cd_stream.h"
 #include "audio/sound_driver.h"
@@ -21,11 +22,6 @@ struct TailMenu *g_race_tail_menu RACE_BSS = 0;
 int g_race_double_byte_font RACE_BSS = 0;
 int g_race_message_auxiliary_state RACE_BSS = 0;
 
-struct RaceRequest {
-    unsigned char state;
-    signed char issued;
-};
-
 struct RacePreviewScreenDataView {
     unsigned char header[8];
     struct RacePreviewTransformBlock transform;
@@ -39,9 +35,9 @@ void race_request_reset(struct RaceRequest *req)
 }
 
 /* Prepare a buffered CD read for submission by the next request poll. */
-void race_request_issue(struct RaceRequest *req, int a, int b, int c)
+void race_request_issue(struct RaceRequest *req, void *buf, unsigned int sector, unsigned int size)
 {
-    cd_stream_prepare_buffer_read(a, b, c, 0);
+    cd_stream_prepare_buffer_read((int)buf, sector, size, 0);
     req->issued = RACE_REQUEST_STATE_SUBMITTING;
 }
 
@@ -284,7 +280,7 @@ void race_init_centered_label_panel(RaceCenteredLabelPanel *state, unsigned char
 void race_draw_centered_label_panel(RaceCenteredLabelPanel *state, unsigned long *ot, int x, int y, int text)
 {
     RaceTransitionGauge *panel = &state->gauge;
-    int width = measureTextSlotWidth(panel + 1, (struct DrawFont *)text);
+    int width = measureTextSlotWidth((struct SlotItem *)(panel + 1), (struct FontMeasureCtx *)text);
 
     drawTextSlot((struct SlotItem *)(panel + 1), ot, x - (width >> 1), y + 8, (struct DrawFont *)text);
     menu_draw_transition_gauge(panel, ot + 1, x - 128, y - (panel->height >> 1));

@@ -332,8 +332,20 @@ void voice_start(int idx, struct VoiceDesc *param);
 
 void call_voice_stop_all(void);
 
+typedef struct SequenceBufferEntry {
+    unsigned int data_addr;
+    unsigned int remaining_bytes;
+    unsigned int saved_sound_buffer_state;
+} SequenceBufferEntry;
+
+struct SoundInstance;
+
 extern int set_sound_buffer_state(int value);
 extern void spu_wait_for_voice_silence(void);
+void init_sequence_buffer(SequenceBufferEntry *entry, unsigned int data_addr, unsigned int remaining_bytes);
+unsigned int sound_bank_get_sample(int *bank_ref, unsigned int sample_index);
+void sound_effect_voice_update(struct SoundInstance *sound, int left, int right, int prio, int pitch_scale);
+void sound_effect_voice_stop(struct SoundInstance *sound);
 
 extern void sound_play_panned(unsigned int bank_ref_addr, unsigned int sample_index, unsigned int pan, unsigned int volume, unsigned int priority);
 extern void play_menu_sfx(int index);

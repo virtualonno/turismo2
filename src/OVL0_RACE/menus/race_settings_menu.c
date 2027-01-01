@@ -708,7 +708,7 @@ void race_settings_draw_menu(RaceSettingsMenuState * menu, unsigned int draw, un
             }
         }
     }
-    drawEngineGraphAxes(&g_race_settings_text_widget, draw);
+    drawEngineGraphAxes((struct KeyState *)&g_race_settings_text_widget, draw);
     first = index - 1;
     b = (((RaceSettingsMenuState *)menu)->slide << 7) / (RACE_FADE_FRAMES / 2);
     if (b < 0)

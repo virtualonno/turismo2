@@ -637,7 +637,7 @@ static int arcade_tt_choice_handler(int action, void *context, int index)
     case ARCADE_TT_EVENT_SHOW:
         label->color = 0x907040;
         label->flags |= 8;
-        showTextSlotImmediately(label);
+        showTextSlotImmediately((struct SlotItem *)label);
         break;
     case ARCADE_TT_EVENT_HIGHLIGHT:
         label->color = 0x907040;

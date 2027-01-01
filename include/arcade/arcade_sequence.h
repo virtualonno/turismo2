@@ -14,7 +14,6 @@ struct ArcadeSequence {
 
 extern int sound_buffer_state;
 extern unsigned char sequence_master_volume_setting;
-void init_sequence_buffer(void *entry, unsigned int data_addr, unsigned int remaining_bytes);
 unsigned int load_sequence_buffer_file(unsigned int *entry, unsigned int file_key, unsigned int stream_mode, unsigned int mode);
 
 void arcade_sequence_stop(struct ArcadeSequence *seq);

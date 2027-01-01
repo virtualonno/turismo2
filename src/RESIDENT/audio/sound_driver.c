@@ -117,8 +117,6 @@ struct SoundInstance {
     signed char handle;
 };
 
-void sound_effect_voice_stop(unsigned int sound_addr);
-
 /* Start or update an effect voice using scaled stereo levels and pitch. Stop the voice when both scaled levels are zero. */
 void sound_effect_voice_update(struct SoundInstance *sound, int left, int right, int prio, int pitch_scale)
 {
@@ -128,7 +126,7 @@ void sound_effect_voice_update(struct SoundInstance *sound, int left, int right,
     left = g_race_block_base[0xb4] * left / 255;
     right = g_race_block_base[0xb4] * right / 255;
     if (!(left | right)) {
-        sound_effect_voice_stop((unsigned int)sound);
+        sound_effect_voice_stop(sound);
         return;
     }
 
@@ -155,19 +153,14 @@ void sound_effect_voice_update(struct SoundInstance *sound, int left, int right,
 }
 
 /* Key off and release the voice owned by the sound instance. */
-void sound_effect_voice_stop(unsigned int sound_addr)
+void sound_effect_voice_stop(struct SoundInstance *sound)
 {
-    signed char *voice_handle = (signed char *)(sound_addr + 4);
+    signed char *voice_handle = &sound->handle;
 
     voice_key_off(voice_handle);
     voice_release(voice_handle);
 }
 
-typedef struct SequenceBufferEntry {
-    unsigned int data_addr;
-    unsigned int remaining_bytes;
-    unsigned int saved_sound_buffer_state;
-} SequenceBufferEntry;
 int sound_buffer_state = 4112;
 
 /* Record the destination region and snapshot the current sound-buffer state. */
@@ -225,7 +218,7 @@ unsigned int load_next_sequence_buffer_file(unsigned int *entry, unsigned int fi
     unsigned int remaining = *(unsigned int *)&sequence_buffer_remaining;
     unsigned int size;
 
-    init_sequence_buffer(entry, offset, remaining);
+    init_sequence_buffer((SequenceBufferEntry *)entry, offset, remaining);
     size = load_sequence_buffer_file(entry, file_key, stream_mode, mode);
     *(unsigned int *)&sequence_buffer_cursor = offset + size;
     *(unsigned int *)&sequence_buffer_remaining = remaining - size;
@@ -238,18 +231,18 @@ struct SoundBankSampleTableRef {
 };
 
 /* Return the address of the indexed 20-byte sample descriptor in the referenced bank. */
-unsigned int sound_bank_get_sample(unsigned int bank_ref_addr, unsigned int sample_index)
+unsigned int sound_bank_get_sample(int *bank_ref, unsigned int sample_index)
 {
     unsigned int sample_addr;
 
-    sample_addr = (*(struct SoundBankSampleTableRef **)bank_ref_addr)->sample_table + sample_index * 20;
+    sample_addr = (*(struct SoundBankSampleTableRef **)bank_ref)->sample_table + sample_index * 20;
     return sample_addr;
 }
 
 /* Look up a bank sample and play it with the requested pan, volume and priority. */
 void sound_play_panned(unsigned int bank_ref_addr, unsigned int sample_index, unsigned int pan, unsigned int volume, unsigned int priority)
 {
-    sfx_play_entry((SoundEntry *)sound_bank_get_sample(bank_ref_addr, sample_index), pan, volume, priority);
+    sfx_play_entry((SoundEntry *)sound_bank_get_sample((int *)bank_ref_addr, sample_index), pan, volume, priority);
 }
 
 int set_sound_buffer_state(int value)

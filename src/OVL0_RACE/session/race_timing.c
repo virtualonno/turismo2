@@ -48,7 +48,6 @@ struct LapResult {
 };
 
 void race_record_completed_lap(struct LapLog *, int, int, unsigned short, int);
-void apply_record_value_adjustments(char *);
 
 static int s_split_time_labels[4] = { (int)&g_split_time_label_1, (int)&g_split_time_label_2, (int)&g_split_time_label_3, (int)&g_split_time_label_4 };
 
@@ -115,7 +114,7 @@ static inline void update_race_grid(char *grid, struct RaceBlock *settings)
             (grid + car_index)[142] = place_points;
         }
     }
-    apply_record_value_adjustments(grid);
+    apply_record_value_adjustments((struct AdjustedValues *)grid);
 }
 
 static inline void record_best_lap(struct LapRecords *records, struct LapTime *best_lap_target)

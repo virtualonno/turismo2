@@ -158,8 +158,9 @@ extern int g_race_reset_request;
 extern int race_simulation_step_q16;
 extern struct RaceViewLoop *g_current_race_view_loop;
 
+struct PadVibSource;
 extern struct CourseRecord *get_current_course_record(void);
-extern void pad_port_push_source(struct RaceRecordBinding *binding, int index, unsigned char *table);
+extern void pad_port_push_source(struct PadVibSource *src, int port, unsigned char *table);
 extern int render_vehicle_model_lod(unsigned char *view, unsigned char *vehicle, int flag);
 extern unsigned int normalize_scaled_vector(unsigned int normalizedVector, unsigned int sourceVector);
 extern int gte_svector_dot_q12(SVECTOR *a, SVECTOR *b);

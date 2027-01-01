@@ -56,8 +56,8 @@ A loop that runs once whose body alone compiles differently; kept because the ta
   GCC 2.8.1 moves the lookahead pointer addition ahead of the three unsigned-halfword loads when the bounds-load wrapper is removed.
 - `src/RESIDENT/render/camera_frustum_and_matrices.c`, `MultiplyRotationMatrices3x3`: `do {`
   GCC 2.8.1 changes the third-column load schedule and register allocation when the second COP2 rotation command loses its loop boundary.
-- `src/RESIDENT/render/camera_frustum_and_matrices.c`, `matrix_set_translation_xyz`: `do { tshift += mshift; ctx->tshift = tshift; ctx->mshift = mshift; tx = ctx->transform.t[0]; } while (0);`
-  Stops the compiler from hoisting the Y and Z loads above the shift-field stores.
+- `src/RESIDENT/render/camera_frustum_and_matrices.c`, `matrix_set_translation_xyz`: `do { tx >>= tshift; } while (0);`
+  Keeps the X translation shift ordered ahead of the Y and Z shifts before storing `scaled_t`.
 - `src/RESIDENT/render/camera_frustum_and_matrices.c`, `processTextureRect`: `do {`; `do { cmd = 0xc0000000; } while (0);`
   GCC 2.8.1's loop-weighted allocation preserves command, DMA base, and coordinate registers across the read-command and DMA-store wrappers.
 - `src/RESIDENT/render/font_and_prim_render.c`, `drawFontGlyph`: `do {`; `do { accent = (data->words + (GLYPH_WORDS - 1))[accentIndex]; } while (0);`; `do { glyph = data->glyphs + (c & 255); right = glyph->right; left = glyph->left; } while (0);`; `do { mode = 0xe1000000; mode = (mode & ~high) | high; ot = text->ot; } while (0);`; `do { p->clut = clut + tex; packetWordCount = 5; p->uv = sprite; } while (0);`; `do { p->color = color; *(unsigned long *)&p->x = packedPosition; *(unsigned long *)&p->w = packedDimensions; } while (0);`; `do { tex = text->tex.word; field = sprite >> 16; field &= 31; mask &= field; x -= mask; field <<= 1; packedPosition |= (unsigned short)(x + glyphOffsetX); high`; `do { top &= 63; top = y - top; packedPosition = (unsigned)top << 16; } while (0);`

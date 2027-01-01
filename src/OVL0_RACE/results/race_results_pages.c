@@ -775,13 +775,13 @@ int race_results_name_entry_update(void)
             setup = (unsigned char *)(base + 0xbf7c);
             switch (setup[10]) {
             case RACE_TYPE_MACHINE_TEST_400M:
-                set_name_slot_text(base + 14984, ((struct RaceDetailedResultsState *)g_race_result_state)->count, base + 0x7c8f);
+                set_name_slot_text((struct NameSlots *)(base + 14984), ((struct RaceDetailedResultsState *)g_race_result_state)->count, base + 0x7c8f);
                 break;
             case RACE_TYPE_MACHINE_TEST_1000M:
-                set_name_slot_text(base + 15148, ((struct RaceDetailedResultsState *)g_race_result_state)->count, base + 0x7c8f);
+                set_name_slot_text((struct NameSlots *)(base + 15148), ((struct RaceDetailedResultsState *)g_race_result_state)->count, base + 0x7c8f);
                 break;
             case RACE_TYPE_MACHINE_TEST_MAX_SPEED:
-                set_name_slot_text(base + 15312, ((struct RaceDetailedResultsState *)g_race_result_state)->count, base + 0x7c8f);
+                set_name_slot_text((struct NameSlots *)(base + 15312), ((struct RaceDetailedResultsState *)g_race_result_state)->count, base + 0x7c8f);
                 break;
             }
             closeTextEntryKeyboard((KeyEntry *)((char *)g_race_result_state + 1480));

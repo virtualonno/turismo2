@@ -96,12 +96,12 @@ struct PadMappingSource {
     short vibration[4];
 };
 
-void pad_port_push_source(struct PadVibSource *src, unsigned port, unsigned mapping_table_address)
+void pad_port_push_source(struct PadVibSource *src, int port, unsigned char *mapping_table)
 {
     struct Source {
         short id;
         char type, connected;
-        unsigned mapping_table_address;
+        unsigned char *mapping_table;
         struct PadVibSource *previous;
         struct PadButtons buttons;
         unsigned char pad_source_vibration_state[18];
@@ -114,7 +114,7 @@ void pad_port_push_source(struct PadVibSource *src, unsigned port, unsigned mapp
     levels[1] = 0;
     levels[2] = 0;
     levels[3] = 0;
-    s->mapping_table_address = mapping_table_address;
+    s->mapping_table = mapping_table;
     s->id = port;
 #if GT2_PAD_TRACKS_CONNECTION
     s->type = 0;

@@ -408,7 +408,7 @@ static void race_update_car_voice_params(struct RaceSimulationCarEntry *carState
 void race_pad_open(struct RaceRecordBinding *binding, int index)
 {
     unsigned char *base;
-    pad_port_push_source(binding, index, &g_movie_pad_table);
+    pad_port_push_source((struct PadVibSource *)binding, index, &g_movie_pad_table);
     base = g_race_block_base;
     binding->record = base + (10 + 82 * index);
 }

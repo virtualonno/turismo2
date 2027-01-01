@@ -1269,8 +1269,12 @@ unsigned int matrix_rotate_svector_to_vector(unsigned int destinationVector, vol
 }
 
 /* Compute the Q12 dot product of two packed short vectors using the first GTE rotation row. */
-unsigned int gte_svector_dot_q12(const volatile GteDotProductVector *row, const volatile GteDotProductVector *vector)
+int gte_svector_dot_q12(SVECTOR *a, SVECTOR *b)
 {
+    const GteDotProductVector *row_ptr = (const GteDotProductVector *)a;
+    const GteDotProductVector *vector_ptr = (const GteDotProductVector *)b;
+    const volatile GteDotProductVector *row = row_ptr;
+    const volatile GteDotProductVector *vector = vector_ptr;
     unsigned int rowXY;
     unsigned int rowZ;
     unsigned int vectorXY;

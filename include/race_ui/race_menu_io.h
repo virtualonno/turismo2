@@ -22,9 +22,9 @@ extern struct RacePrizeState *g_race_result_state;
 
 unsigned int get_asset_pack_size(int id);
 unsigned int volume_file_sector(int id);
-void race_request_reset(PreQuickMenuReq *req);
-void race_request_issue(PreQuickMenuReq *req, void *buf, unsigned int sector, unsigned int size);
-int race_request_poll_cd_stream(PreQuickMenuReq *);
+void race_request_reset(struct RaceRequest *req);
+void race_request_issue(struct RaceRequest *req, void *buf, unsigned int sector, unsigned int size);
+int race_request_poll_cd_stream(struct RaceRequest *);
 void gpu_submit_vram_move(void *);
 
 #ifdef __cplusplus

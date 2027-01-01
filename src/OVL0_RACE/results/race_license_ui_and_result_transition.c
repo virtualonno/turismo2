@@ -445,7 +445,7 @@ int race_license_choice_handler(int action, void *context, int index)
     case LICENSE_CHOICE_EVENT_HIGHLIGHT_IMMEDIATE:
         label->color = 0x907040;
         label->flags |= 8;
-        showTextSlotImmediately(label);
+        showTextSlotImmediately((struct SlotItem *)label);
         break;
     case LICENSE_CHOICE_EVENT_HIGHLIGHT:
         label->color = 0x907040;

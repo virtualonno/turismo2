@@ -9,6 +9,7 @@
 #include "car/car_prep_entry.h"
 #include "menu/level_meter.h"
 #include "race_ui/session_name.h"
+#include "race_ui/race_key_text.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -22,7 +23,7 @@ struct KeyEntry;
 
 void ot_layer_set_clip(ViewOtLayer *layer, ViewRect *rect);
 
-int drawNumericTextRightAligned(int font, char *s, int x, int y, int normalAdvance, int separatorAdvance, int sign_adjust, int decimalPointXOffset);
+int drawNumericTextRightAligned(KeyText *font, char *s, int x, int y, int normalAdvance, int separatorAdvance, int sign_adjust, int decimalPointXOffset);
 struct CourseRecord *get_current_course_record(void);
 int compute_scaled_front_wheel_height_delta(struct FrontWheelHeightRecord *data);
 int render_vehicle_model_lod(unsigned char *view, unsigned char *vehicle, int flag);

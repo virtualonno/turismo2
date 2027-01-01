@@ -98,7 +98,7 @@ static int race_result_menu_item_callback(int action, void *arg, int index)
     case RACE_RESULT_EVENT_SHOW:
         label->color = 0x907040;
         label->flags |= 8;
-        showTextSlotImmediately(label);
+        showTextSlotImmediately((struct SlotItem *)label);
         break;
     case RACE_RESULT_EVENT_HIGHLIGHT:
         label->color = 0x907040;

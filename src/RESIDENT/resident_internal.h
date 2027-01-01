@@ -89,7 +89,8 @@ extern unsigned int card_has_replay_file(unsigned char *unused, int port);
 extern unsigned char *card_find_dir_entry(int port, const char *name);
 extern unsigned int card_begin_file_transfer(int command, int port, const char *name, unsigned char *buffer, int offset, int size, unsigned short *arg);
 
-extern void process_gear_ratio_bounds(void *spec, unsigned short *lo, unsigned short *hi, unsigned short *out);
+struct GearRatioBoundsState;
+extern void process_gear_ratio_bounds(struct GearRatioBoundsState *state, unsigned short *ratios, unsigned short *min_ratios, unsigned short *max_ratios);
 extern void SetupModelClipParameters(struct Frustum *context, unsigned int scale, unsigned int precision, unsigned int shift);
 
 struct SlotItem;
@@ -132,7 +133,6 @@ struct EngineSampleBank;
 extern struct DebugTextContext g_debug_text_context;
 extern struct TableDirectory *override_table_directory;
 extern int table_directory_mode;
-extern unsigned int part_entry_ops_kind27[];
 extern unsigned short packed_table_file_indices[][5];
 
 extern void build_selected_car_part_refs(struct PartData *, struct PartRefs *);
@@ -174,7 +174,7 @@ struct TitleMenuRecord;
 extern unsigned char *g_title_load_state_ptr;
 extern unsigned char g_titleLoadContinuePromptText[];
 extern unsigned int g_title_menu_default_line_text[1];
-extern unsigned char g_titleLoadMode1PromptText[], g_titleLoadGT1PromptText[];
+extern unsigned char g_titleLoadReplayPromptText[], g_titleLoadGT1PromptText[];
 extern unsigned char g_arcadeRecordConfirmLoadPromptText[];
 extern unsigned char g_arcadeRecordCardReadErrorText[], g_titleLoadGT1ChecksumErrorText[];
 extern struct TitleMenuRecord g_title_menu_record_b;

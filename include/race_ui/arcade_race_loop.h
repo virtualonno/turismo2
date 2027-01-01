@@ -6,10 +6,7 @@
 #include "base_menu.h"
 #include "race_ui/session_name.h"
 
-struct PreQuickMenuReq {
-    signed char state;
-    signed char issued;
-};
+typedef struct RaceRequest PreQuickMenuReq;
 
 class QuickMenu : public psxViewLoopDoubleBuffer {
 public:

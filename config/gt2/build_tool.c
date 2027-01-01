@@ -1210,6 +1210,11 @@ static int bt_spawn(
 }
 #endif
 
+#ifdef _WIN32
+#include <fcntl.h>
+#include <io.h>
+#endif
+
 static void need_argc(int argc, int want, const char *usage) {
     if (argc != want) {
         fprintf(stderr, "error: usage: build_tool %s\n", usage);
@@ -5746,6 +5751,10 @@ static void pslz_pack_cmd(
 }
 
 int main(int argc, char **argv) {
+#ifdef _WIN32
+    (void)_setmode(_fileno(stdout), _O_BINARY);
+    (void)_setmode(_fileno(stdin), _O_BINARY);
+#endif
     (void)wr_u16le;
     if (argc >= 2) {
         if (strcmp(argv[1], "ps1-build") == 0) {

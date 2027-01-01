@@ -119,13 +119,13 @@ void drawTextWithFixedWidthDigitsRightAligned(KeyText *font, char *s, int x, int
     drawTextWithFixedWidthDigits(font, s, x, y, spacing, digitXOffset, mode);
 }
 
-int drawNumericText(int font, char *s, int x, int y, int normalAdvance, int separatorAdvance, int sign_adjust, int decimalPointXOffset)
+int drawNumericText(KeyText *font, char *s, int x, int y, int normalAdvance, int separatorAdvance, int sign_adjust, int decimalPointXOffset)
 {
     int nextIsSeparator = 0;
     int startX = x;
     int c;
 
-    int glyphWidth = ((unsigned char *)font)[8];
+    int glyphWidth = ((struct GlyphText *)font)->advance;
     x -= glyphWidth >> 1;
     for (;;) {
         int currentIsSeparator, pos;
@@ -151,7 +151,7 @@ int drawNumericText(int font, char *s, int x, int y, int normalAdvance, int sepa
     return (x - startX) + (normalAdvance - separatorAdvance);
 }
 
-int measureNumericText(int unused, char *s, int normalAdvance, int separatorAdvance, int sign_adjust)
+int measureNumericText(KeyText *unused, char *s, int normalAdvance, int separatorAdvance, int sign_adjust)
 {
     int width = 0;
     int nextIsSeparator = 0;
@@ -169,13 +169,13 @@ int measureNumericText(int unused, char *s, int normalAdvance, int separatorAdva
     return width;
 }
 
-int drawNumericTextRightAligned(int font, char *s, int x, int y, int normalAdvance, int separatorAdvance, int sign_adjust, int decimalPointXOffset)
+int drawNumericTextRightAligned(KeyText *font, char *s, int x, int y, int normalAdvance, int separatorAdvance, int sign_adjust, int decimalPointXOffset)
 {
     x -= measureNumericText(font, s, normalAdvance, separatorAdvance, sign_adjust);
     drawNumericText(font, s, x, y, normalAdvance, separatorAdvance, sign_adjust, decimalPointXOffset);
 }
 
-void drawNumericTextCentered(int font, char *s, int x, int y, int normalAdvance, int separatorAdvance, int sign_adjust, int decimalPointXOffset)
+void drawNumericTextCentered(KeyText *font, char *s, int x, int y, int normalAdvance, int separatorAdvance, int sign_adjust, int decimalPointXOffset)
 {
     x -= measureNumericText(font, s, normalAdvance, separatorAdvance, sign_adjust) >> 1;
     drawNumericText(font, s, x, y, normalAdvance, separatorAdvance, sign_adjust, decimalPointXOffset);

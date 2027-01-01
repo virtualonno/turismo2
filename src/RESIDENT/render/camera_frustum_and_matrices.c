@@ -182,22 +182,19 @@ void matrix_set_translation_xyz(struct Frustum *ctx, unsigned int highest_bit, u
     int mshift = (int)highest_bit - (int)precision - 2;
     u_long evenGteWord, oddGteWord;
     int h, ofy, ofx;
-    /* Keep the first load of each packed register group ordered with the COP2 writes. */
-    const volatile struct Frustum *projection = ctx;
+    /* Keep the shift writes and packed register loads ordered with the COP2 writes. */
+    volatile struct Frustum *projection = ctx;
 
     if (mshift < 0)
         mshift = 0;
     {
         long tx, ty, tz;
-        /* kept: stops the compiler from hoisting the Y and Z loads above the shift-field stores */
-        do {
-            tshift += mshift;
-            ctx->tshift = tshift;
-            ctx->mshift = mshift;
-            tx = ctx->transform.t[0];
-        } while (0);
-        ty = ctx->transform.t[1];
-        tz = ctx->transform.t[2];
+        tshift += mshift;
+        projection->tshift = tshift;
+        projection->mshift = mshift;
+        tx = ctx->transform.t[0];
+        ty = projection->transform.t[1];
+        tz = projection->transform.t[2];
         do {
             tx >>= tshift;
         } while (0);
