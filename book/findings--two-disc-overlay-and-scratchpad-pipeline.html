@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Two-disc overlay architecture, 0-byte retail heap, and Scratchpad pipeline | Gran Turismo 2 Technical Reference</title>
+<meta name="description" content="Gran Turismo 2 ships as a two-disc game in every region—Disc 1 Arcade Mode and Disc 2 Gran Turismo / Simulation Mode—yet every disc contains one...">
+<meta name="robots" content="index, follow">
+<link rel="canonical" href="https://virtualonno.github.io/turismo2/book/findings--two-disc-overlay-and-scratchpad-pipeline.html">
+<meta property="og:url" content="https://virtualonno.github.io/turismo2/book/findings--two-disc-overlay-and-scratchpad-pipeline.html">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Two-disc overlay architecture, 0-byte retail heap, and Scratchpad pipeline | Gran Turismo 2 Technical Reference">
+<meta property="og:description" content="Gran Turismo 2 ships as a two-disc game in every region—Disc 1 Arcade Mode and Disc 2 Gran Turismo / Simulation Mode—yet every disc contains one...">
+<meta property="og:image" content="https://virtualonno.github.io/turismo2/assets/social-preview.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Two-disc overlay architecture, 0-byte retail heap, and Scratchpad pipeline | Gran Turismo 2 Technical Reference">
+<meta name="twitter:description" content="Gran Turismo 2 ships as a two-disc game in every region—Disc 1 Arcade Mode and Disc 2 Gran Turismo / Simulation Mode—yet every disc contains one...">
+<meta name="twitter:image" content="https://virtualonno.github.io/turismo2/assets/social-preview.png">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"TechArticle","headline":"Two-disc overlay architecture, 0-byte retail heap, and Scratchpad pipeline","description":"Gran Turismo 2 ships as a two-disc game in every region—Disc 1 Arcade Mode and Disc 2 Gran Turismo / Simulation Mode—yet every disc contains one...","url":"https://virtualonno.github.io/turismo2/book/findings--two-disc-overlay-and-scratchpad-pipeline.html","isPartOf":{"@type":"WebSite","name":"Gran Turismo 2","url":"https://virtualonno.github.io/turismo2/"},"image":"https://virtualonno.github.io/turismo2/assets/social-preview.png","dateModified":"2027-01-01T19:59:09Z"},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Gran Turismo 2","item":"https://virtualonno.github.io/turismo2/"},{"@type":"ListItem","position":2,"name":"Investigations and findings"},{"@type":"ListItem","position":3,"name":"Two-disc overlay architecture, 0-byte retail heap, and Scratchpad pipeline","item":"https://virtualonno.github.io/turismo2/book/findings--two-disc-overlay-and-scratchpad-pipeline.html"}]}]}</script>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main class="page">
+<header class="running-head">
+<a href="../index.html#contents">&larr; Contents</a>
+<span class="running-title">Chapter 32. Two-disc overlay architecture, 0-byte retail heap, and Scratchpad pipeline</span>
+</header>
+<header class="chapter-head">
+<p class="chapter-label">Chapter 32</p>
+<h1 id="two-disc-overlay-architecture-0-byte-retail-heap-and-scratchpad-pipeline">Two-disc overlay architecture, 0-byte retail heap, and Scratchpad pipeline</h1>
+</header>
+<article class="prose chapter-prose" style="--ch-prefix: &quot;32.&quot;;">
+<p>Gran Turismo 2 ships as a two-disc game in every region—Disc 1 Arcade Mode and Disc 2 Gran Turismo
+/ Simulation Mode—yet every disc contains one structurally symmetric executable and all six
+runtime overlays (<code>OVL0_RACE</code> through <code>OVL5_MOVIE</code>) inside <code>GT2.OVL</code>. Separating the two discs
+requires only four compile-time routing constants and four cross-disc Memory Card bridges. Beneath
+that disc split sits a ruthless PlayStation memory architecture: the permanent <code>RESIDENT</code> kernel
+packs <code>OVL0_RACE</code> down to a literal 0-byte clearance on European discs, deliberately collapses the
+CRT heap to zero bytes on retail 2 MiB consoles while expanding to 6 MiB on 8 MiB devkits, inflates
+gzip overlays through a cooperative <code>$sp</code>-pivoting coroutine, and time-slices the 1 KiB Scratchpad
+(<code>0x1F800000..0x1F8003FF</code>) across eight hand-written COP2/GTE assembly renderers and four physics
+passes.</p>
+<h2 id="six-disc-overlay-symmetry-and-0-byte-european-clearance">Six-disc overlay symmetry and 0-byte European clearance</h2>
+<p>Every Gran Turismo 2 disc boots a single PS-X executable at <code>0x80010000</code> (<code>$sp = 0x801FFF00</code>,
+<code>gp0 = 0</code>) that concatenates the disposable <code>BOOT</code> prefix (<code>0x80010000..pc0</code>) ahead of the
+permanent <code>RESIDENT</code> kernel (<code>pc0.._edata</code>), while <code>GT2.OVL</code> stores all six runtime overlays as
+<code>gzip -9</code> streams linked at <code>0x80010000</code>. Across the one-month mastering window from November 28
+to December 29, 1999, Polyphony Digital sized every disc&#39;s <code>pc0</code> entry point to
+<code>0x80010000 + align16(sizeof(OVL0_RACE))</code>, fitting the largest overlay directly beneath <code>RESIDENT</code>
+with zero wasted kilobytes.</p>
+<div class="table-wrap">
+<table>
+<thead>
+<tr><th>Build</th><th>Serial</th><th><code>GT2.OVL</code> build (UTC)</th><th class="align-right"><code>OVL0_RACE.bin</code> raw size</th><th><code>OVL0_RACE</code> end</th><th><code>RESIDENT</code> <code>pc0</code></th><th class="align-right">Clearance (<code>pc0 - end</code>)</th></tr>
+</thead>
+<tbody>
+<tr><td><code>japan/arcade</code></td><td><code>SCPS-10116</code></td><td><code>1999-11-28T18:59:29Z</code></td><td class="align-right"><code>0x4D208</code> (<code>315,912 B</code>)</td><td><code>0x8005D208</code></td><td><code>0x8005D210</code></td><td class="align-right"><code>8 B</code></td></tr>
+<tr><td><code>usa/arcade</code></td><td><code>SCUS-94455</code></td><td><code>1999-12-11T15:20:44Z</code></td><td class="align-right"><code>0x4D5B4</code> (<code>316,852 B</code>)</td><td><code>0x8005D5B4</code></td><td><code>0x8005D5C0</code></td><td class="align-right"><code>12 B</code></td></tr>
+<tr><td><code>japan/sim</code></td><td><code>SCPS-10117</code></td><td><code>1999-12-22T09:33:51Z</code></td><td class="align-right"><code>0x4D4C8</code> (<code>316,616 B</code>)</td><td><code>0x8005D4C8</code></td><td><code>0x8005D4D0</code></td><td class="align-right"><code>8 B</code></td></tr>
+<tr><td><code>europe/arcade</code></td><td><code>SCES-02380</code></td><td><code>1999-12-28T08:26:34Z</code></td><td class="align-right"><code>0x4D640</code> (<code>316,992 B</code>)</td><td><code>0x8005D640</code></td><td><code>0x8005D640</code></td><td class="align-right"><strong><code>0 B</code></strong></td></tr>
+<tr><td><code>europe/sim</code></td><td><code>SCES-12380</code></td><td><code>1999-12-28T08:26:47Z</code></td><td class="align-right"><code>0x4D640</code> (<code>316,992 B</code>)</td><td><code>0x8005D640</code></td><td><code>0x8005D640</code></td><td class="align-right"><strong><code>0 B</code></strong></td></tr>
+<tr><td><code>usa/sim</code></td><td><code>SCUS-94488</code></td><td><code>1999-12-29T06:32:30Z</code></td><td class="align-right"><code>0x4D5F8</code> (<code>316,920 B</code>)</td><td><code>0x8005D5F8</code></td><td><code>0x8005D600</code></td><td class="align-right"><code>8 B</code></td></tr>
+</tbody>
+</table>
+</div>
+<h3 id="european-discs-leave-zero-bytes-between-inflated-ovl0_race-and-resident-pc0">European discs leave zero bytes between inflated OVL0_RACE and RESIDENT pc0</h3>
+<p>Because both European 5-language PAL pressings (<code>europe/arcade</code> and <code>europe/sim</code>) grew
+<code>OVL0_RACE.bin</code> to <code>316,992</code> bytes (<code>0x4D640</code>), an exact multiple of 16 bytes, inflating overlay
+slot <code>0</code> at <code>0x80010000</code> writes its final byte to <code>0x8005D63F</code>—immediately abutting the first
+instruction of <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/crt0.s#L22"><code>crt0_resident_entry()</code></a> at <code>pc0 = 0x8005D640</code> with zero bytes of margin. Any single
+extra instruction added to <code>OVL0_RACE</code> on Europe would have forced relocating <code>RESIDENT</code> upward and
+re-linking every overlay against a new resident symbol table. Across all six discs, Arcade discs
+still bundle a complete <code>OVL4_GTMENU</code> and Simulation discs still bundle <code>OVL2_ARCADE</code> and
+<code>OVL3_CARPREP</code> inside <code>GT2.OVL</code> (with <code>europe/arcade</code> and <code>europe/sim</code> sharing a byte-identical
+<code>OVL3_CARPREP.bin</code>), meaning disc identity is controlled by four macros rather than separate
+codebases.</p>
+<p class="evidence-block"><span class="evidence-label">Sources:</span> <code>docs/build-identities.md</code>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/boot/overlay_dispatch.c"><code>src/RESIDENT/boot/overlay_dispatch.c</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/crt0.s"><code>src/RESIDENT/crt0.s</code></a> <span class="evidence-scope">(japan-arcade; usa-arcade; japan-sim; europe-arcade; europe-sim; usa-sim &mdash; source, build-diff, retail-media)</span>.</p>
+<h2 id="disc-role-routing-constants-and-cross-disc-memory-card-bridges">Disc-role routing constants and cross-disc Memory Card bridges</h2>
+<p>Four preprocessor macros in <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/include/gt2_race_config.h"><code>include/gt2_race_config.h</code></a> govern whether a build behaves as Disc 1
+(Arcade Mode) or Disc 2 (Gran Turismo / Simulation Mode):</p>
+<div class="table-wrap">
+<table>
+<thead>
+<tr><th>Macro (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/include/gt2_race_config.h"><code>include/gt2_race_config.h</code></a>)</th><th class="align-right">Arcade Disc (<code>GT2_DISC_ARCADE</code>)</th><th class="align-right">Simulation Disc (<code>GT2_DISC_GT_MODE</code>)</th><th>Behavioral role</th></tr>
+</thead>
+<tbody>
+<tr><td><code>GT2_TITLE_START_MODE</code></td><td class="align-right"><code>1</code></td><td class="align-right"><code>4</code></td><td>Mode selector dispatched from Title screen confirm</td></tr>
+<tr><td><code>GT2_TITLE_START_FLAG</code></td><td class="align-right"><code>1</code></td><td class="align-right"><code>3</code></td><td>Transition flag passed into title controller</td></tr>
+<tr><td><code>GT2_TITLE_START_OVERLAY</code></td><td class="align-right"><code>2</code> (<code>OVL2_ARCADE</code>)</td><td class="align-right"><code>4</code> (<code>OVL4_GTMENU</code>)</td><td>Target overlay slot loaded from Title menu</td></tr>
+<tr><td><code>GT2_RACE_DEFAULT_RETURN</code></td><td class="align-right"><code>5</code> (<code>OVL5_MOVIE</code>)</td><td class="align-right"><code>1</code> (<code>OVL1_TITLE</code>)</td><td>Initial boot overlay target after <code>BOOT</code> splash</td></tr>
+</tbody>
+</table>
+</div>
+<p>Because Arcade Mode and Gran Turismo Mode run from separate physical discs, progression crosses
+between them exclusively through four shared fields inside the unified <code>*GAME</code> Memory Card save:</p>
+<figure class="diagram-figure">
+<div class="diagram-scroll" tabindex="0">
+<svg class="tikz-diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 709.7 384" width="709.7" height="384" role="img" aria-label="Compile-time disc routing and the four Memory Card bridges linking Gran Turismo Mode (Disc 2) to Arcade Mode (Disc 1).">
+<defs>
+<marker id="tikz-arr-0" viewBox="0 0 10 9" refX="8.5" refY="4.5" markerWidth="7.5" markerHeight="6.5" orient="auto"><path d="M 0 1 L 9 4.5 L 0 8 L 2.2 4.5 Z" fill="#000000"/></marker>
+<marker id="tikz-arr-s-0" viewBox="0 0 10 9" refX="1.5" refY="4.5" markerWidth="7.5" markerHeight="6.5" orient="auto"><path d="M 10 1 L 1 4.5 L 10 8 L 7.8 4.5 Z" fill="#000000"/></marker>
+</defs>
+<path d="M 154.5 192 L 186.5 192" fill="none" stroke="#000000" stroke-width="0.9" marker-end="url(#tikz-arr-0)"/>
+<path d="M 327.7 168.3 C 343.7 168.3 343.7 51 359.7 51 L 363.6 51" fill="none" stroke="#000000" stroke-width="0.9" marker-end="url(#tikz-arr-0)"/>
+<path d="M 327.7 184.1 C 343.7 184.1 343.7 145 359.7 145 L 363.8 145" fill="none" stroke="#000000" stroke-width="0.9" marker-end="url(#tikz-arr-0)"/>
+<path d="M 327.7 199.9 C 343.7 199.9 343.7 239 359.7 239 L 368 239" fill="none" stroke="#000000" stroke-width="0.9" marker-end="url(#tikz-arr-0)"/>
+<path d="M 327.7 215.7 C 343.7 215.7 343.7 333 359.7 333" fill="none" stroke="#000000" stroke-width="0.9" marker-end="url(#tikz-arr-0)"/>
+<path d="M 519 51 L 522.8 51 C 538.8 51 538.8 168.3 554.8 168.3" fill="none" stroke="#000000" stroke-width="0.9" marker-end="url(#tikz-arr-0)"/>
+<path d="M 518.8 145 L 522.8 145 C 538.8 145 538.8 184.1 554.8 184.1" fill="none" stroke="#000000" stroke-width="0.9" marker-end="url(#tikz-arr-0)"/>
+<path d="M 514.6 239 L 522.8 239 C 538.8 239 538.8 199.9 554.8 199.9" fill="none" stroke="#000000" stroke-width="0.9" marker-end="url(#tikz-arr-0)"/>
+<path d="M 522.8 333 C 538.8 333 538.8 215.7 554.8 215.7" fill="none" stroke="#000000" stroke-width="0.9" marker-end="url(#tikz-arr-0)"/>
+<rect x="14" y="155" width="140.5" height="74" fill="#ffffff" stroke="#000000" stroke-width="0.9"/>
+<text x="84.3" y="173.4" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="11.5" fill="#000000"><tspan x="84.3">Disc 2 (GT Mode):</tspan><tspan x="84.3" dy="15">GT2_TITLE_START_</tspan><tspan x="84.3" dy="15">OVERLAY = 4,</tspan><tspan x="84.3" dy="15">RETURN = 1</tspan></text>
+<rect x="186.5" y="155" width="141.2" height="74" fill="#ffffff" stroke="#000000" stroke-width="0.9"/>
+<text x="257.1" y="173.4" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="11.5" fill="#000000"><tspan x="257.1">Unified *GAME</tspan><tspan x="257.1" dy="15">Save (32,416 B / 4</tspan><tspan x="257.1" dy="15">blocks, Arcade serial</tspan><tspan x="257.1" dy="15">prefix, IEEE CRC-32)</tspan></text>
+<rect x="363.6" y="14" width="155.4" height="74" fill="#ffffff" stroke="#000000" stroke-width="0.9"/>
+<text x="441.3" y="32.4" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="11.5" fill="#000000"><tspan x="441.3">Bridge 1: Shared</tspan><tspan x="441.3" dy="15">filename (BISCPS-10116</tspan><tspan x="441.3" dy="15">/ BASCUS-94455 /</tspan><tspan x="441.3" dy="15">BESCES-02380 GAME)</tspan></text>
+<rect x="363.8" y="108" width="155" height="74" fill="#ffffff" stroke="#000000" stroke-width="0.9"/>
+<text x="441.3" y="126.4" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="11.5" fill="#000000"><tspan x="441.3">Bridge 2: License</tspan><tspan x="441.3" dy="15">tables (+0x1618) -&gt;</tspan><tspan x="441.3" dy="15">arcade_is_course_</tspan><tspan x="441.3" dy="15">group_available() tracks</tspan></text>
+<rect x="368" y="202" width="146.7" height="74" fill="#ffffff" stroke="#000000" stroke-width="0.9"/>
+<text x="441.3" y="220.4" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="11.5" fill="#000000"><tspan x="441.3">Bridge 3: Home Garage</tspan><tspan x="441.3" dy="15">(+15476, 16,424 B) &amp;</tspan><tspan x="441.3" dy="15">Guest Garage RAM</tspan><tspan x="441.3" dy="15">(+31900, 16,424 B)</tspan></text>
+<rect x="359.7" y="296" width="163.1" height="74" fill="#ffffff" stroke="#000000" stroke-width="0.9"/>
+<text x="441.3" y="314.4" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="11.5" fill="#000000"><tspan x="441.3">Bridge 4:</tspan><tspan x="441.3" dy="15">g_race_block_base[533] =</tspan><tspan x="441.3" dy="15">1 (GTW win) -&gt; Goodies</tspan><tspan x="441.3" dy="15">GT Ending Movie</tspan></text>
+<rect x="554.8" y="155" width="140.9" height="74" fill="#ffffff" stroke="#000000" stroke-width="0.9"/>
+<text x="625.3" y="173.4" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="11.5" fill="#000000"><tspan x="625.3">Disc 1 (Arcade Mode):</tspan><tspan x="625.3" dy="15">GT2_TITLE_START_</tspan><tspan x="625.3" dy="15">OVERLAY = 2,</tspan><tspan x="625.3" dy="15">RETURN = 5</tspan></text>
+</svg>
+</div>
+<figcaption><strong>Figure 32.1:</strong> Compile-time disc routing and the four Memory Card bridges linking Gran Turismo Mode (Disc 2) to Arcade Mode (Disc 1).</figcaption>
+</figure>
+<h3 id="four-memory-card-bridges-unify-arcade-and-simulation-progression-under-arcade-disc-serials">Four Memory Card bridges unify Arcade and Simulation progression under Arcade disc serials</h3>
+<ol>
+<li><strong>Shared Arcade-serial filenames and IEEE CRC-32 container:</strong> Both discs in each region read and write the identical 4-block (<code>32,416</code> B) <code>*GAME</code> save named after the Arcade disc&#39;s product serial—<code>BISCPS-10116GAME</code> (Japan), <code>BASCUS-94455GAME</code> (North America), and <code>BESCES-02380GAME</code> (Europe)—verified by <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/save/resident_replay_dir_and_media.c#L1343"><code>card_validate_read_block()</code></a> (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/save/resident_replay_dir_and_media.c"><code>src/RESIDENT/save/resident_replay_dir_and_media.c</code></a>) against a 4-byte reflected IEEE 802.3 CRC-32 (<code>0xEDB88320</code>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/runtime/checksum.c#L43"><code>compute_data_checksum()</code></a> in <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/runtime/checksum.c"><code>src/RESIDENT/runtime/checksum.c</code></a>) covering the 512-byte PlayStation <code>&quot;SC&quot;</code> header plus the 31,900-byte raw snapshot of <code>g_race_block_base</code>.</li>
+<li><strong>GT Mode licenses unlock Arcade tracks:</strong> The <code>6 * 10 * 164 B</code> license records persisted at file offset <code>+0x1618</code> are queried directly by <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL2_ARCADE/records/arcade_record_and_text_menus.c#L34"><code>arcade_is_course_group_available()</code></a> (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL2_ARCADE/car/arcade_entries_and_courses_us_arcade.c"><code>src/OVL2_ARCADE/car/arcade_entries_and_courses_us_arcade.c</code></a>) to gate Arcade road and rally course groups (<code>B</code> through <code>S</code>).</li>
+<li><strong>Dual 16,424-byte Home and Guest Garages:</strong> Player 1&#39;s 100-car Home Garage (<code>slots[0]</code>, <code>16,424 B</code>) persists at <code>g_race_block_base + 15476</code> (<code>+0x3C74</code>, file offset <code>+0x3E74</code>). Inside Arcade Mode, the Load Guest Garage screen (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL2_ARCADE/records/arcade_record_menu.c"><code>src/OVL2_ARCADE/records/arcade_record_menu.c</code></a>, <code>arcade_record_handlers.c</code>) reads a second Memory Card&#39;s <code>*GAME</code> file, verifies its CRC-32, and copies its 16,424-byte garage into the RAM-only slot <code>slots[1]</code> at <code>g_race_block_base + 31900</code> (<code>+0x7C9C</code>) immediately past the persisted save boundary, allowing 2-player garage battles without altering Player 1&#39;s save.</li>
+<li><strong>GT World League championship unlocks the Arcade Goodies ending:</strong> Winning the GT World League championship (<code>result-&gt;record_eligible</code> in <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/results/race_post_race_retry_and_prize_pages.c#L928"><code>gt_init_post_race_prize_page()</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/results/race_post_race_retry_and_prize_pages.c"><code>src/OVL0_RACE/results/race_post_race_retry_and_prize_pages.c</code></a>) writes <code>g_race_block_base[533] = 1</code> (<code>+0x215</code>), which <code>OVL2_ARCADE</code>&#39;s Bonus Items / Goodies menu (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL2_ARCADE/records/arcade_record_and_text_menus.c"><code>src/OVL2_ARCADE/records/arcade_record_and_text_menus.c</code></a>) inspects to unlock the GT Mode Ending Movie entry.</li>
+</ol>
+<p class="evidence-block"><span class="evidence-label">Sources:</span> <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/include/gt2_race_config.h"><code>include/gt2_race_config.h</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/save/resident_replay_dir_and_media.c"><code>src/RESIDENT/save/resident_replay_dir_and_media.c</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/save/resident_replay_dir_and_media.c#L1285"><code>card_pack_game_save()</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/save/resident_replay_dir_and_media.c#L1343"><code>card_validate_read_block()</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/runtime/checksum.c"><code>src/RESIDENT/runtime/checksum.c</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/runtime/checksum.c#L43"><code>compute_data_checksum()</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL2_ARCADE/car/arcade_entries_and_courses_us_arcade.c"><code>src/OVL2_ARCADE/car/arcade_entries_and_courses_us_arcade.c</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL2_ARCADE/records/arcade_record_and_text_menus.c#L34"><code>arcade_is_course_group_available()</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL2_ARCADE/records/arcade_record_menu.c"><code>src/OVL2_ARCADE/records/arcade_record_menu.c</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL2_ARCADE/records/arcade_record_handlers.c"><code>src/OVL2_ARCADE/records/arcade_record_handlers.c</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL2_ARCADE/records/arcade_record_and_text_menus.c"><code>src/OVL2_ARCADE/records/arcade_record_and_text_menus.c</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/results/race_post_race_retry_and_prize_pages.c"><code>src/OVL0_RACE/results/race_post_race_retry_and_prize_pages.c</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/results/race_post_race_retry_and_prize_pages.c#L928"><code>gt_init_post_race_prize_page()</code></a> <span class="evidence-scope">(japan-arcade; usa-arcade; japan-sim; europe-arcade; europe-sim; usa-sim &mdash; source)</span>.</p>
+<h2 id="main-ram-layout-0-byte-retail-heap-and-coroutine-overlay-inflation">Main RAM layout, 0-byte retail heap, and coroutine overlay inflation</h2>
+<p>Gran Turismo 2 partitions the PlayStation&#39;s 2 MiB main RAM (<code>0x80000000..0x801FFFFF</code>) statically
+at link time so that dynamic heap allocation is eliminated on retail consoles while still turning
+8 MiB PlayStation development units into zero-seek RAM-cached overlay machines automatically.</p>
+<figure class="diagram-figure dsl-memory-map">
+<div class="diagram-scroll" tabindex="0">
+<svg class="tikz-diagram tikz-dsl" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 697.4 501.5" width="697.4" height="501.5" role="img" aria-label="2 MiB retail PlayStation RAM and 8 MiB devkit layout (usa/sim SCUS_944.88)">
+<defs>
+<pattern id="hatch-1" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="6" stroke="#888888" stroke-width="0.75"/></pattern>
+<marker id="mm-arr-1" viewBox="0 0 10 9" refX="8.5" refY="4.5" markerWidth="7" markerHeight="6" orient="auto"><path d="M 0 1 L 9 4.5 L 0 8 L 2.2 4.5 Z" fill="#000000"/></marker>
+</defs>
+<text x="348.7" y="22" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="12" font-weight="700" fill="#000000">2 MiB retail PlayStation RAM and 8 MiB devkit layout (usa/sim SCUS_944.88)</text>
+<rect x="88.8" y="42" width="340" height="52.3" fill="url(#hatch-1)" stroke="#000000" stroke-width="1.0"/>
+<text x="80.8" y="53" text-anchor="end" font-family='"CMU Typewriter Text", "Latin Modern Mono", "Consolas", "Courier New", monospace' font-size="9.5" fill="#000000">0x80000000</text>
+<rect x="145.2" y="51.2" width="227.3" height="34" rx="2" fill="#ffffff" fill-opacity="0.96"/>
+<text x="258.8" y="65.2" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="11" font-weight="700" fill="#000000">PlayStation BIOS</text>
+<text x="258.8" y="78.7" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="9.5" fill="#333333">64 KiB kernel vectors, IRQ, CD/CARD BIOS</text>
+<rect x="88.8" y="94.3" width="340" height="60.5" fill="#e6e6e6" stroke="#000000" stroke-width="1.5"/>
+<text x="80.8" y="105.3" text-anchor="end" font-family='"CMU Typewriter Text", "Latin Modern Mono", "Consolas", "Courier New", monospace' font-size="9.5" fill="#000000">0x80010000</text>
+<text x="258.8" y="121.5" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="11" font-weight="700" fill="#000000">Overlay slot (BOOT / OVL0..OVL5)</text>
+<text x="258.8" y="135" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="9.5" fill="#333333">309.5 KiB (0x4D600 B); sized to align16(OVL0_RACE)</text>
+<rect x="88.8" y="154.8" width="340" height="60.4" fill="#f2f2f2" stroke="#000000" stroke-width="1.0"/>
+<text x="80.8" y="165.8" text-anchor="end" font-family='"CMU Typewriter Text", "Latin Modern Mono", "Consolas", "Courier New", monospace' font-size="9.5" fill="#000000">0x8005D600</text>
+<text x="258.8" y="182" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="11" font-weight="700" fill="#000000">RESIDENT kernel</text>
+<text x="258.8" y="195.5" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="9.5" fill="#333333">301.8 KiB (.text/.rdata/.data to _edata)</text>
+<rect x="88.8" y="215.1" width="340" height="67.3" fill="#ffffff" stroke="#000000" stroke-width="1.0"/>
+<text x="80.8" y="226.1" text-anchor="end" font-family='"CMU Typewriter Text", "Latin Modern Mono", "Consolas", "Courier New", monospace' font-size="9.5" fill="#000000">0x800A8D5C</text>
+<text x="258.8" y="245.8" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="11" font-weight="700" fill="#000000">Overlay BSS + retail GT2.OVL staging</text>
+<text x="258.8" y="259.3" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="9.5" fill="#333333">1,181,268 B (_edata.._fbss); wiped each switch</text>
+<rect x="88.8" y="282.5" width="340" height="57" fill="#f2f2f2" stroke="#000000" stroke-width="1.0"/>
+<text x="80.8" y="293.5" text-anchor="end" font-family='"CMU Typewriter Text", "Latin Modern Mono", "Consolas", "Courier New", monospace' font-size="9.5" fill="#000000">0x801C93B0</text>
+<text x="258.8" y="308" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="11" font-weight="700" fill="#000000">RESIDENT persistent BSS</text>
+<text x="258.8" y="321.5" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="9.5" fill="#333333">162,224 B (_fbss.._end); zeroed once in crt0</text>
+<rect x="88.8" y="339.5" width="340" height="52" fill="#ffffff" stroke="#000000" stroke-width="1.0"/>
+<text x="80.8" y="350.5" text-anchor="end" font-family='"CMU Typewriter Text", "Latin Modern Mono", "Consolas", "Courier New", monospace' font-size="9.5" fill="#000000">0x801F0D60</text>
+<text x="80.8" y="388.5" text-anchor="end" font-family='"CMU Typewriter Text", "Latin Modern Mono", "Consolas", "Courier New", monospace' font-size="9.5" fill="#000000">0x801FFF00</text>
+<text x="258.8" y="362.5" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="11" font-weight="700" fill="#000000">CRT heap (0 B retail) &amp; 64 KiB stack</text>
+<text x="258.8" y="376" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="9.5" fill="#333333">60.4 KiB below $sp = 0x801FFF00</text>
+<line x1="88.8" y1="398.5" x2="428.8" y2="398.5" stroke="#777777" stroke-width="0.9" stroke-dasharray="3,3"/>
+<rect x="88.8" y="405.5" width="340" height="76" fill="url(#hatch-1)" stroke="#000000" stroke-width="1.0"/>
+<text x="80.8" y="416.5" text-anchor="end" font-family='"CMU Typewriter Text", "Latin Modern Mono", "Consolas", "Courier New", monospace' font-size="9.5" fill="#000000">0x80200000</text>
+<text x="80.8" y="478.5" text-anchor="end" font-family='"CMU Typewriter Text", "Latin Modern Mono", "Consolas", "Courier New", monospace' font-size="9.5" fill="#000000">0x80800000</text>
+<rect x="147" y="426.5" width="223.7" height="34" rx="2" fill="#ffffff" fill-opacity="0.96"/>
+<text x="258.8" y="440.5" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="11" font-weight="700" fill="#000000">Devkit 8 MiB extended RAM</text>
+<text x="258.8" y="454" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="9.5" fill="#333333">6 MiB heap; caches full ~290 KiB GT2.OVL</text>
+<path d="M 436.8 94.3 L 442.8 94.3 L 442.8 154.8 L 436.8 154.8" fill="none" stroke="#000000" stroke-width="1.0"/>
+<path d="M 452.8 94.3 L 458.8 94.3 L 458.8 122.3 L 452.8 122.3" fill="none" stroke="#000000" stroke-width="1.0"/>
+<line x1="458.8" y1="108.3" x2="488.8" y2="108.3" stroke="#666666" stroke-width="0.75"/>
+<text x="492.8" y="111.5" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="9.5" fill="#000000">BOOT (146,916 B) (143.5 KiB)</text>
+<line x1="442.8" y1="124.5" x2="488.8" y2="124.5" stroke="#666666" stroke-width="0.75"/>
+<text x="492.8" y="127.7" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="9.5" fill="#000000">OVL0_RACE (316,920 B) (309.5 KiB)</text>
+<line x1="428.8" y1="154.8" x2="488.8" y2="154.8" stroke="#666666" stroke-width="0.75"/>
+<text x="492.8" y="158" font-family='"CMU Typewriter Text", "Latin Modern Mono", "Consolas", "Courier New", monospace' font-size="9.5" fill="#000000">pc0 = 0x8005D600</text>
+<line x1="428.8" y1="215.1" x2="488.8" y2="215.1" stroke="#666666" stroke-width="0.75"/>
+<text x="492.8" y="218.3" font-family='"CMU Typewriter Text", "Latin Modern Mono", "Consolas", "Courier New", monospace' font-size="9.5" fill="#000000">_edata = 0x800A8D5C</text>
+<line x1="428.8" y1="282.5" x2="488.8" y2="282.5" stroke="#666666" stroke-width="0.75"/>
+<text x="492.8" y="285.7" font-family='"CMU Typewriter Text", "Latin Modern Mono", "Consolas", "Courier New", monospace' font-size="9.5" fill="#000000">_fbss = 0x801C93B0</text>
+<line x1="428.8" y1="339.5" x2="488.8" y2="339.5" stroke="#666666" stroke-width="0.75"/>
+<text x="492.8" y="342.7" font-family='"CMU Typewriter Text", "Latin Modern Mono", "Consolas", "Courier New", monospace' font-size="9.5" fill="#000000">_end = 0x801F0D60</text>
+<line x1="428.8" y1="391.5" x2="488.8" y2="391.5" stroke="#666666" stroke-width="0.75"/>
+<text x="492.8" y="394.7" font-family='"CMU Typewriter Text", "Latin Modern Mono", "Consolas", "Courier New", monospace' font-size="9.5" fill="#000000">$sp = 0x801FFF00</text>
+</svg>
+</div>
+<figcaption><strong>Figure 32.2:</strong> Half-open [lo, hi) main RAM partitions showing _edata.._fbss retail GT2.OVL staging, persistent RESIDENT BSS, 0-byte retail CRT heap, and 8 MiB devkit expansion.</figcaption>
+</figure>
+<h3 id="the-0-byte-retail-heap-trick-forces-cd-staging-into-_edata-while-caching-gt2ovl-on-8-mib-devkits">The 0-byte retail heap trick forces CD staging into _edata while caching GT2.OVL on 8 MiB devkits</h3>
+<p>During startup, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/memory/hp_init.c#L4"><code>crt_init_heap()</code></a> (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/memory/hp_init.c"><code>src/RESIDENT/memory/hp_init.c</code></a>) rounds <code>_end</code> up to a 16-byte
+boundary (<code>heap_start = ((int)(_end + 15) &amp; -16) | 0x80000000</code>) and subtracts a 64 KiB safety
+guard (<code>g_heap_safety_margin_bytes = 65536</code>) from the boot stack pointer (<code>g_crt_saved_sp = 0x801FFF00</code>),
+obtaining <code>heap_end = 0x801EFF00</code>. Only when <code>heap_start &lt; heap_end</code> does <code>size</code> become positive;
+otherwise <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/crt/crt_fmt.c#L374"><code>initBlockHeap()</code></a> receives <code>size = 0</code>.</p>
+<p>On five of the six retail 2 MiB builds (<code>usa/sim</code>, <code>usa/arcade</code>, <code>japan/sim</code>, <code>europe/arcade</code>, and
+<code>europe/sim</code>), <code>_end</code> exceeds <code>0x801EFF00</code> (reaching <code>0x801F0D60</code> on <code>usa/sim</code>), making the CRT
+heap literally <strong>0 bytes</strong> on retail consoles. Even on <code>japan/arcade</code> (<code>SCPS-10116</code>), where a
+smaller volume table leaves <code>3,680</code> bytes below <code>0x801EFF00</code>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/BOOT/boot_overlay_loader.c#L29"><code>boot_load_gt2_overlay()</code></a>
+(<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/BOOT/boot_overlay_loader.c"><code>src/BOOT/boot_overlay_loader.c</code></a>) requests the full <code>285–290 KiB</code> size of <code>GT2.OVL</code> from
+<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/memory/hp_alloc.c#L3"><code>heap_alloc_best_fit()</code></a>. Every retail 2 MiB console therefore receives <code>NULL</code>, keeps only the
+48-byte overlay directory in <code>g_overlay_archive_table</code>, and streams <code>GT2.OVL</code> from CD into
+<code>_edata</code> on each overlay transition. On an 8 MiB development unit (<code>$sp</code> near <code>0x807FFF00</code>), the
+identical <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/memory/hp_init.c#L4"><code>crt_init_heap()</code></a> calculation yields ~6 MiB of heap, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/memory/hp_alloc.c#L3"><code>heap_alloc_best_fit()</code></a> succeeds
+without any devkit <code>#ifdef</code>, and <code>GT2.OVL</code> stays resident in upper RAM for instant memory-to-memory
+overlay switching.</p>
+<p class="evidence-block"><span class="evidence-label">Sources:</span> <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/memory/hp_init.c"><code>src/RESIDENT/memory/hp_init.c</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/memory/hp_init.c#L4"><code>crt_init_heap()</code></a>, <code>g_heap_safety_margin_bytes</code>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/BOOT/boot_overlay_loader.c"><code>src/BOOT/boot_overlay_loader.c</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/BOOT/boot_overlay_loader.c#L29"><code>boot_load_gt2_overlay()</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/boot/overlay_dispatch.c"><code>src/RESIDENT/boot/overlay_dispatch.c</code></a> <span class="evidence-scope">(japan-arcade; usa-arcade; japan-sim; europe-arcade; europe-sim; usa-sim &mdash; source)</span>.</p>
+<h3 id="overlay-switches-unwind-through-setjmplongjmp-and-inflate-via-a-sp-pivoting-gzip-coroutine">Overlay switches unwind through setjmp/longjmp and inflate via a $sp-pivoting gzip coroutine</h3>
+<figure class="diagram-figure dsl-timing">
+<div class="diagram-scroll" tabindex="0">
+<svg class="tikz-diagram tikz-dsl" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 729.2 449.6" width="729.2" height="449.6" role="img" aria-label="Retail 2 MiB overlay switch sequence (overlay_switch_to_entry -&gt; longjmp root dispatch)">
+<defs>
+<marker id="tm-arr-2" viewBox="0 0 10 9" refX="8.5" refY="4.5" markerWidth="6.5" markerHeight="5.5" orient="auto"><path d="M 0 1 L 9 4.5 L 0 8 L 2.2 4.5 Z" fill="#000000"/></marker>
+</defs>
+<text x="364.6" y="18" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="12" font-weight="700" fill="#000000">Retail 2 MiB overlay switch sequence (overlay_switch_to_entry -&gt; longjmp root dispatch)</text>
+<line x1="167" y1="50" x2="167" y2="425.6" stroke="#d0d0d0" stroke-width="0.7" stroke-dasharray="2,3"/>
+<text x="167" y="44" text-anchor="middle" font-family='"CMU Typewriter Text", "Latin Modern Mono", "Consolas", "Courier New", monospace' font-size="8.5" fill="#333333">0</text>
+<line x1="275" y1="50" x2="275" y2="425.6" stroke="#d0d0d0" stroke-width="0.7" stroke-dasharray="2,3"/>
+<text x="275" y="44" text-anchor="middle" font-family='"CMU Typewriter Text", "Latin Modern Mono", "Consolas", "Courier New", monospace' font-size="8.5" fill="#333333">1.9</text>
+<line x1="383" y1="50" x2="383" y2="425.6" stroke="#d0d0d0" stroke-width="0.7" stroke-dasharray="2,3"/>
+<text x="383" y="44" text-anchor="middle" font-family='"CMU Typewriter Text", "Latin Modern Mono", "Consolas", "Courier New", monospace' font-size="8.5" fill="#333333">3.8</text>
+<line x1="491" y1="50" x2="491" y2="425.6" stroke="#d0d0d0" stroke-width="0.7" stroke-dasharray="2,3"/>
+<text x="491" y="44" text-anchor="middle" font-family='"CMU Typewriter Text", "Latin Modern Mono", "Consolas", "Courier New", monospace' font-size="8.5" fill="#333333">5.8</text>
+<line x1="599" y1="50" x2="599" y2="425.6" stroke="#d0d0d0" stroke-width="0.7" stroke-dasharray="2,3"/>
+<text x="599" y="44" text-anchor="middle" font-family='"CMU Typewriter Text", "Latin Modern Mono", "Consolas", "Courier New", monospace' font-size="8.5" fill="#333333">7.7</text>
+<line x1="707" y1="50" x2="707" y2="425.6" stroke="#d0d0d0" stroke-width="0.7" stroke-dasharray="2,3"/>
+<text x="707" y="44" text-anchor="middle" font-family='"CMU Typewriter Text", "Latin Modern Mono", "Consolas", "Courier New", monospace' font-size="8.5" fill="#333333">9.6</text>
+<text x="707" y="440.6" text-anchor="end" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="9" font-style="italic" fill="#444444">(logical phase order)</text>
+<line x1="12" y1="50" x2="707" y2="50" stroke="#000000" stroke-width="0.6"/>
+<text x="157" y="131.4" text-anchor="end" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="10" font-weight="700" fill="#000000">RESIDENT Dispatcher</text>
+<line x1="12" y1="178.4" x2="707" y2="178.4" stroke="#000000" stroke-width="0.6"/>
+<text x="157" y="238.6" text-anchor="end" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="10" font-weight="700" fill="#000000">SPU &amp; CD Stream</text>
+<line x1="12" y1="289.6" x2="707" y2="289.6" stroke="#000000" stroke-width="0.6"/>
+<text x="157" y="318.6" text-anchor="end" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="10" font-weight="700" fill="#000000">Gzip Coroutine ($sp)</text>
+<line x1="12" y1="369.6" x2="707" y2="369.6" stroke="#000000" stroke-width="0.6"/>
+<text x="157" y="398.6" text-anchor="end" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="10" font-weight="700" fill="#000000">Overlay Slot (0x80010000)</text>
+<line x1="12" y1="425.6" x2="707" y2="425.6" stroke="#000000" stroke-width="0.8"/>
+<rect x="167" y="114.4" width="56.3" height="28" fill="#f0f0f0" stroke="#000000" stroke-width="1.0"/>
+<text x="195.1" y="131.4" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="8.5" font-weight="700" fill="#000000">1</text>
+<rect x="223.3" y="217.6" width="67.5" height="36" fill="#ffffff" stroke="#000000" stroke-width="1.0"/>
+<text x="257" y="238.6" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="8.5" font-weight="700" fill="#000000">2</text>
+<rect x="290.8" y="217.6" width="123.8" height="36" fill="#dcdcdc" stroke="#000000" stroke-width="1.0"/>
+<text x="352.6" y="232.8" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="8.8" fill="#000000">Read ~290 KiB</text>
+<text x="352.6" y="244.8" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="8.8" fill="#000000">GT2.OVL -&gt; _edata</text>
+<rect x="414.5" y="297.6" width="157.5" height="36" fill="#f0f0f0" stroke="#000000" stroke-width="1.0"/>
+<text x="493.3" y="312.8" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="8.8" fill="#000000">PSX_START_INFLATE</text>
+<text x="493.3" y="324.8" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="8.8" fill="#000000">-&gt; inflateGzipStream()</text>
+<rect x="414.5" y="377.6" width="157.5" height="36" fill="#dcdcdc" stroke="#000000" stroke-width="1.0"/>
+<text x="493.3" y="392.8" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="8.8" fill="#000000">Write raw OVL</text>
+<text x="493.3" y="404.8" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="8.8" fill="#000000">image (up to 317 KiB)</text>
+<rect x="572" y="114.4" width="56.3" height="28" fill="#ffffff" stroke="#000000" stroke-width="1.0"/>
+<text x="600.1" y="131.4" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="8.5" font-weight="700" fill="#000000">3</text>
+<rect x="628.3" y="114.4" width="67.5" height="28" fill="#f0f0f0" stroke="#000000" stroke-width="1.0"/>
+<text x="662" y="131.4" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="8.5" font-weight="700" fill="#000000">4</text>
+<polygon points="707,123.4 712,128.4 707,133.4 702,128.4" fill="#000000"/>
+<path d="M 217.3 142.4 L 217.3 162.4 L 229.3 162.4 L 229.3 217.6" fill="none" stroke="#000000" stroke-width="0.9" stroke-dasharray="3,2" marker-end="url(#tm-arr-2)"/>
+<rect x="237.3" y="155.4" width="111.4" height="14" rx="2" fill="#ffffff" fill-opacity="0.96"/>
+<text x="292.9" y="165.4" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="8.6" font-style="italic" fill="#000000">overlay_load_by_index</text>
+<path d="M 408.5 253.6 L 408.5 273.6 L 420.5 273.6 L 420.5 297.6" fill="none" stroke="#000000" stroke-width="0.9" stroke-dasharray="3,2" marker-end="url(#tm-arr-2)"/>
+<rect x="428.5" y="266.6" width="61.8" height="14" rx="2" fill="#ffffff" fill-opacity="0.96"/>
+<text x="459.4" y="276.6" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="8.6" font-style="italic" fill="#000000">_edata + off</text>
+<path d="M 566 377.6 L 566 353.6 L 578 353.6 L 578 142.4" fill="none" stroke="#000000" stroke-width="0.9" stroke-dasharray="3,2" marker-end="url(#tm-arr-2)"/>
+<rect x="586" y="346.6" width="80.5" height="14" rx="2" fill="#ffffff" fill-opacity="0.96"/>
+<text x="626.3" y="356.6" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="8.6" font-style="italic" fill="#000000">EOF longjmp(2)</text>
+<line x1="195.1" y1="114.4" x2="195.1" y2="102.4" stroke="#555555" stroke-width="0.8"/>
+<rect x="167" y="83.2" width="153.4" height="19.2" rx="2" fill="#ffffff" fill-opacity="0.96" stroke="#888888" stroke-width="0.7"/>
+<text x="173" y="94.5" text-anchor="start" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="8.6" fill="#000000">1. Save s_overlay_entry_args[4]</text>
+<line x1="600.1" y1="114.4" x2="600.1" y2="102.4" stroke="#555555" stroke-width="0.8"/>
+<rect x="523" y="83.2" width="154.3" height="19.2" rx="2" fill="#ffffff" fill-opacity="0.96" stroke="#888888" stroke-width="0.7"/>
+<text x="529" y="94.5" text-anchor="start" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="8.6" fill="#000000">3. FlushCache() (4 KiB I-cache)</text>
+<line x1="662" y1="114.4" x2="662" y2="77.2" stroke="#555555" stroke-width="0.8"/>
+<rect x="502.3" y="58" width="204.7" height="19.2" rx="2" fill="#ffffff" fill-opacity="0.96" stroke="#888888" stroke-width="0.7"/>
+<text x="508.3" y="69.3" text-anchor="start" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="8.6" fill="#000000">4. overlay_clear_edata_to_fbss() (1.18 MiB)</text>
+<path d="M 707 123.4 L 707 100.3 L 378 100.3 L 378 77.2" fill="none" stroke="#555555" stroke-width="0.8"/>
+<rect x="167" y="58" width="219" height="19.2" rx="2" fill="#ffffff" fill-opacity="0.96" stroke="#888888" stroke-width="0.7"/>
+<text x="173" y="69.3" text-anchor="start" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="8.6" fill="#000000">5. longjmp(s_overlay_dispatch_context, entry)</text>
+<line x1="257" y1="217.6" x2="257" y2="205.6" stroke="#555555" stroke-width="0.8"/>
+<rect x="239.3" y="186.4" width="160.8" height="19.2" rx="2" fill="#ffffff" fill-opacity="0.96" stroke="#888888" stroke-width="0.7"/>
+<text x="245.3" y="197.7" text-anchor="start" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="8.6" fill="#000000">2. Silence 24 SPU voices (KOFF)</text>
+</svg>
+</div>
+<figcaption><strong>Figure 32.3:</strong> Each mode switch preserves RESIDENT BSS while silencing 24 SPU voices, staging GT2.OVL in _edata, inflating into 0x80010000 via the $sp-pivot coroutine, flushing I-cache, wiping _edata.._fbss, and unwinding to overlay_dispatch_entry().</figcaption>
+</figure>
+<p>Because an overlay cannot safely overwrite its own stack frame while replacing <code>0x80010000..pc0</code>,
+<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/boot/overlay_dispatch.c#L30"><code>overlay_dispatch_entry()</code></a> (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/boot/overlay_dispatch.c"><code>src/RESIDENT/boot/overlay_dispatch.c</code></a>) captures a permanent root frame
+in <code>s_overlay_dispatch_context</code> via <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/runtime/setjmp.s#L13"><code>setjmp()</code></a>. Calling <code>overlay_switch_to_entry(mode, entry, ...)</code>
+stashes up to four variadic arguments in <code>s_overlay_entry_args[4]</code> (<code>RESIDENT</code> BSS), silences all
+24 SPU voices (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/audio/sound_driver.c#L12"><code>spu_wait_for_voice_silence()</code></a> and <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/audio/sound_driver.c#L35"><code>call_voice_stop_all()</code></a>), stages <code>GT2.OVL</code> into
+<code>_edata</code> on retail consoles, inflates the chosen slot into <code>0x80010000</code>, invalidates the R3000A&#39;s
+4 KiB instruction cache via <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/lib/api/c68.s#L7"><code>FlushCache()</code></a>, wipes all <code>1,181,268</code> bytes of <code>_edata.._fbss</code>
+(<code>usa/sim</code>) via <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/boot/overlay_bss_clear.c#L8"><code>overlay_clear_edata_to_fbss()</code></a> (erasing the staged <code>GT2.OVL</code> copy and zeroing the
+incoming overlay&#39;s BSS), and invokes <code>longjmp(s_overlay_dispatch_context, entry)</code> to resume cleanly
+at <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/boot/overlay_dispatch.c#L30"><code>overlay_dispatch_entry()</code></a> and jump to the new overlay&#39;s entry point.</p>
+<p>Streamed gzip inflation (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/cd/inflate_stream.c"><code>src/RESIDENT/cd/inflate_stream.c</code></a>) avoids blocking menu animations by
+running <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/cd/inflate_tables.c#L155"><code>inflateGzipStream()</code></a> on a dedicated 16 KiB <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/cd/inflate_stream.c#L30"><code>InflateWorkspace</code></a> containing <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/include/inflate.h#L9"><code>InflateState</code></a>,
+a 1,536-entry Huffman <code>pool</code>, and a 4,016-byte private <code>stack[1004]</code>. <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/cd/inflate_stream.c#L63"><code>inflate_stream_start()</code></a>
+saves the caller context in <code>g_inflate_caller_jmpbuf</code> and invokes <code>PSX_START_INFLATE(&amp;workspace-&gt;stack[1003])</code>
+(<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/include/psx_intrinsics.h"><code>include/psx_intrinsics.h</code></a>), an inline-assembly trampoline that saves <code>$sp</code> in <code>$3</code> and pivots
+<code>$sp</code> onto <code>&amp;workspace-&gt;stack[1003]</code> inside the <code>jal inflate_stream_worker</code> branch delay slot.
+Whenever input drains or an output slice fills, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/cd/inflate_stream.c#L17"><code>inflate_suspend()</code></a> and <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/cd/inflate_stream.c#L23"><code>inflate_suspend_on_flush()</code></a>
+call <code>setjmp(g_inflate_worker_jmpbuf)</code> and <code>longjmp(g_inflate_caller_jmpbuf, 1)</code>, yielding control
+on the caller&#39;s stack until the next frame resumes the coroutine; completion exits with
+<code>longjmp(g_inflate_caller_jmpbuf, 2)</code>.</p>
+<p class="evidence-block"><span class="evidence-label">Sources:</span> <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/memory/hp_init.c"><code>src/RESIDENT/memory/hp_init.c</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/memory/hp_init.c#L4"><code>crt_init_heap()</code></a>, <code>g_heap_safety_margin_bytes</code>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/BOOT/boot_overlay_loader.c"><code>src/BOOT/boot_overlay_loader.c</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/BOOT/boot_overlay_loader.c#L29"><code>boot_load_gt2_overlay()</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/boot/overlay_dispatch.c"><code>src/RESIDENT/boot/overlay_dispatch.c</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/boot/overlay_dispatch.c#L30"><code>overlay_dispatch_entry()</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/boot/overlay_dispatch.c#L48"><code>overlay_switch_to_entry()</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/boot/overlay_bss_clear.c"><code>src/RESIDENT/boot/overlay_bss_clear.c</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/boot/overlay_bss_clear.c#L8"><code>overlay_clear_edata_to_fbss()</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/cd/inflate_stream.c"><code>src/RESIDENT/cd/inflate_stream.c</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/cd/inflate_stream.c#L63"><code>inflate_stream_start()</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/cd/inflate_stream.c#L10"><code>inflate_stream_worker()</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/include/psx_intrinsics.h"><code>include/psx_intrinsics.h</code></a> <span class="evidence-scope">(japan-arcade; usa-arcade; japan-sim; europe-arcade; europe-sim; usa-sim &mdash; source)</span>.</p>
+<h2 id="the-1-kib-scratchpad-pipeline-across-eight-gte-renderers-and-four-physics-passes">The 1 KiB Scratchpad pipeline across eight GTE renderers and four physics passes</h2>
+<p>The PlayStation R3000A&#39;s 1 KiB Scratchpad RAM (<code>0x1F800000..0x1F8003FF</code>) serves single-cycle
+zero-wait-state data accesses without evicting the instruction cache. Gran Turismo 2 never divides
+Scratchpad into fixed subsystem partitions; instead, each rendering, physics, and menu pass takes
+exclusive temporary ownership of <code>0x1F800000</code> (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/include/psx_scratchpad.h"><code>include/psx_scratchpad.h</code></a>).</p>
+<figure class="diagram-figure dsl-memory-map">
+<div class="diagram-scroll" tabindex="0">
+<svg class="tikz-diagram tikz-dsl" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 686.4 617.8" width="686.4" height="617.8" role="img" aria-label="1 KiB Scratchpad render workspace and dual-use 0xE8 subdivision / ClipBuffer arena">
+<defs>
+<pattern id="hatch-3" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="6" stroke="#888888" stroke-width="0.75"/></pattern>
+<marker id="mm-arr-3" viewBox="0 0 10 9" refX="8.5" refY="4.5" markerWidth="7" markerHeight="6" orient="auto"><path d="M 0 1 L 9 4.5 L 0 8 L 2.2 4.5 Z" fill="#000000"/></marker>
+</defs>
+<text x="343.2" y="22" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="12" font-weight="700" fill="#000000">1 KiB Scratchpad render workspace and dual-use 0xE8 subdivision / ClipBuffer arena</text>
+<rect x="88.8" y="42" width="340" height="66.3" fill="#f2f2f2" stroke="#000000" stroke-width="1.0"/>
+<text x="80.8" y="53" text-anchor="end" font-family='"CMU Typewriter Text", "Latin Modern Mono", "Consolas", "Courier New", monospace' font-size="9.5" fill="#000000">0x1F800000</text>
+<text x="258.8" y="72.1" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="11" font-weight="700" fill="#000000">Camera transform, eye, and frustum planes</text>
+<text x="258.8" y="85.6" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="9.5" fill="#333333">84 B: MATRIX transform, eye[3], horizontal/vertical planes</text>
+<rect x="88.8" y="108.3" width="340" height="70.5" fill="#ffffff" stroke="#000000" stroke-width="1.0"/>
+<text x="80.8" y="119.3" text-anchor="end" font-family='"CMU Typewriter Text", "Latin Modern Mono", "Consolas", "Courier New", monospace' font-size="9.5" fill="#000000">0x1F800054</text>
+<text x="258.8" y="134.5" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="11" font-weight="700" fill="#000000">Projection and viewport bounds</text>
+<text x="258.8" y="148" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="9.5" fill="#333333">16 B: center_x/y, focal, width (+0x5E),</text>
+<text x="258.8" y="160" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="9.5" fill="#333333">height (+0x60), near_z (+0x62)</text>
+<rect x="88.8" y="178.8" width="340" height="71.5" fill="#e6e6e6" stroke="#000000" stroke-width="1.5"/>
+<text x="80.8" y="189.8" text-anchor="end" font-family='"CMU Typewriter Text", "Latin Modern Mono", "Consolas", "Courier New", monospace' font-size="9.5" fill="#000000">0x1F800064</text>
+<text x="258.8" y="205.5" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="11" font-weight="700" fill="#000000">OT, primitive cursor, and vertex cache</text>
+<text x="258.8" y="219" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="9.5" fill="#333333">20 B: SP_OT, SP_PRIM_OUT,</text>
+<text x="258.8" y="231" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="9.5" fill="#333333">SP_PRIM_LIMIT, SP_VERT_CACHE, env ptr</text>
+<rect x="88.8" y="250.3" width="340" height="73.7" fill="#f2f2f2" stroke="#000000" stroke-width="1.0"/>
+<text x="80.8" y="261.3" text-anchor="end" font-family='"CMU Typewriter Text", "Latin Modern Mono", "Consolas", "Courier New", monospace' font-size="9.5" fill="#000000">0x1F800078</text>
+<text x="258.8" y="278.2" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="11" font-weight="700" fill="#000000">Scaled GTE transform (scaled_t, scaled_m)</text>
+<text x="258.8" y="291.7" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="9.5" fill="#333333">32 B: loaded into GTE TRX..TRZ</text>
+<text x="258.8" y="303.7" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="9.5" fill="#333333">(+0x78) and RT11..RT33 (+0x84)</text>
+<rect x="88.8" y="324" width="340" height="52" fill="#ffffff" stroke="#000000" stroke-width="1.0"/>
+<text x="80.8" y="335" text-anchor="end" font-family='"CMU Typewriter Text", "Latin Modern Mono", "Consolas", "Courier New", monospace' font-size="9.5" fill="#000000">0x1F800098</text>
+<text x="258.8" y="347" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="11" font-weight="700" fill="#000000">Depth shifts (tshift/mshift or object/sector)</text>
+<text x="258.8" y="360.5" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="9.5" fill="#333333">4 B: +0x98/+0x9A shift halfwords</text>
+<rect x="88.8" y="376" width="340" height="65.8" fill="#ffffff" stroke="#000000" stroke-width="1.0"/>
+<text x="80.8" y="387" text-anchor="end" font-family='"CMU Typewriter Text", "Latin Modern Mono", "Consolas", "Courier New", monospace' font-size="9.5" fill="#000000">0x1F80009C</text>
+<text x="258.8" y="405.9" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="11" font-weight="700" fill="#000000">Clip staging (SP_CLIP_* / AABB corners)</text>
+<text x="258.8" y="419.4" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="9.5" fill="#333333">76 B: bucket, code, tex, 64 B clip input</text>
+<rect x="88.8" y="441.8" width="340" height="76" fill="#e6e6e6" stroke="#000000" stroke-width="1.5"/>
+<text x="80.8" y="452.8" text-anchor="end" font-family='"CMU Typewriter Text", "Latin Modern Mono", "Consolas", "Courier New", monospace' font-size="9.5" fill="#000000">0x1F8000E8</text>
+<text x="258.8" y="476.8" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="11" font-weight="700" fill="#000000">Subdivision stack (576/672 B) / ClipPoint[14]</text>
+<text x="258.8" y="490.3" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="9.5" fill="#333333">672 B track (7x96 B) / 576 B car (6x96 B) / 512 B ClipBuffer</text>
+<rect x="88.8" y="517.8" width="340" height="79.9" fill="#f2f2f2" stroke="#000000" stroke-width="1.0"/>
+<text x="80.8" y="528.8" text-anchor="end" font-family='"CMU Typewriter Text", "Latin Modern Mono", "Consolas", "Courier New", monospace' font-size="9.5" fill="#000000">0x1F800388</text>
+<text x="80.8" y="594.8" text-anchor="end" font-family='"CMU Typewriter Text", "Latin Modern Mono", "Consolas", "Courier New", monospace' font-size="9.5" fill="#000000">0x1F800400</text>
+<text x="258.8" y="548.8" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="11" font-weight="700" fill="#000000">Area thresholds, mip, and pass temporaries</text>
+<text x="258.8" y="562.3" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="9.5" fill="#333333">120 B: MAX_AREA, TRI/QUAD_AREA,</text>
+<text x="258.8" y="574.3" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="9.5" fill="#333333">MIP, saved ptrs, billboard yaw</text>
+<path d="M 436.8 441.8 L 442.8 441.8 L 442.8 499.7 L 436.8 499.7" fill="none" stroke="#000000" stroke-width="1.0"/>
+<path d="M 452.8 441.8 L 458.8 441.8 L 458.8 507 L 452.8 507" fill="none" stroke="#000000" stroke-width="1.0"/>
+<line x1="428.8" y1="193.1" x2="488.8" y2="193.1" stroke="#666666" stroke-width="0.75"/>
+<text x="492.8" y="196.3" font-family='"CMU Typewriter Text", "Latin Modern Mono", "Consolas", "Courier New", monospace' font-size="9.5" fill="#000000">SP_PRIM_OUT (+0x68)</text>
+<line x1="428.8" y1="441.8" x2="488.8" y2="441.8" stroke="#666666" stroke-width="0.75"/>
+<text x="492.8" y="445" font-family='"CMU Typewriter Text", "Latin Modern Mono", "Consolas", "Courier New", monospace' font-size="9.5" fill="#000000">SP_SUBDIV_STACK (+0xE8)</text>
+<line x1="442.8" y1="470.8" x2="488.8" y2="470.8" stroke="#666666" stroke-width="0.75"/>
+<text x="492.8" y="474" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="9.5" fill="#000000">ClipPoint[14] + ptrs (512 B) (512 B)</text>
+<path d="M 458.8 474.4 L 484.8 485.8 L 488.8 485.8" fill="none" stroke="#666666" stroke-width="0.75"/>
+<text x="492.8" y="489" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="9.5" fill="#000000">Car subdiv stack (576 B) (576 B)</text>
+<line x1="428.8" y1="517.8" x2="488.8" y2="517.8" stroke="#666666" stroke-width="0.75"/>
+<text x="492.8" y="521" font-family='"CMU Typewriter Text", "Latin Modern Mono", "Consolas", "Courier New", monospace' font-size="9.5" fill="#000000">SP_SUBDIV_FIRST (+0x388)</text>
+</svg>
+</div>
+<figcaption><strong>Figure 32.4:</strong> Half-open [lo, hi) Scratchpad map (0x1F800000..0x1F800400) shared by all eight COP2/GTE assembly renderers; +0x0E8 doubles as the 6-level affine midpoint subdivision stack (576 B car / 672 B track) and the 512 B ClipPoint[14] polygon clipper.</figcaption>
+</figure>
+<p>Eight hand-written MIPS/COP2 assembly renderers—71,480 bytes of <code>.text</code> across <code>RESIDENT</code>
+(<code>model_render_gte.s</code>, <code>model_part_render_gte.s</code>, <code>quad_strips.s</code>, <code>vehicle_clip_render_gte.s</code>) and
+<code>OVL0_RACE</code> (<code>race_render_unclipped_object_part.s</code>, <code>race_render_clipped_object_part.s</code>,
+<code>race_render_unclipped_sector_part.s</code>, <code>race_render_clipped_sector_part.s</code>)—share the render layout
+above, while five non-rendering passes overlay distinct workspaces at <code>0x1F800000</code>:</p>
+<div class="table-wrap">
+<table>
+<thead>
+<tr><th>Active pass</th><th>Struct / macro</th><th class="align-right">Scratchpad footprint</th><th>Primary contents</th></tr>
+</thead>
+<tbody>
+<tr><td>Car / shadow GTE renderers (4 <code>.s</code> units)</td><td><code>struct Frustum</code> / <code>struct ClipBuffer</code></td><td class="align-right"><code>1,024 B</code> (<code>+0x000..+0x3FF</code>)</td><td>Camera/frustum, <code>scaled_t</code>/<code>scaled_m</code>, <code>576 B</code> 6-level subdivision stack (<code>+0x0E8..+0x327</code>) or <code>512 B</code> <code>ClipPoint[14]</code></td></tr>
+<tr><td>Track sector / object renderers (4 <code>.s</code> units)</td><td><code>struct CourseRenderScratch</code></td><td class="align-right"><code>1,012 B</code> (<code>+0x000..+0x3F3</code>)</td><td>View/light, <code>672 B</code> 7-frame subdivision stack (<code>+0x0E8..+0x387</code>), <code>near_limit</code>/<code>far_limit</code>, mip &amp; billboard yaw</td></tr>
+<tr><td>Drivetrain &amp; tire physics pass</td><td><code>struct DriveScratch</code> (<code>DRIVE_SCRATCH</code>)</td><td class="align-right"><code>892 B</code> (<code>+0x000..+0x37B</code>)</td><td>Q16 <code>dt</code>, <code>cars[6]</code> (<code>144 B</code> each: 4 <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/include/psx_scratchpad.h#L10"><code>DriveSlip</code></a>, torque, speed, <code>inverse_mass</code>), <code>flags[6][4]</code></td></tr>
+<tr><td>Wall &amp; car contact pass</td><td><code>struct ContactScratch</code> (<code>CONTACT_SCRATCH</code>)</td><td class="align-right"><code>276 B</code> (<code>+0x000..+0x113</code>)</td><td>Q16 <code>dt</code>, four <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/include/psx_scratchpad.h#L42"><code>WallProbe</code></a> records (<code>WALL_PROBES</code>), <code>delta[6][4]</code> contact impulses</td></tr>
+<tr><td>Five-pass suspension pass</td><td><code>struct SpadSusp</code> (<code>SUSP_SCRATCH</code>)</td><td class="align-right"><code>316 B</code> (<code>+0x000..+0x13B</code>)</td><td>Q16 <code>dt</code>, <code>car[6]</code> (<code>inv_scale</code>, <code>susp_len[4]</code>, <code>spring_f[4]</code>, <code>damper_f[4]</code>)</td></tr>
+<tr><td>Wheel surface queries</td><td><code>struct WheelSurfaceScratch</code> (<code>SURFACE_SCRATCH</code>)</td><td class="align-right"><code>580 B</code> (<code>+0x000..+0x243</code>)</td><td><code>queries[6][4]</code> surface type/detail/flags, <code>track_node</code>, <code>pos[3]</code>, ground height</td></tr>
+<tr><td>GT Mode dyno &amp; entry build</td><td><a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL4_GTMENU/gtmenu_entries.c#L48"><code>gtmenu_init_car_entry()</code></a></td><td class="align-right"><code>448+ B</code> (<code>+0x000..+0x1C0+</code>)</td><td>Temporary <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/include/gtmenu/gtmenu_entries.h#L14"><code>EntrySpec</code></a> at <code>+0x000</code>, temporary <code>dyno[]</code> output curve at <code>+0x1C0</code></td></tr>
+</tbody>
+</table>
+</div>
+<h3 id="scratchpad-0xe8-shares-subdivision-and-clipping-while-split-screen-tightens-area-thresholds-4x">Scratchpad +0xE8 shares subdivision and clipping while split-screen tightens area thresholds 4x</h3>
+<p>Four rendering techniques packed into the Scratchpad workspace keep PlayStation affine texture
+warping and ordering-table sorting visually intact at 30 Hz:</p>
+<ol>
+<li><strong>Dual-use <code>+0x0E8</code> subdivision stack and <code>ClipPoint[14]</code> clipper arena:</strong> In the car model renderers (<code>model_render_gte.s</code>, <code>model_part_render_gte.s</code>), offset <code>0x1F8000E8..0x1F800327</code> (<code>576</code> B = 6 × 96-byte frames) holds the 6-level affine midpoint subdivision stack; in track sector and object renderers (<code>race_render_*_part.s</code>), the stack spans <code>0x1F8000E8..0x1F800387</code> (<code>672</code> B = 7 × 96-byte frames: root plus 6 split levels, with <code>SP_SUBDIV_LAST_FRAME</code> at <code>232 + 6 * 96 = 808</code>). When a polygon straddles the view frustum, the same <code>+0x0E8</code> memory doubles as <code>ClipBuffer.points[14]</code> (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/include/render/clip_buffer.h"><code>include/render/clip_buffer.h</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/include/render/clip_point.h"><code>include/render/clip_point.h</code></a>: 14 × 36-byte <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/include/render/clip_point.h#L8"><code>ClipPoint</code></a> nodes = <code>504</code> B plus <code>head</code>/<code>free</code> pointers = <code>512</code> B) for Sutherland–Hodgman clipping via <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/render/camera_frustum_and_matrices.c#L444"><code>ClipAndSubmitGouraudPolygon()</code></a>.</li>
+<li><strong>4× tighter subdivision area thresholds in 2P and rearview passes:</strong> Inside <code>race_course_render.c</code>, full-screen 1-player views (<code>use_alternate_geometry == 0</code>) set <code>COURSE_MEMBER(near_limit) = 1152</code> and <code>COURSE_MEMBER(far_limit) = 2048</code> square screen pixels (matching the <code>1152</code> area threshold in <code>race_render_clipped_object_part.s</code> and <code>race_render_unclipped_object_part.s</code>). Whenever <code>use_alternate_geometry != 0</code>—2-player split screen or the 1-player rear-view mirror—both thresholds tighten by an exact factor of <code>4x</code> to <code>near_limit = 288</code> and <code>far_limit = 512</code>, scaling subdivision sensitivity to the smaller quarter-area viewports and enforcing a <code>0x63FFFF</code> sector cull distance.</li>
+<li><strong>T-junction seam fillers:</strong> Whenever midpoint subdivision splits a textured road or trackside quad along an edge shared with an unsplit neighbor, integer screen rounding can open a 1-pixel diagonal crack. Every textured subdivision pass (<code>race_render_*_part.s</code>) runs a dedicated seam loop (<code>.Lsubdiv_seam_loop_*</code>) that tests each split edge with GTE <code>NCLIP</code> and emits thin stitching triangles (<code>color - 0x08000000</code>) across nonzero gaps to seal T-junctions.</li>
+<li><strong>Four-layer road OT bias (<code>+0/+16/+32/+48</code>) and negative light bias:</strong> Track sectors encode two layer bits per face that bias ordering-table insertion by <code>+0</code>, <code>+16</code>, <code>+32</code>, or <code>+48</code> buckets so painted road markings, curbs, skid overlays, and tarmac sort deterministically without Z-fighting on a Z-buffer-less PlayStation GPU, while trackside lamp glow quads in <code>race_course_render.c</code> bias <code>COURSE_MEMBER(view.ordering_table) - 32</code> (<code>-8</code> OT slots) so light halos draw cleanly in front of their poles.</li>
+</ol>
+<p class="evidence-block"><span class="evidence-label">Sources:</span> <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/include/psx_scratchpad.h"><code>include/psx_scratchpad.h</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/include/render/clip_buffer.h"><code>include/render/clip_buffer.h</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/include/render/clip_point.h"><code>include/render/clip_point.h</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/render/model_render_gte.s"><code>src/RESIDENT/render/model_render_gte.s</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/render/model_part_render_gte.s"><code>src/RESIDENT/render/model_part_render_gte.s</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/render/quad_strips.s"><code>src/RESIDENT/render/quad_strips.s</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/render/vehicle_clip_render_gte.s"><code>src/RESIDENT/render/vehicle_clip_render_gte.s</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/render/resident_font_and_math.c"><code>src/RESIDENT/render/resident_font_and_math.c</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/render/camera_frustum_and_matrices.c#L444"><code>ClipAndSubmitGouraudPolygon()</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/render/race_course_render.c"><code>src/OVL0_RACE/render/race_course_render.c</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/render/race_render_unclipped_object_part.s"><code>src/OVL0_RACE/render/race_render_unclipped_object_part.s</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/render/race_render_clipped_object_part.s"><code>src/OVL0_RACE/render/race_render_clipped_object_part.s</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/render/race_render_unclipped_sector_part.s"><code>src/OVL0_RACE/render/race_render_unclipped_sector_part.s</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/render/race_render_clipped_sector_part.s"><code>src/OVL0_RACE/render/race_render_clipped_sector_part.s</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL4_GTMENU/gtmenu_entries.c"><code>src/OVL4_GTMENU/gtmenu_entries.c</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL4_GTMENU/gtmenu_entries.c#L48"><code>gtmenu_init_car_entry()</code></a> <span class="evidence-scope">(japan-arcade; usa-arcade; japan-sim; europe-arcade; europe-sim; usa-sim &mdash; source)</span>.</p>
+</article>
+<footer class="running-foot">
+<a class="foot-prev" href="findings--ai-catchup-tire-wear-and-endurance-pits.html">&larr; 31. AI braking inversion, timestep catch-up, tire wear, and endurance pit stops</a>
+<a class="foot-center" href="../index.html#contents">Contents</a>
+<a class="foot-next" href="findings--event-synthesizer-license-grading-and-machine-tests.html">33. Event Synthesizer, license grading, and Machine Tests &rarr;</a>
+</footer>
+</main>
+</body>
+</html>

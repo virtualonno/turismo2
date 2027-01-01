@@ -1,0 +1,409 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Binary formats and disc containers | Gran Turismo 2 Technical Reference</title>
+<meta name="description" content="Gran Turismo 2&#39;s six retail discs store executable overlays, game assets, streaming video, audio banks, packed parameter databases, and memory-card saves...">
+<meta name="robots" content="index, follow">
+<link rel="canonical" href="https://virtualonno.github.io/turismo2/book/formats.html">
+<meta property="og:url" content="https://virtualonno.github.io/turismo2/book/formats.html">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Binary formats and disc containers | Gran Turismo 2 Technical Reference">
+<meta property="og:description" content="Gran Turismo 2&#39;s six retail discs store executable overlays, game assets, streaming video, audio banks, packed parameter databases, and memory-card saves...">
+<meta property="og:image" content="https://virtualonno.github.io/turismo2/assets/social-preview.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Binary formats and disc containers | Gran Turismo 2 Technical Reference">
+<meta name="twitter:description" content="Gran Turismo 2&#39;s six retail discs store executable overlays, game assets, streaming video, audio banks, packed parameter databases, and memory-card saves...">
+<meta name="twitter:image" content="https://virtualonno.github.io/turismo2/assets/social-preview.png">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"TechArticle","headline":"Binary formats and disc containers","description":"Gran Turismo 2's six retail discs store executable overlays, game assets, streaming video, audio banks, packed parameter databases, and memory-card saves...","url":"https://virtualonno.github.io/turismo2/book/formats.html","isPartOf":{"@type":"WebSite","name":"Gran Turismo 2","url":"https://virtualonno.github.io/turismo2/"},"image":"https://virtualonno.github.io/turismo2/assets/social-preview.png","dateModified":"2027-01-01T19:59:09Z"},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Gran Turismo 2","item":"https://virtualonno.github.io/turismo2/"},{"@type":"ListItem","position":2,"name":"Reference"},{"@type":"ListItem","position":3,"name":"Binary formats and disc containers","item":"https://virtualonno.github.io/turismo2/book/formats.html"}]}]}</script>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main class="page">
+<header class="running-head">
+<a href="../index.html#contents">&larr; Contents</a>
+<span class="running-title">Chapter 2. Binary formats and disc containers</span>
+</header>
+<header class="chapter-head">
+<p class="chapter-label">Chapter 2</p>
+<h1 id="binary-formats-and-disc-containers">Binary formats and disc containers</h1>
+</header>
+<section class="chapter-lead">
+<p>Gran Turismo 2&#39;s six retail discs store executable overlays, game assets, streaming video, audio
+banks, packed parameter databases, and memory-card saves in custom compact containers read directly
+by the resident kernel and overlays. Only the 47 executables are rebuilt here; external disc
+archives remain on the reader&#39;s retail media.</p>
+</section>
+<nav class="chapter-toc" aria-label="Chapter contents">
+<p class="chapter-toc-title">Contents</p>
+<ol>
+<li><a href="#disc-layout-granturismo2">Disc layout (GRANTURISMO2)</a></li>
+<li><a href="#gt2ovl-overlay-container">GT2.OVL overlay container</a></li>
+<li><a href="#gt2vol-virtual-filesystem-gtfs----">GT2.VOL virtual filesystem (&quot;GTFS    &quot;)</a></li>
+<li><a href="#compression-formats-gzip-rfc-19511952-and-gtzip-lzss">Compression formats: gzip (RFC 1951/1952) and gtzip LZSS</a></li>
+<li><a href="#custom-is-mdec-video-streams-ovl5_movie">Custom &quot;IS&quot; MDEC video streams (OVL5_MOVIE)</a></li>
+<li><a href="#audio-banks-and-sequences-inst-seqg-engn">Audio banks and sequences (INST, SEQG, ENGN)</a></li>
+<li><a href="#memory-card-save-formats-game-and-replay">Memory card save formats (*GAME and *REPLAY)</a></li>
+</ol>
+</nav>
+<article class="prose chapter-prose" style="--ch-prefix: &quot;2.&quot;;">
+<h2 id="disc-layout-granturismo2">Disc layout (<code>GRANTURISMO2</code>)</h2>
+<p>Each MODE2/2352 retail disc carries:</p>
+<ul>
+<li><code>SYSTEM.CNF</code> (<code>BOOT = cdrom:\SC*_*;1</code>, <code>TCB = 4</code>, <code>EVENT = 10</code>, <code>STACK = 801FFF00</code>).</li>
+<li>The main PS-X executable (<code>SCUS_944.55</code>, <code>SCUS_944.88</code>, <code>SCPS_101.16</code>, <code>SCPS_101.17</code>, <code>SCES_023.80</code>, or <code>SCES_123.80</code>), packing <code>BOOT</code> (<code>0x80010000..pc0</code>) followed by <code>RESIDENT</code> (<code>pc0..end</code>), zero-padded to a 2 KiB CD sector boundary.</li>
+<li><code>GT2.OVL</code>: compressed container of the six runtime overlays (<code>OVL0_RACE</code>..<code>OVL5_MOVIE</code>).</li>
+<li><code>GT2.VOL</code>: hierarchical virtual filesystem holding car models, textures, tracks, localized text tables, replays, menus, and sound banks (<code>g_volume_base_lba</code>).</li>
+<li><code>MUSIC.DAT</code>: interleaved CD-XA background music tracks indexed by <code>g_music_data_table[21]</code> (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/audio/bgm_table.c"><code>src/RESIDENT/audio/bgm_table.c</code></a>).</li>
+<li><code>STREAM.DAT</code>: interleaved CD-XA audio and custom <code>&quot;IS&quot;</code> MDEC video tracks (<code>g_movie_base_lba</code>, indexed by <code>g_movie_sector_offsets</code>).</li>
+</ul>
+<h2 id="gt2ovl-overlay-container"><code>GT2.OVL</code> overlay container</h2>
+<p><code>GT2.OVL</code> starts with a 48-byte (<code>0x30</code>-byte) little-endian directory (<code>g_overlay_archive_table</code>
+in <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/boot/overlay_dispatch.c"><code>src/RESIDENT/boot/overlay_dispatch.c</code></a>) of six <code>(uint32_t offset, uint32_t compressed_size)</code> pairs:</p>
+<figure class="diagram-figure dsl-bytefield">
+<div class="diagram-scroll" tabindex="0">
+<svg class="tikz-diagram tikz-dsl" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 710 210" width="710" height="210" role="img" aria-label="GT2.OVL 48-byte overlay directory header">
+<defs>
+<pattern id="byf-hatch-0" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="6" stroke="#888888" stroke-width="0.75"/></pattern>
+</defs>
+<text x="355" y="20" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="12" font-weight="700" fill="#000000">GT2.OVL 48-byte overlay directory header (48 B, little-endian)</text>
+<rect x="18" y="54" width="163.3" height="54" fill="#e6e6e6" stroke="#000000" stroke-width="1.0"/>
+<text x="20" y="50" text-anchor="start" font-family='"CMU Typewriter Text", "Latin Modern Mono", "Consolas", "Courier New", monospace' font-size="8.5" fill="#222222">+0x00</text>
+<text x="99.6" y="77.3" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="10" font-weight="700" fill="#000000">slot 0 (OVL0_RACE)</text>
+<text x="99.6" y="91.8" text-anchor="middle" font-family='"CMU Typewriter Text", "Latin Modern Mono", "Consolas", "Courier New", monospace' font-size="8.2" fill="#333333">{u32 off, u32 sz} (8 B)</text>
+<rect x="181.3" y="54" width="163.3" height="54" fill="#f3f3f3" stroke="#000000" stroke-width="1.0"/>
+<text x="183.3" y="50" text-anchor="start" font-family='"CMU Typewriter Text", "Latin Modern Mono", "Consolas", "Courier New", monospace' font-size="8.5" fill="#222222">+0x08</text>
+<text x="262.9" y="77.3" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="10" font-weight="700" fill="#000000">slot 1 (OVL1_TITLE)</text>
+<text x="262.9" y="91.8" text-anchor="middle" font-family='"CMU Typewriter Text", "Latin Modern Mono", "Consolas", "Courier New", monospace' font-size="8.2" fill="#333333">{u32 off, u32 sz} (8 B)</text>
+<rect x="344.6" y="54" width="169.7" height="54" fill="#ffffff" stroke="#000000" stroke-width="1.0"/>
+<text x="346.6" y="50" text-anchor="start" font-family='"CMU Typewriter Text", "Latin Modern Mono", "Consolas", "Courier New", monospace' font-size="8.5" fill="#222222">+0x10</text>
+<text x="429.4" y="77.3" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="10" font-weight="700" fill="#000000">slot 2 (OVL2_ARCADE)</text>
+<text x="429.4" y="91.8" text-anchor="middle" font-family='"CMU Typewriter Text", "Latin Modern Mono", "Consolas", "Courier New", monospace' font-size="8.2" fill="#333333">{u32 off, u32 sz} (8 B)</text>
+<rect x="514.3" y="54" width="177.7" height="54" fill="#f3f3f3" stroke="#000000" stroke-width="1.0"/>
+<text x="516.3" y="50" text-anchor="start" font-family='"CMU Typewriter Text", "Latin Modern Mono", "Consolas", "Courier New", monospace' font-size="8.5" fill="#222222">+0x18</text>
+<text x="603.1" y="77.3" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="10" font-weight="700" fill="#000000">slot 3 (OVL3_CARPREP)</text>
+<text x="603.1" y="91.8" text-anchor="middle" font-family='"CMU Typewriter Text", "Latin Modern Mono", "Consolas", "Courier New", monospace' font-size="8.2" fill="#333333">{u32 off, u32 sz} (8 B)</text>
+<text x="692" y="50" text-anchor="end" font-family='"CMU Typewriter Text", "Latin Modern Mono", "Consolas", "Courier New", monospace' font-size="8.5" fill="#222222">+0x20</text>
+<rect x="18" y="138" width="341.2" height="54" fill="#ffffff" stroke="#000000" stroke-width="1.0"/>
+<text x="20" y="134" text-anchor="start" font-family='"CMU Typewriter Text", "Latin Modern Mono", "Consolas", "Courier New", monospace' font-size="8.5" fill="#222222">+0x20</text>
+<text x="188.6" y="161.3" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="10" font-weight="700" fill="#000000">slot 4 (OVL4_GTMENU)</text>
+<text x="188.6" y="175.8" text-anchor="middle" font-family='"CMU Typewriter Text", "Latin Modern Mono", "Consolas", "Courier New", monospace' font-size="8.2" fill="#333333">{u32 off, u32 sz} (8 B)</text>
+<rect x="359.2" y="138" width="332.8" height="54" fill="#f3f3f3" stroke="#000000" stroke-width="1.0"/>
+<text x="361.2" y="134" text-anchor="start" font-family='"CMU Typewriter Text", "Latin Modern Mono", "Consolas", "Courier New", monospace' font-size="8.5" fill="#222222">+0x28</text>
+<text x="525.6" y="161.3" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="10" font-weight="700" fill="#000000">slot 5 (OVL5_MOVIE)</text>
+<text x="525.6" y="175.8" text-anchor="middle" font-family='"CMU Typewriter Text", "Latin Modern Mono", "Consolas", "Courier New", monospace' font-size="8.2" fill="#333333">{u32 off, u32 sz} (8 B)</text>
+<text x="692" y="134" text-anchor="end" font-family='"CMU Typewriter Text", "Latin Modern Mono", "Consolas", "Courier New", monospace' font-size="8.5" fill="#222222">+0x30</text>
+</svg>
+</div>
+<figcaption><strong>Figure 2.1:</strong> Six 8-byte (offset, compressed_size) records at 0x00..0x2F precede the 4-byte-aligned gzip -9 overlay streams starting at 0x30.</figcaption>
+</figure>
+<div class="table-wrap">
+<table>
+<thead>
+<tr><th>Offset</th><th class="align-right">Size</th><th>Field</th><th>Semantics</th></tr>
+</thead>
+<tbody>
+<tr><td><code>0x00..0x2F</code></td><td class="align-right">48 B</td><td><code>entries[6]</code></td><td>Six <code>(offset, compressed_size)</code> pairs for slots 0 (<code>OVL0_RACE</code>) through 5 (<code>OVL5_MOVIE</code>)</td></tr>
+<tr><td><code>0x30..end</code></td><td class="align-right">~285–290 KiB</td><td><code>streams[6]</code></td><td>Six standard RFC 1952 <code>gzip -9</code> streams (<code>FLG = 0x00</code>, <code>XFL = 2</code>, <code>OS = 3</code> Unix), each zero-padded to a 4-byte boundary; all 36/36 streams and 6/6 <code>GT2.OVL</code> containers reproduce bit-for-bit under 1993 Unix GNU <code>gzip 1.2.4</code> (including <code>japan/arcade</code> <code>OVL0_RACE.bin</code>&#39;s EOF <code>fill_window</code>/<code>longest_match</code> signature)</td></tr>
+</tbody>
+</table>
+</div>
+<div class="table-wrap">
+<table>
+<thead>
+<tr><th class="align-right">Slot</th><th>Overlay</th><th>Role</th></tr>
+</thead>
+<tbody>
+<tr><td class="align-right">0</td><td><code>OVL0_RACE</code></td><td>3D race engine, physics, AI, HUD, replays, post-race menus</td></tr>
+<tr><td class="align-right">1</td><td><code>OVL1_TITLE</code></td><td>Title screen, attract mode, options, language select, save load</td></tr>
+<tr><td class="align-right">2</td><td><code>OVL2_ARCADE</code></td><td>Arcade Mode 1P/2P/Time Trial menus, records, Goodies</td></tr>
+<tr><td class="align-right">3</td><td><code>OVL3_CARPREP</code></td><td>Arcade-to-race car/color/opponent preparation bridge</td></tr>
+<tr><td class="align-right">4</td><td><code>OVL4_GTMENU</code></td><td>Gran Turismo Mode map, dealerships, garage, tuning, events, licenses</td></tr>
+<tr><td class="align-right">5</td><td><code>OVL5_MOVIE</code></td><td>Full-motion MDEC movie player</td></tr>
+</tbody>
+</table>
+</div>
+<p>Why <code>BOOT</code> + <code>OVL0</code>–<code>OVL5</code> instead of <code>OVL0</code>–<code>OVL6</code>: <code>GT2.OVL</code>&#39;s 48-byte <code>entries[6]</code> table and
+<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/boot/overlay_dispatch.c"><code>src/RESIDENT/boot/overlay_dispatch.c</code></a> (<code>struct OverlayArchive</code> and <code>s_overlay_default_entries[6]</code>)
+index strictly slots <code>0..5</code>. The one-shot <code>BOOT</code> program is linked directly into the prefix of each
+main PS-X executable (<code>0x80010000..pc0</code>) ahead of <code>RESIDENT</code> and is overwritten by <code>GT2.OVL</code>
+overlays once initialization finishes, so it never occupies an <code>OVL</code> index inside <code>GT2.OVL</code>.</p>
+<p>On retail 2 MiB consoles, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/boot/overlay_dispatch.c#L61"><code>overlay_load_by_index_body()</code></a> (entered via the <code>overlay_load_by_index</code>
+thunk) reads the full <code>GT2.OVL</code> synchronously into
+<code>_edata</code> via <code>cd_stream_seek_sector</code> and inflates the selected slot into <code>0x80010000</code> with
+<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/render/debug_text_and_gpu_utils.c#L744"><code>load_overlay_with_callback()</code></a>; on 8 MiB devkits, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/BOOT/boot_overlay_loader.c#L29"><code>boot_load_gt2_overlay()</code></a> caches <code>GT2.OVL</code> in
+extended heap RAM (<code>0x80200000+</code>).</p>
+<h2 id="gt2vol-virtual-filesystem-gtfs----"><code>GT2.VOL</code> virtual filesystem (<code>&quot;GTFS    &quot;</code>)</h2>
+<p>During startup, <code>BOOT</code> (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/BOOT/boot_volume_directory.c"><code>src/BOOT/boot_volume_directory.c</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/BOOT/boot_archive_path.c"><code>src/BOOT/boot_archive_path.c</code></a>) reads
+<code>GT2.VOL</code>&#39;s header and packed offset table into <code>RESIDENT</code>&#39;s <code>g_volume_directory</code>
+(<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/cd/volume_directory.c"><code>src/RESIDENT/cd/volume_directory.c</code></a>, 40 KiB on <code>japan/arcade</code> or 48 KiB on the five later discs)
+while staging the temporary 768 KiB <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/include/boot/boot_entry.h#L4"><code>BootEntry</code></a> filename tree in <code>g_boot_volume_work_entries</code>:</p>
+<div class="table-wrap">
+<table>
+<thead>
+<tr><th>Offset</th><th class="align-right">Size</th><th>Field</th><th>Semantics</th></tr>
+</thead>
+<tbody>
+<tr><td><code>0x00</code></td><td class="align-right">8 B</td><td><code>signature[8]</code></td><td>ASCII magic <code>&quot;GTFS    &quot;</code></td></tr>
+<tr><td><code>0x08</code></td><td class="align-right">2 B</td><td><code>offset_count</code></td><td>Number of entries in <code>offsets[]</code></td></tr>
+<tr><td><code>0x0A</code></td><td class="align-right">2 B</td><td><code>entry_count</code></td><td>Directory entry count</td></tr>
+<tr><td><code>0x0C</code></td><td class="align-right">4 B</td><td><code>reserved</code></td><td>Header padding</td></tr>
+<tr><td><code>0x10..end</code></td><td class="align-right">Variable</td><td><code>offsets[]</code></td><td>Packed byte/sector offsets (<code>sector = offset &gt;&gt; 11</code>, <code>size = (offsets[i+1] &amp; ~2047U) - offsets[i]</code>)</td></tr>
+</tbody>
+</table>
+</div>
+<p>Directory nodes (<code>struct BootEntry</code>, 32 bytes: <code>uint32_t offset</code>, <code>uint16_t index</code>, <code>uint8_t flags</code>,
+<code>char name[25]</code>) resolve hierarchical paths via <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/BOOT/boot_archive_path.c#L10"><code>boot_resolve_archive_path()</code></a> (for example
+<code>&quot;/crsmap&quot;</code>, <code>&quot;/.text/data-race.txd&quot;</code>, <code>&quot;/carparam/gtmode_race.dat.gz&quot;</code>). Once <code>BOOT</code> populates
+<code>g_volume_file_indices[]</code> and the sorted range tables (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/cd/volume_directory.c#L93"><code>volume_find_pair_by_key()</code></a>), the filename
+tree is discarded and every runtime read indexes <code>g_volume_directory.offsets[index]</code> directly.</p>
+<h3 id="30-bit-five-character-car-code-packing">30-bit five-character car code packing</h3>
+<p>Car and wheel identifiers (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/car/resident_car_settings.c"><code>src/RESIDENT/car/resident_car_settings.c</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/car/resident_car_settings.c#L706"><code>encode_five_character_code()</code></a>
+and <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/car/resident_car_settings.c#L1394"><code>decode_five_character_code()</code></a>) pack five ASCII characters from the 37-character alphabet
+<code>&quot;-0123456789abcdefghijklmnopqrstuvwxyz&quot;</code> (<code>0 = &#39;-&#39;</code>, <code>1..10 = &#39;0&#39;..&#39;9&#39;</code>, <code>11..36 = &#39;a&#39;..&#39;z&#39;</code>,
+case-insensitive on encode via <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/BOOT/boot_core.c#L4"><code>boot_build_case_insensitive_char_map()</code></a> in <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/BOOT/boot_core.c"><code>src/BOOT/boot_core.c</code></a>) at 6 bits
+per character into a single 30-bit unsigned integer, enabling integer binary search across
+<code>g_volume_range_table</code> and the 31-table car parameter database (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/car/packed_table.c"><code>src/RESIDENT/car/packed_table.c</code></a>):</p>
+<figure class="diagram-figure dsl-bitfield">
+<div class="diagram-scroll" tabindex="0">
+<svg class="tikz-diagram tikz-dsl" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 710 143.5" width="710" height="143.5" role="img" aria-label="30-bit five-character car and wheel identifier">
+<defs>
+<pattern id="bf-hatch-1" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="6" stroke="#888888" stroke-width="0.75"/></pattern>
+</defs>
+<text x="355" y="20" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="12" font-weight="700" fill="#000000">30-bit five-character car and wheel identifier (32-bit, little-endian)</text>
+<rect x="565.6" y="54" width="126.4" height="40" fill="#ffffff" stroke="#000000" stroke-width="1.0"/>
+<text x="567.6" y="50" text-anchor="start" font-family='"CMU Typewriter Text", "Latin Modern Mono", "Consolas", "Courier New", monospace' font-size="8.5" fill="#222222">5</text>
+<text x="690" y="50" text-anchor="end" font-family='"CMU Typewriter Text", "Latin Modern Mono", "Consolas", "Courier New", monospace' font-size="8.5" fill="#222222">0</text>
+<text x="628.8" y="71.8" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="10" font-weight="700" fill="#000000">c4 (char 4)</text>
+<text x="628.8" y="83.3" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="8.5" font-style="italic" fill="#333333">6-bit idx</text>
+<rect x="439.3" y="54" width="126.4" height="40" fill="#f3f3f3" stroke="#000000" stroke-width="1.0"/>
+<text x="441.3" y="50" text-anchor="start" font-family='"CMU Typewriter Text", "Latin Modern Mono", "Consolas", "Courier New", monospace' font-size="8.5" fill="#222222">11</text>
+<text x="563.6" y="50" text-anchor="end" font-family='"CMU Typewriter Text", "Latin Modern Mono", "Consolas", "Courier New", monospace' font-size="8.5" fill="#222222">6</text>
+<text x="502.4" y="71.8" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="10" font-weight="700" fill="#000000">c3 (char 3)</text>
+<text x="502.4" y="83.3" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="8.5" font-style="italic" fill="#333333">6-bit idx</text>
+<rect x="312.9" y="54" width="126.4" height="40" fill="#ffffff" stroke="#000000" stroke-width="1.0"/>
+<text x="314.9" y="50" text-anchor="start" font-family='"CMU Typewriter Text", "Latin Modern Mono", "Consolas", "Courier New", monospace' font-size="8.5" fill="#222222">17</text>
+<text x="437.3" y="50" text-anchor="end" font-family='"CMU Typewriter Text", "Latin Modern Mono", "Consolas", "Courier New", monospace' font-size="8.5" fill="#222222">12</text>
+<text x="376.1" y="71.8" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="10" font-weight="700" fill="#000000">c2 (char 2)</text>
+<text x="376.1" y="83.3" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="8.5" font-style="italic" fill="#333333">6-bit idx</text>
+<rect x="186.5" y="54" width="126.4" height="40" fill="#f3f3f3" stroke="#000000" stroke-width="1.0"/>
+<text x="188.5" y="50" text-anchor="start" font-family='"CMU Typewriter Text", "Latin Modern Mono", "Consolas", "Courier New", monospace' font-size="8.5" fill="#222222">23</text>
+<text x="310.9" y="50" text-anchor="end" font-family='"CMU Typewriter Text", "Latin Modern Mono", "Consolas", "Courier New", monospace' font-size="8.5" fill="#222222">18</text>
+<text x="249.7" y="71.8" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="10" font-weight="700" fill="#000000">c1 (char 1)</text>
+<text x="249.7" y="83.3" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="8.5" font-style="italic" fill="#333333">6-bit idx</text>
+<rect x="60.1" y="54" width="126.4" height="40" fill="#e6e6e6" stroke="#000000" stroke-width="1.0"/>
+<text x="62.1" y="50" text-anchor="start" font-family='"CMU Typewriter Text", "Latin Modern Mono", "Consolas", "Courier New", monospace' font-size="8.5" fill="#222222">29</text>
+<text x="184.5" y="50" text-anchor="end" font-family='"CMU Typewriter Text", "Latin Modern Mono", "Consolas", "Courier New", monospace' font-size="8.5" fill="#222222">24</text>
+<text x="123.3" y="71.8" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="10" font-weight="700" fill="#000000">c0 (char 0)</text>
+<text x="123.3" y="83.3" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="8.5" font-style="italic" fill="#333333">6-bit idx</text>
+<rect x="18" y="54" width="42.1" height="40" fill="url(#bf-hatch-1)" stroke="#000000" stroke-width="1.0"/>
+<text x="20" y="50" text-anchor="start" font-family='"CMU Typewriter Text", "Latin Modern Mono", "Consolas", "Courier New", monospace' font-size="8.5" fill="#222222">31</text>
+<text x="58.1" y="50" text-anchor="end" font-family='"CMU Typewriter Text", "Latin Modern Mono", "Consolas", "Courier New", monospace' font-size="8.5" fill="#222222">30</text>
+<rect x="33.1" y="67" width="12" height="14" rx="2" fill="#ffffff" fill-opacity="0.96" stroke="#999999" stroke-width="0.7"/>
+<text x="39.1" y="77" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="8.5" font-weight="700" fill="#000000">1</text>
+<line x1="39.1" y1="94" x2="39.1" y2="106" stroke="#555555" stroke-width="0.8"/>
+<rect x="18" y="106" width="155.6" height="19.5" rx="2" fill="#ffffff" fill-opacity="0.96" stroke="#888888" stroke-width="0.7"/>
+<text x="24" y="117.5" text-anchor="start" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="8.8" fill="#000000">[1] bits 31..30: unused (0) (zero)</text>
+</svg>
+</div>
+<figcaption><strong>Figure 2.2:</strong> Each character occupies a 6-bit index into g_five_character_decode_table (&#39;-&#39; = 0, &#39;0&#39;..&#39;9&#39; = 1..10, &#39;a&#39;..&#39;z&#39; = 11..36); bits 30..31 are zero.</figcaption>
+</figure>
+<p><strong>Constructed worked trace (<code>&quot;gb74n&quot;</code> from <code>g_gtmenu_excluded_car_codes</code> in <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL4_GTMENU/gtmenu_garage_parts_and_shop.c"><code>src/OVL4_GTMENU/gtmenu_garage_parts_and_shop.c</code></a>):</strong></p>
+<ol>
+<li><strong>Encode (<code>encode_five_character_code(&quot;gb74n&quot;)</code>):</strong> Look up each character in <code>g_car_code_ascii_lookup[ch - 32]</code>: <code>&#39;g&#39; -&gt; 17 (0x11)</code>, <code>&#39;b&#39; -&gt; 12 (0x0C)</code>, <code>&#39;7&#39; -&gt; 8 (0x08)</code>, <code>&#39;4&#39; -&gt; 5 (0x05)</code>, <code>&#39;n&#39; -&gt; 24 (0x18)</code>. Shift and OR: <code>(17 &lt;&lt; 24) | (12 &lt;&lt; 18) | (8 &lt;&lt; 12) | (5 &lt;&lt; 6) | 24 = 0x11000000 | 0x00300000 | 0x00008000 | 0x00000140 | 0x00000018 = 0x11308158</code> (<code>288,391,512</code>).</li>
+<li><strong>Decode (<code>decode_five_character_code(0x11308158)</code>):</strong> Five iterations extract <code>code &amp; 0x3F</code> from right to left (<code>i = 4..0</code>) and shift right by 6: <code>24 -&gt; &#39;n&#39;</code>, <code>5 -&gt; &#39;4&#39;</code>, <code>8 -&gt; &#39;7&#39;</code>, <code>12 -&gt; &#39;b&#39;</code>, <code>17 -&gt; &#39;g&#39;</code>, NUL-terminating <code>out[5] = 0</code> to recover <code>&quot;gb74n&quot;</code>.</li>
+</ol>
+<h2 id="compression-formats-gzip-rfc-19511952-and-gtzip-lzss">Compression formats: <code>gzip</code> (RFC 1951/1952) and <code>gtzip</code> LZSS</h2>
+<ul>
+<li><strong>RFC 1952 <code>gzip</code> (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/cd/inflate_tables.c"><code>src/RESIDENT/cd/inflate_tables.c</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/cd/inflate_stream.c"><code>src/RESIDENT/cd/inflate_stream.c</code></a>):</strong> <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/cd/inflate_tables.c#L155"><code>inflateGzipStream()</code></a> pulls 16-bit halfwords, skips the 10-byte gzip header plus optional NUL-terminated <code>FNAME</code>, leaves trailing <code>CRC32</code>/<code>ISIZE</code> unchecked, and decodes stored, fixed-Huffman, and dynamic-Huffman blocks with a 1,536-entry (12 KiB) Huffman arena and 32 KiB back-reference window. Supports synchronous RAM, on-demand CD ring (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/cd/load_gtzip_tim.c#L61"><code>InflateCdStream()</code></a>), and <code>$sp</code>-pivoted coroutine modes (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/cd/inflate_stream.c#L63"><code>inflate_stream_start()</code></a> / <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/cd/inflate_resume.c#L3"><code>inflate_stream_step()</code></a>).</li>
+<li><strong><code>gtzip</code> headerless LZSS (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/cd/lzss_decompress.c"><code>src/RESIDENT/cd/lzss_decompress.c</code></a>):</strong> LSB-first 8-bit flag bytes where bit <code>0</code> emits a literal byte and bit <code>1</code> introduces an LZ77 back-reference (length 3..258; 2-byte short distance 1..128 or 3-byte long distance 1..32,768), using unaligned 4-byte <code>lwr</code>/<code>lwl</code> + <code>swr</code>/<code>swl</code> copy loops when <code>distance &gt;= 4</code>. Unpacks <code>OVL5_MOVIE</code> planar MDEC DC streams and compressed Arcade lists.</li>
+</ul>
+<h2 id="custom-is-mdec-video-streams-ovl5_movie">Custom <code>&quot;IS&quot;</code> MDEC video streams (<code>OVL5_MOVIE</code>)</h2>
+<p><code>OVL5_MOVIE</code> (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL5_MOVIE/psx_movie_loop.cpp"><code>src/OVL5_MOVIE/psx_movie_loop.cpp</code></a>, <code>movie_loop.c</code>, <code>movie_ring.c</code>) streams
+interleaved CD-XA audio (<code>mode = 0xC0</code>, <code>file = 1</code>, <code>channel = 7</code>) and custom video sectors from
+<code>STREAM.DAT</code> (track 24: 320 px 24-bit opening movie; track 25: 640 px 24-bit Ending 1; track 26:
+640 px 24-bit Ending 0 on NTSC only). Each 2,048-byte sector payload contains:</p>
+<div class="table-wrap">
+<table>
+<thead>
+<tr><th>Sector offset</th><th class="align-right">Size</th><th>Field</th><th>Semantics</th></tr>
+</thead>
+<tbody>
+<tr><td><code>0x00</code></td><td class="align-right">2 B</td><td><code>magic</code></td><td><code>0x0160</code> PlayStation stream frame marker</td></tr>
+<tr><td><code>0x02</code></td><td class="align-right">2 B</td><td><code>type</code></td><td>ASCII <code>&quot;IS&quot;</code> (<code>0x5349</code>) custom frame type</td></tr>
+<tr><td><code>0x04..0x1F</code></td><td class="align-right">28 B</td><td>Header</td><td><code>chunk</code> (<code>+0x04</code>), <code>total_chunks</code> (<code>+0x06</code>), <code>frame</code> (<code>+0x08</code>), <code>end_frame &amp; 0x3FFFFFFF</code> (<code>+0x10</code>)</td></tr>
+<tr><td><code>0x20..0x7FF</code></td><td class="align-right">2,016 B</td><td>Bitstream</td><td>504 words concatenated into a ring slot (9 chunks / 18,144 B standard; 11 chunks / 22,176 B on <code>europe/arcade</code>)</td></tr>
+</tbody>
+</table>
+</div>
+<figure class="diagram-figure dsl-bytefield">
+<div class="diagram-scroll" tabindex="0">
+<svg class="tikz-diagram tikz-dsl" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 710 210" width="710" height="210" role="img" aria-label="Custom &quot;IS&quot; MDEC sector header (movie_ring_read_sector)">
+<defs>
+<pattern id="byf-hatch-2" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="6" stroke="#888888" stroke-width="0.75"/></pattern>
+</defs>
+<text x="355" y="20" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="12" font-weight="700" fill="#000000">Custom &quot;IS&quot; MDEC sector header (movie_ring_read_sector) (32 B, little-endian)</text>
+<rect x="18" y="54" width="86.9" height="54" fill="#e6e6e6" stroke="#000000" stroke-width="1.0"/>
+<text x="20" y="50" text-anchor="start" font-family='"CMU Typewriter Text", "Latin Modern Mono", "Consolas", "Courier New", monospace' font-size="8.5" fill="#222222">+0x00</text>
+<text x="61.4" y="77.3" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="10" font-weight="700" fill="#000000">magic</text>
+<text x="61.4" y="91.8" text-anchor="middle" font-family='"CMU Typewriter Text", "Latin Modern Mono", "Consolas", "Courier New", monospace' font-size="8.2" fill="#333333">0x0160 (2 B)</text>
+<rect x="104.9" y="54" width="113.1" height="54" fill="#e6e6e6" stroke="#000000" stroke-width="1.0"/>
+<text x="106.9" y="50" text-anchor="start" font-family='"CMU Typewriter Text", "Latin Modern Mono", "Consolas", "Courier New", monospace' font-size="8.5" fill="#222222">+0x02</text>
+<text x="161.4" y="77.3" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="10" font-weight="700" fill="#000000">type</text>
+<text x="161.4" y="91.8" text-anchor="middle" font-family='"CMU Typewriter Text", "Latin Modern Mono", "Consolas", "Courier New", monospace' font-size="8.2" fill="#333333">0x5349 (IS) (2 B)</text>
+<rect x="218" y="54" width="71.1" height="54" fill="#f3f3f3" stroke="#000000" stroke-width="1.0"/>
+<text x="220" y="50" text-anchor="start" font-family='"CMU Typewriter Text", "Latin Modern Mono", "Consolas", "Courier New", monospace' font-size="8.5" fill="#222222">+0x04</text>
+<text x="253.6" y="77.3" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="10" font-weight="700" fill="#000000">chunk</text>
+<text x="253.6" y="91.8" text-anchor="middle" font-family='"CMU Typewriter Text", "Latin Modern Mono", "Consolas", "Courier New", monospace' font-size="8.2" fill="#333333">u16 (2 B)</text>
+<rect x="289.1" y="54" width="93" height="54" fill="#f3f3f3" stroke="#000000" stroke-width="1.0"/>
+<text x="291.1" y="50" text-anchor="start" font-family='"CMU Typewriter Text", "Latin Modern Mono", "Consolas", "Courier New", monospace' font-size="8.5" fill="#222222">+0x06</text>
+<text x="335.7" y="77.3" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="10" font-weight="700" fill="#000000">total_chunks</text>
+<text x="335.7" y="91.8" text-anchor="middle" font-family='"CMU Typewriter Text", "Latin Modern Mono", "Consolas", "Courier New", monospace' font-size="8.2" fill="#333333">u16 (2 B)</text>
+<rect x="382.2" y="54" width="77" height="54" fill="#ffffff" stroke="#000000" stroke-width="1.0"/>
+<text x="384.2" y="50" text-anchor="start" font-family='"CMU Typewriter Text", "Latin Modern Mono", "Consolas", "Courier New", monospace' font-size="8.5" fill="#222222">+0x08</text>
+<text x="420.7" y="77.3" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="10" font-weight="700" fill="#000000">frame</text>
+<text x="420.7" y="91.8" text-anchor="middle" font-family='"CMU Typewriter Text", "Latin Modern Mono", "Consolas", "Courier New", monospace' font-size="8.2" fill="#333333">u32 (4 B)</text>
+<rect x="459.2" y="54" width="77" height="54" fill="url(#byf-hatch-2)" stroke="#000000" stroke-width="1.0"/>
+<text x="461.2" y="50" text-anchor="start" font-family='"CMU Typewriter Text", "Latin Modern Mono", "Consolas", "Courier New", monospace' font-size="8.5" fill="#222222">+0x0C</text>
+<rect x="471.1" y="65.3" width="53.2" height="31.5" rx="2" fill="#ffffff" fill-opacity="0.96"/>
+<text x="497.7" y="77.3" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="10" font-weight="700" fill="#000000">unread</text>
+<text x="497.7" y="91.8" text-anchor="middle" font-family='"CMU Typewriter Text", "Latin Modern Mono", "Consolas", "Courier New", monospace' font-size="8.2" fill="#333333">u32 (4 B)</text>
+<rect x="536.2" y="54" width="155.8" height="54" fill="#f3f3f3" stroke="#000000" stroke-width="1.0"/>
+<text x="538.2" y="50" text-anchor="start" font-family='"CMU Typewriter Text", "Latin Modern Mono", "Consolas", "Courier New", monospace' font-size="8.5" fill="#222222">+0x10</text>
+<text x="614.1" y="77.3" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="10" font-weight="700" fill="#000000">end_frame</text>
+<text x="614.1" y="91.8" text-anchor="middle" font-family='"CMU Typewriter Text", "Latin Modern Mono", "Consolas", "Courier New", monospace' font-size="8.2" fill="#333333">u32 (&amp; 0x3FFFFFFF) (4 B)</text>
+<text x="692" y="50" text-anchor="end" font-family='"CMU Typewriter Text", "Latin Modern Mono", "Consolas", "Courier New", monospace' font-size="8.5" fill="#222222">+0x14</text>
+<rect x="18" y="138" width="674" height="54" fill="url(#byf-hatch-2)" stroke="#000000" stroke-width="1.0"/>
+<text x="20" y="134" text-anchor="start" font-family='"CMU Typewriter Text", "Latin Modern Mono", "Consolas", "Courier New", monospace' font-size="8.5" fill="#222222">+0x14</text>
+<rect x="317.9" y="149.3" width="74.2" height="31.5" rx="2" fill="#ffffff" fill-opacity="0.96"/>
+<text x="355" y="161.3" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="10" font-weight="700" fill="#000000">reserved</text>
+<text x="355" y="175.8" text-anchor="middle" font-family='"CMU Typewriter Text", "Latin Modern Mono", "Consolas", "Courier New", monospace' font-size="8.2" fill="#333333">u32[3] (12 B)</text>
+<text x="692" y="134" text-anchor="end" font-family='"CMU Typewriter Text", "Latin Modern Mono", "Consolas", "Courier New", monospace' font-size="8.5" fill="#222222">+0x20</text>
+</svg>
+</div>
+<figcaption><strong>Figure 2.3:</strong> First 8 words (32 B) read by movie_ring_read_sector() ahead of the 2,016 B (504-word) bitstream payload.</figcaption>
+</figure>
+<p>Each assembled frame begins with a 10-byte header (<code>in_hdr[0..4]</code> in <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL5_MOVIE/movie_loop.c#L182"><code>mdec_decode_bitstream()</code></a>),
+followed by planar <code>gtzip</code>-compressed high/low DC bytes and a custom AC VLC bitstream decoded via
+GTE <code>LZCS</code>/<code>LZCR</code> against <code>g_mdec_vlc_table[11][64]</code>:</p>
+<figure class="diagram-figure dsl-bytefield">
+<div class="diagram-scroll" tabindex="0">
+<svg class="tikz-diagram tikz-dsl" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 710 126" width="710" height="126" role="img" aria-label="Assembled &quot;IS&quot; MDEC frame header (mdec_decode_bitstream)">
+<defs>
+<pattern id="byf-hatch-3" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="6" stroke="#888888" stroke-width="0.75"/></pattern>
+</defs>
+<text x="355" y="20" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="12" font-weight="700" fill="#000000">Assembled &quot;IS&quot; MDEC frame header (mdec_decode_bitstream) (10 B, little-endian)</text>
+<rect x="18" y="54" width="149.5" height="54" fill="#f3f3f3" stroke="#000000" stroke-width="1.0"/>
+<text x="20" y="50" text-anchor="start" font-family='"CMU Typewriter Text", "Latin Modern Mono", "Consolas", "Courier New", monospace' font-size="8.5" fill="#222222">+0x00</text>
+<text x="92.7" y="77.3" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="10" font-weight="700" fill="#000000">rl_words/2</text>
+<text x="92.7" y="91.8" text-anchor="middle" font-family='"CMU Typewriter Text", "Latin Modern Mono", "Consolas", "Courier New", monospace' font-size="8.2" fill="#333333">u16 -&gt; out[0] (2 B)</text>
+<rect x="167.5" y="54" width="149.5" height="54" fill="#f3f3f3" stroke="#000000" stroke-width="1.0"/>
+<text x="169.5" y="50" text-anchor="start" font-family='"CMU Typewriter Text", "Latin Modern Mono", "Consolas", "Courier New", monospace' font-size="8.5" fill="#222222">+0x02</text>
+<text x="242.2" y="77.3" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="10" font-weight="700" fill="#000000">mdec_hdr</text>
+<text x="242.2" y="91.8" text-anchor="middle" font-family='"CMU Typewriter Text", "Latin Modern Mono", "Consolas", "Courier New", monospace' font-size="8.2" fill="#333333">u16 -&gt; out[1] (2 B)</text>
+<rect x="317" y="54" width="112.8" height="54" fill="#ffffff" stroke="#000000" stroke-width="1.0"/>
+<text x="319" y="50" text-anchor="start" font-family='"CMU Typewriter Text", "Latin Modern Mono", "Consolas", "Courier New", monospace' font-size="8.5" fill="#222222">+0x04</text>
+<text x="373.4" y="77.3" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="10" font-weight="700" fill="#000000">width</text>
+<text x="373.4" y="91.8" text-anchor="middle" font-family='"CMU Typewriter Text", "Latin Modern Mono", "Consolas", "Courier New", monospace' font-size="8.2" fill="#333333">u16 px (2 B)</text>
+<rect x="429.7" y="54" width="112.8" height="54" fill="#ffffff" stroke="#000000" stroke-width="1.0"/>
+<text x="431.7" y="50" text-anchor="start" font-family='"CMU Typewriter Text", "Latin Modern Mono", "Consolas", "Courier New", monospace' font-size="8.5" fill="#222222">+0x06</text>
+<text x="486.1" y="77.3" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="10" font-weight="700" fill="#000000">height</text>
+<text x="486.1" y="91.8" text-anchor="middle" font-family='"CMU Typewriter Text", "Latin Modern Mono", "Consolas", "Courier New", monospace' font-size="8.2" fill="#333333">u16 px (2 B)</text>
+<rect x="542.5" y="54" width="149.5" height="54" fill="#e6e6e6" stroke="#000000" stroke-width="1.0"/>
+<text x="544.5" y="50" text-anchor="start" font-family='"CMU Typewriter Text", "Latin Modern Mono", "Consolas", "Courier New", monospace' font-size="8.5" fill="#222222">+0x08</text>
+<text x="617.3" y="77.3" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="10" font-weight="700" fill="#000000">dc_bytes</text>
+<text x="617.3" y="91.8" text-anchor="middle" font-family='"CMU Typewriter Text", "Latin Modern Mono", "Consolas", "Courier New", monospace' font-size="8.2" fill="#333333">u16 gtzip len (2 B)</text>
+<text x="692" y="50" text-anchor="end" font-family='"CMU Typewriter Text", "Latin Modern Mono", "Consolas", "Courier New", monospace' font-size="8.5" fill="#222222">+0x0A</text>
+</svg>
+</div>
+<figcaption><strong>Figure 2.4:</strong> Five u16 words precede the planar gtzip DC block (length = dc_bytes) and AC VLC stream.</figcaption>
+</figure>
+<h2 id="audio-banks-and-sequences-inst-seqg-engn">Audio banks and sequences (<code>INST</code>, <code>SEQG</code>, <code>ENGN</code>)</h2>
+<p>The resident 24-voice SPU engine (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/audio/sound_driver.c"><code>src/RESIDENT/audio/sound_driver.c</code></a>, <code>seq_control.c</code>,
+<code>seq_fade.c</code>, <code>sound_tables.c</code>) consumes three binary formats:</p>
+<ul>
+<li><strong><code>INST</code>:</strong> ADPCM sample wavebank and instrument descriptor table uploaded to SPU RAM starting at <code>0x1010</code> via DMA channel 4 (<code>spu_dma_transfer.c</code>).</li>
+<li><strong><code>SEQG</code>:</strong> 16-track MIDI-style sequence container with 7-bit VLQ delta times, note-on (<code>0x80..0xFF</code>), 14-bit pitch bend (<code>0x40..0x7F</code>), 4-level loops (<code>0x20..0x3F</code>, opcodes 1–2), program/volume/pan/tempo events (opcodes 3–6), and per-channel fades.</li>
+<li><strong><code>ENGN</code>:</strong> Dual-channel (on-throttle and off-throttle) RPM-banded ADPCM loop tables crossfaded continuously with quarter-wave sine curves (<code>gt_sin_tbl</code>) in <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/audio/sound_driver.c#L355"><code>engine_sound_update()</code></a>.</li>
+</ul>
+<h2 id="memory-card-save-formats-game-and-replay">Memory card save formats (<code>*GAME</code> and <code>*REPLAY</code>)</h2>
+<p>Implemented in <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/save/resident_replay_dir_and_media.c"><code>src/RESIDENT/save/resident_replay_dir_and_media.c</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/save/save_records_and_garage.c"><code>src/RESIDENT/save/save_records_and_garage.c</code></a>,
+and <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/runtime/checksum.c"><code>src/RESIDENT/runtime/checksum.c</code></a>:</p>
+<ul>
+<li><strong>Unified Career and Arcade save (<code>BASCUS-94455GAME</code> / <code>BISCPS-10116GAME</code> / <code>BESCES-02380GAME</code>):</strong> Uncompressed 32,416-byte layout (<code>0x7EA0</code> B, 4 blocks, returned by <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/save/resident_replay_dir_and_media.c#L1174"><code>GetGameSaveByteSize()</code></a>): 512 B PS1 <code>&quot;SC&quot;</code> header + 3-frame 16×16 4bpp icon (<code>0x0000..0x01FF</code>), 31,900 B raw snapshot of <code>g_race_block_base</code> (<code>0x0200..0x7E9B</code>, holding options, Game Day, 248 event nibbles, 128 course times, 6×10×164 B license records, three 164 B Machine Test tables, and the 16,424 B 100-car Home Garage), and a trailing IEEE 802.3 CRC-32 (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/runtime/checksum.c#L43"><code>compute_data_checksum()</code></a>, <code>0x7E9C..0x7E9F</code>):</li>
+</ul>
+<figure class="diagram-figure dsl-bytefield">
+<div class="diagram-scroll" tabindex="0">
+<svg class="tikz-diagram tikz-dsl" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 710 131.5" width="710" height="131.5" role="img" aria-label="*GAME unified save block layout (struct GameSaveBlock)">
+<defs>
+<pattern id="byf-hatch-4" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="6" stroke="#888888" stroke-width="0.75"/></pattern>
+</defs>
+<text x="355" y="20" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="12" font-weight="700" fill="#000000">*GAME unified save block layout (struct GameSaveBlock) (32416 B, little-endian)</text>
+<rect x="18" y="54" width="170.4" height="59.5" fill="#f3f3f3" stroke="#000000" stroke-width="1.0"/>
+<text x="20" y="50" text-anchor="start" font-family='"CMU Typewriter Text", "Latin Modern Mono", "Consolas", "Courier New", monospace' font-size="8.5" fill="#222222">+0x00</text>
+<text x="103.2" y="73.5" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="10" font-weight="700" fill="#000000">PS1 SC header</text>
+<text x="103.2" y="86.5" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="10" font-weight="700" fill="#000000">+ 3-frame icon</text>
+<text x="103.2" y="101" text-anchor="middle" font-family='"CMU Typewriter Text", "Latin Modern Mono", "Consolas", "Courier New", monospace' font-size="8.2" fill="#333333">u8[512] (512 B)</text>
+<rect x="188.4" y="54" width="438.4" height="59.5" fill="#ffffff" stroke="#000000" stroke-width="1.0"/>
+<text x="190.4" y="50" text-anchor="start" font-family='"CMU Typewriter Text", "Latin Modern Mono", "Consolas", "Courier New", monospace' font-size="8.5" fill="#222222">+0x200</text>
+<text x="407.6" y="80" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="10" font-weight="700" fill="#000000">g_race_block_base snapshot</text>
+<text x="407.6" y="94.5" text-anchor="middle" font-family='"CMU Typewriter Text", "Latin Modern Mono", "Consolas", "Courier New", monospace' font-size="8.2" fill="#333333">u8[31900] (31900 B)</text>
+<rect x="626.7" y="54" width="65.3" height="59.5" fill="#e6e6e6" stroke="#000000" stroke-width="1.0"/>
+<text x="659.4" y="80" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="10" font-weight="700" fill="#000000">CRC-32</text>
+<text x="659.4" y="94.5" text-anchor="middle" font-family='"CMU Typewriter Text", "Latin Modern Mono", "Consolas", "Courier New", monospace' font-size="8.2" fill="#333333">u32 (4 B)</text>
+<text x="692" y="50" text-anchor="end" font-family='"CMU Typewriter Text", "Latin Modern Mono", "Consolas", "Courier New", monospace' font-size="8.5" fill="#222222">+0x7EA0</text>
+</svg>
+</div>
+<figcaption><strong>Figure 2.5:</strong> Packed by card_pack_game_save(); CRC-32 covers bytes 0x0000..0x7E9B (32,412 B).</figcaption>
+</figure>
+<ul>
+<li><strong>Replay container (<code>*REPLAY</code>, 2..15 blocks):</strong> 512 B <code>&quot;SC&quot;</code> header with EUC-JP -&gt; Shift-JIS title (<code>g_replay_card_title_eucjp</code>), 4 B metadata (<code>count</code>, pad, <code>max_blocks</code>), 1,922 B mini-FAT chain (<code>short table[961]</code>) plus 2 B alignment padding (<code>0x0986..0x0987</code>), 2,944 B directory (<code>entries[32]</code>, 92 B each with per-entry CRC-32), 4 B directory CRC-32 (<code>0x1508</code>), and chained 128-byte data sectors starting at <code>0x1580</code> holding raw <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/include/car/carprep_setup.h#L34"><code>RaceSetup</code></a> records plus delta-RLE <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/include/race/input_stream.h#L19"><code>InputStream</code></a> runs:</li>
+</ul>
+<figure class="diagram-figure dsl-bytefield">
+<div class="diagram-scroll" tabindex="0">
+<svg class="tikz-diagram tikz-dsl" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 710 126" width="710" height="126" role="img" aria-label="*REPLAY directory header layout (struct ReplayDirectory)">
+<defs>
+<pattern id="byf-hatch-5" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="6" stroke="#888888" stroke-width="0.75"/></pattern>
+</defs>
+<text x="355" y="20" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="12" font-weight="700" fill="#000000">*REPLAY directory header layout (struct ReplayDirectory) (5388 B, little-endian)</text>
+<rect x="18" y="54" width="119.9" height="54" fill="#f3f3f3" stroke="#000000" stroke-width="1.0"/>
+<text x="20" y="50" text-anchor="start" font-family='"CMU Typewriter Text", "Latin Modern Mono", "Consolas", "Courier New", monospace' font-size="8.5" fill="#222222">+0x00</text>
+<text x="78" y="77.3" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="10" font-weight="700" fill="#000000">SC header + icon</text>
+<text x="78" y="91.8" text-anchor="middle" font-family='"CMU Typewriter Text", "Latin Modern Mono", "Consolas", "Courier New", monospace' font-size="8.2" fill="#333333">u8[512] (512 B)</text>
+<rect x="137.9" y="54" width="96.8" height="54" fill="#ffffff" stroke="#000000" stroke-width="1.0"/>
+<text x="139.9" y="50" text-anchor="start" font-family='"CMU Typewriter Text", "Latin Modern Mono", "Consolas", "Courier New", monospace' font-size="8.5" fill="#222222">+0x200</text>
+<text x="186.3" y="77.3" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="10" font-weight="700" fill="#000000">meta</text>
+<text x="186.3" y="91.8" text-anchor="middle" font-family='"CMU Typewriter Text", "Latin Modern Mono", "Consolas", "Courier New", monospace' font-size="8.2" fill="#333333">count/max (4 B)</text>
+<rect x="234.7" y="54" width="150.8" height="54" fill="#ffffff" stroke="#000000" stroke-width="1.0"/>
+<text x="236.7" y="50" text-anchor="start" font-family='"CMU Typewriter Text", "Latin Modern Mono", "Consolas", "Courier New", monospace' font-size="8.5" fill="#222222">+0x204</text>
+<text x="310.2" y="77.3" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="10" font-weight="700" fill="#000000">FAT table[961]</text>
+<text x="310.2" y="91.8" text-anchor="middle" font-family='"CMU Typewriter Text", "Latin Modern Mono", "Consolas", "Courier New", monospace' font-size="8.2" fill="#333333">i16[961] (1922 B)</text>
+<rect x="385.6" y="54" width="48" height="54" fill="url(#byf-hatch-5)" stroke="#000000" stroke-width="1.0"/>
+<text x="387.6" y="50" text-anchor="start" font-family='"CMU Typewriter Text", "Latin Modern Mono", "Consolas", "Courier New", monospace' font-size="8.5" fill="#222222">+0x986</text>
+<rect x="398.5" y="73.5" width="22.2" height="15" rx="2" fill="#ffffff" fill-opacity="0.96"/>
+<text x="409.6" y="84" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="8.5" font-style="italic" fill="#333333">2 B</text>
+<rect x="433.6" y="54" width="179.3" height="54" fill="#f3f3f3" stroke="#000000" stroke-width="1.0"/>
+<text x="435.6" y="50" text-anchor="start" font-family='"CMU Typewriter Text", "Latin Modern Mono", "Consolas", "Courier New", monospace' font-size="8.5" fill="#222222">+0x988</text>
+<text x="523.2" y="77.3" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="10" font-weight="700" fill="#000000">entries[32]</text>
+<text x="523.2" y="91.8" text-anchor="middle" font-family='"CMU Typewriter Text", "Latin Modern Mono", "Consolas", "Courier New", monospace' font-size="8.2" fill="#333333">92 B x 32 (2944 B)</text>
+<rect x="612.9" y="54" width="79.1" height="54" fill="#e6e6e6" stroke="#000000" stroke-width="1.0"/>
+<text x="652.4" y="77.3" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="10" font-weight="700" fill="#000000">dir CRC-32</text>
+<text x="652.4" y="91.8" text-anchor="middle" font-family='"CMU Typewriter Text", "Latin Modern Mono", "Consolas", "Courier New", monospace' font-size="8.2" fill="#333333">u32 (4 B)</text>
+<text x="692" y="50" text-anchor="end" font-family='"CMU Typewriter Text", "Latin Modern Mono", "Consolas", "Courier New", monospace' font-size="8.5" fill="#222222">+0x150C</text>
+</svg>
+</div>
+<figcaption><strong>Figure 2.6:</strong> Validated by ValidateReplayDirectory(); 4 B CRC-32 at +0x1508 covers the preceding 5,384 B (data sectors begin at +0x1580).</figcaption>
+</figure>
+<ul>
+<li><strong>Gran Turismo 1 import (<code>*GT</code>, 5 blocks, 27,556 B):</strong> Validated with GT1&#39;s hybrid rolling-sum + CRC-16-CCITT (<code>0x11021</code>) checksum (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/card/title_load_card_states.c#L216"><code>title_save_compute_checksum()</code></a>) to grant GT2 B and A licenses.</li>
+</ul>
+</article>
+<footer class="running-foot">
+<a class="foot-prev" href="program-map.html">&larr; 1. Program map and architecture</a>
+<a class="foot-center" href="../index.html#contents">Contents</a>
+<a class="foot-next" href="history.html">3. Build history and regional differences &rarr;</a>
+</footer>
+</main>
+</body>
+</html>

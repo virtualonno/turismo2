@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Runtime verification and relocation shiftability | Gran Turismo 2 Technical Reference</title>
+<meta name="description" content="Byte-exact relinking confirms that compiled objects reproduce retail instructions and data at their original fixed addresses.">
+<meta name="robots" content="index, follow">
+<link rel="canonical" href="https://virtualonno.github.io/turismo2/book/runtime-verification.html">
+<meta property="og:url" content="https://virtualonno.github.io/turismo2/book/runtime-verification.html">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Runtime verification and relocation shiftability | Gran Turismo 2 Technical Reference">
+<meta property="og:description" content="Byte-exact relinking confirms that compiled objects reproduce retail instructions and data at their original fixed addresses.">
+<meta property="og:image" content="https://virtualonno.github.io/turismo2/assets/social-preview.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Runtime verification and relocation shiftability | Gran Turismo 2 Technical Reference">
+<meta name="twitter:description" content="Byte-exact relinking confirms that compiled objects reproduce retail instructions and data at their original fixed addresses.">
+<meta name="twitter:image" content="https://virtualonno.github.io/turismo2/assets/social-preview.png">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"TechArticle","headline":"Runtime verification and relocation shiftability","description":"Byte-exact relinking confirms that compiled objects reproduce retail instructions and data at their original fixed addresses.","url":"https://virtualonno.github.io/turismo2/book/runtime-verification.html","isPartOf":{"@type":"WebSite","name":"Gran Turismo 2","url":"https://virtualonno.github.io/turismo2/"},"image":"https://virtualonno.github.io/turismo2/assets/social-preview.png","dateModified":"2027-01-01T19:59:09Z"},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Gran Turismo 2","item":"https://virtualonno.github.io/turismo2/"},{"@type":"ListItem","position":2,"name":"Appendices"},{"@type":"ListItem","position":3,"name":"Runtime verification and relocation shiftability","item":"https://virtualonno.github.io/turismo2/book/runtime-verification.html"}]}]}</script>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main class="page">
+<header class="running-head">
+<a href="../index.html#contents">&larr; Contents</a>
+<span class="running-title">Appendix C. Runtime verification and relocation shiftability</span>
+</header>
+<header class="chapter-head">
+<p class="chapter-label">Appendix C</p>
+<h1 id="runtime-verification-and-relocation-shiftability">Runtime verification and relocation shiftability</h1>
+</header>
+<article class="prose chapter-prose" style="--ch-prefix: &quot;C.&quot;;">
+<p>Byte-exact relinking confirms that compiled objects reproduce retail instructions and data at their
+original fixed addresses. Gran Turismo 2 layers two orthogonal verification gates on top of
+whole-image byte matching: deterministic PlayStation lockstep emulation across all six retail
+discs and relocation shift-checking across all 47 distinct executables and overlays.</p>
+<h2 id="lockstep-runtime-suite-9-scenarios-12070-frames">Lockstep runtime suite (9 scenarios, 12,070 frames)</h2>
+<p>The nine-scenario runtime suite executes the rebuilt main PS-X executable and rebuilt <code>GT2.OVL</code>
+side by side against the original retail disc image in a deterministic PlayStation emulator. Every
+scenario mounts a virtual memory card in slot 0 (<code>memcard0 = true</code>) and replays deterministic
+controller scripts. Witness scope scales by scenario: the six boot scenarios (<code>boot_*</code>) and
+<code>gtmenu_us_sim</code> verify <code>CD_init:</code> console output, disc file accesses (<code>GT2.VOL</code>, <code>GT2.OVL</code>, plus
+<code>STREAM.DAT</code> on Arcade discs), and minimum distinct rendered frames; <code>race_us_arcade</code> adds
+<code>MUSIC.DAT</code>, GP0 polygon minimums, and the live <code>overlay_slot_word</code> selector at <code>0x8001000C</code>; and
+<code>gt2_arcade_race_3d</code> checks seven staged RAM-watch and display assertions during active 3D driving.</p>
+<div class="table-wrap">
+<table>
+<thead>
+<tr><th>Scenario</th><th>Build &amp; main EXE</th><th>Video</th><th class="align-right">Frames</th><th>Input script summary</th><th>Required witnesses / assertions</th></tr>
+</thead>
+<tbody>
+<tr><td><code>boot_us_sim</code></td><td><code>usa/sim</code> (<code>SCUS_944.88</code>)</td><td>NTSC 60 Hz</td><td class="align-right">720</td><td>4 <code>START</code> taps (frames 250–635)</td><td><code>CD_init:</code>, <code>GT2.VOL</code>, <code>GT2.OVL</code>, <code>&gt;= 15</code> distinct frames</td></tr>
+<tr><td><code>boot_us_arcade</code></td><td><code>usa/arcade</code> (<code>SCUS_944.55</code>)</td><td>NTSC 60 Hz</td><td class="align-right">720</td><td>4 <code>START</code> taps (frames 250–635)</td><td><code>CD_init:</code>, <code>GT2.VOL</code>, <code>GT2.OVL</code>, <code>STREAM.DAT</code>, <code>&gt;= 15</code> distinct frames</td></tr>
+<tr><td><code>boot_jp_sim</code></td><td><code>japan/sim</code> (<code>SCPS_101.17</code>)</td><td>NTSC 60 Hz</td><td class="align-right">720</td><td>4 <code>START</code> taps (frames 250–635)</td><td><code>CD_init:</code>, <code>GT2.VOL</code>, <code>GT2.OVL</code>, <code>&gt;= 20</code> distinct frames</td></tr>
+<tr><td><code>boot_jp_arcade</code></td><td><code>japan/arcade</code> (<code>SCPS_101.16</code>)</td><td>NTSC 60 Hz</td><td class="align-right">720</td><td>4 <code>START</code> taps (frames 250–635)</td><td><code>CD_init:</code>, <code>GT2.VOL</code>, <code>GT2.OVL</code>, <code>STREAM.DAT</code>, <code>&gt;= 20</code> distinct frames</td></tr>
+<tr><td><code>boot_eu_sim</code></td><td><code>europe/sim</code> (<code>SCES_123.80</code>)</td><td>PAL 50 Hz</td><td class="align-right">720</td><td>4 <code>START</code> taps (frames 250–635)</td><td><code>CD_init:</code>, <code>GT2.VOL</code>, <code>GT2.OVL</code>, <code>&gt;= 25</code> distinct frames</td></tr>
+<tr><td><code>boot_eu_arcade</code></td><td><code>europe/arcade</code> (<code>SCES_023.80</code>)</td><td>PAL 50 Hz</td><td class="align-right">720</td><td>4 <code>START</code> taps (frames 250–635)</td><td><code>CD_init:</code>, <code>GT2.VOL</code>, <code>GT2.OVL</code>, <code>STREAM.DAT</code>, <code>&gt;= 25</code> distinct frames</td></tr>
+<tr><td><code>gtmenu_us_sim</code></td><td><code>usa/sim</code> (<code>SCUS_944.88</code>)</td><td>NTSC 60 Hz</td><td class="align-right">1,600</td><td>Boot <code>START</code> skips + 6 <code>CROSS</code> menu confirms (frames 740–1415)</td><td><code>CD_init:</code>, <code>GT2.VOL</code>, <code>GT2.OVL</code>, <code>&gt;= 30</code> distinct frames</td></tr>
+<tr><td><code>race_us_arcade</code></td><td><code>usa/arcade</code> (<code>SCUS_944.55</code>)</td><td>NTSC 60 Hz</td><td class="align-right">2,400</td><td>Boot <code>START</code> skips + 14 <code>CROSS</code> selections + 200-frame throttle hold (frames 2150–2350)</td><td><code>CD_init:</code>, <code>GT2.VOL</code>, <code>GT2.OVL</code>, <code>STREAM.DAT</code>, <code>MUSIC.DAT</code>, <code>&gt;= 200,000</code> GP0 polygons, <code>&gt;= 500</code> distinct frames, <code>overlay_slot_word</code> selector at <code>0x8001000C</code></td></tr>
+<tr><td><code>gt2_arcade_race_3d</code></td><td><code>usa/arcade</code> (<code>SCUS_944.55</code>)</td><td>NTSC 60 Hz</td><td class="align-right">3,750</td><td>Reactive driving script: boot skips, <code>CROSS</code> taps until <code>OVL0_RACE</code> load, green-flag hold, 300-frame launch, 90-frame right/left analog ramps (<code>±22,000</code>), 30-frame <code>SQUARE</code> brake, 320-frame <code>CROSS</code> drive</td><td>7/7 assertions: <code>race_overlay_loaded</code> (<code>ovl_word == 0xAFAD0010</code>), <code>race_green_flag</code> (<code>countdown == 0</code>, <code>p1_imode == 2</code>, <code>race_elapsed &gt; 500</code>), <code>launched_and_accelerating</code> (<code>p1_speed &gt; 4000</code>, <code>p1_rpm &gt; 3500</code>, <code>p1_throttle == 4096</code>, <code>p1_gear &gt;= 1</code>), <code>steered_right</code> (<code>p1_steer != 0</code>), <code>steered_left</code> (<code>p1_steer != 0</code>), <code>braked</code> (<code>p1_brake &gt; 0</code>), <code>active_3d_race_complete</code> (after <code>&gt;= 500</code> GP0 prims within 10 frames: <code>ovl_word == 0xAFAD0010</code>, <code>race_elapsed &gt; 10000</code>, <code>p1_speed &gt; 5000</code>, <code>p1_rpm &gt; 3000</code>, <code>p1_gear &gt;= 2</code>, <code>p1_lap &gt;= 1</code>, <code>display_non_black</code> <code>min_luma &gt;= 10</code>)</td></tr>
+<tr><td><strong>Suite total</strong></td><td><strong>All 6 retail discs</strong></td><td><strong>NTSC + PAL</strong></td><td class="align-right"><strong>12,070</strong></td><td><strong>Boot, FMV, Title, GT Mode, Arcade, CarPrep, and 3D Race (fixed + reactive driving)</strong></td><td><strong>Every major runtime overlay (<code>BOOT</code>, <code>RESIDENT</code>, <code>OVL0</code>–<code>OVL5</code>) and live 3D driving physics exercised</strong></td></tr>
+</tbody>
+</table>
+</div>
+<h3 id="overlay-coverage-across-the-nine-traces">Overlay coverage across the nine traces</h3>
+<figure class="diagram-figure">
+<div class="diagram-scroll" tabindex="0">
+<svg class="tikz-diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 561.6 466" width="561.6" height="466" role="img" aria-label="Flowchart">
+<defs>
+<marker id="tikz-arr-0" viewBox="0 0 10 9" refX="8.5" refY="4.5" markerWidth="7.5" markerHeight="6.5" orient="auto"><path d="M 0 1 L 9 4.5 L 0 8 L 2.2 4.5 Z" fill="#000000"/></marker>
+<marker id="tikz-arr-s-0" viewBox="0 0 10 9" refX="1.5" refY="4.5" markerWidth="7.5" markerHeight="6.5" orient="auto"><path d="M 10 1 L 1 4.5 L 10 8 L 7.8 4.5 Z" fill="#000000"/></marker>
+</defs>
+<path d="M 280.8 44 L 280.8 76" fill="none" stroke="#000000" stroke-width="0.9" marker-end="url(#tikz-arr-0)"/>
+<path d="M 153.1 106 C 153.1 128 260.8 128 260.8 150" fill="none" stroke="#000000" stroke-width="0.9" marker-end="url(#tikz-arr-0)"/>
+<path d="M 408.6 106 C 408.6 128 428.7 128 428.7 150 L 428.7 180 C 428.7 202 355.4 202 355.4 224" fill="none" stroke="#000000" stroke-width="0.9" marker-end="url(#tikz-arr-0)"/>
+<path d="M 260.8 180 C 260.8 202 206.3 202 206.3 224" fill="none" stroke="#000000" stroke-width="0.9" marker-end="url(#tikz-arr-0)"/>
+<path d="M 206.3 254 C 206.3 276 136.7 276 136.7 298" fill="none" stroke="#000000" stroke-width="0.9" marker-end="url(#tikz-arr-0)"/>
+<path d="M 355.4 254 C 355.4 276 414.5 276 414.5 298" fill="none" stroke="#000000" stroke-width="0.9" marker-end="url(#tikz-arr-0)"/>
+<path d="M 414.5 328 C 414.5 344 280.8 344 280.8 360" fill="none" stroke="#000000" stroke-width="0.9" marker-end="url(#tikz-arr-0)"/>
+<path d="M 280.8 390 L 280.8 422" fill="none" stroke="#000000" stroke-width="0.9" marker-end="url(#tikz-arr-0)"/>
+<rect x="226.6" y="14" width="108.4" height="30" fill="#ffffff" stroke="#000000" stroke-width="0.9"/>
+<text x="280.8" y="32.9" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="11.5" fill="#000000"><tspan x="280.8">PS1 BIOS Reset</tspan></text>
+<rect x="81.2" y="76" width="399.3" height="30" fill="#ffffff" stroke="#000000" stroke-width="0.9"/>
+<text x="280.8" y="94.9" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="11.5" fill="#000000"><tspan x="280.8">BOOT (0x80010000): CdInit, splash logos, GT2.VOL/GT2.OVL index</tspan></text>
+<rect x="123.9" y="150" width="273.8" height="30" fill="#ffffff" stroke="#000000" stroke-width="0.9"/>
+<text x="260.8" y="168.9" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="11.5" fill="#000000"><tspan x="260.8">OVL5_MOVIE (STREAM.DAT MDEC opening)</tspan></text>
+<rect x="164.3" y="224" width="233" height="30" fill="#ffffff" stroke="#000000" stroke-width="0.9"/>
+<text x="280.8" y="242.9" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="11.5" fill="#000000"><tspan x="280.8">OVL1_TITLE (Title screen &amp; autoload)</tspan></text>
+<rect x="14" y="298" width="245.3" height="30" fill="#ffffff" stroke="#000000" stroke-width="0.9"/>
+<text x="136.7" y="316.9" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="11.5" fill="#000000"><tspan x="136.7">OVL4_GTMENU (GT Mode map &amp; menus)</tspan></text>
+<rect x="281.3" y="298" width="266.3" height="30" fill="#ffffff" stroke="#000000" stroke-width="0.9"/>
+<text x="414.5" y="316.9" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="11.5" fill="#000000"><tspan x="414.5">OVL2_ARCADE (Arcade car &amp; course menus)</tspan></text>
+<rect x="140.3" y="360" width="281.1" height="30" fill="#ffffff" stroke="#000000" stroke-width="0.9"/>
+<text x="280.8" y="378.9" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="11.5" fill="#000000"><tspan x="280.8">OVL3_CARPREP (800 KiB car-parts hydration)</tspan></text>
+<rect x="82.9" y="422" width="395.8" height="30" fill="#ffffff" stroke="#000000" stroke-width="0.9"/>
+<text x="280.8" y="440.9" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="11.5" fill="#000000"><tspan x="280.8">OVL0_RACE (MUSIC.DAT XA + &gt;=200,000 GP0 polys, throttle held)</tspan></text>
+<rect x="168.3" y="119.5" width="77.2" height="17" rx="1.5" fill="#ffffff" stroke="none"/>
+<text x="206.9" y="131.4" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="10" font-style="italic" fill="#000000"><tspan x="206.9">Arcade discs</tspan></text>
+<rect x="387.2" y="119.5" width="62.8" height="17" rx="1.5" fill="#ffffff" stroke="none"/>
+<text x="418.7" y="131.4" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="10" font-style="italic" fill="#000000"><tspan x="418.7">Sim discs</tspan></text>
+<rect x="196.6" y="193.5" width="73.8" height="17" rx="1.5" fill="#ffffff" stroke="none"/>
+<text x="233.5" y="205.4" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="10" font-style="italic" fill="#000000"><tspan x="233.5">START skip</tspan></text>
+<rect x="100.6" y="267.5" width="141.8" height="17" rx="1.5" fill="#ffffff" stroke="none"/>
+<text x="171.5" y="279.4" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="10" font-style="italic" fill="#000000"><tspan x="171.5">gtmenu_us_sim (CROSS)</tspan></text>
+<rect x="314.7" y="267.5" width="140.5" height="17" rx="1.5" fill="#ffffff" stroke="none"/>
+<text x="384.9" y="279.4" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="10" font-style="italic" fill="#000000"><tspan x="384.9">race_us_arcade (CROSS)</tspan></text>
+</svg>
+</div>
+</figure>
+<ul>
+<li><strong>Disc-role divergence verified at boot:</strong> On all three Arcade scenarios (<code>boot_us_arcade</code>, <code>boot_jp_arcade</code>, <code>boot_eu_arcade</code>), <code>BOOT</code> exits through <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/boot/overlay_dispatch.c#L37"><code>overlay_switch_to_default_entry()</code></a> into <code>OVL5_MOVIE</code> (slot 5) and streams the opening MDEC movie from <code>STREAM.DAT</code> before <code>START</code> skips to <code>OVL1_TITLE</code>. On all three Simulation scenarios (<code>boot_us_sim</code>, <code>boot_jp_sim</code>, <code>boot_eu_sim</code>), <code>BOOT</code> transitions directly into <code>OVL1_TITLE</code> without reading <code>STREAM.DAT</code>, matching <code>GT2_RACE_DEFAULT_RETURN</code> (<code>5</code> vs <code>1</code>) in <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/include/gt2_race_config.h"><code>include/gt2_race_config.h</code></a>.</li>
+<li><strong>PAL 50 Hz verification:</strong> <code>boot_eu_sim</code> and <code>boot_eu_arcade</code> pass <code>--pal</code> (<code>pal = true</code>), exercising <code>GT2_VIDEO_PAL</code> display initialization (<code>display_state.c</code>), 512i boot logo clamping (<code>boot_logo_sequence.cpp</code>), the 5-language picker, and Europe&#39;s 26-slot <code>OVL5_MOVIE</code> ring buffer on <code>europe/arcade</code>.</li>
+<li><strong>Full Arcade-to-Race overlay chain (<code>race_us_arcade</code>):</strong> Over 2,400 frames, <code>race_us_arcade</code> chains <code>BOOT</code> -&gt; <code>OVL5_MOVIE</code> -&gt; <code>OVL1_TITLE</code> -&gt; <code>OVL2_ARCADE</code> -&gt; <code>OVL3_CARPREP</code> -&gt; <code>OVL0_RACE</code>, sampling the live 32-bit <code>overlay_slot_word</code> at <code>0x8001000C</code> to track overlay swaps, reading both <code>STREAM.DAT</code> (opening and course preview FMV) and <code>MUSIC.DAT</code> (in-race CD-XA BGM), holding <code>CROSS</code> for 200 frames of active 3D driving, and confirming at least 200,000 GP0 polygons and 500 distinct rendered frames.</li>
+<li><strong>Career Mode overlay entry (<code>gtmenu_us_sim</code>):</strong> Over 1,600 frames, <code>gtmenu_us_sim</code> boots <code>SCUS_944.88</code>, passes through <code>OVL1_TITLE</code> and Memory Card autoload, and inflates <code>OVL4_GTMENU</code> to load the 800 KiB car-data table directory and enter Gran Turismo Mode.</li>
+</ul>
+<ul>
+<li><strong>Reactive 3D driving script (<code>gt2_arcade_race_3d</code>):</strong> Separates explicit controller stimuli from checked predicates across the staged <code>gt2_arcade_race_3d</code> driving trace. Steering predicates (<code>steered_right</code>, <code>steered_left</code>) verify a nonzero steering response (<code>p1_steer != 0</code>) after each 90-frame analog ramp (<code>0 -&gt; +22,000</code> and <code>+22,000 -&gt; -22,000</code>); braking verifies <code>p1_brake &gt; 0</code> during the 30-frame <code>SQUARE</code> hold; and <code>active_3d_race_complete</code> asserts lower bounds on active driving state (<code>race_elapsed &gt; 10,000</code>, <code>p1_speed &gt; 5,000</code>, <code>p1_rpm &gt; 3,000</code>, <code>p1_gear &gt;= 2</code>, <code>p1_lap &gt;= 1</code>), <code>&gt;= 500</code> GP0 primitives within 10 frames, and non-black display luma (<code>&gt;= 10</code>) rather than asserting a specific top speed.</li>
+</ul>
+<h3 id="scope-boundary-of-the-runtime-suite">Scope boundary of the runtime suite</h3>
+<p>The 9-scenario suite verifies lockstep parity across startup, BIOS/CD/SPU/PAD/CARD initialization,
+MDEC movie streaming, Title autoload, GT Mode initialization, Arcade menu navigation, CarPrep
+hydration, and 3D race simulation, live driving inputs (launch, steering, braking), and GTE
+rendering. Longer endurance races, multi-lap pit stops, 2-player split-screen races, Memory Card
+save/load error injection, and full career completion remain outside these nine deterministic
+traces.</p>
+<h2 id="relocation-shiftability-4747-executables-and-overlays">Relocation shiftability (<code>47/47</code> executables and overlays)</h2>
+<p>Byte matching alone cannot detect a hardcoded main-RAM address (<code>0x8001xxxx</code>..<code>0x801fxxxx</code>) left
+behind in C data tables or hand-written MIPS assembly: at the original link addresses, a literal
+integer and a relocated symbol assemble to identical machine words. Uniform origin shifting at
+<code>+0x100</code> bytes and <code>+0x1000</code> bytes proves that every main-RAM symbol reference across all 47
+executables resolves through linker relocations rather than pinned <code>0x80xxxxxx</code> literals. Because
+uniform origin shifts move adjacent sections and objects together, they preserve relative adjacency
+and are distinct from inserting intra-section padding between individual routines or globals.</p>
+<h3 id="how-playstation-shifted-linking-works">How PlayStation shifted linking works</h3>
+<p>When shifting a PlayStation target by a 4-byte-aligned delta (<code>+0x100</code> or <code>+0x1000</code> bytes), the
+PS1 build pipeline applies a coordinated transformation without modifying source files or
+configuration:</p>
+<ol>
+<li><strong>Linker command file (<code>*.LNK</code>) origin rewriting:</strong> Every standalone <code>org $800xxxxx</code> directive and <code>group org($800xxxxx)</code> attribute in <code>config/gt2/*.LNK</code> shifts upward by <code>shift_bytes</code>, verifying 4-byte alignment and PlayStation 2 MiB main-RAM bounds (<code>0x80000000..0x80200000</code> for kseg0, <code>0xA0000000..0xA0200000</code> for kseg1).</li>
+<li><strong>Overlay and resident section shifting:</strong> Raw overlay load origins (<code>0x80010000</code> for <code>BOOT</code> and <code>OVL0_RACE</code>..<code>OVL5_MOVIE</code>), <code>RESIDENT</code> entry points (<code>pc0</code>), <code>.text</code>/<code>.data</code> origins, and <code>.bss</code>/<code>.sbss</code> boundaries shift coherently while preserving the prefix-overlay relationship between <code>BOOT</code> and <code>RESIDENT</code>.</li>
+<li><strong>Cross-overlay base-symbol shifting:</strong> Main-RAM symbols exported between <code>RESIDENT</code> and the six overlays shift by <code>shift_bytes</code> when the owning base program shifts.</li>
+<li><strong>Hardware-address preservation:</strong> Addresses outside PlayStation 2 MiB main RAM — Scratchpad RAM (<code>0x1F800000..0x1F8003FF</code>), hardware MMIO registers (<code>0x1F801000..0x1F801FFF</code>: DMA, GPU, MDEC, Root Counters, SPU, CD), and PlayStation BIOS ROM vectors — remain pinned at their fixed absolute hardware addresses.</li>
+</ol>
+<h3 id="structural-guarantees-checked-across-0x100-and-0x1000">Structural guarantees checked across <code>+0x100</code> and <code>+0x1000</code></h3>
+<p>Testing both a small 256-byte delta (<code>+0x100</code>, shifting within the same 64 KiB <code>lui</code> page for most
+symbols while moving low-16-bit <code>%lo</code> offsets and <code>J</code>/<code>JAL</code> 26-bit targets) and a 4 KiB delta
+(<code>+0x1000</code>, forcing <code>%hi</code>/<code>%lo</code> carry transitions across 64 KiB boundaries on <code>lui</code>/<code>addiu</code> pairs)
+exercises every MIPS I relocation class (<code>R_MIPS_26</code>, <code>R_MIPS_HI16</code>, <code>R_MIPS_LO16</code>, <code>R_MIPS_32</code>)
+across all 390 source units, including the 18 retained game assembly units and 47 fallthrough
+thunks in <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/include/psx_thunks.h"><code>include/psx_thunks.h</code></a>.</p>
+</article>
+<footer class="running-foot">
+<a class="foot-prev" href="build-identities.html">&larr; B. Build identities</a>
+<a class="foot-center" href="../index.html#contents">Contents</a>
+<a class="foot-next" href="names.html">D. Naming conventions and provenance &rarr;</a>
+</footer>
+</main>
+</body>
+</html>

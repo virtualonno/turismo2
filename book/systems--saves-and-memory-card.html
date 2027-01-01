@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Saves, Memory Card driver, and regional formats | Gran Turismo 2 Technical Reference</title>
+<meta name="description" content="Gran Turismo 2 uses a single cross-disc save and replay architecture within each region, backed by an interrupt-driven resident Memory Card driver...">
+<meta name="robots" content="index, follow">
+<link rel="canonical" href="https://virtualonno.github.io/turismo2/book/systems--saves-and-memory-card.html">
+<meta property="og:url" content="https://virtualonno.github.io/turismo2/book/systems--saves-and-memory-card.html">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Saves, Memory Card driver, and regional formats | Gran Turismo 2 Technical Reference">
+<meta property="og:description" content="Gran Turismo 2 uses a single cross-disc save and replay architecture within each region, backed by an interrupt-driven resident Memory Card driver...">
+<meta property="og:image" content="https://virtualonno.github.io/turismo2/assets/social-preview.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Saves, Memory Card driver, and regional formats | Gran Turismo 2 Technical Reference">
+<meta name="twitter:description" content="Gran Turismo 2 uses a single cross-disc save and replay architecture within each region, backed by an interrupt-driven resident Memory Card driver...">
+<meta name="twitter:image" content="https://virtualonno.github.io/turismo2/assets/social-preview.png">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"TechArticle","headline":"Saves, Memory Card driver, and regional formats","description":"Gran Turismo 2 uses a single cross-disc save and replay architecture within each region, backed by an interrupt-driven resident Memory Card driver...","url":"https://virtualonno.github.io/turismo2/book/systems--saves-and-memory-card.html","isPartOf":{"@type":"WebSite","name":"Gran Turismo 2","url":"https://virtualonno.github.io/turismo2/"},"image":"https://virtualonno.github.io/turismo2/assets/social-preview.png","dateModified":"2027-01-01T19:59:09Z"},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Gran Turismo 2","item":"https://virtualonno.github.io/turismo2/"},{"@type":"ListItem","position":2,"name":"Systems"},{"@type":"ListItem","position":3,"name":"Saves, Memory Card driver, and regional formats","item":"https://virtualonno.github.io/turismo2/book/systems--saves-and-memory-card.html"}]}]}</script>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main class="page">
+<header class="running-head">
+<a href="../index.html#contents">&larr; Contents</a>
+<span class="running-title">Chapter 8. Saves, Memory Card driver, and regional formats</span>
+</header>
+<header class="chapter-head">
+<p class="chapter-label">Chapter 8</p>
+<h1 id="saves-memory-card-driver-and-regional-formats">Saves, Memory Card driver, and regional formats</h1>
+</header>
+<section class="chapter-lead">
+<p>Gran Turismo 2 uses a single cross-disc save and replay architecture within each region, backed by
+an interrupt-driven resident Memory Card driver with mandatory read-back verification, bad-sector
+remapping, incremental formatting, IEEE 802.3 CRC-32 protection, and Gran Turismo 1 license import.</p>
+</section>
+<nav class="chapter-toc" aria-label="Chapter contents">
+<p class="chapter-toc-title">Contents</p>
+<ol>
+<li><a href="#resident-memory-card-driver">Resident Memory Card driver</a></li>
+<li><a href="#regional-filenames-and-unified-cross-disc-sharing">Regional filenames and unified cross-disc sharing</a></li>
+<li><a href="#game-save-format-game-4-blocks--32416-bytes">Game save format (*GAME, 4 blocks / 32,416 bytes)</a></li>
+<li><a href="#replay-and-ghost-container-replay-215-blocks">Replay and ghost container (*REPLAY, 2..15 blocks)</a></li>
+<li><a href="#checksum-algorithms-trademerge-and-gt1-license-import">Checksum algorithms, Trade/Merge, and GT1 license import</a></li>
+</ol>
+</nav>
+<article class="prose chapter-prose" style="--ch-prefix: &quot;8.&quot;;">
+<h2 id="resident-memory-card-driver">Resident Memory Card driver</h2>
+<p><code>card_manager_init</code> (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/render/draw_entry.c"><code>src/RESIDENT/render/draw_entry.c</code></a>, via <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/include/psx_thunks.h#L75"><code>PSX_ENTRY_card_manager_init</code></a>) opens
+nine <code>EvMdINTR</code> Sony Runtime Library events (<code>HwCARD</code> / <code>SwCARD</code>, routed through the 9-entry handler table
+<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/card/card_events.s#L13"><code>card_event_flag_handlers()</code></a> in <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/card/card_events.s"><code>src/RESIDENT/card/card_events.s</code></a>) into <code>g_card_manager_state</code> and
+registers <code>card_manager_vsync_update</code> (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/card/card_vsync.c"><code>src/RESIDENT/card/card_vsync.c</code></a>) at VSync priority
+<code>0xFFFE0000</code>, alternating polls between Port 1 (<code>chan = 0</code>) and Port 2 (<code>chan = 16</code>). Active
+asynchronous transfers execute inside <code>g_card_op_state</code> (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/card/card_op_busy.c"><code>src/RESIDENT/card/card_op_busy.c</code></a>).</p>
+<figure class="diagram-figure">
+<div class="diagram-scroll" tabindex="0">
+<svg class="tikz-diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 561.2 387" width="561.2" height="387" role="img" aria-label="Flowchart">
+<defs>
+<marker id="tikz-arr-0" viewBox="0 0 10 9" refX="8.5" refY="4.5" markerWidth="7.5" markerHeight="6.5" orient="auto"><path d="M 0 1 L 9 4.5 L 0 8 L 2.2 4.5 Z" fill="#000000"/></marker>
+<marker id="tikz-arr-s-0" viewBox="0 0 10 9" refX="1.5" refY="4.5" markerWidth="7.5" markerHeight="6.5" orient="auto"><path d="M 10 1 L 1 4.5 L 10 8 L 7.8 4.5 Z" fill="#000000"/></marker>
+</defs>
+<path d="M 280.6 44 L 280.6 76" fill="none" stroke="#000000" stroke-width="0.9" marker-end="url(#tikz-arr-0)"/>
+<path d="M 280.6 120 L 280.6 152" fill="none" stroke="#000000" stroke-width="0.9" marker-end="url(#tikz-arr-0)"/>
+<path d="M 180.4 182 C 180.4 204 133.8 204 133.8 226" fill="none" stroke="#000000" stroke-width="0.9" marker-end="url(#tikz-arr-0)"/>
+<path d="M 57.1 285 C 57.1 307 180.7 307 180.7 329" fill="none" stroke="#000000" stroke-width="0.9" marker-end="url(#tikz-arr-0)"/>
+<path d="M 210.5 285 C 210.5 307 415.5 307 415.5 329 L 415.5 336" fill="none" stroke="#000000" stroke-width="0.9" marker-end="url(#tikz-arr-0)"/>
+<path d="M 380.8 182 C 380.8 204 411.4 204 411.4 226 L 411.4 233.5" fill="none" stroke="#000000" stroke-width="0.9" marker-end="url(#tikz-arr-0)"/>
+<rect x="46.9" y="14" width="467.4" height="30" fill="#ffffff" stroke="#000000" stroke-width="0.9"/>
+<text x="280.6" y="32.9" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="11.5" fill="#000000"><tspan x="280.6">card_manager_vsync_update (prio 0xFFFE0000): alternate Port 1 (0) / Port 2 (16)</tspan></text>
+<rect x="103.1" y="76" width="355" height="44" fill="#ffffff" stroke="#000000" stroke-width="0.9"/>
+<text x="280.6" y="94.4" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="11.5" fill="#000000"><tspan x="280.6">States 0..5: detect card, read header &amp; directory</tspan><tspan x="280.6" dy="15">(GT2_ABORT_SCAN_ON_CARD_SWAP aborts on EvSpNEW)</tspan></text>
+<rect x="124" y="152" width="313.2" height="30" fill="#ffffff" stroke="#000000" stroke-width="0.9"/>
+<text x="280.6" y="170.9" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="11.5" fill="#000000"><tspan x="280.6">Async sector op in g_card_op_state (card_op_busy.c)</tspan></text>
+<rect x="14" y="226" width="239.6" height="59" fill="#ffffff" stroke="#000000" stroke-width="0.9"/>
+<text x="133.8" y="244.4" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="11.5" fill="#000000"><tspan x="133.8">cardHandleSectorTransferResult: write</tspan><tspan x="133.8" dy="15">128 B (up to 10 retries) -&gt; mandatory</tspan><tspan x="133.8" dy="15">read-back crt_memcmp(..., 128)</tspan></text>
+<rect x="56.8" y="329" width="247.9" height="44" fill="#ffffff" stroke="#000000" stroke-width="0.9"/>
+<text x="180.7" y="347.4" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="11.5" fill="#000000"><tspan x="180.7">card_register_bad_sector: record in slots</tspan><tspan x="180.7" dy="15">16..35, remap to replacement sector 36+</tspan></text>
+<rect x="326.7" y="336" width="177.7" height="30" fill="#ffffff" stroke="#000000" stroke-width="0.9"/>
+<text x="415.5" y="354.9" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="11.5" fill="#000000"><tspan x="415.5">Advance to next 128 B sector</tspan></text>
+<rect x="275.6" y="233.5" width="271.5" height="44" fill="#ffffff" stroke="#000000" stroke-width="0.9"/>
+<text x="411.4" y="251.9" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="11.5" fill="#000000"><tspan x="411.4">card_begin_format -&gt; card_format_slot_step:</tspan><tspan x="411.4" dy="15">incremental sector formatting per VSync</tspan></text>
+<rect x="138" y="195.5" width="38.2" height="17" rx="1.5" fill="#ffffff" stroke="none"/>
+<text x="157.1" y="207.4" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="10" font-style="italic" fill="#000000"><tspan x="157.1">Write</tspan></text>
+<rect x="72.7" y="298.5" width="92.4" height="17" rx="1.5" fill="#ffffff" stroke="none"/>
+<text x="118.9" y="310.4" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="10" font-style="italic" fill="#000000"><tspan x="118.9">Mismatch / fail</tspan></text>
+<rect x="286.7" y="298.5" width="52.5" height="17" rx="1.5" fill="#ffffff" stroke="none"/>
+<text x="313" y="310.4" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="10" font-style="italic" fill="#000000"><tspan x="313">Verified</tspan></text>
+<rect x="372.2" y="195.5" width="47.8" height="17" rx="1.5" fill="#ffffff" stroke="none"/>
+<text x="396.1" y="207.4" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="10" font-style="italic" fill="#000000"><tspan x="396.1">Format</tspan></text>
+</svg>
+</div>
+</figure>
+<ul>
+<li><strong>Verify-after-write and bad-sector remapping (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/card/card_sector_transfer.c"><code>src/RESIDENT/card/card_sector_transfer.c</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/runtime/runtime_hooks_tail.c"><code>src/RESIDENT/runtime/runtime_hooks_tail.c</code></a>):</strong> Every 128-byte sector write in <code>cardHandleSectorTransferResult</code> retries up to 10 times and immediately reads the sector back for a full 128-byte <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/crt/crt_mcmp.c#L3"><code>crt_memcmp()</code></a>. On mismatch or write error, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/runtime/runtime_hooks_tail.c#L132"><code>card_register_bad_sector()</code></a> logs the failing sector in PlayStation bad-sector directory entries 16..35 and redirects reads/writes to replacement sectors 36+ (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/runtime/runtime_hooks_tail.c#L111"><code>card_resolve_sector()</code></a>).</li>
+<li><strong>Mid-scan card-swap hardening (<code>GT2_ABORT_SCAN_ON_CARD_SWAP</code>):</strong> On the five discs after <code>japan/arcade</code>, receiving <code>EvSpNEW</code> during directory scan states 3..5 aborts cleanly instead of looping <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/lib/card/card.c#L4"><code>_card_clear()</code></a> on a newly swapped card.</li>
+<li><strong>Incremental card formatting (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/card/glyph_and_card_format.c"><code>src/RESIDENT/card/glyph_and_card_format.c</code></a>):</strong> For unformatted cards, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/card/glyph_and_card_format.c#L155"><code>card_begin_format()</code></a> installs <code>card_format_slot_step</code>, writing directory and free-list sectors incrementally inside the resident VSync state machine without freezing menu animation.</li>
+</ul>
+<h2 id="regional-filenames-and-unified-cross-disc-sharing">Regional filenames and unified cross-disc sharing</h2>
+<p>Both discs in each region share identical save and replay filenames anchored to the region&#39;s Arcade
+disc product serial (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/include/gt2_text_layout.h"><code>include/gt2_text_layout.h</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/save/resident_replay_dir_and_media.c"><code>src/RESIDENT/save/resident_replay_dir_and_media.c</code></a>,
+<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL1_TITLE/menu/title_menu_data.c"><code>src/OVL1_TITLE/menu/title_menu_data.c</code></a>):</p>
+<div class="table-wrap">
+<table>
+<thead>
+<tr><th>Region (<code>#if</code>)</th><th>Game save (4 blocks)</th><th>Replay container (2..15 blocks)</th><th>GT1 license import (5 blocks)</th></tr>
+</thead>
+<tbody>
+<tr><td>Japan (<code>GT2_LOCALE_JP</code>)</td><td><code>BISCPS-10116GAME</code></td><td><code>BISCPS-10116REPLAY</code></td><td><code>BISCPS-10045GT</code></td></tr>
+<tr><td>North America (<code>GT2_LOCALE_US</code>)</td><td><code>BASCUS-94455GAME</code></td><td><code>BASCUS-94455REPLAY</code></td><td><code>BASCUS-94194GT</code></td></tr>
+<tr><td>Europe (<code>GT2_LOCALE_EU</code>)</td><td><code>BESCES-02380GAME</code></td><td><code>BESCES-02380REPLAY</code></td><td><code>BESCES-00984GT</code></td></tr>
+</tbody>
+</table>
+</div>
+<h2 id="game-save-format-game-4-blocks--32416-bytes">Game save format (<code>*GAME</code>, 4 blocks / 32,416 bytes)</h2>
+<p>Serialized by <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/save/resident_replay_dir_and_media.c#L1285"><code>card_pack_game_save()</code></a> and validated by <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/save/resident_replay_dir_and_media.c#L1343"><code>card_validate_read_block()</code></a>
+(<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/save/resident_replay_dir_and_media.c"><code>src/RESIDENT/save/resident_replay_dir_and_media.c</code></a>; transferred as <code>0x7F00</code> B = 254 sectors, exact
+payload size returned by <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/save/resident_replay_dir_and_media.c#L1174"><code>GetGameSaveByteSize()</code></a>):</p>
+<div class="table-wrap">
+<table>
+<thead>
+<tr><th>File offset</th><th class="align-right">Size</th><th>Contents</th></tr>
+</thead>
+<tbody>
+<tr><td><code>0x0000..0x01FF</code></td><td class="align-right">512 B</td><td>PS1 <code>&quot;SC&quot;</code> header, 3-frame animated 16×16 4bpp icon (<code>flag = 0x13</code>), Shift-JIS title (<code>ＧＴ２　Ｇａｍｅ　Ｆｉｌｅ</code>, converted at runtime via <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/render/jis_to_shift_jis.c#L3"><code>jis_to_shift_jis()</code></a>)</td></tr>
+<tr><td><code>0x0200..0x7E9B</code></td><td class="align-right">31,900 B</td><td>Uncompressed raw snapshot of <code>g_race_block_base</code> (<code>0x7C9C</code> B): locale ID (<code>+0x0200</code>), options, Game Day, 248 event completion nibbles (<code>+0x0318</code>), 128 course best times (<code>+0x0418</code>), 6×10×164 B license tables (<code>+0x1618</code>, including hidden Kids Prize grade 1 and attempt counter), three 164 B Machine Test tables (<code>+0x3C88</code>, <code>+0x3D2C</code>, <code>+0x3DD0</code>), and the 16,424 B 100-car Home Garage (<code>slots[0]</code> at <code>+0x3E74</code>)</td></tr>
+<tr><td><code>0x7E9C..0x7E9F</code></td><td class="align-right">4 B</td><td>IEEE 802.3 reflected CRC-32 (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/runtime/checksum.c#L43"><code>compute_data_checksum()</code></a>) over bytes <code>0x0000..0x7E9B</code></td></tr>
+</tbody>
+</table>
+</div>
+<p>The RAM-only Guest Garage (<code>slots[1]</code> at <code>g_race_block_base + 31900</code>, 16,424 B) sits immediately
+past the persisted 31,900-byte slice and is never written back into <code>*GAME</code>. On late-December
+discs (<code>GT2_BOUNDED_RANKING_SLOTS</code>), loading or inserting into a Machine Test ranking list
+repairs saves corrupted by early NTSC Arcade discs via
+<code>if ((unsigned char)list-&gt;count &gt; 8) list-&gt;count = 0;</code>.</p>
+<h2 id="replay-and-ghost-container-replay-215-blocks">Replay and ghost container (<code>*REPLAY</code>, 2..15 blocks)</h2>
+<p>Implemented in <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/save/resident_replay_dir_and_media.c"><code>src/RESIDENT/save/resident_replay_dir_and_media.c</code></a> (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/save/resident_replay_dir_and_media.c#L734"><code>ValidateReplayDirectory()</code></a>,
+<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/save/resident_replay_dir_and_media.c#L776"><code>ReadReplayDirectoryEntryData()</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/save/resident_replay_dir_and_media.c#L812"><code>UpdateReplayDirectoryChecksum()</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/save/resident_replay_dir_and_media.c#L843"><code>WriteReplayDirectoryEntry()</code></a>)
+as a 128-byte-sector mini-FAT filesystem storing up to 32 entries (up to 917 data sectors at 15
+blocks):</p>
+<div class="table-wrap">
+<table>
+<thead>
+<tr><th>File offset</th><th class="align-right">Size</th><th>Contents</th></tr>
+</thead>
+<tbody>
+<tr><td><code>0x0000..0x01FF</code></td><td class="align-right">512 B</td><td>PS1 <code>&quot;SC&quot;</code> header, animated icon, Shift-JIS title converted from <code>g_replay_card_title_eucjp</code> (<code>ＧＴ２　Ｒｅｐｌａｙ　Ｆｉｌｅ</code>)</td></tr>
+<tr><td><code>0x0200..0x0987</code></td><td class="align-right">1,928 B</td><td>Entry count, <code>max_blocks = (blocks &lt;&lt; 6) - 43</code>, and <code>short table[961]</code> FAT chain (<code>960</code> free, <code>-1</code> EOF)</td></tr>
+<tr><td><code>0x0988..0x1507</code></td><td class="align-right">2,944 B</td><td><code>entries[32]</code> (92 B each: 32 B user title defaulting to <code>&quot;No Name&quot;</code>, 32 B display text, mode, entry type <code>0</code> full replay or <code>1</code> single-car ghost/best-lap, course hash, start sector, sector count, exact byte size, and per-entry payload CRC-32)</td></tr>
+<tr><td><code>0x1508..0x150B</code></td><td class="align-right">4 B</td><td>Directory CRC-32 over bytes <code>0x0000..0x1507</code> (5,384 B)</td></tr>
+<tr><td><code>0x1580..end</code></td><td class="align-right">Variable</td><td>Chained 128-byte data sectors storing 4-byte-aligned raw copies of <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/include/car/carprep_setup.h#L34"><code>RaceSetup</code></a>, car settings, lap logs, and delta-RLE <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/include/race/input_stream.h#L19"><code>InputStream</code></a> payloads (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/save/resident_replay_dir_and_media.c#L984"><code>pack_race_replay()</code></a> for type 0, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/save/resident_replay_dir_and_media.c#L1099"><code>pack_single_car_replay()</code></a> for type 1)</td></tr>
+</tbody>
+</table>
+</div>
+<p>Neither <code>*GAME</code> nor <code>*REPLAY</code> files apply gzip or LZSS compression; replay compaction comes solely
+from <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/include/race/input_stream.h#L19"><code>InputStream</code></a> delta-RLE varint encoding. While <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/save/resident_replay_dir_and_media.c#L734"><code>ValidateReplayDirectory()</code></a> accepts 2..15
+blocks, both creation UIs (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/menu/menu_handlers.c"><code>src/RESIDENT/menu/menu_handlers.c</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL1_TITLE/selection/title_state.c"><code>src/OVL1_TITLE/selection/title_state.c</code></a>)
+enforce a minimum of 3 blocks.</p>
+<h2 id="checksum-algorithms-trademerge-and-gt1-license-import">Checksum algorithms, Trade/Merge, and GT1 license import</h2>
+<ul>
+<li><strong>IEEE 802.3 CRC-32 (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/runtime/checksum.c#L43"><code>compute_data_checksum()</code></a> in <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/runtime/checksum.c"><code>src/RESIDENT/runtime/checksum.c</code></a>):</strong> Reflected polynomial <code>0xEDB88320</code> (init <code>~0U</code>, final <code>~crc</code>), invoked across all seven save and replay validation/write paths in <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/save/resident_replay_dir_and_media.c"><code>src/RESIDENT/save/resident_replay_dir_and_media.c</code></a>.</li>
+<li><strong>GT1 save checksum (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/card/title_load_card_states.c#L216"><code>title_save_compute_checksum()</code></a> in <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/card/title_load_card_states.c"><code>src/RESIDENT/card/title_load_card_states.c</code></a>):</strong> Validates 27,556-byte Gran Turismo 1 saves (<code>*GT</code>) using GT1&#39;s hybrid checksum (upper 16 bits rolling sum initialized to <code>0xAAAA</code>; lower 16 bits MSB-first CRC-16-CCITT polynomial <code>0x11021</code> initialized to <code>0x3770</code>). On match, <code>OVL1_TITLE</code> inspects GT1&#39;s 8-test B (<code>state[11100..11107]</code>) and A (<code>state[11108..11115]</code>) license records and grants passing all 10 tests of GT2&#39;s B and A licenses.</li>
+<li><strong>Sector parity (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/render/debug_text_and_gpu_utils.c#L52"><code>card_sector_checksum()</code></a> in <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/render/debug_text_and_gpu_utils.c"><code>src/RESIDENT/render/debug_text_and_gpu_utils.c</code></a>):</strong> Computes the PlayStation hardware 128-byte XOR sector parity byte.</li>
+<li><strong>Trade and Record Merge (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL1_TITLE/menu/title_row_menu.c"><code>src/OVL1_TITLE/menu/title_row_menu.c</code></a>, <code>title_menu_data.c</code>):</strong> Allows buying garage cars from a second Memory Card <code>*GAME</code> save or merging faster course, license, and Machine Test times across two cards without overwriting either player&#39;s career progress.</li>
+</ul>
+<p class="evidence-block"><span class="evidence-label">Sources:</span> <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/card/card_events.s"><code>src/RESIDENT/card/card_events.s</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/card/card_vsync.c"><code>src/RESIDENT/card/card_vsync.c</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/card/card_op_busy.c"><code>src/RESIDENT/card/card_op_busy.c</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/card/card_sector_transfer.c"><code>src/RESIDENT/card/card_sector_transfer.c</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/card/glyph_and_card_format.c"><code>src/RESIDENT/card/glyph_and_card_format.c</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/card/title_load_card_states.c"><code>src/RESIDENT/card/title_load_card_states.c</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/save/resident_replay_dir_and_media.c"><code>src/RESIDENT/save/resident_replay_dir_and_media.c</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/save/save_records_and_garage.c"><code>src/RESIDENT/save/save_records_and_garage.c</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/runtime/checksum.c"><code>src/RESIDENT/runtime/checksum.c</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/runtime/runtime_hooks_tail.c"><code>src/RESIDENT/runtime/runtime_hooks_tail.c</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/menu/menu_handlers.c"><code>src/RESIDENT/menu/menu_handlers.c</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL1_TITLE/menu/title_menu_data.c"><code>src/OVL1_TITLE/menu/title_menu_data.c</code></a>.</p>
+</article>
+<footer class="running-foot">
+<a class="foot-prev" href="systems--controllers-and-force-feedback.html">&larr; 7. Controllers, analog calibration, and force feedback</a>
+<a class="foot-center" href="../index.html#contents">Contents</a>
+<a class="foot-next" href="systems--edition-and-localization.html">9. Edition capability macros, fonts, and localization &rarr;</a>
+</footer>
+</main>
+</body>
+</html>

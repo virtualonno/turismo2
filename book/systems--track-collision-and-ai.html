@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Track surface, collision, replays, and AI | Gran Turismo 2 Technical Reference</title>
+<meta name="description" content="Track geometry queries, swept four-corner wall collisions, car-to-car contacts, and spatial sector traversal execute inside OVL0_RACE alongside...">
+<meta name="robots" content="index, follow">
+<link rel="canonical" href="https://virtualonno.github.io/turismo2/book/systems--track-collision-and-ai.html">
+<meta property="og:url" content="https://virtualonno.github.io/turismo2/book/systems--track-collision-and-ai.html">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Track surface, collision, replays, and AI | Gran Turismo 2 Technical Reference">
+<meta property="og:description" content="Track geometry queries, swept four-corner wall collisions, car-to-car contacts, and spatial sector traversal execute inside OVL0_RACE alongside...">
+<meta property="og:image" content="https://virtualonno.github.io/turismo2/assets/social-preview.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Track surface, collision, replays, and AI | Gran Turismo 2 Technical Reference">
+<meta name="twitter:description" content="Track geometry queries, swept four-corner wall collisions, car-to-car contacts, and spatial sector traversal execute inside OVL0_RACE alongside...">
+<meta name="twitter:image" content="https://virtualonno.github.io/turismo2/assets/social-preview.png">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"TechArticle","headline":"Track surface, collision, replays, and AI","description":"Track geometry queries, swept four-corner wall collisions, car-to-car contacts, and spatial sector traversal execute inside OVL0_RACE alongside...","url":"https://virtualonno.github.io/turismo2/book/systems--track-collision-and-ai.html","isPartOf":{"@type":"WebSite","name":"Gran Turismo 2","url":"https://virtualonno.github.io/turismo2/"},"image":"https://virtualonno.github.io/turismo2/assets/social-preview.png","dateModified":"2027-01-01T19:59:09Z"},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Gran Turismo 2","item":"https://virtualonno.github.io/turismo2/"},{"@type":"ListItem","position":2,"name":"Systems"},{"@type":"ListItem","position":3,"name":"Track surface, collision, replays, and AI","item":"https://virtualonno.github.io/turismo2/book/systems--track-collision-and-ai.html"}]}]}</script>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main class="page">
+<header class="running-head">
+<a href="../index.html#contents">&larr; Contents</a>
+<span class="running-title">Chapter 16. Track surface, collision, replays, and AI</span>
+</header>
+<header class="chapter-head">
+<p class="chapter-label">Chapter 16</p>
+<h1 id="track-surface-collision-replays-and-ai">Track surface, collision, replays, and AI</h1>
+</header>
+<article class="prose chapter-prose" style="--ch-prefix: &quot;16.&quot;;">
+<p>Track geometry queries, swept four-corner wall collisions, car-to-car contacts, and spatial
+sector traversal execute inside <code>OVL0_RACE</code> alongside the vehicle dynamics loop. Detailed AI
+racing-line and pit-stop state machines live in <a href="systems--ai-lines-and-pit-strategy.html">AI lines and pit strategy</a>,
+and deterministic replays and cameras live in <a href="systems--replays-ghosts-and-cameras.html">replays, ghosts, and cameras</a>.</p>
+<h2 id="track-geometry-and-gte-nclip-surface-queries">Track geometry and GTE <code>NCLIP</code> surface queries</h2>
+<p>Courses are represented as a doubly-linked ring of <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/course/track_geometry_queries.c#L31"><code>TrackNode</code></a> sectors
+(<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/course/track_geometry_queries.c"><code>src/OVL0_RACE/course/track_geometry_queries.c</code></a>). Each <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/course/track_geometry_queries.c#L31"><code>TrackNode</code></a> holds entry and exit boundary planes,
+cumulative lap distance, a <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/course/track_geometry_queries.c#L26"><code>WallList</code></a>, a chunk-relative 16-bit <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/course/track_geometry_queries.c#L19"><code>CourseVertex</code></a> buffer, and a 4×4
+spatial hash (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/course/track_geometry_queries.c#L13"><code>FaceGrid</code></a>). Because physics world coordinates and track geometry use opposite Z
+handedness, every public query entry point (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/course/track_geometry_queries.c#L554"><code>race_resolve_track_sector()</code></a>,
+<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/course/track_geometry_queries.c#L562"><code>race_query_track_surface()</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/course/track_geometry_queries.c#L599"><code>race_find_nearest_track_wall_hits()</code></a>,
+<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/course/track_geometry_queries.c#L680"><code>race_interpolate_distance_along_track()</code></a>) negates <code>z</code> on entry and negates it back on exit.</p>
+<figure class="diagram-figure">
+<div class="diagram-scroll" tabindex="0">
+<svg class="tikz-diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 459 410" width="459" height="410" role="img" aria-label="Flowchart">
+<defs>
+<marker id="tikz-arr-0" viewBox="0 0 10 9" refX="8.5" refY="4.5" markerWidth="7.5" markerHeight="6.5" orient="auto"><path d="M 0 1 L 9 4.5 L 0 8 L 2.2 4.5 Z" fill="#000000"/></marker>
+<marker id="tikz-arr-s-0" viewBox="0 0 10 9" refX="1.5" refY="4.5" markerWidth="7.5" markerHeight="6.5" orient="auto"><path d="M 10 1 L 1 4.5 L 10 8 L 7.8 4.5 Z" fill="#000000"/></marker>
+</defs>
+<path d="M 229.5 44 L 229.5 76" fill="none" stroke="#000000" stroke-width="0.9" marker-end="url(#tikz-arr-0)"/>
+<path d="M 229.5 106 L 229.5 138" fill="none" stroke="#000000" stroke-width="0.9" marker-end="url(#tikz-arr-0)"/>
+<path d="M 229.5 168 L 229.5 200" fill="none" stroke="#000000" stroke-width="0.9" marker-end="url(#tikz-arr-0)"/>
+<path d="M 229.5 244 L 229.5 276" fill="none" stroke="#000000" stroke-width="0.9" marker-end="url(#tikz-arr-0)"/>
+<path d="M 229.5 320 L 229.5 352" fill="none" stroke="#000000" stroke-width="0.9" marker-end="url(#tikz-arr-0)"/>
+<rect x="158.3" y="14" width="142.4" height="30" fill="#ffffff" stroke="#000000" stroke-width="0.9"/>
+<text x="229.5" y="32.9" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="11.5" fill="#000000"><tspan x="229.5">Wheel world (x, y, -z)</tspan></text>
+<rect x="27.4" y="76" width="404.2" height="30" fill="#ffffff" stroke="#000000" stroke-width="0.9"/>
+<text x="229.5" y="94.9" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="11.5" fill="#000000"><tspan x="229.5">resolve_track_sector: walk node-&gt;prev / node-&gt;next boundary planes</tspan></text>
+<rect x="14" y="138" width="431" height="30" fill="#ffffff" stroke="#000000" stroke-width="0.9"/>
+<text x="229.5" y="156.9" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="11.5" fill="#000000"><tspan x="229.5">find_grid_face_at_xz: index 4x4 FaceGrid cell (miss searches ±8 sectors)</tspan></text>
+<rect x="82.1" y="200" width="294.8" height="44" fill="#ffffff" stroke="#000000" stroke-width="0.9"/>
+<text x="229.5" y="218.4" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="11.5" fill="#000000"><tspan x="229.5">COP2 GTE NCLIP (c2 0x1400006): 4-edge</tspan><tspan x="229.5" dy="15">hardware sign test overlapped with vertex decode</tspan></text>
+<rect x="104.3" y="276" width="250.4" height="44" fill="#ffffff" stroke="#000000" stroke-width="0.9"/>
+<text x="229.5" y="294.4" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="11.5" fill="#000000"><tspan x="229.5">interpolate_track_face_height: 4-triangle</tspan><tspan x="229.5" dy="15">centroid split + 64-bit barycentric plane</tspan></text>
+<rect x="80.8" y="352" width="297.5" height="44" fill="#ffffff" stroke="#000000" stroke-width="0.9"/>
+<text x="229.5" y="370.4" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="11.5" fill="#000000"><tspan x="229.5">race_apply_wheel_surface_results: NTSC 2-tap</tspan><tspan x="229.5" dy="15">FIR vs PAL IIR + sinusoidal ripple + surface flags</tspan></text>
+</svg>
+</div>
+</figure>
+<ul>
+<li><strong>Sector tracking and initial placement:</strong> <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/course/track_geometry_queries.c#L436"><code>resolve_track_sector()</code></a> walks backward along <code>node-&gt;prev</code> until on or ahead of the sector entry plane, then forward along <code>node-&gt;next</code> until behind the exit plane. Initial placement (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/course/track_geometry_queries.c#L397"><code>find_nearest_track_sector()</code></a>) scores sectors with the multiplierless sorted-component 3D norm approximation <code>dx + (dy &gt;&gt; 1) + (dz &gt;&gt; 2)</code>.</li>
+<li><strong>GTE hardware point-in-polygon (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/course/track_geometry_queries.c#L70"><code>find_grid_face_at_xz()</code></a>):</strong> Indexes the sector&#39;s 4×4 <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/course/track_geometry_queries.c#L13"><code>FaceGrid</code></a> cell and issues PlayStation GTE&#39;s 2D backface-culling instruction <code>NCLIP</code> (<code>c2 0x1400006</code>) to sign-test all four edges of candidate triangles and quads in hardware while overlapping vertex decoding with GTE latency. On a cell miss, it searches alternating <code>prev</code>/<code>next</code> nodes up to 8 sectors away before returning void (<code>surface = 7</code>, <code>height = 0x7FFFFFFF</code>).</li>
+<li><strong>Quad centroid height interpolation (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/course/track_geometry_queries.c#L206"><code>interpolate_track_face_height()</code></a>):</strong> Splits quads into four triangles meeting at their centroid <code>(p0 + p1 + p2 + p3) &gt;&gt; 2</code> before 64-bit barycentric plane evaluation so banked turns never exhibit diagonal fold creases.</li>
+<li><strong>NTSC FIR vs PAL IIR smoothing and procedural surface ripples (<code>race_progress.c</code>):</strong> <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/session/race_progress.c#L510"><code>race_apply_wheel_surface_results()</code></a> filters wheel contact height using a 2-tap FIR boxcar average <code>(h + w-&gt;last_height) &gt;&gt; 5</code> on NTSC, but switches to a first-order recursive IIR filter <code>((h &gt;&gt; 4) + w-&gt;height) &gt;&gt; 1</code> on PAL (<code>GT2_VIDEO_PAL</code>). Surface bitfields unpack material (<code>0..7</code>), detail (<code>0..3</code>), and pit-lane membership (bit <code>1</code>, setting <code>car-&gt;flags |= 0x10</code>); surface <code>6</code> remaps to <code>5</code> while counting off-course wheels (<code>car-&gt;impact_state_latched = 2</code> triggers license disqualification). Non-zero entries in <code>race_surface_wave_amplitude[surface]</code> inject a 2D sinusoidal ripple <code>amp * speed_scale * (sin(freq * x) + cos(freq * z))</code> directly into suspension contact height, scaling linearly up to ~180 km/h.</li>
+</ul>
+<h2 id="nine-phase-collision-pipeline">Nine-phase collision pipeline</h2>
+<p><a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/physics/car_proximity_and_wall_collision.c#L427"><code>race_update_car_collisions()</code></a> executes a nine-phase pipeline every simulation tick once the
+pre-race countdown finishes:</p>
+<h3 id="swept-four-corner-wall-probes-test_track_node_wall_probes">Swept four-corner wall probes (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/course/track_geometry_queries.c#L286"><code>test_track_node_wall_probes()</code></a>)</h3>
+<ol>
+<li><strong>Scratchpad staging (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/physics/car_collision_and_time_scaling.c#L788"><code>car_probe_corner_wall_hits()</code></a>):</strong> Writes all four chassis corner trajectories <code>(prev -&gt; cur)</code> into Scratchpad (<code>0x1F800004</code>) and searches up to 8 sectors forward and backward (capped at 16 m cumulative span).</li>
+<li><strong>COP2 <code>MVMVA</code> parallel segment tests (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/course/track_geometry_queries.c#L286"><code>test_track_node_wall_probes()</code></a>):</strong> Packs probe endpoints into GTE vector/matrix registers and runs unshifted <code>MVMVA</code> (<code>c2 0x406012</code> / <code>0x42E012</code>) to evaluate 2D cross-product straddle tests across all four corner segments in parallel, returning the earliest Q12 hit fraction <code>t</code> and wall tangent.</li>
+<li><strong>Rewind and inward separation (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/physics/car_proximity_and_wall_collision.c#L257"><code>race_car_advance_and_test_wall_contact()</code></a>):</strong> Rewinds <code>(pos, yaw)</code> by <code>(4096 - t) * delta</code> and nudges the car inward along the wall normal by 6.25 cm (<code>256</code> Q12).</li>
+<li><strong>Inelastic tangent projection and peak-hold speed scrub (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/physics/car_proximity_and_wall_collision.c#L328"><code>car_resolve_wall_impact()</code></a>):</strong> Projects planar velocity onto the wall tangent with zero elastic rebound. Normal impact velocity is compared against a decaying 3-second peak-hold register (<code>car-&gt;impact</code>), scrubbing velocity toward 60% (tarmac) or 30% (rally) only on new peak impacts so continuous wall grinding does not compound every tick.</li>
+<li><strong>Mechanical damage and license failure:</strong> Under rule class 2, normal wall hits <code>&gt;= 30 km/h</code> accumulate <code>impact_damage</code> on the struck wheel (bending its steering angle up to ~22.4° until pitted); in license tests (rule class 1), hits exceeding ~60 km/h (tarmac) or ~91 km/h (rally) immediately fail the test (<code>reason = 5</code>).</li>
+</ol>
+<h3 id="car-to-car-impacts-and-overlap-pushout-car_collision_and_time_scalingc">Car-to-car impacts and overlap pushout (<code>car_collision_and_time_scaling.c</code>)</h3>
+<ol>
+<li><strong>Local-frame corner transform (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/physics/car_collision_and_time_scaling.c#L83"><code>race_update_car_collision_corners()</code></a>):</strong> Transforms every car <code>j</code>&#39;s four corners into car <code>i</code>&#39;s local frame inside <code>g_race_car_collision_cache</code> (culling outside <code>|dz| &lt;= 2 m</code>, <code>|dx|, |dy| &lt;= 16 m</code>) and computes 4-bit Cohen-Sutherland edge outcodes.</li>
+<li><strong>Exact edge crossings (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/physics/car_collision_and_time_scaling.c#L182"><code>collision_find_first_corner_edge_hit()</code></a>):</strong> Evaluates exact Q12 edge intersections whenever <code>!(prev_outcode &amp; cur_outcode)</code>.</li>
+<li><strong>Time-scale-weighted massless impulse (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/physics/car_collision_and_time_scaling.c#L293"><code>race_resolve_car_collision_impulses()</code></a>):</strong> Picks the earliest hit in pair <code>(i, j)</code> and computes <code>speed = (s_a * (n · v_a) - s_b * (n · v_b)) / (s_a + s_b)</code> where <code>s_a</code> and <code>s_b</code> are each car&#39;s Q12 rubber-banding time scale (<code>car-&gt;scale</code>), not vehicle mass. Both cars receive equal and opposite velocity updates <code>∓speed * n</code> (zero restitution), transferring blocked nudges to the free car if one car is pinned against a wall.</li>
+<li><strong>Shrunken-box overlap separation (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/physics/car_collision_and_time_scaling.c#L514"><code>race_compute_car_overlap_corrections()</code></a>):</strong> Detects corners penetrating a 15/16-shrunken bounding box and accumulates symmetric separation forces up to 78,400 N (~8,000 kgf) along the dominant local axis, applied via <code>inv_mass * dt</code> on the next tick.</li>
+</ol>
+<h2 id="standings-ai-and-replay-integration">Standings, AI, and replay integration</h2>
+<p><a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/course/track_geometry_queries.c#L510"><code>interpolate_track_distance()</code></a> (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/session/race_progress.c"><code>src/OVL0_RACE/session/race_progress.c</code></a>, <code>car_spec_and_init.c</code>) maps each
+car onto Q16 lap distance, and <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/session/race_progress.c#L61"><code>race_update_car_positions()</code></a> insertion-sorts
+<code>g_race_car_rank_order[6]</code> by <code>(adjusted_lap, track_dist)</code>, subtracting 1 whenever
+<code>CAR_FLAG_PRE_START_LAP</code> (bit 1) is set so reversing across start/finish never grants a phantom
+lap. <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/physics/car_proximity_and_wall_collision.c#L71"><code>race_update_car_pair_proximity()</code></a> feeds both slipstream draft and the AI&#39;s 8-zone traffic
+awareness map, while <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/physics/car_collision_and_time_scaling.c#L965"><code>car_update_time_step()</code></a> scales each car&#39;s physics <code>dt</code> for rubber-banding
+(see <a href="systems--ai-lines-and-pit-strategy.html">AI lines and pit strategy</a> and
+<a href="systems--race-rules-and-session-lifecycle.html">race rules and session lifecycle</a>).</p>
+<p class="evidence-block"><span class="evidence-label">Sources:</span> <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/course/track_geometry_queries.c"><code>src/OVL0_RACE/course/track_geometry_queries.c</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/physics/car_proximity_and_wall_collision.c"><code>src/OVL0_RACE/physics/car_proximity_and_wall_collision.c</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/physics/car_collision_and_time_scaling.c"><code>src/OVL0_RACE/physics/car_collision_and_time_scaling.c</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/session/race_progress.c"><code>src/OVL0_RACE/session/race_progress.c</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/physics/car_spec_and_init.c"><code>src/OVL0_RACE/physics/car_spec_and_init.c</code></a>.</p>
+</article>
+<footer class="running-foot">
+<a class="foot-prev" href="systems--engine-drivetrain-and-suspension.html">&larr; 15. Engine curves, drivetrains, tires, and suspension</a>
+<a class="foot-center" href="../index.html#contents">Contents</a>
+<a class="foot-next" href="systems--ai-lines-and-pit-strategy.html">17. AI racing lines, overtaking, and pit strategy &rarr;</a>
+</footer>
+</main>
+</body>
+</html>

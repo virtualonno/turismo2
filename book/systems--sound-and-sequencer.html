@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>24-voice SPU sound engine and SEQG sequencer | Gran Turismo 2 Technical Reference</title>
+<meta name="description" content="Gran Turismo 2 bypasses Sony&#39;s LIBSPU and LIBSND, driving PlayStation SPU hardware (0x1F801C00..0x1F801DFF) and DMA Channel 4 (0x1F8010C0..0x1F8010C8)...">
+<meta name="robots" content="index, follow">
+<link rel="canonical" href="https://virtualonno.github.io/turismo2/book/systems--sound-and-sequencer.html">
+<meta property="og:url" content="https://virtualonno.github.io/turismo2/book/systems--sound-and-sequencer.html">
+<meta property="og:type" content="article">
+<meta property="og:title" content="24-voice SPU sound engine and SEQG sequencer | Gran Turismo 2 Technical Reference">
+<meta property="og:description" content="Gran Turismo 2 bypasses Sony&#39;s LIBSPU and LIBSND, driving PlayStation SPU hardware (0x1F801C00..0x1F801DFF) and DMA Channel 4 (0x1F8010C0..0x1F8010C8)...">
+<meta property="og:image" content="https://virtualonno.github.io/turismo2/assets/social-preview.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="24-voice SPU sound engine and SEQG sequencer | Gran Turismo 2 Technical Reference">
+<meta name="twitter:description" content="Gran Turismo 2 bypasses Sony&#39;s LIBSPU and LIBSND, driving PlayStation SPU hardware (0x1F801C00..0x1F801DFF) and DMA Channel 4 (0x1F8010C0..0x1F8010C8)...">
+<meta name="twitter:image" content="https://virtualonno.github.io/turismo2/assets/social-preview.png">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"TechArticle","headline":"24-voice SPU sound engine and SEQG sequencer","description":"Gran Turismo 2 bypasses Sony's LIBSPU and LIBSND, driving PlayStation SPU hardware (0x1F801C00..0x1F801DFF) and DMA Channel 4 (0x1F8010C0..0x1F8010C8)...","url":"https://virtualonno.github.io/turismo2/book/systems--sound-and-sequencer.html","isPartOf":{"@type":"WebSite","name":"Gran Turismo 2","url":"https://virtualonno.github.io/turismo2/"},"image":"https://virtualonno.github.io/turismo2/assets/social-preview.png","dateModified":"2027-01-01T19:59:09Z"},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Gran Turismo 2","item":"https://virtualonno.github.io/turismo2/"},{"@type":"ListItem","position":2,"name":"Systems"},{"@type":"ListItem","position":3,"name":"24-voice SPU sound engine and SEQG sequencer","item":"https://virtualonno.github.io/turismo2/book/systems--sound-and-sequencer.html"}]}]}</script>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main class="page">
+<header class="running-head">
+<a href="../index.html#contents">&larr; Contents</a>
+<span class="running-title">Chapter 19. 24-voice SPU sound engine and SEQG sequencer</span>
+</header>
+<header class="chapter-head">
+<p class="chapter-label">Chapter 19</p>
+<h1 id="24-voice-spu-sound-engine-and-seqg-sequencer">24-voice SPU sound engine and SEQG sequencer</h1>
+</header>
+<article class="prose chapter-prose" style="--ch-prefix: &quot;19.&quot;;">
+<p>Gran Turismo 2 bypasses Sony&#39;s <code>LIBSPU</code> and <code>LIBSND</code>, driving PlayStation SPU hardware
+(<code>0x1F801C00..0x1F801DFF</code>) and DMA Channel 4 (<code>0x1F8010C0..0x1F8010C8</code>) directly from an in-house
+24-voice driver in <code>RESIDENT</code>. Unlike Gran Turismo 1&#39;s SGI IDO-compiled sound module, GT2 compiles
+its C audio engine under GCC 2.8.1 (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/audio/sound_driver.c"><code>src/RESIDENT/audio/sound_driver.c</code></a>, <code>seq_control.c</code>,
+<code>seq_fade.c</code>, <code>voice_pan.c</code>, <code>sound_tables.c</code>, <code>spu_init_hardware.c</code>, <code>spu_dma_transfer.c</code>) while
+keeping the interrupt-sensitive voice-pool primitives in hand-written MIPS assembly
+(<code>sound_voice_alloc.s</code>, <code>sound_voice_control.s</code>, <code>sound_voice_mute.s</code>, <code>dma_wait.s</code>).</p>
+<h2 id="hardware-setup-dma4-and-spu-ram-allocation">Hardware setup, DMA4, and SPU RAM allocation</h2>
+<p><a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/audio/spu_init_hardware.c#L12"><code>spu_init_hardware_body()</code></a> (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/audio/spu_init_hardware.c"><code>src/RESIDENT/audio/spu_init_hardware.c</code></a>, entered via
+<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/include/psx_thunks.h#L179"><code>PSX_ENTRY_spu_init_hardware</code></a>) enables DMA Channel 4 (<code>DPCR |= 0x000B0000</code>), registers
+<code>DMACallback(4, spu_dma_complete)</code>, silences all 24 voices and master/CD mixers, sets
+<code>transfer_ctrl = 4</code>, and writes <code>SPUCNT = 0xC001</code> (<code>ENABLE | UNMUTE | CD_MIX</code>). <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/audio/sound_driver.c#L821"><code>sound_init()</code></a>
+(<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/audio/sound_driver.c"><code>src/RESIDENT/audio/sound_driver.c</code></a>) sets master volume <code>0x3FFF</code>, zeroes <code>g_sound_voice_state</code>
+(968 bytes: 24 <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/include/audio/sound_driver.h#L22"><code>Voice</code></a> slots of 40 bytes each plus header), initializes <code>last_voice = 23</code>, and sets
+the 60 Hz (NTSC) or 50 Hz (PAL) tick base via <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/audio/sound_driver.c#L835"><code>sound_set_rate()</code></a>.</p>
+<p>SPU DMA4 transfers (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/audio/spu_dma_transfer.c"><code>src/RESIDENT/audio/spu_dma_transfer.c</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/runtime/dma_wait.s"><code>src/RESIDENT/runtime/dma_wait.s</code></a>) configure
+bus delay <code>0x1F801014</code>, program <code>TSA = spu_address &gt;&gt; 3</code>, round transfers to 64-byte blocks, and
+spin on <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/runtime/dma_wait.s#L64"><code>dma_wait_spu</code></a>. On <code>japan/arcade</code> (<code>!GT2_SPU_DMA_FLUSH_BLOCK</code>), <code>BCR = (size &lt;&lt; 16) | 16</code>;
+all five later discs (<code>GT2_SPU_DMA_FLUSH_BLOCK = 1</code>) append one extra 64-byte flush block
+(<code>((size + 1) &lt;&lt; 16) | 16</code>) to flush the SPU transfer FIFO cleanly.</p>
+<h3 id="512-kib-spu-ram-map">512 KiB SPU RAM map</h3>
+<div class="table-wrap">
+<table>
+<thead>
+<tr><th>SPU RAM range</th><th class="align-right">Size</th><th>Owner</th><th>Notes</th></tr>
+</thead>
+<tbody>
+<tr><td><code>0x00000..0x0100F</code></td><td class="align-right">4,112 B</td><td>Hardware / CD-XA ring</td><td>Reserved SPU capture and CD audio buffers</td></tr>
+<tr><td><code>0x01010..reverb_base</code></td><td class="align-right">~409–507 KiB</td><td>Linear bump allocator (<code>sound_buffer_state</code>)</td><td>Advances in 16-byte steps as <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/audio/sound_driver.c#L197"><code>load_sequence_buffer_file()</code></a> uploads <code>/sound/sys.ins</code>, <code>INST</code>, and <code>ENGN</code> ADPCM banks; races save and restore <code>sound_buffer_state</code> across transient car banks</td></tr>
+<tr><td><code>reverb_base..0x7FFFF</code></td><td class="align-right">Up to 98,368 B</td><td>Hardware reverb work area</td><td>Sized by <code>spu_reverb_work_bases[10]</code> via <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/audio/sound_driver.c#L926"><code>spu_set_reverb_mode()</code></a>, programming all 32 FIR/comb/allpass registers (<code>0x1F801DC0..0x1F801DFF</code>) and computing tap delays dynamically for echo/delay presets 7 and 8</td></tr>
+</tbody>
+</table>
+</div>
+<h2 id="lock-byte-24-voice-pool-protocol">Lock-byte 24-voice pool protocol</h2>
+<p>Main-thread gameplay and the VSync interrupt handler (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/save/resident_replay_dir_and_media.c#L298"><code>update_sound_and_sequences_vsync</code></a>, priority
+<code>0x20000</code>) concurrently mutate all 24 <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/include/audio/sound_driver.h#L22"><code>Voice</code></a> slots without masking interrupts, synchronized by a
+3-state lock byte (<code>Voice.lock</code> at <code>+4</code>):</p>
+<div class="table-wrap">
+<table>
+<thead>
+<tr><th class="align-right"><code>Voice.lock</code></th><th>State</th><th>Concurrency effect</th></tr>
+</thead>
+<tbody>
+<tr><td class="align-right"><code>0</code></td><td>Unlocked</td><td>Eligible for allocation, priority stealing, and VSync register flushing</td></tr>
+<tr><td class="align-right"><code>1</code></td><td>Handle-locked</td><td>Blocks concurrent <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/audio/sound_voice_alloc.s#L14"><code>voice_alloc()</code></a> stealing while verifying <code>v-&gt;handle</code>; VSync <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/audio/sound_driver.c#L504"><code>sound_flush_voices()</code></a> still flushes this voice</td></tr>
+<tr><td class="align-right"><code>2</code></td><td>Write-barrier</td><td><a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/audio/sound_driver.c#L504"><code>sound_flush_voices()</code></a> skips the slot entirely so VSync cannot observe torn multi-word pitch/volume/ADSR updates</td></tr>
+</tbody>
+</table>
+</div>
+<p><code>voice_alloc(prio)</code> (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/audio/sound_voice_alloc.s"><code>src/RESIDENT/audio/sound_voice_alloc.s</code></a>) scans round-robin from
+<code>(last_voice + 1) % 24</code> for <code>lock == 0 &amp;&amp; active == 0</code>, claims <code>lock = 1</code>, and re-verifies
+<code>active == 0</code>. If all 24 hardware voices are occupied, pass 2 steals an active voice with
+<code>v-&gt;prio &gt;= req_prio</code> (lower numeric priority = higher importance), ranking victims by lowest
+importance (<code>prio</code>), releasing state (<code>keyon == 0 &amp;&amp; trig == 0</code>), and oldest <code>age</code>, then writing
+<code>-1</code> into the evicted owner&#39;s handle. <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/audio/sound_voice_alloc.s#L122"><code>voice_start()</code></a> and <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/audio/sound_voice_control.s#L18"><code>voice_set_priority()</code></a> /
+<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/audio/sound_voice_control.s#L49"><code>voice_set_pitch()</code></a> / <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/audio/sound_voice_control.s#L83"><code>voice_set_volume()</code></a> / <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/audio/sound_voice_control.s#L117"><code>voice_key_off()</code></a> / <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/audio/sound_voice_control.s#L147"><code>voice_release()</code></a> /
+<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/audio/sound_voice_mute.s#L14"><code>sound_voice_set_mute_flag()</code></a> (<code>sound_voice_alloc.s</code>, <code>sound_voice_control.s</code>,
+<code>sound_voice_mute.s</code>) elevate to <code>lock = 2</code> during multi-field updates, releasing the lock and
+committing dirty/trigger bits in a single atomic 32-bit word store (<code>sw $00010700, 4(a0)</code>) or
+restoring the saved lock byte inside the <code>jr $ra</code> branch delay slot (<code>sb v1, 4(v0)</code>).</p>
+<p>On every VSync, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/save/resident_replay_dir_and_media.c#L298"><code>update_sound_and_sequences_vsync()</code></a> (registered at priority <code>0x20000</code> in
+<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/save/resident_replay_dir_and_media.c"><code>src/RESIDENT/save/resident_replay_dir_and_media.c</code></a>) calls <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/audio/sound_driver.c#L493"><code>sound_update()</code></a> -&gt; <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/audio/sound_driver.c#L504"><code>sound_flush_voices()</code></a>
+before <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/audio/sound_driver.c#L736"><code>seq_update()</code></a>. <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/audio/sound_driver.c#L504"><code>sound_flush_voices()</code></a> (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/audio/sound_driver.c"><code>src/RESIDENT/audio/sound_driver.c</code></a>) skips any slot
+held at <code>lock == 2</code>, retires slots whose hardware <code>envx == 0</code> or <code>elapsed &gt; timer</code>, and writes SPU
+MMIO in strict hardware order: <code>KOFF</code>, then dirty voice parameters (<code>pitch</code>, <code>vol</code>, <code>adsr</code>, <code>ssa</code>),
+then <code>KON</code>, then <code>EON</code> (reverb mask). Meanwhile, <code>MUSIC.DAT</code> CD-XA streams feed the SPU&#39;s hardware
+CD mixer directly (<code>SPUCNT</code> bit 0) while DMA4 uploads transient ADPCM wavebanks during loading:</p>
+<figure class="diagram-figure dsl-timing">
+<div class="diagram-scroll" tabindex="0">
+<svg class="tikz-diagram tikz-dsl" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 715.8 355.6" width="715.8" height="355.6" role="img" aria-label="24-voice SPU lock-byte mutation, CD-XA mixing, and VSync flush cadence">
+<defs>
+<marker id="tm-arr-0" viewBox="0 0 10 9" refX="8.5" refY="4.5" markerWidth="6.5" markerHeight="5.5" orient="auto"><path d="M 0 1 L 9 4.5 L 0 8 L 2.2 4.5 Z" fill="#000000"/></marker>
+</defs>
+<text x="357.9" y="18" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="12" font-weight="700" fill="#000000">24-voice SPU lock-byte mutation, CD-XA mixing, and VSync flush cadence</text>
+<line x1="153.8" y1="50" x2="153.8" y2="331.6" stroke="#d0d0d0" stroke-width="0.7" stroke-dasharray="2,3"/>
+<text x="153.8" y="44" text-anchor="middle" font-family='"CMU Typewriter Text", "Latin Modern Mono", "Consolas", "Courier New", monospace' font-size="8.5" fill="#333333">0</text>
+<line x1="261.8" y1="50" x2="261.8" y2="331.6" stroke="#d0d0d0" stroke-width="0.7" stroke-dasharray="2,3"/>
+<text x="261.8" y="44" text-anchor="middle" font-family='"CMU Typewriter Text", "Latin Modern Mono", "Consolas", "Courier New", monospace' font-size="8.5" fill="#333333">0.4</text>
+<line x1="369.8" y1="50" x2="369.8" y2="331.6" stroke="#d0d0d0" stroke-width="0.7" stroke-dasharray="2,3"/>
+<text x="369.8" y="44" text-anchor="middle" font-family='"CMU Typewriter Text", "Latin Modern Mono", "Consolas", "Courier New", monospace' font-size="8.5" fill="#333333">0.8</text>
+<line x1="477.8" y1="50" x2="477.8" y2="331.6" stroke="#d0d0d0" stroke-width="0.7" stroke-dasharray="2,3"/>
+<text x="477.8" y="44" text-anchor="middle" font-family='"CMU Typewriter Text", "Latin Modern Mono", "Consolas", "Courier New", monospace' font-size="8.5" fill="#333333">1.2</text>
+<line x1="585.8" y1="50" x2="585.8" y2="331.6" stroke="#d0d0d0" stroke-width="0.7" stroke-dasharray="2,3"/>
+<text x="585.8" y="44" text-anchor="middle" font-family='"CMU Typewriter Text", "Latin Modern Mono", "Consolas", "Courier New", monospace' font-size="8.5" fill="#333333">1.6</text>
+<line x1="693.8" y1="50" x2="693.8" y2="331.6" stroke="#d0d0d0" stroke-width="0.7" stroke-dasharray="2,3"/>
+<text x="693.8" y="44" text-anchor="middle" font-family='"CMU Typewriter Text", "Latin Modern Mono", "Consolas", "Courier New", monospace' font-size="8.5" fill="#333333">2</text>
+<text x="693.8" y="346.6" text-anchor="end" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="9" font-style="italic" fill="#444444">(VSync ticks (16.67 ms NTSC / 20 ms PAL))</text>
+<line x1="12" y1="50" x2="693.8" y2="50" stroke="#000000" stroke-width="0.6"/>
+<text x="143.8" y="110.2" text-anchor="end" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="10" font-weight="700" fill="#000000">Main thread</text>
+<line x1="12" y1="161.2" x2="693.8" y2="161.2" stroke="#000000" stroke-width="0.6"/>
+<text x="143.8" y="232.6" text-anchor="end" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="10" font-weight="700" fill="#000000">VSync audio IRQ</text>
+<line x1="12" y1="283.6" x2="693.8" y2="283.6" stroke="#000000" stroke-width="0.6"/>
+<text x="143.8" y="308.6" text-anchor="end" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="10" font-weight="700" fill="#000000">SPU hardware + CD-XA</text>
+<line x1="12" y1="331.6" x2="693.8" y2="331.6" stroke="#000000" stroke-width="0.8"/>
+<rect x="180.8" y="89.2" width="94.5" height="36" fill="#ffffff" stroke="#000000" stroke-width="1.0"/>
+<text x="228.1" y="104.4" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="8.8" fill="#000000">voice_alloc</text>
+<text x="228.1" y="116.4" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="8.8" fill="#000000">(lock=1)</text>
+<rect x="275.3" y="89.2" width="94.5" height="36" fill="#f0f0f0" stroke="#000000" stroke-width="1.0"/>
+<text x="322.6" y="104.4" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="8.8" fill="#000000">voice_set_*</text>
+<text x="322.6" y="116.4" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="8.8" fill="#000000">(lock=2 -&gt; 0)</text>
+<rect x="153.8" y="291.6" width="540" height="28" fill="#ffffff" stroke="#000000" stroke-width="1.0"/>
+<text x="423.8" y="308.8" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="9.2" fill="#000000">Continuous 24-voice ADPCM + CD-XA mix</text>
+<polygon points="423.8,224.6 428.8,229.6 423.8,234.6 418.8,229.6" fill="#000000"/>
+<rect x="423.8" y="211.6" width="94.5" height="36" fill="#dcdcdc" stroke="#000000" stroke-width="1.0"/>
+<text x="471.1" y="232.6" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="8.5" font-weight="700" fill="#000000">2</text>
+<rect x="518.3" y="211.6" width="81" height="36" fill="#f0f0f0" stroke="#000000" stroke-width="1.0"/>
+<text x="558.8" y="226.8" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="8.8" fill="#000000">seq_update</text>
+<text x="558.8" y="238.8" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="8.8" fill="#000000">(SEQG ticks)</text>
+<rect x="612.8" y="89.2" width="81" height="36" fill="#ffffff" stroke="#000000" stroke-width="1.0"/>
+<text x="653.3" y="110.2" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="8.5" font-weight="700" fill="#000000">3</text>
+<path d="M 363.8 125.2 L 363.8 145.2 L 429.8 145.2 L 429.8 211.6" fill="none" stroke="#000000" stroke-width="0.9" stroke-dasharray="3,2" marker-end="url(#tm-arr-0)"/>
+<rect x="437.8" y="138.2" width="73.1" height="14" rx="2" fill="#ffffff" fill-opacity="0.96"/>
+<text x="474.4" y="148.2" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="8.6" font-style="italic" fill="#000000">lock=0 visible</text>
+<path d="M 471.1 247.6 L 471.1 267.6 L 423.8 267.6 L 423.8 291.6" fill="none" stroke="#000000" stroke-width="0.9" stroke-dasharray="3,2" marker-end="url(#tm-arr-0)"/>
+<rect x="479.1" y="260.6" width="61.7" height="14" rx="2" fill="#ffffff" fill-opacity="0.96"/>
+<text x="509.9" y="270.6" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="8.6" font-style="italic" fill="#000000">MMIO latch</text>
+<line x1="653.3" y1="89.2" x2="653.3" y2="77.2" stroke="#555555" stroke-width="0.8"/>
+<rect x="528.3" y="58" width="165.5" height="19.2" rx="2" fill="#ffffff" fill-opacity="0.96" stroke="#888888" stroke-width="0.7"/>
+<text x="534.3" y="69.3" text-anchor="start" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="8.6" fill="#000000">3. Next frame engine/SFX updates</text>
+<path d="M 423.8 224.6 L 423.8 206.5 L 411.8 206.5 L 411.8 188.4" fill="none" stroke="#555555" stroke-width="0.8"/>
+<rect x="284.1" y="169.2" width="135.8" height="19.2" rx="2" fill="#ffffff" fill-opacity="0.96" stroke="#888888" stroke-width="0.7"/>
+<text x="290.1" y="180.5" text-anchor="start" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="8.6" fill="#000000">1. VSync IRQ (prio 0x20000)</text>
+<line x1="471.1" y1="211.6" x2="471.1" y2="199.6" stroke="#555555" stroke-width="0.8"/>
+<rect x="439.8" y="169.2" width="143.4" height="30.4" rx="2" fill="#ffffff" fill-opacity="0.96" stroke="#888888" stroke-width="0.7"/>
+<text x="445.8" y="180.5" text-anchor="start" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="8.6" fill="#000000">2. sound_flush_voices: KOFF</text>
+<text x="445.8" y="191.7" text-anchor="start" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="8.6" fill="#000000">-&gt; params -&gt; KON -&gt; EON</text>
+</svg>
+</div>
+<figcaption><strong>Figure 19.1:</strong> Main-thread callers elevate Voice.lock to 2 across multi-word mutations so the VSync handler (priority 0x20000) never flushes torn parameters.</figcaption>
+</figure>
+<h2 id="seqg-16-track-sequencer-and-bresenham-fade-bug"><code>SEQG</code> 16-track sequencer and Bresenham fade bug</h2>
+<p><code>g_seq_state</code> (724 B; <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/audio/sound_driver.c"><code>src/RESIDENT/audio/sound_driver.c</code></a>, <code>seq_control.c</code>, <code>seq_fade.c</code>,
+<code>voice_pan.c</code>, <code>sound_tables.c</code>) manages active 16-track <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/include/audio/sound_driver.h#L221"><code>GtosSequence</code></a> streams and 25 polyphonic
+<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/include/audio/sound_driver.h#L234"><code>GtosSeqSlot</code></a> entries feeding the 24 hardware voices:</p>
+<ul>
+<li><strong>NTSC / PAL tempo base:</strong> <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/audio/seq_control.c#L35"><code>seq_open()</code></a> computes <code>step = 480,000,000 / rate</code> (<code>8,000,000</code> at 60 Hz NTSC, <code>9,600,000</code> at 50 Hz PAL) so menu and UI sequences play at identical tempo in both regions.</li>
+<li><strong>Event opcodes (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/audio/sound_driver.c#L664"><code>seq_step_tracks()</code></a>):</strong> Decodes MIDI-style 7-bit VLQ delta times across note-on (<code>0x80..0xFF</code> with quadratic velocity, 128-entry equal-power <code>voice_pan_table</code>, and 384-entry <code>voice_pitch_table</code> at 32 steps per semitone), 14-bit pitch bend (<code>0x40..0x7F</code>), 4-level short/long loops (<code>0x20..0x3F</code>, opcodes 1 and 2), program change (3), channel volume (4), pan (5), and 24-bit tempo (6).</li>
+<li><strong>Preserved fade bug (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/audio/seq_fade.c#L46"><code>seq_fade_tick()</code></a> in <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/audio/seq_fade.c"><code>src/RESIDENT/audio/seq_fade.c</code></a>):</strong> Tests <code>if (f-&gt;err_dec &lt; 0)</code> instead of <code>if (f-&gt;err &lt; 0)</code>, leaving the Bresenham fractional correction branch unreachable (<a href="findings.html#broken-bresenham-error-test-in-sequence-volume-fades">findings.md</a>).</li>
+</ul>
+<h2 id="direct-spu-dma4-lock-byte-pool-and-seqg-pipeline">Direct SPU DMA4, lock-byte pool, and <code>SEQG</code> pipeline</h2>
+<figure class="diagram-figure">
+<div class="diagram-scroll" tabindex="0">
+<svg class="tikz-diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 706.7 644.5" width="706.7" height="644.5" role="img" aria-label="Flowchart">
+<defs>
+<marker id="tikz-arr-1" viewBox="0 0 10 9" refX="8.5" refY="4.5" markerWidth="7.5" markerHeight="6.5" orient="auto"><path d="M 0 1 L 9 4.5 L 0 8 L 2.2 4.5 Z" fill="#000000"/></marker>
+<marker id="tikz-arr-s-1" viewBox="0 0 10 9" refX="1.5" refY="4.5" markerWidth="7.5" markerHeight="6.5" orient="auto"><path d="M 10 1 L 1 4.5 L 10 8 L 7.8 4.5 Z" fill="#000000"/></marker>
+</defs>
+<rect x="14" y="243.5" width="316.7" height="255" fill="none" stroke="#333333" stroke-width="0.85" stroke-dasharray="4,3"/>
+<rect x="20" y="236" width="208.4" height="17" fill="#ffffff" stroke="none"/>
+<text x="24" y="247" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="10.5" font-style="italic" fill="#000000"><tspan x="24">Sample Upload &amp; SPU RAM (512 KiB)</tspan></text>
+<rect x="170.4" y="25.5" width="365.8" height="186" fill="none" stroke="#333333" stroke-width="0.85" stroke-dasharray="4,3"/>
+<rect x="176.4" y="18" width="180.2" height="17" fill="#ffffff" stroke="none"/>
+<text x="180.4" y="29" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="10.5" font-style="italic" fill="#000000"><tspan x="180.4">Main-thread &amp; VSync Producers</tspan></text>
+<rect x="352.7" y="289" width="340" height="164" fill="none" stroke="#333333" stroke-width="0.85" stroke-dasharray="4,3"/>
+<rect x="358.7" y="281.5" width="264.9" height="31" fill="#ffffff" stroke="none"/>
+<text x="362.7" y="292.5" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="10.5" font-style="italic" fill="#000000"><tspan x="362.7">24-Voice Lock-Byte Pool</tspan><tspan x="362.7" dy="14">(g_sound_voice_state, 968 B; sound_voice_*.s)</tspan></text>
+<rect x="158.9" y="542.5" width="388.9" height="88" fill="none" stroke="#333333" stroke-width="0.85" stroke-dasharray="4,3"/>
+<rect x="164.9" y="535" width="372.9" height="17" fill="#ffffff" stroke="none"/>
+<text x="168.9" y="546" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="10.5" font-style="italic" fill="#000000"><tspan x="168.9">VSync Handler (update_sound_and_sequences_vsync, prio 0x20000)</tspan></text>
+<path d="M 172.3 317.5 L 172.3 349.5" fill="none" stroke="#000000" stroke-width="0.9" marker-end="url(#tikz-arr-1)"/>
+<path d="M 172.3 408.5 L 172.3 440.5" fill="none" stroke="#000000" stroke-width="0.9" marker-end="url(#tikz-arr-1)"/>
+<path d="M 522.7 363 L 522.7 395" fill="none" stroke="#000000" stroke-width="0.9" marker-end="url(#tikz-arr-1)"/>
+<path d="M 353.3 99.5 C 353.3 105.5 537.2 105.5 537.2 111.5 L 537.2 317.5 C 537.2 325.3 424.2 325.3 424.2 333" fill="none" stroke="#000000" stroke-width="0.9" marker-end="url(#tikz-arr-1)"/>
+<path d="M 353.3 155.5 C 353.3 161.5 474.7 161.5 474.7 167.5 L 474.7 317.5 C 474.7 325.3 522.7 325.3 522.7 333" fill="none" stroke="#000000" stroke-width="0.9" marker-end="url(#tikz-arr-1)"/>
+<path d="M 353.3 197.5 C 353.3 265.3 621.1 265.3 621.1 333" fill="none" stroke="#000000" stroke-width="0.9" marker-end="url(#tikz-arr-1)"/>
+<path d="M 522.7 439 C 522.7 505.8 463.6 505.8 463.6 572.5" fill="none" stroke="#000000" stroke-width="0.9" marker-end="url(#tikz-arr-1)"/>
+<path d="M 172.3 484.5 C 172.3 528.5 243.1 528.5 243.1 572.5" fill="none" stroke="#000000" stroke-width="0.9" stroke-dasharray="4,3" marker-end="url(#tikz-arr-1)"/>
+<rect x="70.7" y="273.5" width="203.3" height="44" fill="#ffffff" stroke="#000000" stroke-width="0.9"/>
+<text x="172.3" y="291.9" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="11.5" fill="#000000"><tspan x="172.3">load_sequence_buffer_file: INST</tspan><tspan x="172.3" dy="15">/ ENGN ADPCM from CD-ROM</tspan></text>
+<rect x="53.6" y="349.5" width="237.5" height="59" fill="#ffffff" stroke="#000000" stroke-width="0.9"/>
+<text x="172.3" y="367.9" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="11.5" fill="#000000"><tspan x="172.3">spu_dma_transfer (DMA4 0x1F8010C0,</tspan><tspan x="172.3" dy="15">64 B blocks + flush block on late discs)</tspan><tspan x="172.3" dy="15">-&gt; dma_wait_spu / spu_dma_complete</tspan></text>
+<rect x="30" y="440.5" width="284.7" height="44" fill="#ffffff" stroke="#000000" stroke-width="0.9"/>
+<text x="172.3" y="458.9" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="11.5" fill="#000000"><tspan x="172.3">SPU RAM: 0x1010.. bump allocator (16 B step);</tspan><tspan x="172.3" dy="15">top up to 98,368 B reserved for 10 reverb presets</tspan></text>
+<rect x="186.4" y="55.5" width="333.8" height="44" fill="#ffffff" stroke="#000000" stroke-width="0.9"/>
+<text x="353.3" y="73.9" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="11.5" fill="#000000"><tspan x="353.3">SEQG 16-track sequencer (g_seq_state, 25</tspan><tspan x="353.3" dy="15">GtosSeqSlot): 7-bit VLQ, 128-entry pan, 384-entry pitch</tspan></text>
+<rect x="191.5" y="111.5" width="323.7" height="44" fill="#ffffff" stroke="#000000" stroke-width="0.9"/>
+<text x="353.3" y="129.9" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="11.5" fill="#000000"><tspan x="353.3">ENGN dual-voice engine synth (engine_sound_update):</tspan><tspan x="353.3" dy="15">on/off-throttle RPM crossfade</tspan></text>
+<rect x="268" y="167.5" width="170.7" height="30" fill="#ffffff" stroke="#000000" stroke-width="0.9"/>
+<text x="353.3" y="186.4" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="11.5" fill="#000000"><tspan x="353.3">Gameplay &amp; UI SFX callers</tspan></text>
+<rect x="368.9" y="333" width="307.6" height="30" fill="#ffffff" stroke="#000000" stroke-width="0.9"/>
+<text x="522.7" y="351.9" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="11.5" fill="#000000"><tspan x="522.7">voice_alloc (round-robin + priority steal) -&gt; lock = 1</tspan></text>
+<rect x="381.5" y="395" width="282.3" height="44" fill="#ffffff" stroke="#000000" stroke-width="0.9"/>
+<text x="522.7" y="413.4" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="11.5" fill="#000000"><tspan x="522.7">voice_start / voice_set_* -&gt; lock = 2 -&gt; atomic</tspan><tspan x="522.7" dy="15">word store or delay-slot restore lock = 0</tspan></text>
+<rect x="181.1" y="572.5" width="344.5" height="44" fill="#ffffff" stroke="#000000" stroke-width="0.9"/>
+<text x="353.3" y="590.9" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="11.5" fill="#000000"><tspan x="353.3">sound_flush_voices: skip lock == 2; retire envx == 0; write</tspan><tspan x="353.3" dy="15">SPU MMIO strictly: KOFF -&gt; dirty params -&gt; KON -&gt; EON</tspan></text>
+<rect x="138.5" y="514.9" width="122.4" height="17" rx="1.5" fill="#ffffff" stroke="none"/>
+<text x="199.7" y="526.8" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="10" font-style="italic" fill="#000000"><tspan x="199.7">ADPCM SSA pointers</tspan></text>
+</svg>
+</div>
+</figure>
+<p class="evidence-block"><span class="evidence-label">Sources:</span> <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/audio/spu_init_hardware.c"><code>src/RESIDENT/audio/spu_init_hardware.c</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/audio/spu_dma_transfer.c"><code>src/RESIDENT/audio/spu_dma_transfer.c</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/audio/sound_driver.c"><code>src/RESIDENT/audio/sound_driver.c</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/audio/seq_control.c"><code>src/RESIDENT/audio/seq_control.c</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/audio/seq_fade.c"><code>src/RESIDENT/audio/seq_fade.c</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/audio/voice_pan.c"><code>src/RESIDENT/audio/voice_pan.c</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/audio/sound_tables.c"><code>src/RESIDENT/audio/sound_tables.c</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/audio/sound_voice_alloc.s"><code>src/RESIDENT/audio/sound_voice_alloc.s</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/audio/sound_voice_control.s"><code>src/RESIDENT/audio/sound_voice_control.s</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/audio/sound_voice_mute.s"><code>src/RESIDENT/audio/sound_voice_mute.s</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/runtime/dma_wait.s"><code>src/RESIDENT/runtime/dma_wait.s</code></a>.</p>
+</article>
+<footer class="running-foot">
+<a class="foot-prev" href="systems--race-rules-and-session-lifecycle.html">&larr; 18. Race rules, timing clock, and session lifecycle</a>
+<a class="foot-center" href="../index.html#contents">Contents</a>
+<a class="foot-next" href="systems--engine-synth-and-race-audio.html">20. Engine synthesizer, race effects, and XA music &rarr;</a>
+</footer>
+</main>
+</body>
+</html>

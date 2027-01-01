@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Naming conventions and provenance | Gran Turismo 2 Technical Reference</title>
+<meta name="description" content="Gran Turismo 2&#39;s retail executables are stripped of debugging symbols, yet four direct sources of original identifiers survive inside the binaries...">
+<meta name="robots" content="index, follow">
+<link rel="canonical" href="https://virtualonno.github.io/turismo2/book/names.html">
+<meta property="og:url" content="https://virtualonno.github.io/turismo2/book/names.html">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Naming conventions and provenance | Gran Turismo 2 Technical Reference">
+<meta property="og:description" content="Gran Turismo 2&#39;s retail executables are stripped of debugging symbols, yet four direct sources of original identifiers survive inside the binaries...">
+<meta property="og:image" content="https://virtualonno.github.io/turismo2/assets/social-preview.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Naming conventions and provenance | Gran Turismo 2 Technical Reference">
+<meta name="twitter:description" content="Gran Turismo 2&#39;s retail executables are stripped of debugging symbols, yet four direct sources of original identifiers survive inside the binaries...">
+<meta name="twitter:image" content="https://virtualonno.github.io/turismo2/assets/social-preview.png">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"TechArticle","headline":"Naming conventions and provenance","description":"Gran Turismo 2's retail executables are stripped of debugging symbols, yet four direct sources of original identifiers survive inside the binaries...","url":"https://virtualonno.github.io/turismo2/book/names.html","isPartOf":{"@type":"WebSite","name":"Gran Turismo 2","url":"https://virtualonno.github.io/turismo2/"},"image":"https://virtualonno.github.io/turismo2/assets/social-preview.png","dateModified":"2027-01-01T19:59:09Z"},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Gran Turismo 2","item":"https://virtualonno.github.io/turismo2/"},{"@type":"ListItem","position":2,"name":"Appendices"},{"@type":"ListItem","position":3,"name":"Naming conventions and provenance","item":"https://virtualonno.github.io/turismo2/book/names.html"}]}]}</script>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main class="page">
+<header class="running-head">
+<a href="../index.html#contents">&larr; Contents</a>
+<span class="running-title">Appendix D. Naming conventions and provenance</span>
+</header>
+<header class="chapter-head">
+<p class="chapter-label">Appendix D</p>
+<h1 id="naming-conventions-and-provenance">Naming conventions and provenance</h1>
+</header>
+<article class="prose chapter-prose" style="--ch-prefix: &quot;D.&quot;;">
+<p>Gran Turismo 2&#39;s retail executables are stripped of debugging symbols, yet four direct sources of
+original identifiers survive inside the binaries alongside descriptive names chosen across this
+decompilation. This chapter separates binary-proven original spellings from descriptive names
+authored during reconstruction.</p>
+<h2 id="original-names-preserved-in-the-binaries">Original names preserved in the binaries</h2>
+<h3 id="1-gnu-c-281-rtti-type_info-class-names">1. GNU C++ 2.8.1 RTTI (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/include/rtti_cast.h#L8"><code>type_info</code></a>) class names</h3>
+<p>Compiling the 28 game C++ units with <code>-frtti</code> embeds the original authors&#39; exact class names as
+null-terminated strings inside <code>BOOT</code>, <code>RESIDENT</code>, and the overlays. All 18 polymorphic game
+view-loop and menu classes carry their verified retail names (matching
+<a href="systems--view-loops-and-rendering.html">systems/view-loops-and-rendering.md</a>):</p>
+<div class="table-wrap">
+<table>
+<thead>
+<tr><th>Program</th><th>Verified RTTI class names</th></tr>
+</thead>
+<tbody>
+<tr><td><code>BOOT</code></td><td><a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/BOOT/boot_logo_sequence.cpp#L13"><code>VendorBootLogo</code></a></td></tr>
+<tr><td><code>RESIDENT</code></td><td><code>ScreenViewLoop</code>, <code>psxViewLoop</code>, <code>psxViewLoopDoubleBuffer</code></td></tr>
+<tr><td><code>OVL0_RACE</code></td><td><code>RaceViewLoop</code>, <code>RaceDevelopment</code>, <code>QuickMenu</code>, <code>PreQuickMenuIO</code>, <code>RaceMenuLoop</code>, <code>ArcadeRaceLoop</code>, <code>GranTurismoRaceLoop</code></td></tr>
+<tr><td><code>OVL1_TITLE</code></td><td><code>BaseMenu</code></td></tr>
+<tr><td><code>OVL2_ARCADE</code></td><td><a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/include/arcade/arcade_menu.h#L20"><code>ArcadeMenu</code></a>, <code>ArcadeRacingMenu</code></td></tr>
+<tr><td><code>OVL4_GTMENU</code></td><td><code>GTMenu</code>, <code>GTLoadingMenu</code>, <code>GTBattleMenu</code></td></tr>
+<tr><td><code>OVL5_MOVIE</code></td><td><code>psxMovieLoop</code></td></tr>
+</tbody>
+</table>
+</div>
+<h3 id="2-sony-playstation-programmer-tool-runtime-library-46-and-47-symbols-srclib">2. Sony PlayStation Programmer Tool Runtime Library 4.6 and 4.7 symbols (<code>src/lib/</code>)</h3>
+<p>All 173 linked Sony library routines (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/lib/cd/event.c#L18"><code>CdInit</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/lib/cd/s_021.c#L3"><code>CdGetSector</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/lib/card/init.c#L18"><code>InitCARD</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/lib/card/init.c#L38"><code>StartCARD</code></a>,
+<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/lib/libpad/pddirini.c#L6"><code>PadInitDirect</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/lib/libpad/pdent2.c#L4"><code>PadGetState</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/lib/libpad/pdent4.c#L4"><code>PadInfoAct</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/lib/libpad/pdcmd1.c#L4"><code>PadSetAct</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/lib/libpad/pdcmd2.c#L8"><code>PadSetActAlign</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/lib/press/libpress.c#L99"><code>DecDCTReset</code></a>,
+<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/lib/gte/msc00.s#L12"><code>InitGeom</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/lib/etc/vsync.c#L20"><code>VSync</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/lib/etc/intr.c#L77"><code>DMACallback</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/lib/etc/intr.c#L67"><code>ResetCallback</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/lib/api/a81.s#L9"><code>Krom2RawAdd</code></a>, and the remaining linked Sony
+Runtime Library API) retain Sony&#39;s original API names and archive module filenames (<code>pddirini.c</code>, <code>pdmaiini.c</code>,
+<code>a07.s</code>, <code>c171.s</code>, <code>s_014.c</code>).</p>
+<h3 id="3-gcc-281-runtime-and-tinfocc-symbols">3. GCC 2.8.1 runtime and <code>tinfo.cc</code> symbols</h3>
+<p><a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/runtime_ctors.c#L32"><code>__main</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/lib/api/c58.s#L9"><code>_exit</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/libgcc_division.c#L130"><code>__divdi3</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/builtin_delete.c#L4"><code>__builtin_delete</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/rtti_cast.cpp#L55"><code>__rtti_si</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/rtti_cast.cpp#L61"><code>__rtti_user</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/rtti_cast.cpp#L48"><code>__rtti_class</code></a>, and
+the four RTTI runtime classes in <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/rtti_cast.cpp"><code>src/RESIDENT/rtti_cast.cpp</code></a> (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/include/rtti_cast.h#L8"><code>type_info</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/rtti_cast.cpp#L4"><code>__user_type_info</code></a>,
+<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/rtti_cast.cpp#L11"><code>__si_type_info</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/rtti_cast.cpp#L24"><code>__class_type_info</code></a>) follow GNU C/C++ 2.8.1&#39;s <code>libgcc2.c</code> and <code>cp/tinfo.cc</code>
+conventions directly.</p>
+<h3 id="4-embedded-strings-paths-and-diagnostic-messages">4. Embedded strings, paths, and diagnostic messages</h3>
+<p>Runtime strings anchor domain vocabulary directly from Polyphony Digital&#39;s binaries: <code>GT2.VOL</code>,
+<code>GT2.OVL</code>, <code>&quot;/crsmap&quot;</code>, <code>&quot;/carparam/gtmode_race.dat.gz&quot;</code>, <code>&quot;/carparam/gtmode_data_dev.dat.gz&quot;</code>,
+<code>&quot;General01&quot;</code>, <code>&quot;One-Make&quot;</code>, <code>&quot;GET KIDS PRIZE!&quot;</code>, <code>&quot;TEST LANGUAGE SEL&quot;</code>,
+<code>&quot;Stack Overflow (%d bytes)&quot;</code>, <code>&quot;new_paramaS&quot;</code>, and retail track codenames (<code>&quot;testline&quot;</code>,
+<code>&quot;test_in2&quot;</code>, <code>&quot;sprint2&quot;</code>, <code>&quot;Gtest&quot;</code>, <code>&quot;tahiti_test7&quot;</code>).</p>
+<h2 id="descriptive-names-authored-here">Descriptive names authored here</h2>
+<p>Where retail executables preserve no symbol name (the bulk of game C functions, static helpers,
+globals, and struct layouts), descriptive names reflect verified runtime behavior, call-graph role,
+and data layout:</p>
+<ul>
+<li><strong>Subsystem prefixes:</strong> Functions and globals scoped to one overlay or driver begin with a domain prefix (<code>boot_*</code>, <code>race_*</code>, <code>car_*</code>, <code>camera_*</code>, <code>title_*</code>, <code>arcade_*</code>, <code>carprep_*</code>, <code>GTMenu*</code>/<code>gtmenu_*</code>, <code>movie_*</code>, <code>sound_*</code>/<code>voice_*</code>/<code>seq_*</code>/<code>spu_*</code>, <code>card_*</code>, <code>cd_stream_*</code>, <code>volume_*</code>, <code>pad_*</code>, <code>disp_*</code>, <code>gpu_*</code>, <code>ot_pool_*</code>, <code>prim_buf_*</code>).</li>
+<li><strong>Storage scope:</strong> Globals use <code>g_</code> (<code>g_game_state</code>, <code>g_race_context</code>, <code>g_overlay_archive_table</code>, <code>g_overlay_transition_state</code>, <code>g_display_vsync_state</code>, <code>g_card_manager_state</code>, <code>g_pad_ports_state</code>, <code>g_prim_buf_ptr</code>, <code>g_prim_buf_end</code>, <code>g_volume_base_lba</code>, <code>g_gtmenu_sorted_event_names</code>); file-local statics use <code>s_</code> where appropriate.</li>
+<li><strong>C++ members:</strong> Member fields use <code>m_</code> (<code>m_prim_buf</code>, <code>m_ot_pool</code>, <code>m_cur_page</code>, <code>m_frame_interval</code>, <code>m_disp_rect</code>) while preserving verified RTTI class names.</li>
+<li><strong>Capability and manifest macros:</strong> Build variation names the behavior rather than the disc serial (<code>GT2_VIDEO_PAL</code>, <code>GT2_LOCALE_JP</code>, <code>GT2_LOCALE_US</code>, <code>GT2_LOCALE_EU</code>, <code>GT2_LOCALE_WEST</code>, <code>GT2_DISC_ARCADE</code>, <code>GT2_DISC_GT_MODE</code>, <code>GT2_BOUNDED_RANKING_SLOTS</code>, <code>GT2_SPU_DMA_FLUSH_BLOCK</code>).</li>
+<li><strong>Boundary on original spelling:</strong> Descriptive names document verified behavior and binary layout; they are not claims of Polyphony Digital&#39;s lost internal identifier spellings except where backed by RTTI, Sony SDK archives, GCC runtime ABI, or embedded strings.</li>
+</ul>
+</article>
+<footer class="running-foot">
+<a class="foot-prev" href="runtime-verification.html">&larr; C. Runtime verification and relocation shiftability</a>
+<a class="foot-center" href="../index.html#contents">Contents</a>
+<a class="foot-next" href="assembly.html">E. Assembly provenance &rarr;</a>
+</footer>
+</main>
+</body>
+</html>

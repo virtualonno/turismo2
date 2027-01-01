@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Arcade Mode and car preparation bridge | Gran Turismo 2 Technical Reference</title>
+<meta name="description" content="Arcade Mode splits its frontend and pre-race vehicle hydration across two overlays: OVL2_ARCADE runs the 1-Player Road/Rally, 2-Player Battle, Time Trial...">
+<meta name="robots" content="index, follow">
+<link rel="canonical" href="https://virtualonno.github.io/turismo2/book/systems--arcade-and-carprep.html">
+<meta property="og:url" content="https://virtualonno.github.io/turismo2/book/systems--arcade-and-carprep.html">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Arcade Mode and car preparation bridge | Gran Turismo 2 Technical Reference">
+<meta property="og:description" content="Arcade Mode splits its frontend and pre-race vehicle hydration across two overlays: OVL2_ARCADE runs the 1-Player Road/Rally, 2-Player Battle, Time Trial...">
+<meta property="og:image" content="https://virtualonno.github.io/turismo2/assets/social-preview.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Arcade Mode and car preparation bridge | Gran Turismo 2 Technical Reference">
+<meta name="twitter:description" content="Arcade Mode splits its frontend and pre-race vehicle hydration across two overlays: OVL2_ARCADE runs the 1-Player Road/Rally, 2-Player Battle, Time Trial...">
+<meta name="twitter:image" content="https://virtualonno.github.io/turismo2/assets/social-preview.png">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"TechArticle","headline":"Arcade Mode and car preparation bridge","description":"Arcade Mode splits its frontend and pre-race vehicle hydration across two overlays: OVL2_ARCADE runs the 1-Player Road/Rally, 2-Player Battle, Time Trial...","url":"https://virtualonno.github.io/turismo2/book/systems--arcade-and-carprep.html","isPartOf":{"@type":"WebSite","name":"Gran Turismo 2","url":"https://virtualonno.github.io/turismo2/"},"image":"https://virtualonno.github.io/turismo2/assets/social-preview.png","dateModified":"2027-01-01T19:59:09Z"},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Gran Turismo 2","item":"https://virtualonno.github.io/turismo2/"},{"@type":"ListItem","position":2,"name":"Systems"},{"@type":"ListItem","position":3,"name":"Arcade Mode and car preparation bridge","item":"https://virtualonno.github.io/turismo2/book/systems--arcade-and-carprep.html"}]}]}</script>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main class="page">
+<header class="running-head">
+<a href="../index.html#contents">&larr; Contents</a>
+<span class="running-title">Chapter 23. Arcade Mode and car preparation bridge</span>
+</header>
+<header class="chapter-head">
+<p class="chapter-label">Chapter 23</p>
+<h1 id="arcade-mode-and-car-preparation-bridge">Arcade Mode and car preparation bridge</h1>
+</header>
+<article class="prose chapter-prose" style="--ch-prefix: &quot;23.&quot;;">
+<p>Arcade Mode splits its frontend and pre-race vehicle hydration across two overlays: <code>OVL2_ARCADE</code>
+runs the 1-Player Road/Rally, 2-Player Battle, Time Trial, Record Board, Goodies, and Guest Garage
+menus, then hands a compact snapshot to the 11.2 KiB trampoline <code>OVL3_CARPREP</code> so the 800 KiB
+car-parts database (<code>0xC8000</code> B) never has to coexist in 2 MiB RAM with Arcade UI graphics and
+preview FMV buffers.</p>
+<h2 id="arcademenu-arcaderacingmenu-and-mode-dispatch"><a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/include/arcade/arcade_menu.h#L20"><code>ArcadeMenu</code></a>, <code>ArcadeRacingMenu</code>, and mode dispatch</h2>
+<p><a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL2_ARCADE/menu/arcade_dispatch.c#L282"><code>arcade_run_menu_and_dispatch()</code></a> (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL2_ARCADE/menu/arcade_dispatch.c"><code>src/OVL2_ARCADE/menu/arcade_dispatch.c</code></a>) inflates <code>data-arcade.txd</code>,
+launches <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/include/arcade/arcade_menu.h#L20"><code>ArcadeMenu</code></a> (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL2_ARCADE/menu/arcade_menu.cpp"><code>src/OVL2_ARCADE/menu/arcade_menu.cpp</code></a>, a 16-deep page stack over 15 page
+descriptors in <code>arcade_course_selection_menu.c</code>, driving 6 ordering-table layers including dual 3D
+spinning car preview layers 4 and 5), and upon race confirmation (<code>exit_action == 1</code>):</p>
+<figure class="diagram-figure">
+<div class="diagram-scroll" tabindex="0">
+<svg class="tikz-diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 467.5 410" width="467.5" height="410" role="img" aria-label="Flowchart">
+<defs>
+<marker id="tikz-arr-0" viewBox="0 0 10 9" refX="8.5" refY="4.5" markerWidth="7.5" markerHeight="6.5" orient="auto"><path d="M 0 1 L 9 4.5 L 0 8 L 2.2 4.5 Z" fill="#000000"/></marker>
+<marker id="tikz-arr-s-0" viewBox="0 0 10 9" refX="1.5" refY="4.5" markerWidth="7.5" markerHeight="6.5" orient="auto"><path d="M 10 1 L 1 4.5 L 10 8 L 7.8 4.5 Z" fill="#000000"/></marker>
+</defs>
+<path d="M 233.7 58 L 233.7 90" fill="none" stroke="#000000" stroke-width="0.9" marker-end="url(#tikz-arr-0)"/>
+<path d="M 233.7 120 L 233.7 152" fill="none" stroke="#000000" stroke-width="0.9" marker-end="url(#tikz-arr-0)"/>
+<path d="M 233.7 182 L 233.7 214" fill="none" stroke="#000000" stroke-width="0.9" marker-end="url(#tikz-arr-0)"/>
+<path d="M 233.7 258 L 233.7 290" fill="none" stroke="#000000" stroke-width="0.9" marker-end="url(#tikz-arr-0)"/>
+<path d="M 233.7 334 L 233.7 366" fill="none" stroke="#000000" stroke-width="0.9" marker-end="url(#tikz-arr-0)"/>
+<rect x="74" y="14" width="319.5" height="44" fill="#ffffff" stroke="#000000" stroke-width="0.9"/>
+<text x="233.7" y="32.4" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="11.5" fill="#000000"><tspan x="233.7">ArcadeMenu (OVL2_ARCADE): 1P / 2P / Time Trial,</tspan><tspan x="233.7" dy="15">6 OT layers, dual 3D car preview &amp; 112x96 course FMV</tspan></text>
+<rect x="60.2" y="90" width="347.1" height="30" fill="#ffffff" stroke="#000000" stroke-width="0.9"/>
+<text x="233.7" y="108.9" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="11.5" fill="#000000"><tspan x="233.7">arcade_build_race_setup(): mode, course, player &amp; AI slots</tspan></text>
+<rect x="59.8" y="152" width="347.8" height="30" fill="#ffffff" stroke="#000000" stroke-width="0.9"/>
+<text x="233.7" y="170.9" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="11.5" fill="#000000"><tspan x="233.7">ArcadeRacingMenu: 17-frame pre-race grid &amp; course splash</tspan></text>
+<rect x="65.7" y="214" width="336.1" height="44" fill="#ffffff" stroke="#000000" stroke-width="0.9"/>
+<text x="233.7" y="232.4" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="11.5" fill="#000000"><tspan x="233.7">Copy g_arcade_race_menu_snapshot -&gt;</tspan><tspan x="233.7" dy="15">(&amp;g_race_block_base + 0xC6C0) &amp; ~3 -&gt; overlay_return(3)</tspan></text>
+<rect x="43.6" y="290" width="380.3" height="44" fill="#ffffff" stroke="#000000" stroke-width="0.9"/>
+<text x="233.7" y="308.4" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="11.5" fill="#000000"><tspan x="233.7">OVL3_CARPREP (carprep_setup.c): load 800 KiB car-data table,</tspan><tspan x="233.7" dy="15">auto-equip Dirt Tires, build 448 B physics blocks, HSV AI colors</tspan></text>
+<rect x="14" y="366" width="439.5" height="30" fill="#ffffff" stroke="#000000" stroke-width="0.9"/>
+<text x="233.7" y="384.9" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="11.5" fill="#000000"><tspan x="233.7">overlay_switch_to_entry(0, race_session_overlay_entry, 0) -&gt; OVL0_RACE</tspan></text>
+</svg>
+</div>
+</figure>
+<h3 id="car-classes-dynamic-garage-classification-and-2p-battle">Car classes, dynamic garage classification, and 2P Battle</h3>
+<ul>
+<li><strong>Preset car rosters (<code>arcade_entries_and_courses_us_arcade.c</code>, <code>arcade_entry_modes.c</code>):</strong> Divided into Class S (10 cars, individually unlocked by winning specific road courses on Normal or Difficult; the Class S tab stays hidden until at least one car is unlocked), Class A (8), Class B (9), Class C (9), and Rally (24: 13 open at start plus 11 unlocked via Normal/Difficult road clears), alongside Home Garage (<code>slots[0]</code>) and Guest Garage (<code>slots[1]</code>).</li>
+<li><strong>Dynamic garage classing (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL2_ARCADE/car/arcade_car_info.c#L805"><code>arcade_build_car_summary()</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL2_ARCADE/car/arcade_car_info.c"><code>src/OVL2_ARCADE/car/arcade_car_info.c</code></a>):</strong> Computes <code>score = (weight * 300000) / (power * power)</code> (<code>&lt; 3600</code> Class S, <code>&lt; 5900</code> Class A, <code>&lt;= 10980</code> Class B, <code>&gt; 10980</code> Class C) and caches Dirt Tire ownership (<code>part 45</code>) to filter Rally-eligible garage cars.</li>
+<li><strong>1P vs 2P selection (<code>arcade_car_selection_menus.c</code>, <code>arcade_channels.c</code>, <code>arcade_pair_state.c</code>):</strong> Preset cars select paint color, <code>AT</code>/<code>MT</code>, and handling mode (<code>Racing</code> = <code>chan0</code>, <code>Drift</code> = <code>chan1</code>); garage cars select <code>AT</code>/<code>MT</code> only and display <code>&quot;unknown&quot;</code> stat bars. 2P Battle runs two independent 6-byte player state machines (states <code>0..9</code>) controlling dual 3D car loaders and a 2-slot VRAM manufacturer logo cache (texture pages 22 and 23) until both players lock in, after which Player 1 chooses the course.</li>
+<li><strong>Course gates and cut difficulty:</strong> Forward road and rally tracks require passing all 10 tests of the required GT Mode license group (<code>B</code>..<code>S</code>); reverse variants require clearing the forward course on Difficult (<code>g_arcade_course_rank_flags[idx] &amp; 4</code>, also awarded after 5 Normal wins by <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/save/save_records_and_garage.c#L134"><code>update_progress_flags_and_count()</code></a>). <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL2_ARCADE/records/arcade_record_and_text_menus.c#L29"><code>arcade_is_fourth_level_available()</code></a> unconditionally returns <code>0</code>, leaving a fourth difficulty tier (<code>A3S</code>–<code>A3C</code>) stranded.</li>
+</ul>
+<h2 id="course-preview-movie-streaming-and-cd-mutex-arbitration">Course preview movie streaming and CD mutex arbitration</h2>
+<p><code>OVL2_ARCADE</code> links <code>OVL5_MOVIE</code>&#39;s <code>movie_player.c</code>, <code>movie_ring.c</code>, and <code>movie_loop.c</code> directly
+against the 128 KiB <code>g_arcade_movie_work</code> buffer (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL2_ARCADE/core/arcade_work.c"><code>src/OVL2_ARCADE/core/arcade_work.c</code></a>,
+<code>arcade_movie_close.c</code>, <code>arcade_record_flags.c</code>):</p>
+<ul>
+<li>Highlighting a course arms a <code>GT2_FADE_FRAMES</code> debounce (12 NTSC / 10 PAL frames). When it expires, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL2_ARCADE/records/arcade_record_flags.c#L25"><code>arcade_update_flags()</code></a> waits for the shared CD mutex (<code>ctx[550] == 0</code>) so pending car or map loads finish, acquires the mutex, and maps 29 courses onto 24 preview movie tracks (<code>arcade_movie_tracks[29]</code>).</li>
+<li><a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL2_ARCADE/records/arcade_record_flags.c#L57"><code>arcade_step_movie_frame()</code></a> alternates CPU VLC and hardware MDEC decoding into VRAM <code>(640, 256)</code> (<code>tpage = 282</code>), displayed as a 112×96 sprite on the track selector.</li>
+<li><code>arcade_timer_presets.c</code> throttles coroutine zlib inflate budgets for <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL2_ARCADE/car/arcade_entry.c#L158"><code>arcade_car_loader_callback()</code></a> (<code>0x17D0</code>/<code>0x2328</code> B per frame in 1P vs <code>3000</code>/<code>0x1388</code> B in 2P when streaming two 3D cars simultaneously). Confirming a course stops BGM, tears down the preview movie (releasing <code>ctx[550]</code>), cancels pending map loads, and spins in <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL2_ARCADE/menu/arcade_menu.cpp#L256"><code>ArcadeMenu::on_end()</code></a> until <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL2_ARCADE/car/arcade_entry.c#L75"><code>arcade_poll_menu_loader_completion()</code></a> finishes before switching overlays.</li>
+</ul>
+<h2 id="record-boards-goodies-and-guest-garage">Record boards, Goodies, and Guest Garage</h2>
+<ul>
+<li><strong>Fastest Lap board (<code>arcade_record_view.c</code>):</strong> Renders four sector splits (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/save/save_records_and_garage.c#L173"><code>get_lap_record_split_time()</code></a>), total lap time, car, and driver name from <code>g_race_block_base + 536 + course_idx * 36</code>.</li>
+<li><strong>Bonus Items / Goodies (<code>arcade_record_and_text_menus.c</code>):</strong> Reads <code>g_arcade_course_rank_flags[0..20]</code> (bit <code>0</code> Easy, bit <code>1</code> Normal, bit <code>2</code> Difficult). Clearing all 21 road courses on Normal or Difficult unlocks the Arcade Ending Movie (<code>choice[0]</code>, omitted on PAL where <code>g_arcade_record_options_list</code> shrinks to 1 entry); winning <code>GTW*</code> (<code>g_race_block_base + 0x215</code>) unlocks the GT Mode Ending Movie (<code>choice[1]</code>).</li>
+<li><strong>Load Guest Garage (<code>arcade_record_menu.c</code>, <code>arcade_record_handlers.c</code>):</strong> A 9-state Memory Card reader that validates another <code>*GAME</code> save&#39;s CRC-32 and copies its 16,424-byte garage into RAM slot <code>slots[1]</code> (<code>g_race_block_base + 31900</code>) without modifying Player 1&#39;s active save.</li>
+</ul>
+<h2 id="ovl3_carprep-hydration-bridge"><code>OVL3_CARPREP</code> hydration bridge</h2>
+<p><code>OVL3_CARPREP</code> (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL3_CARPREP/carprep_setup.c"><code>src/OVL3_CARPREP/carprep_setup.c</code></a>, <code>carprep_init.c</code>) is identical byte-for-byte
+between European Disc 1 and Disc 2 (<code>OVL3_CARPREP_EU</code>):</p>
+<ol>
+<li>Unpacks <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/include/car/carprep_setup.h#L51"><code>CarPrepState</code></a> (<code>g_arcade_race_menu_snapshot</code>) from <code>(&amp;g_game_state + 0xC6C0) &amp; ~3</code>.</li>
+<li>Whenever a human player chose a Home or Guest Garage car (<code>state-&gt;active</code>), loads the 800 KiB car-parts table directory (<code>load_car_data_table_directory(s_carprep_work_buffer, 0xC8000)</code>), runs <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL3_CARPREP/carprep_setup.c#L453"><code>carprep_populate_garage_entries()</code></a> to auto-equip Dirt Tires (grade 7) on rally tracks or revert grade 7 to 0 on tarmac (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL3_CARPREP/carprep_setup.c#L54"><code>carprep_update_garage_parts()</code></a>), generates the 448-byte physics settings block at <code>g_game_state + 0x14FDA + i * 448</code>, and sets bit <code>0x40</code> of <code>rec[122]</code> to mark garage-car provenance for replays. In Time Trial (<code>mode == 6</code>), it writes the 6,120-byte <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/include/car/car_parts.h#L104"><code>CarSource</code></a> tuning cache (<code>0x17E8</code> B, reset by <code>carprep_init.c</code>) back into <code>+0xC6C0</code>.</li>
+<li>Builds AI opponents and vibrant grid colors (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL3_CARPREP/carprep_setup.c#L151"><code>carprep_pick_model_and_color()</code></a>): converts RGB555 paint swatches via <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL3_CARPREP/carprep_setup.c#L102"><code>carprep_rgb555_to_hsv()</code></a>, re-rolling up to twice whenever saturation <code>hsv[1] &lt;= 5</code> (steering AI away from monochrome gray/white/black paints) and retrying duplicate AI cars with probability <code>29/32</code> (<code>(r &amp; 31) &lt; 29</code>, up to 64 attempts, leaving a ~9.4% duplicate rate).</li>
+<li>Jumps into <code>OVL0_RACE</code> via <code>overlay_switch_to_entry(0, race_session_overlay_entry, 0)</code>.</li>
+</ol>
+<p class="evidence-block"><span class="evidence-label">Sources:</span> <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL2_ARCADE/menu/arcade_dispatch.c"><code>src/OVL2_ARCADE/menu/arcade_dispatch.c</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL2_ARCADE/menu/arcade_menu.cpp"><code>src/OVL2_ARCADE/menu/arcade_menu.cpp</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL2_ARCADE/menu/arcade_racing_menu.cpp"><code>src/OVL2_ARCADE/menu/arcade_racing_menu.cpp</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL2_ARCADE/car/arcade_car_info.c"><code>src/OVL2_ARCADE/car/arcade_car_info.c</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL2_ARCADE/menu/arcade_car_selection_menus.c"><code>src/OVL2_ARCADE/menu/arcade_car_selection_menus.c</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL2_ARCADE/records/arcade_pair_state.c"><code>src/OVL2_ARCADE/records/arcade_pair_state.c</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL2_ARCADE/records/arcade_record_and_text_menus.c"><code>src/OVL2_ARCADE/records/arcade_record_and_text_menus.c</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL2_ARCADE/records/arcade_record_flags.c"><code>src/OVL2_ARCADE/records/arcade_record_flags.c</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL2_ARCADE/records/arcade_record_view.c"><code>src/OVL2_ARCADE/records/arcade_record_view.c</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL2_ARCADE/records/arcade_record_handlers.c"><code>src/OVL2_ARCADE/records/arcade_record_handlers.c</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL3_CARPREP/carprep_setup.c"><code>src/OVL3_CARPREP/carprep_setup.c</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL3_CARPREP/carprep_init.c"><code>src/OVL3_CARPREP/carprep_init.c</code></a>.</p>
+</article>
+<footer class="running-foot">
+<a class="foot-prev" href="systems--career-and-menus.html">&larr; 22. Title shell and Gran Turismo Career Mode</a>
+<a class="foot-center" href="../index.html#contents">Contents</a>
+<a class="foot-next" href="findings.html">24. Preservation findings &rarr;</a>
+</footer>
+</main>
+</body>
+</html>

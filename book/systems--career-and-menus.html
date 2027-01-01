@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Title shell and Gran Turismo Career Mode | Gran Turismo 2 Technical Reference</title>
+<meta name="description" content="OVL1_TITLE hosts the title screen, attract demos, options, replay theater, and save/trade tools for both discs, while OVL4_GTMENU drives Gran Turismo...">
+<meta name="robots" content="index, follow">
+<link rel="canonical" href="https://virtualonno.github.io/turismo2/book/systems--career-and-menus.html">
+<meta property="og:url" content="https://virtualonno.github.io/turismo2/book/systems--career-and-menus.html">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Title shell and Gran Turismo Career Mode | Gran Turismo 2 Technical Reference">
+<meta property="og:description" content="OVL1_TITLE hosts the title screen, attract demos, options, replay theater, and save/trade tools for both discs, while OVL4_GTMENU drives Gran Turismo...">
+<meta property="og:image" content="https://virtualonno.github.io/turismo2/assets/social-preview.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Title shell and Gran Turismo Career Mode | Gran Turismo 2 Technical Reference">
+<meta name="twitter:description" content="OVL1_TITLE hosts the title screen, attract demos, options, replay theater, and save/trade tools for both discs, while OVL4_GTMENU drives Gran Turismo...">
+<meta name="twitter:image" content="https://virtualonno.github.io/turismo2/assets/social-preview.png">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"TechArticle","headline":"Title shell and Gran Turismo Career Mode","description":"OVL1_TITLE hosts the title screen, attract demos, options, replay theater, and save/trade tools for both discs, while OVL4_GTMENU drives Gran Turismo...","url":"https://virtualonno.github.io/turismo2/book/systems--career-and-menus.html","isPartOf":{"@type":"WebSite","name":"Gran Turismo 2","url":"https://virtualonno.github.io/turismo2/"},"image":"https://virtualonno.github.io/turismo2/assets/social-preview.png","dateModified":"2027-01-01T19:59:09Z"},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Gran Turismo 2","item":"https://virtualonno.github.io/turismo2/"},{"@type":"ListItem","position":2,"name":"Systems"},{"@type":"ListItem","position":3,"name":"Title shell and Gran Turismo Career Mode","item":"https://virtualonno.github.io/turismo2/book/systems--career-and-menus.html"}]}]}</script>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main class="page">
+<header class="running-head">
+<a href="../index.html#contents">&larr; Contents</a>
+<span class="running-title">Chapter 22. Title shell and Gran Turismo Career Mode</span>
+</header>
+<header class="chapter-head">
+<p class="chapter-label">Chapter 22</p>
+<h1 id="title-shell-and-gran-turismo-career-mode">Title shell and Gran Turismo Career Mode</h1>
+</header>
+<section class="chapter-lead">
+<p><code>OVL1_TITLE</code> hosts the title screen, attract demos, options, replay theater, and save/trade tools
+for both discs, while <code>OVL4_GTMENU</code> drives Gran Turismo Mode&#39;s world map, regional dealerships,
+100-car garage, 600-day used-car cycle, tuning shops, Wheel Shop, Car Wash, 248-event career, Event
+Synthesizer, and 60-test License Center.</p>
+</section>
+<nav class="chapter-toc" aria-label="Chapter contents">
+<p class="chapter-toc-title">Contents</p>
+<ol>
+<li><a href="#title-screen-and-cross-overlay-handoff">Title screen and cross-overlay handoff</a></li>
+<li><a href="#gt-mode-entry-and-view-loops">GT Mode entry and view loops</a></li>
+<li><a href="#the-100-car-garage-carmenuentry">The 100-car garage (CarMenuEntry)</a></li>
+<li><a href="#dealerships-economy-tuning-wheel-shop-and-car-wash">Dealerships, economy, tuning, Wheel Shop, and Car Wash</a></li>
+<li><a href="#event-eligibility-610-licenses-and-completion-percentage">Event eligibility, 6×10 licenses, and completion percentage</a></li>
+</ol>
+</nav>
+<article class="prose chapter-prose" style="--ch-prefix: &quot;22.&quot;;">
+<h2 id="title-screen-and-cross-overlay-handoff">Title screen and cross-overlay handoff</h2>
+<p><code>BaseMenu</code> (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/include/base_menu.h"><code>include/base_menu.h</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL1_TITLE/menu/base_menu.cpp"><code>src/OVL1_TITLE/menu/base_menu.cpp</code></a>) subclasses
+<code>psxViewLoopDoubleBuffer</code> with a 16-deep page stack (<code>m_page_stack[16]</code>) and vertical
+slide-and-fade transitions (<code>GT2_FADE_OUT_FRAMES</code>: 16 frames NTSC, 13 PAL). Cross-overlay routing
+passes through the persistent 32-byte <code>g_overlay_transition_state</code> record
+(<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/boot/overlay_bss_clear.c"><code>src/RESIDENT/boot/overlay_bss_clear.c</code></a>: <code>ready</code>, <code>mode</code>, <code>g_race_next_overlay</code>, <code>choice</code>, <code>action</code>).</p>
+<p><a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL1_TITLE/race/title_race_setup_dispatch.c#L227"><code>title_run_main_menu()</code></a> (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL1_TITLE/race/title_race_setup_dispatch.c"><code>src/OVL1_TITLE/race/title_race_setup_dispatch.c</code></a>) executes first-boot Memory
+Card autoload (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL1_TITLE/menu/title_menu_controller.c#L562"><code>title_save_load_tick()</code></a> in <code>title_menu_controller.c</code>) and the European 5-language
+flag selector (replacing <code>japan/arcade</code>&#39;s <code>!GT2_HAS_LANGUAGE_SPRITES</code> plain-text
+<code>&quot;TEST LANGUAGE SEL&quot;</code> prototype), then runs the 6-item main menu (idle attract timeout 15 s: 900
+NTSC / 750 PAL frames):</p>
+<ul>
+<li><strong>0 (Start Game):</strong> Switches via <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/boot/overlay_dispatch.c#L37"><code>overlay_switch_to_default_entry()</code></a> (<code>overlay_return</code> linker alias) to <code>OVL2_ARCADE</code> (slot 2) on Arcade discs or <code>OVL4_GTMENU</code> (slot 4) on GT Mode discs (<code>GT2_TITLE_START_OVERLAY</code>).</li>
+<li><strong>1 (Replay Theater):</strong> Load, edit/rename/delete, copy Slot 1 to Slot 2 (<code>title_save_menu.c</code>, <code>title_state.c</code>), and play demo replays.</li>
+<li><strong>2 (Options):</strong> 5-tab audio/display/key-binding settings and dual-controller analog calibration (<code>title_selection.c</code>, <code>title_entries.c</code>, <code>title_control_bindings.c</code>).</li>
+<li><strong>3 / 4 (Save &amp; Load Game):</strong> Pushes timer pages (<code>g_title_menu_buffer_page_data</code>, <code>g_title_card_menu_page_data</code>) delegating to resident Memory Card transition modes 4 and 5.</li>
+<li><strong>5 (Trade / Merge / GT1 Import; <code>title_row_menu.c</code>, <code>title_menu_data.c</code>):</strong> Buy cars from another GT2 card, merge course/license/Machine Test records, or import B and A licenses from a Gran Turismo 1 save.</li>
+<li><strong>6 (Attract Mode):</strong> Arcade discs play <code>OVL5_MOVIE</code> every fourth idle cycle and demo replays otherwise; GT Mode discs play demo replays only.</li>
+</ul>
+<h2 id="gt-mode-entry-and-view-loops">GT Mode entry and view loops</h2>
+<figure class="diagram-figure">
+<div class="diagram-scroll" tabindex="0">
+<svg class="tikz-diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 624.4 422" width="624.4" height="422" role="img" aria-label="Flowchart">
+<defs>
+<marker id="tikz-arr-0" viewBox="0 0 10 9" refX="8.5" refY="4.5" markerWidth="7.5" markerHeight="6.5" orient="auto"><path d="M 0 1 L 9 4.5 L 0 8 L 2.2 4.5 Z" fill="#000000"/></marker>
+<marker id="tikz-arr-s-0" viewBox="0 0 10 9" refX="1.5" refY="4.5" markerWidth="7.5" markerHeight="6.5" orient="auto"><path d="M 10 1 L 1 4.5 L 10 8 L 7.8 4.5 Z" fill="#000000"/></marker>
+</defs>
+<path d="M 214.1 44 L 214.1 88" fill="none" stroke="#000000" stroke-width="0.9" marker-end="url(#tikz-arr-0)"/>
+<path d="M 214.1 132 L 214.1 164" fill="none" stroke="#000000" stroke-width="0.9" marker-end="url(#tikz-arr-0)"/>
+<path d="M 214.1 194 L 214.1 238" fill="none" stroke="#000000" stroke-width="0.9" marker-end="url(#tikz-arr-0)"/>
+<path d="M 326.1 255 C 450.2 255 450.2 29 408.8 29" fill="none" stroke="#000000" stroke-width="0.9" marker-end="url(#tikz-arr-0)"/>
+<path d="M 150.8 272 C 150.8 294 174.1 294 174.1 316" fill="none" stroke="#000000" stroke-width="0.9" marker-end="url(#tikz-arr-0)"/>
+<path d="M 174.1 346 C 174.1 362 99.9 362 99.9 378" fill="none" stroke="#000000" stroke-width="0.9" marker-end="url(#tikz-arr-0)"/>
+<path d="M 214.1 272 C 214.1 294 340.5 294 340.5 316 L 340.5 346 C 340.5 362 214.1 362 214.1 378" fill="none" stroke="#000000" stroke-width="0.9" marker-end="url(#tikz-arr-0)"/>
+<path d="M 277.5 272 C 277.5 294 380.5 294 380.5 316 L 380.5 346 C 380.5 362 328.3 362 328.3 378" fill="none" stroke="#000000" stroke-width="0.9" marker-end="url(#tikz-arr-0)"/>
+<path d="M 392.6 393 C 476.2 393 476.2 110 337.4 110" fill="none" stroke="#000000" stroke-width="0.9" stroke-dasharray="4,3" marker-end="url(#tikz-arr-0)"/>
+<rect x="19.4" y="14" width="389.4" height="30" fill="#ffffff" stroke="#000000" stroke-width="0.9"/>
+<text x="214.1" y="32.9" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="11.5" fill="#000000"><tspan x="214.1">OVL1_TITLE BaseMenu (16-deep page stack, autoload, EU 5-lang)</tspan></text>
+<rect x="90.9" y="88" width="246.5" height="44" fill="#ffffff" stroke="#000000" stroke-width="0.9"/>
+<text x="214.1" y="106.4" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="11.5" fill="#000000"><tspan x="214.1">GTMenuRunAndDispatchSession: inflate</tspan><tspan x="214.1" dy="15">data-gt.txd, 800 KiB car DB, 248 events</tspan></text>
+<rect x="14" y="164" width="400.2" height="30" fill="#ffffff" stroke="#000000" stroke-width="0.9"/>
+<text x="214.1" y="182.9" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="11.5" fill="#000000"><tspan x="214.1">GTMenu (map, 100-car garage, 600-day used cars, tuning, Car Wash)</tspan></text>
+<polygon points="115.1,238 313.1,238 326.1,255 313.1,272 115.1,272 102.1,255" fill="#ffffff" stroke="#000000" stroke-width="0.9"/>
+<text x="214.1" y="258.9" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="11.5" fill="#000000"><tspan x="214.1">g_overlay_transition_state.action</tspan></text>
+<rect x="38.8" y="316" width="270.7" height="30" fill="#ffffff" stroke="#000000" stroke-width="0.9"/>
+<text x="174.1" y="334.9" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="11.5" fill="#000000"><tspan x="174.1">GTBattleMenu (power/weight opponent pick)</tspan></text>
+<rect x="35.7" y="378" width="356.9" height="30" fill="#ffffff" stroke="#000000" stroke-width="0.9"/>
+<text x="214.1" y="396.9" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="11.5" fill="#000000"><tspan x="214.1">OVL0_RACE (advance Game Day unless G400/G1000/GMAX)</tspan></text>
+<rect x="164.3" y="57.5" width="99.6" height="17" rx="1.5" fill="#ffffff" stroke="none"/>
+<text x="214.1" y="69.4" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="10" font-style="italic" fill="#000000"><tspan x="214.1">overlay_return(4)</tspan></text>
+<rect x="166.6" y="201" width="95.1" height="30" rx="1.5" fill="#ffffff" stroke="none"/>
+<text x="214.1" y="212.9" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="10" font-style="italic" fill="#000000"><tspan x="214.1">GTLoadingMenu</tspan><tspan x="214.1" dy="13">13-frame wipe</tspan></text>
+<rect x="433.5" y="133.5" width="45.5" height="17" rx="1.5" fill="#ffffff" stroke="none"/>
+<text x="456.3" y="145.4" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="10" font-style="italic" fill="#000000"><tspan x="456.3">4: Exit</tspan></text>
+<rect x="103.1" y="285.5" width="118.8" height="17" rx="1.5" fill="#ffffff" stroke="none"/>
+<text x="162.4" y="297.4" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="10" font-style="italic" fill="#000000"><tspan x="162.4">2: Event Synthesizer</tspan></text>
+<rect x="240.5" y="291.8" width="139.3" height="17" rx="1.5" fill="#ffffff" stroke="none"/>
+<text x="310.1" y="303.7" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="10" font-style="italic" fill="#000000"><tspan x="310.1">2: Race / License / Test</tspan></text>
+<rect x="331.5" y="313.3" width="97.9" height="17" rx="1.5" fill="#ffffff" stroke="none"/>
+<text x="380.5" y="325.2" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="10" font-style="italic" fill="#000000"><tspan x="380.5">3: Demo preview</tspan></text>
+<rect x="452.4" y="236.5" width="149.9" height="30" rx="1.5" fill="#ffffff" stroke="none"/>
+<text x="527.4" y="248.4" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="10" font-style="italic" fill="#000000"><tspan x="527.4">Return via</tspan><tspan x="527.4" dy="13">g_overlay_transition_state</tspan></text>
+</svg>
+</div>
+</figure>
+<p><a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL1_TITLE/race/menu_car_parts.cpp#L612"><code>GTMenuRunAndDispatchSession()</code></a> (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL1_TITLE/race/menu_car_parts.cpp"><code>src/OVL1_TITLE/race/menu_car_parts.cpp</code></a>, linked into <code>OVL4_GTMENU</code> by
+<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/config/gt2/OVL4_GTMENU.LNK"><code>config/gt2/OVL4_GTMENU.LNK</code></a>) initializes career mode:</p>
+<ol>
+<li>Inflates localized GT Mode strings (<code>data-gt.txd</code>), builds the 256-entry first-character index <code>g_gtmenu_event_name_char_index</code> over all 248 sorted event names, initializes the regional car availability table (<code>g_gtmenu_car_availability_table</code>), and loads car color/variant strings into <code>g_gtmenu_text_table</code> (UTF-16 in Japan, 8-bit in Western builds).</li>
+<li>Loads and regionally filters the active 10-day lineup of 39 used-car lists (<code>gtmenu_load_and_filter_car_lists(day / 10 % 60, g_gtmenu_car_data_buffer)</code>).</li>
+<li>Loads the 800 KiB (<code>0xC8000</code> B) car-data table directory into <code>g_gtmenu_car_data_buffer</code> and the event directory into <code>g_gtmenu_shared_arena</code>, then populates <code>g_gtmenu_event_records[248]</code> via <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL4_GTMENU/gtmenu_events_music_and_eligibility.c#L997"><code>GTMenuBuildEventTables()</code></a>.</li>
+<li>Runs <code>GTMenu</code>, plays the 13-frame neutral transition wipe <code>GTLoadingMenu</code>, and dispatches on
+<p><code>g_overlay_transition_state.action</code>:</p>
+<ul>
+<li><code>4</code> (or default): return to <code>OVL1_TITLE</code>.</li>
+<li><code>3</code>: launch a demo/preview race in <code>OVL0_RACE</code>.</li>
+<li><code>2</code>: launch the selected event into <code>OVL0_RACE</code>, incrementing Game Day (<code>stats[16]++</code>) for races and license tests (<code>L*</code>), skipping day advance for Machine Tests (<code>G400</code>/<code>G1000</code>/<code>GMAX</code>), preloading all-gold license or race prize cars, and running <code>GTBattleMenu</code> ahead of Event Synthesizer races (<code>FREERACE*</code> / <code>FREECHAMP*</code>).</li>
+</ul>
+</li>
+</ol>
+<h3 id="three-psxviewloopdoublebuffer-classes-in-ovl4_gtmenu">Three <code>psxViewLoopDoubleBuffer</code> classes in <code>OVL4_GTMENU</code></h3>
+<ul>
+<li><strong><code>GTMenu</code> (<code>gt_menu.cpp</code>, <code>gtmenu_panel_cursor.c</code>, <code>gtmenu_panel_renderer_and_anim.c</code>):</strong> Carves <code>g_gtmenu_shared_arena[0x2C4C0]</code> into primitive, text, and panel buffers across 3 ordering-table layers (cursor/HUD, 3D car preview, panels). <code>m_sub_mode</code> selects spring-damped map cursor (0; <code>L1</code>/<code>L2</code>/<code>R1</code>/<code>R2</code> jump diagonally), garage list (1; <code>START</code> promotes car to slot 0), used-car list (2), or Car Wash turntable spin (3); actions route through <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL4_GTMENU/gt_menu.cpp#L310"><code>gtmenu_handle_panel_action()</code></a> and the 8-stage <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL4_GTMENU/gtmenu_actions.h#L8"><code>GtMenuRecord</code></a> transaction machine.</li>
+<li><strong><code>GTLoadingMenu</code> (<code>gt_menu.cpp</code>):</strong> 13-frame gray wipe.</li>
+<li><strong><code>GTBattleMenu</code> (<code>gt_battle_menu.cpp</code>, <code>gtmenu_stats_and_battle_loader.c</code>):</strong> Event Synthesizer opponent builder. Scans up to 1,500 cars from <code>override_table_directory</code>, binary-insertion-sorts by <code>weight * 300000 / (power * power)</code> (or <code>35001</code> if <code>power == 0</code>), steps backward by 20, 50, or 80 slots (<code>g_gtmenu_free_race_battle_params</code>), and picks 30–40 unmodified road opponents.</li>
+</ul>
+<h2 id="the-100-car-garage-carmenuentry">The 100-car garage (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/include/gtmenu/gtmenu_entries.h#L5"><code>CarMenuEntry</code></a>)</h2>
+<p><code>g_game_state</code> (<code>g_race_block_base</code>) reserves two identical 16,424-byte (<code>0x4028</code>) garage slots
+(<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/BOOT/boot_game_state_defaults.c"><code>src/BOOT/boot_game_state_defaults.c</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL4_GTMENU/gtmenu_entries.c"><code>src/OVL4_GTMENU/gtmenu_entries.c</code></a>): the persisted Home
+Garage (<code>slots[0]</code> at <code>+0x3C74</code>) and the RAM-only Guest Garage (<code>slots[1]</code> at <code>+0x7C9C</code>). Each slot
+holds <code>short count</code> (<code>0..100</code>), <code>CarMenuEntry entries[100]</code> (164 B each), <code>int credits</code> (clamped to
+<code>[0, 99,999,999]</code> by <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/save/save_records_and_garage.c#L566"><code>adjust_clamped_eight_digit_total()</code></a>), and <code>short selected</code> (<code>-1</code> none):</p>
+<div class="table-wrap">
+<table>
+<thead>
+<tr><th><a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/include/gtmenu/gtmenu_entries.h#L5"><code>CarMenuEntry</code></a> offset</th><th class="align-right">Size</th><th>Field</th><th>Layout &amp; semantics</th></tr>
+</thead>
+<tbody>
+<tr><td><code>+0x00</code></td><td class="align-right">4 B</td><td><code>id</code></td><td>30-bit encoded 5-character base car ID</td></tr>
+<tr><td><code>+0x04</code></td><td class="align-right">4 B</td><td><code>variant</code></td><td>Paint color / livery variant code</td></tr>
+<tr><td><code>+0x08</code></td><td class="align-right">132 B</td><td><code>settings</code></td><td>Equipped parts, tuning sliders, wheel code (<code>+0x08</code>), maker ID (<code>+0x81</code>)</td></tr>
+<tr><td><code>+0x8C</code></td><td class="align-right">4 B</td><td><code>paint</code></td><td>Visual body ID (overwritten by Racing Modification)</td></tr>
+<tr><td><code>+0x90</code></td><td class="align-right">4 B</td><td><code>price</code></td><td>Cumulative invested credits (shown on Status screen; unused when selling)</td></tr>
+<tr><td><code>+0x94</code></td><td class="align-right">2 B</td><td><code>weight</code></td><td>Bits <code>0..12</code> kg (<code>&amp; 0x1FFF</code>); bits <code>13..15</code> drivetrain (<code>0</code> FR, <code>1</code> FF, <code>2</code> 4WD, <code>3</code> MR, <code>4</code> RR)</td></tr>
+<tr><td><code>+0x96</code></td><td class="align-right">2 B</td><td><code>torque</code></td><td>Peak torque (<code>dyno[2]</code>)</td></tr>
+<tr><td><code>+0x98</code></td><td class="align-right">2 B</td><td><code>power</code></td><td>Bits <code>0..13</code> internal metric PS (<code>&amp; 0x3FFF</code>); bit <code>15</code> <code>[R]</code> Racing Modification flag</td></tr>
+<tr><td><code>+0x9A</code></td><td class="align-right">7 B</td><td><code>colors[7]</code></td><td>56-bit owned-parts bitmap (<code>bits[part &gt;&gt; 3] &amp; (1 &lt;&lt; (part % 8))</code>)</td></tr>
+<tr><td><code>+0xA2</code></td><td class="align-right">2 B</td><td><code>washDirt</code></td><td>Q12 off-road dirt accumulator (<code>0</code> clean .. <code>3276</code> max)</td></tr>
+</tbody>
+</table>
+</div>
+<p><a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL4_GTMENU/gtmenu_entries.c#L48"><code>gtmenu_init_car_entry()</code></a> constructs physics settings and dyno curves directly inside Scratchpad
+(<code>0x1F800000</code> / <code>0x1F8001C0</code>) to keep menu stack frames small. Dealership purchases reject
+<code>count == 100</code> (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL4_GTMENU/gtmenu_garage_parts_and_shop.c#L447"><code>GTMenu_CheckCarPurchase()</code></a>), whereas prize awards via <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/save/save_records_and_garage.c#L589"><code>append_ranking_table()</code></a>
+silently drop the car when full.</p>
+<h2 id="dealerships-economy-tuning-wheel-shop-and-car-wash">Dealerships, economy, tuning, Wheel Shop, and Car Wash</h2>
+<ul>
+<li><strong>600-day used-car cycle (<code>gtmenu_item_list.c</code>):</strong> Indexes <code>(game_day / 10) % 60</code> across 39 manufacturer used-car lists and compacts out vehicles failing <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/car/resident_car_settings.c#L820"><code>is_car_available_in_current_region()</code></a>.</li>
+<li><strong>Resale value (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL4_GTMENU/gtmenu_garage_parts_and_shop.c#L496"><code>GTMenu_SellGarageCar()</code></a>):</strong> Always pays <code>GTMenu_GetCarPurchasePrice(car_id) / 4</code> (25% of Table-30 base price), ignoring used-car discounts, prize status, and purchased upgrades.</li>
+<li><strong>50 tuning parts / 23 groups (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL4_GTMENU/gtmenu_garage_parts_and_shop.c#L45"><code>GTMenuMapPartToSettingAndGrade()</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL4_GTMENU/gtmenu_garage_parts_and_shop.c#L522"><code>GTMenu_CheckPartPurchase()</code></a>):</strong> Weight Reduction enforces sequential stages <code>18 -&gt; 19 -&gt; 20 -&gt; 34</code> (Racing Modification); NA (<code>group 13</code>) and Turbo (<code>group 15</code>) are mutually exclusive (<code>save_records_and_garage.c</code>). Racing Modification checks Table-5 livery slots <code>1..4</code> and sets bit 15 (<code>[R]</code>) of <code>entry-&gt;power</code>.</li>
+<li><strong>Wheel Shop and Car Wash (<code>gt_menu.cpp</code>, <code>gtmenu_garage_parts_and_shop.c</code>):</strong> Wheel Shop charges a flat 2,000 Cr (200,000 Yen JP) across 9 brands (<code>g_gtmenu_wheel_prefixes</code>: BBS, Bridgestone, Dunlop, Enkei, Falken, OZ, Rays, Speedline, Yokohama), barring 8 BMW codes via <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL4_GTMENU/gtmenu_garage_parts_and_shop.c#L698"><code>GTMenu_IsCarOutsideExclusionList()</code></a>. Car Wash costs 50 Cr (5,000 Yen JP), runs a 64-frame turntable spin, and resets <code>washDirt</code> (which accumulates only on off-road surfaces <code>2..5</code>, capping at 480,000 / <code>washDirt = 3276</code> and dimming gloss from 64 to 12 in GTMenu and 96 to 19 in race).</li>
+</ul>
+<h2 id="event-eligibility-610-licenses-and-completion-percentage">Event eligibility, 6×10 licenses, and completion percentage</h2>
+<p><code>g_gtmenu_event_records[248]</code> (<code>gtmenu_work.c</code>, with the 1,000-entry car whitelist
+<code>g_gtmenu_event_eligible_car_ids</code>) enforces nine ordered checks in
+<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL4_GTMENU/gtmenu_events_music_and_eligibility.c#L1108"><code>GTMenuCheckEventEntryEligibility()</code></a>:</p>
+<ol>
+<li>Active garage car selected (<code>selected &gt;= 0</code>).</li>
+<li>Western League gates (<code>!GT2_LOCALE_JP</code>): <code>PFL*</code>/<code>EPL*</code> require all 16 National wins; <code>GTW*</code> requires all 6 <code>PFL</code>/<code>EPL</code> wins (absent in Japan).</li>
+<li>Dirt Tires owned (<code>part 45</code>; swapped onto front/rear on rally entry and reverted on tarmac by <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL4_GTMENU/gtmenu_garage_parts_and_shop.c#L636"><code>GTMenu_UpdatePart45Installation()</code></a>).</li>
+<li>License grade (<code>6 - GTMenuGetHighestCompletedLicenseGroup()</code>).</li>
+<li>Drivetrain (<code>FF</code>, <code>FR</code>, <code>MR</code>, <code>RR</code>, <code>4WD</code>).</li>
+<li>Aspiration (NA-only or Turbo-only).</li>
+<li>Modification (no RM, RM required, or Pure Stock via <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL4_GTMENU/gtmenu_garage_parts_and_shop.c#L313"><code>GTMenu_MeetsStockSettingsRequirement()</code></a>, which checks 20 tuning slots while allowing upgraded tires).</li>
+<li>Power cap (<code>(car-&gt;power &amp; 0x3FFF) &lt;= limit</code> in raw metric PS, producing the 508 PS -&gt; 500 HP Western truncation trap).</li>
+<li>Car-ID whitelist membership (nationality, maker, one-make, K-car, 80s, wagon).</li>
+</ol>
+<p>License records occupy <code>g_race_block_base + 0x1418</code> (<code>6</code> groups <code>S/IA/IB/IC/A/B</code> × <code>10</code> tests ×
+<code>164</code> B <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/save/save_records_and_garage.c#L243"><code>RankTable</code></a>). Passing all 10 tests in group <code>g + 1</code> unlocks group <code>g</code>; all-gold unlocks
+the preloaded group prize (<code>&quot;LIS00&quot;</code>..<code>&quot;LJB00&quot;</code>). <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL4_GTMENU/gtmenu_stats_and_battle_loader.c#L48"><code>GTMenuGetCompletionPercentHundredths()</code></a> divides
+completed 4-bit nibbles (<code>count * 10000</code>) by <code>248 - GT2_EVENT_COUNT_EXCLUSIONS</code> (<code>223</code> on early
+NTSC Arcade for 98.20% max; <code>219</code> on late-December discs for 100.00%, or 100.91% on <code>europe/sim</code>
+when switching UK Vauxhall and Continental Opel; see
+<a href="findings--regional-and-disc-revisions.html">regional-and-disc-revisions.md</a>).</p>
+<p class="evidence-block"><span class="evidence-label">Sources:</span> <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL1_TITLE/menu/base_menu.cpp"><code>src/OVL1_TITLE/menu/base_menu.cpp</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL1_TITLE/race/title_race_setup_dispatch.c"><code>src/OVL1_TITLE/race/title_race_setup_dispatch.c</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL1_TITLE/menu/title_menu_controller.c"><code>src/OVL1_TITLE/menu/title_menu_controller.c</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL1_TITLE/race/menu_car_parts.cpp"><code>src/OVL1_TITLE/race/menu_car_parts.cpp</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL4_GTMENU/gt_menu.cpp"><code>src/OVL4_GTMENU/gt_menu.cpp</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL4_GTMENU/gt_battle_menu.cpp"><code>src/OVL4_GTMENU/gt_battle_menu.cpp</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL4_GTMENU/gtmenu_events_music_and_eligibility.c"><code>src/OVL4_GTMENU/gtmenu_events_music_and_eligibility.c</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL4_GTMENU/gtmenu_garage_parts_and_shop.c"><code>src/OVL4_GTMENU/gtmenu_garage_parts_and_shop.c</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL4_GTMENU/gtmenu_stats_and_battle_loader.c"><code>src/OVL4_GTMENU/gtmenu_stats_and_battle_loader.c</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL4_GTMENU/gtmenu_entries.c"><code>src/OVL4_GTMENU/gtmenu_entries.c</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL4_GTMENU/gtmenu_item_list.c"><code>src/OVL4_GTMENU/gtmenu_item_list.c</code></a>.</p>
+</article>
+<footer class="running-foot">
+<a class="foot-prev" href="systems--movie-playback.html">&larr; 21. Full-motion movie playback</a>
+<a class="foot-center" href="../index.html#contents">Contents</a>
+<a class="foot-next" href="systems--arcade-and-carprep.html">23. Arcade Mode and car preparation bridge &rarr;</a>
+</footer>
+</main>
+</body>
+</html>

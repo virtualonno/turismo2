@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Edition capability macros, fonts, and localization | Gran Turismo 2 Technical Reference</title>
+<meta name="description" content="Gran Turismo 2 compiles all six retail discs (Japan, North America, and Europe across Arcade and Simulation discs, spanning seven UI locales)...">
+<meta name="robots" content="index, follow">
+<link rel="canonical" href="https://virtualonno.github.io/turismo2/book/systems--edition-and-localization.html">
+<meta property="og:url" content="https://virtualonno.github.io/turismo2/book/systems--edition-and-localization.html">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Edition capability macros, fonts, and localization | Gran Turismo 2 Technical Reference">
+<meta property="og:description" content="Gran Turismo 2 compiles all six retail discs (Japan, North America, and Europe across Arcade and Simulation discs, spanning seven UI locales)...">
+<meta property="og:image" content="https://virtualonno.github.io/turismo2/assets/social-preview.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Edition capability macros, fonts, and localization | Gran Turismo 2 Technical Reference">
+<meta name="twitter:description" content="Gran Turismo 2 compiles all six retail discs (Japan, North America, and Europe across Arcade and Simulation discs, spanning seven UI locales)...">
+<meta name="twitter:image" content="https://virtualonno.github.io/turismo2/assets/social-preview.png">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"TechArticle","headline":"Edition capability macros, fonts, and localization","description":"Gran Turismo 2 compiles all six retail discs (Japan, North America, and Europe across Arcade and Simulation discs, spanning seven UI locales)...","url":"https://virtualonno.github.io/turismo2/book/systems--edition-and-localization.html","isPartOf":{"@type":"WebSite","name":"Gran Turismo 2","url":"https://virtualonno.github.io/turismo2/"},"image":"https://virtualonno.github.io/turismo2/assets/social-preview.png","dateModified":"2027-01-01T19:59:09Z"},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Gran Turismo 2","item":"https://virtualonno.github.io/turismo2/"},{"@type":"ListItem","position":2,"name":"Systems"},{"@type":"ListItem","position":3,"name":"Edition capability macros, fonts, and localization","item":"https://virtualonno.github.io/turismo2/book/systems--edition-and-localization.html"}]}]}</script>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main class="page">
+<header class="running-head">
+<a href="../index.html#contents">&larr; Contents</a>
+<span class="running-title">Chapter 9. Edition capability macros, fonts, and localization</span>
+</header>
+<header class="chapter-head">
+<p class="chapter-label">Chapter 9</p>
+<h1 id="edition-capability-macros-fonts-and-localization">Edition capability macros, fonts, and localization</h1>
+</header>
+<article class="prose chapter-prose" style="--ch-prefix: &quot;9.&quot;;">
+<p>Gran Turismo 2 compiles all six retail discs (Japan, North America, and Europe across Arcade and
+Simulation discs, spanning seven UI locales) from a single C and C++ source tree. Rather than
+scattering raw region or disc-serial checks across game logic, the tree separates build variation
+into orthogonal capability macros (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/include/gt2_config.h"><code>include/gt2_config.h</code></a>), numeric manifest headers, and a
+resident 4bpp glyph cache that handles ASCII, Western accented Latin, and PlayStation BIOS Kanji
+ROM rendering uniformly.</p>
+<h2 id="capability-and-manifest-header-stack">Capability and manifest header stack</h2>
+<figure class="diagram-figure">
+<div class="diagram-scroll" tabindex="0">
+<svg class="tikz-diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 681.8 268" width="681.8" height="268" role="img" aria-label="Flowchart">
+<defs>
+<marker id="tikz-arr-0" viewBox="0 0 10 9" refX="8.5" refY="4.5" markerWidth="7.5" markerHeight="6.5" orient="auto"><path d="M 0 1 L 9 4.5 L 0 8 L 2.2 4.5 Z" fill="#000000"/></marker>
+<marker id="tikz-arr-s-0" viewBox="0 0 10 9" refX="1.5" refY="4.5" markerWidth="7.5" markerHeight="6.5" orient="auto"><path d="M 10 1 L 1 4.5 L 10 8 L 7.8 4.5 Z" fill="#000000"/></marker>
+</defs>
+<path d="M 146.4 58.5 L 178.4 58.5" fill="none" stroke="#000000" stroke-width="0.9" marker-end="url(#tikz-arr-0)"/>
+<path d="M 302.7 58.5 L 334.7 58.5" fill="none" stroke="#000000" stroke-width="0.9" marker-end="url(#tikz-arr-0)"/>
+<path d="M 500.9 58.5 L 532.9 58.5" fill="none" stroke="#000000" stroke-width="0.9" marker-end="url(#tikz-arr-0)"/>
+<path d="M 188.2 173.6 C 204.2 173.6 204.2 153 220.2 153 L 225.2 153" fill="none" stroke="#000000" stroke-width="0.9" marker-end="url(#tikz-arr-0)"/>
+<path d="M 188.2 211.4 C 204.2 211.4 204.2 224.5 220.2 224.5" fill="none" stroke="#000000" stroke-width="0.9" marker-end="url(#tikz-arr-0)"/>
+<path d="M 418 153 L 423.1 153 C 439.1 153 439.1 192.5 455.1 192.5" fill="none" stroke="#000000" stroke-width="0.9" marker-end="url(#tikz-arr-0)"/>
+<rect x="14" y="29" width="132.4" height="59" fill="#ffffff" stroke="#000000" stroke-width="0.9"/>
+<text x="80.2" y="47.4" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="11.5" fill="#000000"><tspan x="80.2">Build identity</tspan><tspan x="80.2" dy="15">(VERSION_*,</tspan><tspan x="80.2" dy="15">REGION_*, DISC_*)</tspan></text>
+<rect x="178.4" y="29" width="124.3" height="59" fill="#ffffff" stroke="#000000" stroke-width="0.9"/>
+<text x="240.6" y="47.4" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="11.5" fill="#000000"><tspan x="240.6">gt2_config.h (50+</tspan><tspan x="240.6" dy="15">orthogonal 0/1</tspan><tspan x="240.6" dy="15">capability macros)</tspan></text>
+<rect x="334.7" y="14" width="166.1" height="89" fill="#ffffff" stroke="#000000" stroke-width="0.9"/>
+<text x="417.8" y="32.4" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="11.5" fill="#000000"><tspan x="417.8">Manifest headers:</tspan><tspan x="417.8" dy="15">gt2_units.h, gt2_timing.h,</tspan><tspan x="417.8" dy="15">gt2_hud_layout.h,</tspan><tspan x="417.8" dy="15">gt2_text_layout.h,</tspan><tspan x="417.8" dy="15">gt2_race_config.h</tspan></text>
+<rect x="532.9" y="36.5" width="135" height="44" fill="#ffffff" stroke="#000000" stroke-width="0.9"/>
+<text x="600.3" y="54.9" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="11.5" fill="#000000"><tspan x="600.3">Single C/C++ source</tspan><tspan x="600.3" dy="15">tree (6 retail discs)</tspan></text>
+<rect x="42.4" y="163" width="145.8" height="59" fill="#ffffff" stroke="#000000" stroke-width="0.9"/>
+<text x="115.3" y="181.4" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="11.5" fill="#000000"><tspan x="115.3">Runtime locale</tspan><tspan x="115.3" dy="15">g_race_block_base[0]</tspan><tspan x="115.3" dy="15">(0=JP, 1=US, 2..6=EU)</tspan></text>
+<rect x="225.2" y="131" width="192.8" height="44" fill="#ffffff" stroke="#000000" stroke-width="0.9"/>
+<text x="321.6" y="149.4" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="11.5" fill="#000000"><tspan x="321.6">/.text/data-*.txd record select</tspan><tspan x="321.6" dy="15">(race_load_selected_record)</tspan></text>
+<rect x="220.2" y="195" width="202.9" height="59" fill="#ffffff" stroke="#000000" stroke-width="0.9"/>
+<text x="321.6" y="213.4" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="11.5" fill="#000000"><tspan x="321.6">g_gtmenu_car_availability_table</tspan><tspan x="321.6" dy="15">(UK Vauxhall vs</tspan><tspan x="321.6" dy="15">Continental Opel)</tspan></text>
+<rect x="455.1" y="163" width="184.3" height="59" fill="#ffffff" stroke="#000000" stroke-width="0.9"/>
+<text x="547.3" y="181.4" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="11.5" fill="#000000"><tspan x="547.3">4bpp VRAM glyph cache</tspan><tspan x="547.3" dy="15">+ BIOS Kanji ROM</tspan><tspan x="547.3" dy="15">(Krom2RawAdd / text_slot.c)</tspan></text>
+</svg>
+</div>
+</figure>
+<div class="table-wrap">
+<table>
+<thead>
+<tr><th>Header</th><th>Responsibility</th><th>Representative controls</th></tr>
+</thead>
+<tbody>
+<tr><td><a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/include/gt2_config.h"><code>include/gt2_config.h</code></a></td><td>Translates <code>VERSION_*</code>, <code>REGION_*</code>, <code>DISC_*</code> into 50+ orthogonal 0/1 capability macros</td><td><code>GT2_VIDEO_PAL</code>, <code>GT2_LOCALE_JP</code>/<code>US</code>/<code>EU</code>/<code>WEST</code>, <code>GT2_DISC_ARCADE</code>/<code>GT_MODE</code>, <code>GT2_BOUNDED_RANKING_SLOTS</code>, <code>GT2_SPU_DMA_FLUSH_BLOCK</code>, <code>GT2_HAS_SECOND_ENDING</code></td></tr>
+<tr><td><a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/include/gt2_units.h"><code>include/gt2_units.h</code></a></td><td>Physical unit conversions, currency formatting, and speedometer scaling</td><td><a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/include/gt2_units.h#L15"><code>GT2_PS_TO_DISPLAY_POWER</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/include/gt2_units.h#L21"><code>GT2_KG_TO_DISPLAY_WEIGHT</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/include/gt2_units.h#L27"><code>GT2_KGFM_TO_DISPLAY_TORQUE</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/include/gt2_units.h#L34"><code>GT2_FINISH_CREDIT_DIGITS</code></a>, <code>GT2_FORWARD_SPEED_SCALE</code>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/include/gt2_units.h#L42"><code>GT2_SPEED_HUNDREDTHS</code></a></td></tr>
+<tr><td><a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/include/gt2_timing.h"><code>include/gt2_timing.h</code></a></td><td>60 Hz NTSC vs 50 Hz PAL frame budgets, stop-zone thresholds, and XA speed</td><td><code>GT2_REFRESH_HZ</code>, <code>GT2_LAP_TIME_SCALE_NUM</code> (100 vs 120), <code>GT2_SPEED_TIME_LIMIT</code> (1138 vs 1707), <code>GT2_MOVIE_TIMEOUT_FRAMES</code> (900 vs 750), <code>GT2_CD_TRACK_MODE</code> (<code>0xc0</code> vs <code>0x40</code>)</td></tr>
+<tr><td><a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/include/gt2_hud_layout.h"><code>include/gt2_hud_layout.h</code></a></td><td>240p vs 256p HUD coordinates, camera half-height, and movie Y offsets</td><td><code>GT2_SCREEN_HEIGHT</code> (240 vs 256), <code>GT2_CAMERA_HALF_HEIGHT</code> (132 vs 121), <code>GT2_HUD_TOP_OFFSET</code> (0 vs 8), <code>GT2_HUD_MAP_Y</code> (144 vs 160)</td></tr>
+<tr><td><a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/include/gt2_text_layout.h"><code>include/gt2_text_layout.h</code></a></td><td>Per-tier text bank byte offsets, string lengths, glyph CLUTs, and card prefixes</td><td><code>GT2_GLOBAL_TEXT_RECORD_BYTES</code> (<code>1909</code>/<code>1961</code>/<code>1976</code>), <code>GT2_RACE_TEXT_RECORD_BYTES</code> (<code>5498</code>/<code>6421</code>/<code>6467</code>), <code>GT2_CARD_FILENAME_PREFIX</code>, <code>GT2_CAR_VARIANT_BYTE_ENCODED</code></td></tr>
+<tr><td><a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/include/gt2_race_config.h"><code>include/gt2_race_config.h</code></a></td><td>Overlay entry addresses, turbo boost constants, slip deadzone, event denominator, MDEC ring split</td><td><code>GT2_SLIP_THRESHOLD</code> (568 vs 70), <code>GT2_EVENT_COUNT_EXCLUSIONS</code> (25 vs 29), <code>GT2_MOVIE_RING_SLOTS</code> (26 vs 32)</td></tr>
+<tr><td><a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/include/gt2_volume_ids.h"><code>include/gt2_volume_ids.h</code></a></td><td><code>GT2.VOL</code> file-index slots across <code>japan/arcade</code> and later archive layouts</td><td><code>GT2_VOL_RACE_TEXT</code>, <code>GT2_VOL_HUD_PACK</code>, <code>GT2_VOL_RACE_SPRITES</code>, <code>GT2_VOL_RACE_TEXTURES</code>, <code>GT2_VOL_PACKED_TABLES</code></td></tr>
+</tbody>
+</table>
+</div>
+<h2 id="physical-units-and-currency-conversion">Physical units and currency conversion</h2>
+<p>Internal simulation and save data always use metric SI quantities (metric PS, kg, kgf·m, km/h, and
+raw credit integers). Display routines convert at render time:</p>
+<div class="table-wrap">
+<table>
+<thead>
+<tr><th>Locale</th><th>Power</th><th>Weight</th><th>Torque</th><th>Speed</th><th>Currency</th></tr>
+</thead>
+<tbody>
+<tr><td>Japan (<code>GT2_LOCALE_JP</code>)</td><td><code>ps</code> (PS)</td><td><code>kg</code></td><td><code>kgfm</code></td><td><code>km/h</code> (<code>0x168000</code> scale)</td><td>Appends <code>&quot;00&quot;</code> (<code>100</code> Yen per unit)</td></tr>
+<tr><td>North America (<code>GT2_LOCALE_US</code>)</td><td><code>ps * 1000 / 1014</code> (HP)</td><td><code>kg * 22046 / 10000</code> (lbs)</td><td><code>kgfm * 72329 / 10000</code> (lb-ft)</td><td><code>mph</code> (<code>0xdfbdd</code> scale, <code>* 10000 / 16093</code>)</td><td>1:1 Credits</td></tr>
+<tr><td>Europe (<code>GT2_LOCALE_EU</code>)</td><td><code>ps * 1000 / 1014</code> (HP)</td><td><code>kg</code></td><td><code>kgfm</code></td><td><code>km/h</code> (<code>0x168000</code> scale)</td><td>1:1 Credits</td></tr>
+</tbody>
+</table>
+</div>
+<p>Note the Western truncation interaction in <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL4_GTMENU/gtmenu_events_music_and_eligibility.c#L1108"><code>GTMenuCheckEventEntryEligibility()</code></a>: event caps are
+checked against raw metric PS while displayed through <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/include/gt2_units.h#L15"><code>GT2_PS_TO_DISPLAY_POWER</code></a>, so 507 PS and
+508 PS both display as <code>500 HP</code> while 508 PS fails a 507 PS cap.</p>
+<h2 id="resident-font-engine-4bpp-glyph-cache-and-animated-text-slots">Resident font engine, 4bpp glyph cache, and animated text slots</h2>
+<p>Text rendering lives in <code>RESIDENT</code> across four modules (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/render/font_and_prim_render.c"><code>src/RESIDENT/render/font_and_prim_render.c</code></a>,
+<code>font_glyph.c</code>, <code>text_draw.c</code>, <code>text_slot.c</code>, plus <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/render/resident_font_and_math.c#L1590"><code>cache_texture_glyph_4bpp()</code></a> in
+<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/render/resident_font_and_math.c"><code>src/RESIDENT/render/resident_font_and_math.c</code></a> and <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/render/jis_to_shift_jis.c#L3"><code>jis_to_shift_jis()</code></a> in <code>jis_to_shift_jis.c</code>):</p>
+<ul>
+<li><strong>Kerning and accented glyphs (<code>font_and_prim_render.c</code>):</strong> <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/render/font_and_prim_render.c#L211"><code>drawFontGlyph()</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/render/font_and_prim_render.c#L114"><code>drawKernedString()</code></a>, and <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/render/font_and_prim_render.c#L151"><code>getGlyphAdvance()</code></a> render proportional bitmap fonts stored as 4bpp sprite sheets in VRAM (<code>GT2_GLYPH_CLUT = 0x3c680000</code> on <code>japan/arcade</code>, <code>0x3d680000</code> on later discs; 265 vs 267 glyphs under <code>GT2_GLYPH_A_COUNT</code>). Western builds support composed diacritic accents (<code>accent = (data-&gt;words + (GLYPH_WORDS - 1))[accentIndex]</code>) for French, German, Italian, and Spanish text.</li>
+<li><strong>BIOS Kanji ROM and dynamic 4bpp caching (<code>boot_logo_sequence.cpp</code>, <code>resident_font_and_math.c</code>):</strong> At startup, <code>BOOT</code> initializes PlayStation BIOS Kanji ROM access (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/lib/api/a81.s#L9"><code>Krom2RawAdd()</code></a>). Japanese strings and Memory Card titles (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/render/jis_to_shift_jis.c#L3"><code>jis_to_shift_jis()</code></a>) unpack 1bpp BIOS ROM glyphs on demand via <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/render/resident_font_and_math.c#L1590"><code>cache_texture_glyph_4bpp()</code></a> into a VRAM glyph cache slot, while car variant/color name tables (<code>g_gtmenu_text_table</code>) store 16-bit encodings in Japan (<code>GT2_CAR_VARIANT_BYTE_ENCODED = 0</code>) versus 8-bit encodings in Western builds (<code>GT2_CAR_VARIANT_BYTE_ENCODED = 1</code>).</li>
+<li><strong>Animated <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/render/text_slot.c#L24"><code>SlotItem</code></a> reveals (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/render/text_slot.c"><code>src/RESIDENT/render/text_slot.c</code></a>):</strong> <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/render/text_slot.c#L35"><code>initTextSlot()</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/render/text_slot.c#L45"><code>startTextSlotReveal()</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/render/text_slot.c#L65"><code>startTextSlotFadeOut()</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/render/text_slot.c#L74"><code>updateTextSlotTimer()</code></a>, and <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/render/text_slot.c#L89"><code>drawTextSlot()</code></a> drive GT2&#39;s signature wipe-in/wipe-out menu titles using paired semi-transparent gradient rectangles (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/render/gradient_rect.c#L32"><code>drawSemiTransparentGradientRect()</code></a>), per-character wave speed (<code>style.wave_speed</code>), RGB color interpolation from <code>attrs</code> to <code>end_color</code>, and alignment flags (<code>0x80</code> center, <code>0x100</code> right).</li>
+</ul>
+<h2 id="seven-locale-model-eu-5-language-picker-and-vauxhall--opel-masking">Seven-locale model, EU 5-language picker, and Vauxhall / Opel masking</h2>
+<p><code>g_race_block_base[0]</code> holds the active locale index (<code>0</code> Japanese, <code>1</code> US English, <code>2</code> UK English,
+<code>3</code> French, <code>4</code> German, <code>5</code> Italian, <code>6</code> Spanish):</p>
+<ul>
+<li><strong>Text banks (<code>/.text/data-global.txd</code>, <code>data-title.txd</code>, <code>data-race.txd</code>, <code>data-arcade.txd</code>, <code>data-gt.txd</code>):</strong> Each bank contains one record per locale; <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/render/race_view_setup.c#L36"><code>race_load_selected_record()</code></a> (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/render/race_view_setup.c"><code>src/OVL0_RACE/render/race_view_setup.c</code></a>) indexes <code>records[g_race_block_base[0]]</code>. Because early pressings shipped slightly different string offsets across <code>japan/arcade</code>, <code>usa/arcade</code>, and the four late-December discs, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/include/gt2_text_layout.h"><code>include/gt2_text_layout.h</code></a> groups all six discs into three text-layout tiers (<code>GT2_TEXT_OFFSET(normal, us, jp)</code>).</li>
+<li><strong>European 5-language selector (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL1_TITLE/menu/title_menu_controller.c"><code>src/OVL1_TITLE/menu/title_menu_controller.c</code></a>):</strong> On European builds (<code>GT2_LOCALE_EU</code>), <code>OVL1_TITLE</code> displays a 5-flag language picker (selecting locales 2..6) before entering the title menu; on <code>japan/arcade</code> (<code>!GT2_HAS_LANGUAGE_SPRITES</code>), the same code path preserves an early plain-text <code>&quot;TEST LANGUAGE SEL&quot;</code> prototype.</li>
+<li><strong>Regional car availability and Vauxhall/Opel swap (<code>OVL4_GTMENU</code>):</strong> <code>g_gtmenu_car_availability_table</code> masks dealership and used-car rosters by language bit. On <code>europe/sim</code>, locale <code>2</code> (UK English) exposes Vauxhall (<code>BVN0001</code>/<code>BVR0001</code>) while masking Opel (<code>GON0001</code>/<code>GOR0001</code>), whereas locales <code>3..6</code> (Continental European languages) invert that mask — enabling a single PAL save to complete both brand cups for <code>221 / 219 = 100.91%</code>.</li>
+</ul>
+<p class="evidence-block"><span class="evidence-label">Sources:</span> <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/include/gt2_config.h"><code>include/gt2_config.h</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/include/gt2_units.h"><code>include/gt2_units.h</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/include/gt2_timing.h"><code>include/gt2_timing.h</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/include/gt2_hud_layout.h"><code>include/gt2_hud_layout.h</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/include/gt2_text_layout.h"><code>include/gt2_text_layout.h</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/include/gt2_race_config.h"><code>include/gt2_race_config.h</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/render/font_and_prim_render.c"><code>src/RESIDENT/render/font_and_prim_render.c</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/render/text_slot.c"><code>src/RESIDENT/render/text_slot.c</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/render/jis_to_shift_jis.c"><code>src/RESIDENT/render/jis_to_shift_jis.c</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/render/resident_font_and_math.c"><code>src/RESIDENT/render/resident_font_and_math.c</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/render/resident_font_and_math.c#L1590"><code>cache_texture_glyph_4bpp()</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/render/race_view_setup.c"><code>src/OVL0_RACE/render/race_view_setup.c</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/render/race_view_setup.c#L36"><code>race_load_selected_record()</code></a>.</p>
+</article>
+<footer class="running-foot">
+<a class="foot-prev" href="systems--saves-and-memory-card.html">&larr; 8. Saves, Memory Card driver, and regional formats</a>
+<a class="foot-center" href="../index.html#contents">Contents</a>
+<a class="foot-next" href="systems--view-loops-and-rendering.html">10. C++ view loops, double buffering, and COP2/GTE renderers &rarr;</a>
+</footer>
+</main>
+</body>
+</html>

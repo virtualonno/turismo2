@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI racing lines, overtaking, and pit strategy | Gran Turismo 2 Technical Reference</title>
+<meta name="description" content="Autonomous opponents, pre-race rolling starts, post-finish autopilot, and pit-lane choreography all share one unified AI driver implemented...">
+<meta name="robots" content="index, follow">
+<link rel="canonical" href="https://virtualonno.github.io/turismo2/book/systems--ai-lines-and-pit-strategy.html">
+<meta property="og:url" content="https://virtualonno.github.io/turismo2/book/systems--ai-lines-and-pit-strategy.html">
+<meta property="og:type" content="article">
+<meta property="og:title" content="AI racing lines, overtaking, and pit strategy | Gran Turismo 2 Technical Reference">
+<meta property="og:description" content="Autonomous opponents, pre-race rolling starts, post-finish autopilot, and pit-lane choreography all share one unified AI driver implemented...">
+<meta property="og:image" content="https://virtualonno.github.io/turismo2/assets/social-preview.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="AI racing lines, overtaking, and pit strategy | Gran Turismo 2 Technical Reference">
+<meta name="twitter:description" content="Autonomous opponents, pre-race rolling starts, post-finish autopilot, and pit-lane choreography all share one unified AI driver implemented...">
+<meta name="twitter:image" content="https://virtualonno.github.io/turismo2/assets/social-preview.png">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"TechArticle","headline":"AI racing lines, overtaking, and pit strategy","description":"Autonomous opponents, pre-race rolling starts, post-finish autopilot, and pit-lane choreography all share one unified AI driver implemented...","url":"https://virtualonno.github.io/turismo2/book/systems--ai-lines-and-pit-strategy.html","isPartOf":{"@type":"WebSite","name":"Gran Turismo 2","url":"https://virtualonno.github.io/turismo2/"},"image":"https://virtualonno.github.io/turismo2/assets/social-preview.png","dateModified":"2027-01-01T19:59:09Z"},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Gran Turismo 2","item":"https://virtualonno.github.io/turismo2/"},{"@type":"ListItem","position":2,"name":"Systems"},{"@type":"ListItem","position":3,"name":"AI racing lines, overtaking, and pit strategy","item":"https://virtualonno.github.io/turismo2/book/systems--ai-lines-and-pit-strategy.html"}]}]}</script>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main class="page">
+<header class="running-head">
+<a href="../index.html#contents">&larr; Contents</a>
+<span class="running-title">Chapter 17. AI racing lines, overtaking, and pit strategy</span>
+</header>
+<header class="chapter-head">
+<p class="chapter-label">Chapter 17</p>
+<h1 id="ai-racing-lines-overtaking-and-pit-strategy">AI racing lines, overtaking, and pit strategy</h1>
+</header>
+<article class="prose chapter-prose" style="--ch-prefix: &quot;17.&quot;;">
+<p>Autonomous opponents, pre-race rolling starts, post-finish autopilot, and pit-lane choreography all
+share one unified AI driver implemented in <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/ai/car_course_line_pit_and_ai.c"><code>src/OVL0_RACE/ai/car_course_line_pit_and_ai.c</code></a> (1,351
+lines) and <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/course/course_line_surface_and_placement.c"><code>src/OVL0_RACE/course/course_line_surface_and_placement.c</code></a> (303 lines). Rather than scripting
+per-track triggers, every course supplies up to seven waypoint splines (<code>g_race_course_lines</code>) that
+AI cars read dynamically for corner speeds, kinematic braking, pure-pursuit steering, traffic
+overtaking, and pit stops.</p>
+<h2 id="seven-line-courselinesetuprecord-architecture">Seven-line <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/include/race/race_course_line.h#L19"><code>CourseLineSetupRecord</code></a> architecture</h2>
+<p>Each course packs up to seven arrays of 40-byte <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/include/race/race_course_line.h#L4"><code>CourseLineSetupPoint</code></a> waypoints (<code>flags</code>, <code>x</code>,
+<code>y</code>, <code>height</code>, <code>sector</code>, <code>surfaces</code>, <code>distance</code>, <code>radius</code>, <code>pitch</code>, <code>bank</code>, <code>angle</code>) initialized
+from <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/physics/car_spec_and_init.c"><code>src/OVL0_RACE/physics/car_spec_and_init.c</code></a> and selected via <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/ai/car_course_line_pit_and_ai.c#L50"><code>race_select_available_course_line()</code></a> and
+<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/ai/car_course_line_pit_and_ai.c#L431"><code>race_set_car_course_line()</code></a>:</p>
+<div class="table-wrap">
+<table>
+<thead>
+<tr><th class="align-right">Line index</th><th>Role</th><th>Consumers &amp; behavior</th></tr>
+</thead>
+<tbody>
+<tr><td class="align-right"><code>6</code></td><td>Primary racing line</td><td>Default racing line selected on start (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/ai/car_course_line_pit_and_ai.c#L483"><code>race_select_return_to_default_line</code></a>)</td></tr>
+<tr><td class="align-right"><code>0</code></td><td>Alternate racing line</td><td>Secondary line used for grid staggering or overtaking fallback</td></tr>
+<tr><td class="align-right"><code>1</code></td><td>Right passing line</td><td>Selected via <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/ai/car_course_line_pit_and_ai.c#L470"><code>race_select_right_passing_line</code></a>; swaps meaning with line 2 inside <code>lines[5]</code> zones</td></tr>
+<tr><td class="align-right"><code>2</code></td><td>Left passing line</td><td>Selected via <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/ai/car_course_line_pit_and_ai.c#L457"><code>race_select_left_passing_line</code></a>; swaps meaning with line 1 inside <code>lines[5]</code> zones</td></tr>
+<tr><td class="align-right"><code>3</code></td><td>Pit-lane transit line</td><td>High-speed approach and exit corridor (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/ai/car_course_line_pit_and_ai.c#L493"><code>race_select_pit_lane_line</code></a>)</td></tr>
+<tr><td class="align-right"><code>4</code></td><td>Pit-service waypoints</td><td>Structured marker list: AI entry, player entry, speed-limit start, 6 pit boxes (<code>8 - car_index</code>), speed-limit end, and exit handover</td></tr>
+<tr><td class="align-right"><code>5</code></td><td>Passing-swap region mask</td><td>Distance spans where left/right passing lines <code>1</code> and <code>2</code> invert (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/ai/car_course_line_pit_and_ai.c#L265"><code>race_are_passing_lines_swapped</code></a>)</td></tr>
+</tbody>
+</table>
+</div>
+<h2 id="corner-speed-solver-and-grade-adjusted-kinematic-braking">Corner-speed solver and grade-adjusted kinematic braking</h2>
+<figure class="diagram-figure">
+<div class="diagram-scroll" tabindex="0">
+<svg class="tikz-diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 598.7 462" width="598.7" height="462" role="img" aria-label="Flowchart">
+<defs>
+<marker id="tikz-arr-0" viewBox="0 0 10 9" refX="8.5" refY="4.5" markerWidth="7.5" markerHeight="6.5" orient="auto"><path d="M 0 1 L 9 4.5 L 0 8 L 2.2 4.5 Z" fill="#000000"/></marker>
+<marker id="tikz-arr-s-0" viewBox="0 0 10 9" refX="1.5" refY="4.5" markerWidth="7.5" markerHeight="6.5" orient="auto"><path d="M 10 1 L 1 4.5 L 10 8 L 7.8 4.5 Z" fill="#000000"/></marker>
+</defs>
+<path d="M 299.4 44 L 299.4 76" fill="none" stroke="#000000" stroke-width="0.9" marker-end="url(#tikz-arr-0)"/>
+<path d="M 299.4 120 L 299.4 152" fill="none" stroke="#000000" stroke-width="0.9" marker-end="url(#tikz-arr-0)"/>
+<path d="M 299.4 196 L 299.4 228" fill="none" stroke="#000000" stroke-width="0.9" marker-end="url(#tikz-arr-0)"/>
+<path d="M 208.3 272 C 208.3 294 137.5 294 137.5 316" fill="none" stroke="#000000" stroke-width="0.9" marker-end="url(#tikz-arr-0)"/>
+<path d="M 390.5 272 C 390.5 294 433.9 294 433.9 316" fill="none" stroke="#000000" stroke-width="0.9" marker-end="url(#tikz-arr-0)"/>
+<path d="M 337.3 360 C 337.3 382 177.3 382 177.3 404" fill="none" stroke="#000000" stroke-width="0.9" marker-end="url(#tikz-arr-0)"/>
+<path d="M 530.4 360 C 530.4 382 408.6 382 408.6 404" fill="none" stroke="#000000" stroke-width="0.9" marker-end="url(#tikz-arr-0)"/>
+<rect x="101.9" y="14" width="394.9" height="30" fill="#ffffff" stroke="#000000" stroke-width="0.9"/>
+<text x="299.4" y="32.9" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="11.5" fill="#000000"><tspan x="299.4">race_update_ai_driver_controls -&gt; race_ai_update_driving_controls</tspan></text>
+<rect x="153.9" y="76" width="291" height="44" fill="#ffffff" stroke="#000000" stroke-width="0.9"/>
+<text x="299.4" y="94.4" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="11.5" fill="#000000"><tspan x="299.4">car_compute_course_line_corner_speed:</tspan><tspan x="299.4" dy="15">curvature |radius| + grip + favorable banking only</tspan></text>
+<rect x="154" y="152" width="290.7" height="44" fill="#ffffff" stroke="#000000" stroke-width="0.9"/>
+<text x="299.4" y="170.4" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="11.5" fill="#000000"><tspan x="299.4">race_update_ai_braking_and_throttle_scale:</tspan><tspan x="299.4" dy="15">(v^2 - v_target^2)*(1 - sin(pitch)) / (2 * a_brake)</tspan></text>
+<rect x="157" y="228" width="284.7" height="44" fill="#ffffff" stroke="#000000" stroke-width="0.9"/>
+<text x="299.4" y="246.4" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="11.5" fill="#000000"><tspan x="299.4">8-zone proximity map (20 m): closing &gt;36 km/h</tspan><tspan x="299.4" dy="15">-&gt; 4096, TTC &lt;3.0s -&gt; 2048, gap &lt;2.0m -&gt; 1024</tspan></text>
+<rect x="14" y="316" width="247" height="44" fill="#ffffff" stroke="#000000" stroke-width="0.9"/>
+<text x="137.5" y="334.4" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="11.5" fill="#000000"><tspan x="137.5">Scale throttle by (4096 - danger)/4096 or</tspan><tspan x="137.5" dy="15">switch to open inside passing line (1 / 2)</tspan></text>
+<rect x="283" y="316" width="301.7" height="44" fill="#ffffff" stroke="#000000" stroke-width="0.9"/>
+<text x="433.9" y="334.4" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="11.5" fill="#000000"><tspan x="433.9">race_ai_compute_lookahead_vector (10..48 m) -&gt;</tspan><tspan x="433.9" dy="15">yaw-rate controller + front slip-angle countersteer</tspan></text>
+<rect x="79.1" y="404" width="196.4" height="44" fill="#ffffff" stroke="#000000" stroke-width="0.9"/>
+<text x="177.3" y="422.4" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="11.5" fill="#000000"><tspan x="177.3">Lift ±data-&gt;limit slip clamp so</tspan><tspan x="177.3" dy="15">rally AI holds full drift angles</tspan></text>
+<rect x="297.5" y="404" width="222.1" height="44" fill="#ffffff" stroke="#000000" stroke-width="0.9"/>
+<text x="408.6" y="422.4" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="11.5" fill="#000000"><tspan x="408.6">race_update_pit_stop_state: 102 -&gt;</tspan><tspan x="408.6" dy="15">79 -&gt; 20 km/h -&gt; 5.0 s service timer</tspan></text>
+<rect x="146.9" y="285.5" width="52" height="17" rx="1.5" fill="#ffffff" stroke="none"/>
+<text x="172.9" y="297.4" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="10" font-style="italic" fill="#000000"><tspan x="172.9">Blocked</tspan></text>
+<rect x="393.1" y="285.5" width="38.1" height="17" rx="1.5" fill="#ffffff" stroke="none"/>
+<text x="412.2" y="297.4" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="10" font-style="italic" fill="#000000"><tspan x="412.2">Clear</tspan></text>
+<rect x="219.6" y="373.5" width="75.4" height="17" rx="1.5" fill="#ffffff" stroke="none"/>
+<text x="257.3" y="385.4" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="10" font-style="italic" fill="#000000"><tspan x="257.3">Rally course</tspan></text>
+<rect x="433.6" y="373.5" width="71.8" height="17" rx="1.5" fill="#ffffff" stroke="none"/>
+<text x="469.5" y="385.4" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="10" font-style="italic" fill="#000000"><tspan x="469.5">Pit required</tspan></text>
+</svg>
+</div>
+</figure>
+<ul>
+<li><strong>Curvature and banking speed (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/ai/car_course_line_pit_and_ai.c#L75"><code>car_compute_course_line_corner_speed()</code></a>):</strong> Derives target speed from each waypoint&#39;s curvature <code>|radius|</code>, current tire/surface grip, and <em>favorable</em> banking only (off-camber banking is ignored rather than subtracted), then scales by <code>g_race_tire_slip_params[tier]</code> (<code>1.05×</code> on tarmac; <code>1.00× + 5 km/h</code> on rally courses).</li>
+<li><strong>Kinematic stopping distance (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/ai/car_course_line_pit_and_ai.c#L354"><code>race_update_ai_braking_and_throttle_scale()</code></a>):</strong> Scans upcoming waypoints and computes grade-adjusted stopping distance <code>(v² - v_target²) * (1 - sin(pitch)) / (2 * a_brake)</code>, adding up to <code>+20 m</code> early braking margin when <code>car-&gt;danger != 0</code> in traffic, and enforcing per-event throttle caps and coasting/braking margins from <code>g_race_options[12..19]</code>. (Retains an unclamped <code>entries[car-&gt;point_idx]</code> read when <code>point_idx == count</code>; see <a href="findings--physics-and-simulation-anomalies.html">physics-and-simulation-anomalies.md</a>.)</li>
+</ul>
+<h2 id="pure-pursuit-steering-rally-drift-unlock-and-8-zone-overtaking">Pure-pursuit steering, rally drift unlock, and 8-zone overtaking</h2>
+<ul>
+<li><strong>Pure-pursuit lookahead and countersteer (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/ai/car_course_line_pit_and_ai.c#L876"><code>race_ai_compute_lookahead_vector()</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/ai/car_course_line_pit_and_ai.c#L981"><code>race_ai_update_driving_controls()</code></a>):</strong> Computes a speed-scaled lookahead point <code>10..48 m</code> ahead along the active spline (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/ai/car_course_line_pit_and_ai.c#L198"><code>race_interpolate_course_line_position()</code></a> / <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/ai/car_course_line_pit_and_ai.c#L284"><code>race_interpolate_pit_line_position()</code></a>), driving a yaw-rate controller summed with front slip-angle feedforward countersteer <code>(slip_FL + slip_FR) / 2</code>. On tarmac, desired slip angle clamps to <code>±data-&gt;limit</code>; on rally/dirt courses (<code>course_entry[4] &amp; 4</code>), that clamp is lifted so AI opponents pitch sideways and hold full rally drifts.</li>
+<li><strong>8-zone traffic proximity and overtaking (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/physics/car_proximity_and_wall_collision.c#L71"><code>race_update_car_pair_proximity()</code></a>):</strong> Evaluates all opponents within 20 m into 8 directional zones and computes a closing danger score (<code>4096</code> if closing faster than <code>36 km/h</code>, <code>2048</code> if time-to-collision <code>&lt; 3.0 s</code>, <code>1024</code> if longitudinal gap <code>&lt; 2.0 m</code>). Boxed-in AI cars either scale throttle by <code>(4096 - danger) / 4096</code> or swap onto an unobstructed passing line (<code>1</code> or <code>2</code>), preferring the inside of the upcoming corner.</li>
+<li><strong>Regional spin and wall recovery (<code>car_course_line_pit_and_ai.c</code>):</strong>
+<ul>
+<li><em>Japan (<code>GT2_LOCALE_JP</code>):</em> 40 m reverse lookahead with a static ~60° heading-error threshold and <code>&lt; 40°</code> exit alignment.</li>
+<li><em>North America (<code>GT2_LOCALE_US</code>):</em> Shortens recovery lookahead to 10 m, tightens exit alignment to <code>&lt; 10°</code>, replaces the static angle trigger with a speed-interpolated threshold, and adds wall-stuck detection and pit-wall rescue.</li>
+<li><em>Europe (<code>GT2_LOCALE_EU</code>):</em> Keeps USA&#39;s tighter recovery and adds a <code>car-&gt;state == 4</code> forward-recovery guard preventing AI cars from oscillating into reverse mid-recovery.</li>
+</ul>
+</li>
+</ul>
+<h2 id="pit-lane-entry-abort-thresholds-and-50-second-service-choreography">Pit-lane entry, abort thresholds, and 5.0-second service choreography</h2>
+<p><a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/ai/car_course_line_pit_and_ai.c#L642"><code>race_update_pit_stop_state()</code></a> (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/ai/car_course_line_pit_and_ai.c"><code>src/OVL0_RACE/ai/car_course_line_pit_and_ai.c</code></a>) manages both AI
+strategy pits (triggered by tire wear or bent-suspension wheel damage) and player autopilot pits
+once a car enters the pit corridor (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/ai/car_course_line_pit_and_ai.c#L596"><code>race_is_distance_in_pit_lane()</code></a>):</p>
+<div class="table-wrap">
+<table>
+<thead>
+<tr><th>Pit phase</th><th>Speed / timing rule</th><th>Behavior</th></tr>
+</thead>
+<tbody>
+<tr><td>Approach (<code>lines[3]</code>)</td><td><code>102 km/h</code> target</td><td>Guides car off the racing line toward the pit entrance</td></tr>
+<tr><td>Pit lane transit</td><td><code>79 km/h</code> speed limit</td><td>Enforces pit lane speed and assigns box slot <code>8 - car_index</code> in <code>lines[4]</code></td></tr>
+<tr><td>Box abort check</td><td><code>25 m</code> before box at <code>&gt; 100 km/h</code></td><td>Aborts the pit stop and converts it into a drive-through</td></tr>
+<tr><td>Box entry</td><td><code>20 km/h</code> crawl</td><td>Decelerates smoothly onto the assigned pit box marker</td></tr>
+<tr><td>Pit service timer</td><td><code>5.0 s</code> total (<code>0.5 s</code> jack lift, fresh tires &amp; damage repair at <code>4.0 s</code>, <code>0.5 s</code> jack drop)</td><td>Resets tire wear to cold initial condition, zeroes all 4 wheels&#39; <code>impact_damage</code>, and clears <code>PIT_SERVICE</code> notice</td></tr>
+<tr><td>Pit exit handover</td><td>Up to speed-limit end marker</td><td>Returns control to human player or releases AI back onto <code>lines[6]</code></td></tr>
+</tbody>
+</table>
+</div>
+<p class="evidence-block"><span class="evidence-label">Sources:</span> <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/ai/car_course_line_pit_and_ai.c"><code>src/OVL0_RACE/ai/car_course_line_pit_and_ai.c</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/course/course_line_surface_and_placement.c"><code>src/OVL0_RACE/course/course_line_surface_and_placement.c</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/physics/car_spec_and_init.c"><code>src/OVL0_RACE/physics/car_spec_and_init.c</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/physics/car_proximity_and_wall_collision.c"><code>src/OVL0_RACE/physics/car_proximity_and_wall_collision.c</code></a>.</p>
+</article>
+<footer class="running-foot">
+<a class="foot-prev" href="systems--track-collision-and-ai.html">&larr; 16. Track surface, collision, replays, and AI</a>
+<a class="foot-center" href="../index.html#contents">Contents</a>
+<a class="foot-next" href="systems--race-rules-and-session-lifecycle.html">18. Race rules, timing clock, and session lifecycle &rarr;</a>
+</footer>
+</main>
+</body>
+</html>

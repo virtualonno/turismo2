@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Building and toolchain | Gran Turismo 2 Technical Reference</title>
+<meta name="description" content="Gran Turismo 2&#39;s six retail discs (47 distinct executables across BOOT, RESIDENT, and OVL0_RACE through OVL5_MOVIE) are rebuilt from one shared C, C++...">
+<meta name="robots" content="index, follow">
+<link rel="canonical" href="https://virtualonno.github.io/turismo2/book/building.html">
+<meta property="og:url" content="https://virtualonno.github.io/turismo2/book/building.html">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Building and toolchain | Gran Turismo 2 Technical Reference">
+<meta property="og:description" content="Gran Turismo 2&#39;s six retail discs (47 distinct executables across BOOT, RESIDENT, and OVL0_RACE through OVL5_MOVIE) are rebuilt from one shared C, C++...">
+<meta property="og:image" content="https://virtualonno.github.io/turismo2/assets/social-preview.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Building and toolchain | Gran Turismo 2 Technical Reference">
+<meta name="twitter:description" content="Gran Turismo 2&#39;s six retail discs (47 distinct executables across BOOT, RESIDENT, and OVL0_RACE through OVL5_MOVIE) are rebuilt from one shared C, C++...">
+<meta name="twitter:image" content="https://virtualonno.github.io/turismo2/assets/social-preview.png">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"TechArticle","headline":"Building and toolchain","description":"Gran Turismo 2's six retail discs (47 distinct executables across BOOT, RESIDENT, and OVL0_RACE through OVL5_MOVIE) are rebuilt from one shared C, C++...","url":"https://virtualonno.github.io/turismo2/book/building.html","isPartOf":{"@type":"WebSite","name":"Gran Turismo 2","url":"https://virtualonno.github.io/turismo2/"},"image":"https://virtualonno.github.io/turismo2/assets/social-preview.png","dateModified":"2027-01-01T19:59:09Z"},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Gran Turismo 2","item":"https://virtualonno.github.io/turismo2/"},{"@type":"ListItem","position":2,"name":"Appendices"},{"@type":"ListItem","position":3,"name":"Building and toolchain","item":"https://virtualonno.github.io/turismo2/book/building.html"}]}]}</script>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main class="page">
+<header class="running-head">
+<a href="../index.html#contents">&larr; Contents</a>
+<span class="running-title">Appendix A. Building and toolchain</span>
+</header>
+<header class="chapter-head">
+<p class="chapter-label">Appendix A</p>
+<h1 id="building-and-toolchain">Building and toolchain</h1>
+</header>
+<section class="chapter-lead">
+<p>Gran Turismo 2&#39;s six retail discs (47 distinct executables across <code>BOOT</code>, <code>RESIDENT</code>, and
+<code>OVL0_RACE</code> through <code>OVL5_MOVIE</code>) are rebuilt from one shared C, C++, and MIPS assembly source
+tree. No retail disc images, executables, Sony SDK archives, or third-party compilers are committed
+to this repository; the build tables under <code>config/gt2/</code> and <code>build.sh</code> specify every pinned input
+and expected SHA-256 digest.</p>
+</section>
+<nav class="chapter-toc" aria-label="Chapter contents">
+<p class="chapter-toc-title">Contents</p>
+<ol>
+<li><a href="#historical-retail-environment-versus-pinned-reconstruction-toolchain">Historical retail environment versus pinned reconstruction toolchain</a></li>
+<li><a href="#build-pipeline-overview">Build pipeline overview</a></li>
+<li><a href="#source-dialect-and-declarations">Source dialect and declarations</a></li>
+<li><a href="#sony-runtime-library-mix">Sony Runtime Library mix</a></li>
+<li><a href="#extracted-binary-content">Extracted binary content</a></li>
+<li><a href="#verifying-with-buildsh">Verifying with build.sh</a></li>
+<li><a href="#shiftability-and-runtime-verification-gates">Shiftability and runtime verification gates</a></li>
+</ol>
+</nav>
+<article class="prose chapter-prose" style="--ch-prefix: &quot;A.&quot;;">
+<h2 id="historical-retail-environment-versus-pinned-reconstruction-toolchain">Historical retail environment versus pinned reconstruction toolchain</h2>
+<p>The retail disc binaries point to a Unix MIPS build pipeline rather than SN Systems&#39; Win32 PsyQ
+linker: <code>GT2.OVL</code> stores RFC 1952 <code>gzip -9</code> streams stamped with <code>OS = 3</code> (Unix), all 47
+executables link with GNU <code>as</code> 2.9.1 + 4-byte-aligned GNU <code>ld</code> 2.9.1 ECOFF + <code>eco2exe</code> (never SN
+Systems <code>PSYLINK</code>), and Sony&#39;s PlayStation Programmer Tool Runtime Library 4.6/4.7 archives
+(<code>LIB*.LIB</code>) were built with Sony&#39;s Unix MIPS toolchain (<code>gcc 2.7.2</code> / <code>gcc 2.8.1</code> / <code>egcs</code>/`gcc
+2.95.x`).</p>
+<p>This repository pins Win32 PsyQ 4.4 (<code>CC1PSX.EXE</code> / <code>CC1PLPSX.EXE</code>, <code>2.8.1 SN32 BUILD 4.0.0010</code>)
+and PsyQ 4.6 (<code>CC1PSX.EXE</code>, <code>2.95.2 19991024 BUILD 4.0.0030</code>) as its <strong>reconstruction compilers</strong>
+because their upstream GCC 2.8.1 and GCC 2.95.2 backends produce byte-identical codegen to the
+retail objects. Byte-exact reproduction with those Win32 binaries establishes upstream GCC backend
+equivalence, not that Polyphony Digital compiled Gran Turismo 2 with Win32 PsyQ.</p>
+<h2 id="build-pipeline-overview">Build pipeline overview</h2>
+<div class="table-wrap">
+<table>
+<thead>
+<tr><th>Stage</th><th>Pinned reconstruction tool</th><th>Flags / role</th></tr>
+</thead>
+<tbody>
+<tr><td>Preprocess</td><td><code>CPPPSX.EXE</code> (PsyQ 4.4, <code>2.8.1 SN32 BUILD 4.0.0010</code>)</td><td>Preprocesses C and C++ units against <code>include/</code> and Sony Runtime Library 4.6/4.7 headers.</td></tr>
+<tr><td>Compile (game C)</td><td><code>CC1PSX.EXE</code> (PsyQ 4.4, GNU C <code>2.8.1 SN32 BUILD 4.0.0010</code>)</td><td><code>-O2 -G0 -mgas -msplit-addresses -fsigned-char -mhard-float</code> for own-code C units (<code>src/BOOT/</code>, <code>src/RESIDENT/</code>, <code>src/OVL*</code>).</td></tr>
+<tr><td>Compile (game C++)</td><td><code>CC1PLPSX.EXE</code> (PsyQ 4.4, GNU C++ <code>2.8.1 SN32 BUILD 4.0.0010</code>)</td><td><code>-O2 -G0 -mgas -msplit-addresses -fsigned-char -mhard-float -frtti -fno-exceptions -fvtable-thunks</code> for 28 game C++ units (<code>-frtti</code> emits <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/include/rtti_cast.h#L8"><code>type_info</code></a> tables matching <code>tinfo.cc</code>).</td></tr>
+<tr><td>Compile (<code>libgcc2</code> &amp; RTTI)</td><td><code>CC1PSX.EXE</code> / <code>CC1PLPSX.EXE</code> (PsyQ 4.4, <code>libgcc</code> recipe)</td><td><code>-O2 -G0 -mgas -msplit-addresses -fsigned-char -mhard-float -fexceptions</code> (plus <code>-frtti</code> without <code>-fvtable-thunks</code> for <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/rtti_cast.cpp"><code>src/RESIDENT/rtti_cast.cpp</code></a>, emitting classic 8-byte vtable entries and <code>.eh_frame</code>, with divide checks enabled for <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/libgcc_division.c"><code>src/RESIDENT/libgcc_division.c</code></a>).</td></tr>
+<tr><td>Compile (<code>CRUNTIME.LIB</code>)</td><td><code>CC1PSX.EXE</code> (PsyQ 4.6, GNU C <code>2.95.2 19991024 BUILD 4.0.0030</code>)</td><td><code>-O2 -G0 -mgas -msplit-addresses -fsigned-char -mhard-float</code> for the 17 own-code C runtime and heap units listed in <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/CRUNTIME.LST"><code>src/RESIDENT/CRUNTIME.LST</code></a>.</td></tr>
+<tr><td>Compile (Sony SDK C)</td><td>Sony Unix MIPS GCC <code>2.7.2</code> / pinned PsyQ <code>CC1PSX.EXE</code></td><td>Three per-archive <code>-O2 -G0</code> recipes (<code>runtime-library-4-1</code>, <code>runtime-library-4-6-cd-pad</code>, <code>runtime-library-ecoff-v1-psyq-4.4-cc1psx</code>) reproducing all 23 C modules under <code>src/lib/</code>.</td></tr>
+<tr><td>Assemble (game &amp; C/C++)</td><td>GNU <code>as</code> 2.9.1 (<code>mipsel-unknown-elf</code>, 4-byte section align)</td><td><code>-mips1 -G 0</code> with unpadded 4-byte section alignment (<code>sh_addralign = 4</code>).</td></tr>
+<tr><td>Assemble (hand-written <code>.s</code> &amp; SDK)</td><td><code>ASMPSX</code> / <code>ASPSX</code> / Unix MIPS <code>as</code></td><td>Assembles hand-written MIPS assembly units (<code>src/RESIDENT/*.s</code>, <code>src/OVL0_RACE/*.s</code>, and <code>src/lib/*/*.s</code>).</td></tr>
+<tr><td>Link</td><td>GNU <code>ld</code> 2.9.1 (<code>mipsel-unknown-ecoff</code>, 4-byte section align)</td><td>Links <code>RESIDENT</code> at <code>pc0</code> and each overlay (<code>BOOT</code>, <code>OVL0_RACE</code>..<code>OVL5_MOVIE</code>) at <code>0x80010000</code> using the <code>.LNK</code> object order under <code>config/gt2/</code> and <code>eco2exe</code> PS-X EXE header generation (never SN Systems <code>PSYLINK</code>).</td></tr>
+</tbody>
+</table>
+</div>
+<h3 id="why-gnu-as-291-and-4-byte-aligned-gnu-ld-291">Why GNU <code>as</code> 2.9.1 and 4-byte-aligned GNU <code>ld</code> 2.9.1</h3>
+<p>In <code>binutils-2.9.1</code>, checked unsigned division (<code>divu $d, $s, $t</code>) under <code>.set noreorder</code> expands
+to <code>bne $t, $0, +8</code> with <code>divu $0, $s, $t</code> in the branch delay slot, followed by <code>break 7</code> and
+<code>mflo $d</code>. GNU <code>as</code> 2.8.1 (used by Gran Turismo 1) places <code>divu</code> before <code>bne</code> with a delay-slot
+<code>nop</code>, which mismatches GT2&#39;s checked division sequences (such as the unsigned divides in
+<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/libgcc_division.c"><code>src/RESIDENT/libgcc_division.c</code></a>&#39;s <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/libgcc_division.c#L130"><code>__divdi3()</code></a>).</p>
+<p>Stock GNU binutils pads ECOFF input sections to 16 bytes in <code>_bfd_ecoff_new_section_hook</code>. Using
+4-byte section alignment while preserving 16-byte <code>COMMON</code> alignment reproduces the original GNU
+<code>ld</code> 2.9.1 ECOFF section layout and linker boundaries (<code>etext</code>, <code>_fdata</code>, <code>edata</code>, <code>_fbss</code>, <code>_gp</code>,
+<code>end</code>) across all 47 executables without artificial 16-byte gaps between object files. GNU <code>ld</code>
+2.9.1 ECOFF places each <code>COMMON</code> and <code>SCOMMON</code> global in its defining object&#39;s block in link order
+(<code>config/gt2/*.LNK</code>) rather than hashing by symbol name (<code>common_hash_order = false</code>).</p>
+<p>In <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/crt/crt_vspr.c#L12"><code>crt_vsprintf()</code></a> (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/crt/crt_vspr.c"><code>src/RESIDENT/crt/crt_vspr.c</code></a>), the retail binary schedules <code>lw $ra, 20($sp)</code>
+ahead of <code>sb $zero, 0($s0)</code> through EGCS&#39;s <code>alias.c</code> base-alias pass, which GCC 2.8.1 lacks;
+reconstructing all 17 units of <code>CRUNTIME.LIB</code> (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/CRUNTIME.LST"><code>src/RESIDENT/CRUNTIME.LST</code></a>) with the pinned PsyQ
+4.6 GCC 2.95.2 (<code>19991024 BUILD 4.0.0030</code>) matches every byte across all six discs via upstream
+GCC 2.95.2 backend equivalence. See
+<a href="findings--compiler-archaeology-and-abi.html">compiler archaeology</a> for the full codegen evidence.</p>
+<h2 id="source-dialect-and-declarations">Source dialect and declarations</h2>
+<p>The source tree is written directly in period 1999 GNU C89 and GNU C++98 against Sony
+PlayStation Programmer Tool Runtime Library 4.6 and 4.7 headers, with build differences routed
+through <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/include/gt2_config.h"><code>include/gt2_config.h</code></a> and its companion
+manifest headers (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/include/gt2_units.h"><code>include/gt2_units.h</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/include/gt2_timing.h"><code>include/gt2_timing.h</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/include/gt2_volume_ids.h"><code>include/gt2_volume_ids.h</code></a>,
+<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/include/gt2_hud_layout.h"><code>include/gt2_hud_layout.h</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/include/gt2_text_layout.h"><code>include/gt2_text_layout.h</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/include/gt2_race_config.h"><code>include/gt2_race_config.h</code></a>,
+<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/include/gt2_boot_config.h"><code>include/gt2_boot_config.h</code></a>). Shared struct layouts and cross-unit declarations live under
+<code>include/</code> and per-program internal headers so all eight logical programs and six retail discs
+build from one tree.</p>
+<h3 id="which-classless-units-need-c">Which classless units need C++?</h3>
+<p>Sixteen classless units were rebuilt with <code>CC1PSX.EXE</code> at <code>-O2 -G0</code>, keeping object order and data
+initializers fixed while substituting struct tags, block declarations, and ordinary pointers for
+C++ references. Eleven reproduce the retail images on every disc that links them: the boot disc
+index, six shared menu/title units, and four resident units. This establishes that C suffices for
+those eleven, not which filename suffix the original files carried.</p>
+<p>Five classless units still require <code>CC1PLPSX.EXE</code>. Code figures below compare the indicated
+half-open symbol spans in the linked image, not downstream bytes displaced by the change:</p>
+<div class="table-wrap">
+<table>
+<thead>
+<tr><th>Unit</th><th>C result versus retail C++ layout</th></tr>
+</thead>
+<tbody>
+<tr><td><a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL1_TITLE/race/menu_car_parts.cpp"><code>src/OVL1_TITLE/race/menu_car_parts.cpp</code></a></td><td><code>OVL4_GTMENU</code>: <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL1_TITLE/race/menu_car_parts.cpp#L486"><code>GTMenuBuildRandomCarEntry</code></a> to <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL1_TITLE/race/menu_car_parts.cpp#L700"><code>GTMenuGetWheelFilenameKey</code></a> grows 2,732 -&gt; 2,736 B (+4) on all discs; <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL1_TITLE/race/menu_car_parts.cpp#L23"><code>GTMenuBuildCarPartsCache()</code></a> also differs in place.</td></tr>
+<tr><td><a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL1_TITLE/race/title_race_entries.cpp"><code>src/OVL1_TITLE/race/title_race_entries.cpp</code></a></td><td><a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL1_TITLE/race/title_race_entries.cpp#L22"><code>title_prepare_license_race_setup</code></a> to <code>GTMenuLookupValueByName</code> grows 868 -&gt; 876 B (+8) on all discs; the arcade setup loop uses a <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/include/car/car_prep_entry.h#L21"><code>CarRecord</code></a> reference in C++.</td></tr>
+<tr><td><a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/render/ordering_table.cpp"><code>src/RESIDENT/render/ordering_table.cpp</code></a></td><td><a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/render/ordering_table.cpp#L4"><code>ot_pool_begin</code></a> to <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/render/ordering_table.cpp#L73"><code>ot_pool_end</code></a> grows 340 -&gt; 348 B (+8) on all discs; first instruction differences appear in <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/render/ordering_table.cpp#L33"><code>ot_pool_finalize()</code></a>.</td></tr>
+<tr><td><a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL1_TITLE/race/menu_race_codes.cpp"><code>src/OVL1_TITLE/race/menu_race_codes.cpp</code></a></td><td>String literal emission order changes: 60 literal bytes differ, plus 26 / 30 / 34 / 40 / 52 / 44 relocated pointer bytes across the six discs.</td></tr>
+<tr><td><a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/cd/volume_paths.cpp"><code>src/RESIDENT/cd/volume_paths.cpp</code></a></td><td>Same-size image, different path literal order and <code>g_archive_paths</code> pointers: 6,324 / 5,832 / 6,325 / 3,423 / 6,320 / 6,320 differing bytes across the six discs even though the unit contains no functions.</td></tr>
+</tbody>
+</table>
+</div>
+<p>Disc order for the last two rows: US Simulation, US Arcade, Japan Simulation, Japan Arcade, Europe
+Simulation, Europe Arcade.</p>
+<h2 id="sony-runtime-library-mix">Sony Runtime Library mix</h2>
+<p>Every linked Sony PlayStation Programmer Tool Runtime Library module (63 modules, 173 routines,
+26,640 bytes of code, distinct from SN Systems&#39; PsyQ kit) is reconstructed in <code>src/lib/</code> and linked
+from source (23 C modules and 40 assembly modules):</p>
+<div class="table-wrap">
+<table>
+<thead>
+<tr><th>Library</th><th>Release</th><th class="align-right">Units (<code>C</code> + <code>.s</code>)</th><th>Recipe / notes</th></tr>
+</thead>
+<tbody>
+<tr><td><code>LIBAPI</code></td><td>Runtime Library 4.6</td><td class="align-right">24 (1 + 23)</td><td>BIOS, event, interrupt, and pad low-level wrappers (<code>runtime-library-4-1</code> for <code>PAD</code>)</td></tr>
+<tr><td><code>LIBC</code> / <code>LIBC2</code></td><td>Runtime Library 4.6</td><td class="align-right">5 (0 + 5)</td><td>BIOS C stubs (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/lib/c2/c39.s#L9"><code>bcopy</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/lib/c2/c40.s#L9"><code>bzero</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/lib/c2/c24.s#L9"><code>strncmp</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/lib/c2/c63.s#L7"><code>printf</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/lib/c2/a63.s#L8"><code>puts</code></a>)</td></tr>
+<tr><td><code>LIBCARD</code></td><td>Runtime Library 4.6</td><td class="align-right">12 (2 + 10)</td><td>Memory card protocol and event modules (<code>runtime-library-4-1</code> + <code>runtime-library-ecoff-v1-psyq-4.4-cc1psx</code>)</td></tr>
+<tr><td><code>LIBCD</code></td><td>Runtime Library 4.6</td><td class="align-right">7 (7 + 0)</td><td>CD-ROM driver (<code>runtime-library-4-1</code> for <code>EVENT</code>, <code>runtime-library-4-6-cd-pad</code> for <code>BIOS_1</code>..<code>S_016</code>)</td></tr>
+<tr><td><code>LIBETC</code></td><td>Runtime Library 4.6</td><td class="align-right">4 (4 + 0)</td><td>Interrupt, DMA, VBlank, and VSync callbacks (<code>runtime-library-4-1</code>)</td></tr>
+<tr><td><code>LIBGTE</code></td><td>Runtime Library 4.6</td><td class="align-right">2 (0 + 2)</td><td>GTE geometry initialization (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/lib/gte/msc00.s#L12"><code>InitGeom</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/lib/gte/patchgte.s#L13"><code>_patch_gte</code></a>)</td></tr>
+<tr><td><code>LIBPAD</code></td><td>Runtime Library 4.7</td><td class="align-right">8 (8 + 0)</td><td>Updated DualShock and JogCon stack (<code>src/lib/libpad/</code>: <code>pddirini.c</code>..<code>pddirres.c</code>, <code>runtime-library-4-6-cd-pad</code>)</td></tr>
+<tr><td><code>LIBPRESS</code></td><td>Runtime Library 4.6</td><td class="align-right">1 (1 + 0)</td><td>MDEC decoder (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/lib/press/libpress.c#L99"><code>DecDCTReset</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/lib/press/libpress.c#L155"><code>DecDCTin</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/lib/press/libpress.c#L170"><code>DecDCTout</code></a>, <code>runtime-library-4-1</code>)</td></tr>
+</tbody>
+</table>
+</div>
+<p>Unreferenced archives <code>LIBGPU.LIB</code>, <code>LIBSND.LIB</code>, and <code>LIBSPU.LIB</code> remain listed in
+<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/config/gt2/RESIDENT.LNK"><code>config/gt2/RESIDENT.LNK</code></a> but pull zero modules because Gran Turismo 2 uses its own direct GP0/DMA
+renderer and in-house 24-voice SPU sound driver.</p>
+<h2 id="extracted-binary-content">Extracted binary content</h2>
+<p>Twelve embedded compressed binary assets (six regional <code>OVL1_TITLE</code> text archives, <code>data-title.txd</code>
+and <code>data-global.txd</code> across the three layout tiers, and six <code>BOOT</code> splash screens: <code>notice.tim</code>,
+<code>notice_eu.tim</code>, <code>logo-scea.tim</code>, <code>logo-scei.tim</code>, <code>logo-pdi.tim</code>, and <code>logo-scee.tim</code>) are
+extracted from the reader&#39;s own retail binaries into generated C byte-array includes
+(<code>content/*.inc</code>) declared in <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/config/gt2/assets.tsv"><code>config/gt2/assets.tsv</code></a>. None are committed to this repository.</p>
+<h2 id="verifying-with-buildsh">Verifying with <code>build.sh</code></h2>
+<p>With the pinned period tools, runners (<code>WIN32_RUNNER</code> on non-Windows hosts), and your own retail
+executables:</p>
+<pre class="listing"><code class="language-sh">sh build.sh --help
+</code></pre>
+<p><code>sh build.sh --help</code> prints every required kit variable, portable host GNU <code>as</code>/<code>ld</code> discovery
+variable (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/config/gt2/tools/build-gnu-ld-ecoff.sh"><code>config/gt2/tools/build-gnu-ld-ecoff.sh</code></a> and <code>config/gt2/tools/patches/</code> build the
+patched <code>binutils-2.9.1</code> MIPS ECOFF linker on any host without pinning a private <code>ld.exe</code> binary
+hash), runner, and optional program selector (<code>[PROGRAM...]</code>). Every build input and every linked
+executable is verified against its expected SHA-256 recorded in <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/config/gt2/builds.tsv"><code>config/gt2/builds.tsv</code></a>,
+<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/config/gt2/tools.tsv"><code>config/gt2/tools.tsv</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/config/gt2/libraries.tsv"><code>config/gt2/libraries.tsv</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/config/gt2/headers.sha256"><code>config/gt2/headers.sha256</code></a>, and
+<a href="build-identities.html">build-identities.md</a>; the zero-dependency ISO C99 helper
+(<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/config/gt2/build_tool.c"><code>config/gt2/build_tool.c</code></a>) then packs and SHA-256-verifies all 6 retail <code>GT2.OVL</code> overlay
+containers via pure C99 GNU <code>gzip 1.2.4</code> deflate against <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/config/gt2/containers.tsv"><code>config/gt2/containers.tsv</code></a>.</p>
+<p><code>.github/workflows/verify.yml</code> runs on pushes to <code>main</code>/<code>master</code> and manual dispatch (skipping on
+forks) to stage and upload the committed <code>objdiff</code> match reports under <code>config/gt2/reports/</code>
+exported from verified local builds; it does not compile or relink in CI because neither the retail
+executables nor the proprietary kits are committed to the repository.</p>
+<h2 id="shiftability-and-runtime-verification-gates">Shiftability and runtime verification gates</h2>
+<p>Beyond byte-exact whole-image matching across all 47 executables:</p>
+<ul>
+<li><strong>Relocation shift-check (<code>47/47</code>):</strong> Uniform origin shifting (<code>+0x100</code> and <code>+0x1000</code> byte deltas) moves <code>LNK</code> section origins, overlay load addresses, BSS/SBSS ranges, and main-RAM base symbols together (proving main-RAM references use linker relocations rather than pinned <code>0x80xxxxxx</code> literals, while preserving relative object adjacency) and leaves PlayStation hardware, Scratchpad (<code>0x1F800000</code>), MMIO (<code>0x1F801000</code>), and BIOS addresses at their fixed absolute addresses.</li>
+<li><strong>Lockstep runtime verification (<code>9</code> scenarios, <code>12,070</code> frames):</strong> Deterministic PlayStation lockstep verification exercises all 6 disc boot-to-title traces (<code>720</code> frames each), a <code>1,600</code>-frame GT Mode trace (<code>gtmenu_us_sim</code>), a <code>2,400</code>-frame Arcade 3D race trace (<code>race_us_arcade</code>), and a <code>3,750</code>-frame reactive 3D Arcade driving script (<code>gt2_arcade_race_3d</code>). Full scenario definitions and hardware witnesses are documented in <a href="runtime-verification.html">docs/runtime-verification.md</a>.</li>
+</ul>
+</article>
+<footer class="running-foot">
+<a class="foot-prev" href="findings--fixed-point-tire-slip-aero-and-drivetrain-model.html">&larr; 34. Fixed-point tire slip, aerodynamics, drivetrain topologies, and ABS/TCS</a>
+<a class="foot-center" href="../index.html#contents">Contents</a>
+<a class="foot-next" href="build-identities.html">B. Build identities &rarr;</a>
+</footer>
+</main>
+</body>
+</html>

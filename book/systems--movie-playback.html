@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Full-motion movie playback | Gran Turismo 2 Technical Reference</title>
+<meta name="description" content="OVL5_MOVIE (src/OVL5_MOVIE/psx_movie_loop.cpp, movie_loop.c, movie_player.c, movie_ring.c) is a compact 8.4 KiB overlay that streams 24-bit MDEC...">
+<meta name="robots" content="index, follow">
+<link rel="canonical" href="https://virtualonno.github.io/turismo2/book/systems--movie-playback.html">
+<meta property="og:url" content="https://virtualonno.github.io/turismo2/book/systems--movie-playback.html">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Full-motion movie playback | Gran Turismo 2 Technical Reference">
+<meta property="og:description" content="OVL5_MOVIE (src/OVL5_MOVIE/psx_movie_loop.cpp, movie_loop.c, movie_player.c, movie_ring.c) is a compact 8.4 KiB overlay that streams 24-bit MDEC...">
+<meta property="og:image" content="https://virtualonno.github.io/turismo2/assets/social-preview.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Full-motion movie playback | Gran Turismo 2 Technical Reference">
+<meta name="twitter:description" content="OVL5_MOVIE (src/OVL5_MOVIE/psx_movie_loop.cpp, movie_loop.c, movie_player.c, movie_ring.c) is a compact 8.4 KiB overlay that streams 24-bit MDEC...">
+<meta name="twitter:image" content="https://virtualonno.github.io/turismo2/assets/social-preview.png">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"TechArticle","headline":"Full-motion movie playback","description":"OVL5_MOVIE (src/OVL5_MOVIE/psx_movie_loop.cpp, movie_loop.c, movie_player.c, movie_ring.c) is a compact 8.4 KiB overlay that streams 24-bit MDEC...","url":"https://virtualonno.github.io/turismo2/book/systems--movie-playback.html","isPartOf":{"@type":"WebSite","name":"Gran Turismo 2","url":"https://virtualonno.github.io/turismo2/"},"image":"https://virtualonno.github.io/turismo2/assets/social-preview.png","dateModified":"2027-01-01T19:59:09Z"},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Gran Turismo 2","item":"https://virtualonno.github.io/turismo2/"},{"@type":"ListItem","position":2,"name":"Systems"},{"@type":"ListItem","position":3,"name":"Full-motion movie playback","item":"https://virtualonno.github.io/turismo2/book/systems--movie-playback.html"}]}]}</script>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main class="page">
+<header class="running-head">
+<a href="../index.html#contents">&larr; Contents</a>
+<span class="running-title">Chapter 21. Full-motion movie playback</span>
+</header>
+<header class="chapter-head">
+<p class="chapter-label">Chapter 21</p>
+<h1 id="full-motion-movie-playback">Full-motion movie playback</h1>
+</header>
+<article class="prose chapter-prose" style="--ch-prefix: &quot;21.&quot;;">
+<p><code>OVL5_MOVIE</code> (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL5_MOVIE/psx_movie_loop.cpp"><code>src/OVL5_MOVIE/psx_movie_loop.cpp</code></a>, <code>movie_loop.c</code>, <code>movie_player.c</code>,
+<code>movie_ring.c</code>) is a compact 8.4 KiB overlay that streams 24-bit MDEC full-motion video with
+hardware CD-XA ADPCM audio (<code>mode = 0xC0</code>, <code>file = 1</code>, <code>channel = 7</code>) from <code>STREAM.DAT</code>
+(<code>g_movie_base_lba</code>, indexed by <code>g_movie_sector_offsets[]</code> in <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/menu/timed_state.c"><code>src/RESIDENT/menu/timed_state.c</code></a>). The
+same three core C modules (<code>movie_loop.c</code>, <code>movie_player.c</code>, <code>movie_ring.c</code>) are also linked into
+<code>OVL2_ARCADE</code> to play 112×96 course-preview thumbnails on the Arcade track-selection screen.</p>
+<h2 id="ring-buffer-geometry-and-the-europe-arcade-split">Ring buffer geometry and the Europe Arcade split</h2>
+<p>Every custom FMV sector carries a 32-byte header (magic <code>0x0160</code>, custom type <code>&quot;IS&quot;</code> / <code>0x5349</code>)
+followed by 504 words (2,016 bytes) of compressed frame bitstream. To keep overlay BSS near 564 KiB
+while giving Europe&#39;s 25 fps opening movie ~20% higher per-frame bitrate headroom,
+<code>g_movie_ring_mem</code> (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL5_MOVIE/psx_movie_loop.cpp"><code>src/OVL5_MOVIE/psx_movie_loop.cpp</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/include/gt2_race_config.h"><code>include/gt2_race_config.h</code></a>) alters its
+slot partition exclusively on <code>europe/arcade</code> (<code>SCES-02380</code>):</p>
+<div class="table-wrap">
+<table>
+<thead>
+<tr><th>Build set</th><th class="align-right"><code>GT2_MOVIE_RING_SLOTS</code></th><th class="align-right">Max chunks / frame (× 2,016 B)</th><th class="align-right"><code>GT2_MOVIE_RING_FRAME_BYTES</code></th><th class="align-right">Total ring size</th></tr>
+</thead>
+<tbody>
+<tr><td>US Arcade/Sim, JP Arcade/Sim, Europe Sim (<code>SCES-12380</code>)</td><td class="align-right">32</td><td class="align-right">9</td><td class="align-right">18,144 B</td><td class="align-right">580,608 B (<code>0x8DC00</code>)</td></tr>
+<tr><td>Europe Arcade (<code>SCES-02380</code>) only (<code>GT2_LOCALE_EU &amp;&amp; GT2_DISC_ARCADE</code>)</td><td class="align-right">26</td><td class="align-right">11</td><td class="align-right">22,176 B</td><td class="align-right">576,576 B (<code>0x8CC60</code>)</td></tr>
+</tbody>
+</table>
+</div>
+<p>Alongside the sector ring, <code>psx_movie_loop.cpp</code> statically allocates two 128 KiB ping-pong
+run-level (RL) MDEC input buffers (<code>g_movie_rl_buf0</code> and <code>g_movie_rl_buf1</code>) and a 24 KiB slice
+buffer split into two 12 KiB ping-pong MDECout vertical slice buffers (exact size for a 24-bit
+16-pixel-wide × 256-line slice: <code>256 * 12 * 4 = 12,288</code> bytes).</p>
+<h2 id="custom-lzss-dc--gte-lzcr-bitstream-decoder">Custom LZSS DC + GTE <code>LZCR</code> bitstream decoder</h2>
+<p>Instead of calling Sony&#39;s <code>DecDCTvlc</code>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL5_MOVIE/movie_loop.c#L182"><code>mdec_decode_bitstream()</code></a> (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL5_MOVIE/movie_loop.c"><code>src/OVL5_MOVIE/movie_loop.c</code></a>)
+unpacks a custom two-stage frame stream:</p>
+<ol>
+<li><strong>Planar <code>gtzip</code> DC coefficients:</strong> Reads the 10-byte frame header (<code>out_words / 2</code>, MDEC header word, width, height, compressed DC byte count), decompresses split high/low DC planes onto the stack via <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/cd/lzss_decompress.c#L3"><code>lzss_decompress()</code></a> (<code>__builtin_alloca(blocks * 2)</code>), and interleaves <code>(*dc_hi++ &lt;&lt; 8) | *dc_lo++</code> across all six 8×8 blocks of each macroblock.</li>
+<li><strong>GTE-accelerated AC VLC:</strong> Shifts the 32-bit bitstream into COP2 <code>LZCS</code> (<code>mtc2 $reg, $30</code>). Leading <code>1</code> bits decode <code>10x</code> to EOB (<code>0xFE00</code>), <code>110</code> to <code>+1</code>, and <code>111</code> to <code>-1</code> inline; leading <code>0</code> runs read COP2 <code>LZCR</code> (<code>mfc2 $reg, $31</code>) to index <code>g_mdec_vlc_table[11][64]</code> (with <code>lz == 5</code> decoding a 6+16-bit raw escape) and pad the tail with <code>0xFE00</code>.</li>
+</ol>
+<h2 id="concurrent-dma-pipelining-and-cdmdec-bus-arbitration">Concurrent DMA pipelining and CD/MDEC bus arbitration</h2>
+<figure class="diagram-figure">
+<div class="diagram-scroll" tabindex="0">
+<svg class="tikz-diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 718 305.8" width="718" height="305.8" role="img" aria-label="Flowchart">
+<defs>
+<marker id="tikz-arr-0" viewBox="0 0 10 9" refX="8.5" refY="4.5" markerWidth="7.5" markerHeight="6.5" orient="auto"><path d="M 0 1 L 9 4.5 L 0 8 L 2.2 4.5 Z" fill="#000000"/></marker>
+<marker id="tikz-arr-s-0" viewBox="0 0 10 9" refX="1.5" refY="4.5" markerWidth="7.5" markerHeight="6.5" orient="auto"><path d="M 10 1 L 1 4.5 L 10 8 L 7.8 4.5 Z" fill="#000000"/></marker>
+</defs>
+<path d="M 142.2 106.8 C 164.2 106.8 164.2 103.2 186.2 103.2 L 191.3 103.2" fill="none" stroke="#000000" stroke-width="0.9" marker-end="url(#tikz-arr-0)"/>
+<path d="M 142.2 163.7 C 164.2 163.7 164.2 189.7 186.2 189.7" fill="none" stroke="#000000" stroke-width="0.9" marker-end="url(#tikz-arr-0)"/>
+<path d="M 339.3 189.7 C 351.3 189.7 351.3 135.2 363.3 135.2" fill="none" stroke="#000000" stroke-width="0.9" marker-end="url(#tikz-arr-0)"/>
+<path d="M 517.7 111.6 C 539.7 111.6 539.7 73.2 561.7 73.2 L 565.8 73.2" fill="none" stroke="#000000" stroke-width="0.9" marker-end="url(#tikz-arr-0)"/>
+<path d="M 517.7 158.9 C 539.7 158.9 539.7 174.7 561.7 174.7" fill="none" stroke="#000000" stroke-width="0.9" marker-end="url(#tikz-arr-0)"/>
+<rect x="14" y="90.7" width="128.2" height="89" fill="#ffffff" stroke="#000000" stroke-width="0.9"/>
+<text x="78.1" y="109.2" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="11.5" fill="#000000"><tspan x="78.1">CD Ready IRQ</tspan><tspan x="78.1" dy="15">(movie_sector_cb):</tspan><tspan x="78.1" dy="15">read 2,048 B</tspan><tspan x="78.1" dy="15">sector into</tspan><tspan x="78.1" dy="15">g_movie_ring_mem</tspan></text>
+<rect x="191.3" y="58.7" width="142.9" height="89" fill="#ffffff" stroke="#000000" stroke-width="0.9"/>
+<text x="262.7" y="77.2" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="11.5" fill="#000000"><tspan x="262.7">Defer sector</tspan><tspan x="262.7" dy="15">(ring.flags |= 8)</tspan><tspan x="262.7" dy="15">-&gt; drained by</tspan><tspan x="262.7" dy="15">movie_dct_out_cb</tspan><tspan x="262.7" dy="15">between 12 KiB slices</tspan></text>
+<rect x="186.2" y="167.7" width="153.1" height="44" fill="#ffffff" stroke="#000000" stroke-width="0.9"/>
+<text x="262.7" y="186.2" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="11.5" fill="#000000"><tspan x="262.7">movie_ring_read_sector</tspan><tspan x="262.7" dy="15">-&gt; mark frame ready</tspan></text>
+<rect x="363.3" y="98.2" width="154.4" height="74" fill="#ffffff" stroke="#000000" stroke-width="0.9"/>
+<text x="440.5" y="116.7" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="11.5" fill="#000000"><tspan x="440.5">movie_ring_dequeue</tspan><tspan x="440.5" dy="15">(keeps slot pinned) -&gt;</tspan><tspan x="440.5" dy="15">mdec_decode_bitstream</tspan><tspan x="440.5" dy="15">into rl_buf[next]</tspan></text>
+<rect x="565.8" y="43.7" width="134" height="59" fill="#ffffff" stroke="#000000" stroke-width="0.9"/>
+<text x="632.8" y="62.2" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="11.5" fill="#000000"><tspan x="632.8">movie_ring_release</tspan><tspan x="632.8" dy="15">(frees slot only after</tspan><tspan x="632.8" dy="15">CPU VLC finishes)</tspan></text>
+<rect x="561.7" y="122.7" width="142.3" height="104" fill="#ffffff" stroke="#000000" stroke-width="0.9"/>
+<text x="632.8" y="141.2" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="11.5" fill="#000000"><tspan x="632.8">DecDCTin (DMA0) +</tspan><tspan x="632.8" dy="15">DecDCTout (DMA1) on</tspan><tspan x="632.8" dy="15">rl_buf[prev] -&gt; 12 KiB</tspan><tspan x="632.8" dy="15">ping-pong slices -&gt;</tspan><tspan x="632.8" dy="15">processTextureRect</tspan><tspan x="632.8" dy="15">(DMA2 VRAM)</tspan></text>
+<rect x="118.5" y="22" width="91.3" height="30" rx="1.5" fill="#ffffff" stroke="none"/>
+<text x="164.2" y="33.9" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="10" font-style="italic" fill="#000000"><tspan x="164.2">slice.state == 0</tspan><tspan x="164.2" dy="13">(MDEC active)</tspan></text>
+<rect x="119.4" y="231.2" width="89.5" height="17" rx="1.5" fill="#ffffff" stroke="none"/>
+<text x="164.2" y="243.1" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="10" font-style="italic" fill="#000000"><tspan x="164.2">slice.state != 0</tspan></text>
+<rect x="453.2" y="253.8" width="172.8" height="30" rx="1.5" fill="#ffffff" stroke="none"/>
+<text x="539.7" y="265.7" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="10" font-style="italic" fill="#000000"><tspan x="539.7">overlapped in</tspan><tspan x="539.7" dy="13">movie_player_decode_then_vlc</tspan></text>
+</svg>
+</div>
+</figure>
+<p><a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL5_MOVIE/movie_player.c#L174"><code>movie_player_decode_then_vlc()</code></a> (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL5_MOVIE/movie_player.c"><code>src/OVL5_MOVIE/movie_player.c</code></a>) overlaps CPU bitstream decoding
+with hardware MDEC and GPU transfers: it launches <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/lib/press/libpress.c#L155"><code>DecDCTin</code></a> and <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/lib/press/libpress.c#L170"><code>DecDCTout</code></a> on the previously
+decoded RL buffer, swaps <code>rl_buf[0]</code> / <code>rl_buf[1]</code>, and runs CPU VLC decoding for frame <code>N + 1</code>
+while DMA0, DMA1, and DMA2 stream vertical 16-pixel slices of frame <code>N</code> into VRAM.</p>
+<p>Because <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/lib/cd/s_021.c#L3"><code>CdGetSector()</code></a> stalls on CD DMA while MDECout and GPU <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/render/camera_frustum_and_matrices.c#L347"><code>processTextureRect()</code></a> contend for
+the main bus, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL5_MOVIE/movie_player.c#L191"><code>movie_sector_cb</code></a> defers incoming sectors (<code>ring.flags |= 8</code>) whenever an MDEC slice
+is active (<code>slice.state == 0</code>), and <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL5_MOVIE/movie_player.c#L208"><code>movie_dct_out_cb</code></a> drains the deferred sector in the window
+between consecutive 12 KiB slices. In <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL5_MOVIE/movie_ring.c"><code>src/OVL5_MOVIE/movie_ring.c</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL5_MOVIE/movie_ring.c#L140"><code>movie_ring_dequeue()</code></a>
+advances the read cursor without releasing the slot, and <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL5_MOVIE/movie_ring.c#L162"><code>movie_ring_release()</code></a> decrements the
+occupied counter only after CPU VLC completes so CD reads never overwrite an in-flight frame.</p>
+<h2 id="movie-tracks-24-bit-vram-paging-timeout-recovery-and-pal-truncation">Movie tracks, 24-bit VRAM paging, timeout recovery, and PAL truncation</h2>
+<p><code>psxMovieLoop</code> (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL5_MOVIE/psx_movie_loop.cpp"><code>src/OVL5_MOVIE/psx_movie_loop.cpp</code></a>) inherits directly from <code>psxViewLoop</code> (the only
+view class bypassing <code>psxViewLoopDoubleBuffer</code>) to control 24-bit VRAM display paging directly
+(<code>(x * 3) &gt;&gt; 1</code> halfword coordinates):</p>
+<div class="table-wrap">
+<table>
+<thead>
+<tr><th>Entry point</th><th class="align-right">Track</th><th class="align-right">Buffers</th><th>VRAM origins (24-bit halfwords)</th><th>Cadence</th><th>Skippable</th><th>Notes</th></tr>
+</thead>
+<tbody>
+<tr><td><a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL5_MOVIE/psx_movie_loop.cpp#L239"><code>play_opening_movie()</code></a></td><td class="align-right">24</td><td class="align-right">3</td><td><code>(0,0), (480,0), (0,256)</code></td><td>30 / 25 fps (<code>interval = 2</code>)</td><td>Yes (<code>START</code>)</td><td>320 px 24-bit interlaced; unblanks on first presented frame; Y offset 24 NTSC / 12 PAL (<code>GT2_OPENING_MOVIE_OFF_Y</code>)</td></tr>
+<tr><td><a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL5_MOVIE/psx_movie_loop.cpp#L268"><code>play_ending_movie_1()</code></a></td><td class="align-right">25</td><td class="align-right">2</td><td><code>(0,0), (0,256)</code> (960 hw wide)</td><td>15 / 12.5 fps (<code>interval = 4</code>)</td><td>No</td><td>640 px 24-bit interlaced; Arcade clear (NTSC) or GT World (EU)</td></tr>
+<tr><td><a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL5_MOVIE/psx_movie_loop.cpp#L253"><code>play_ending_movie_0()</code></a></td><td class="align-right">26</td><td class="align-right">2</td><td><code>(0,0), (0,256)</code> (960 hw wide)</td><td>15 / 12.5 fps (<code>interval = 4</code>)</td><td>No</td><td>640 px 24-bit non-interlaced; GT World on NTSC only (<code>GT2_HAS_SECOND_ENDING = 0</code> omits Track 26 on PAL)</td></tr>
+</tbody>
+</table>
+</div>
+<p>If playback stalls for <code>GT2_MOVIE_TIMEOUT_FRAMES</code> (900 NTSC / 750 PAL frames, or 15 seconds),
+<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL5_MOVIE/psx_movie_loop.cpp#L212"><code>on_movie_error()</code></a> pauses the stream and issues CD command 6 (<code>filtered_read_s</code> resume) to re-seek
+and continue playback.</p>
+<p class="evidence-block"><span class="evidence-label">Sources:</span> <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL5_MOVIE/psx_movie_loop.cpp"><code>src/OVL5_MOVIE/psx_movie_loop.cpp</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL5_MOVIE/movie_loop.c"><code>src/OVL5_MOVIE/movie_loop.c</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL5_MOVIE/movie_player.c"><code>src/OVL5_MOVIE/movie_player.c</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL5_MOVIE/movie_ring.c"><code>src/OVL5_MOVIE/movie_ring.c</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/menu/timed_state.c"><code>src/RESIDENT/menu/timed_state.c</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/include/gt2_race_config.h"><code>include/gt2_race_config.h</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/include/gt2_hud_layout.h"><code>include/gt2_hud_layout.h</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/include/gt2_timing.h"><code>include/gt2_timing.h</code></a>.</p>
+</article>
+<footer class="running-foot">
+<a class="foot-prev" href="systems--engine-synth-and-race-audio.html">&larr; 20. Engine synthesizer, race effects, and XA music</a>
+<a class="foot-center" href="../index.html#contents">Contents</a>
+<a class="foot-next" href="systems--career-and-menus.html">22. Title shell and Gran Turismo Career Mode &rarr;</a>
+</footer>
+</main>
+</body>
+</html>

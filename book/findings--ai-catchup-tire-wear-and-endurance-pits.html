@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI braking inversion, timestep catch-up, tire wear, and endurance pit stops | Gran Turismo 2 Technical Reference</title>
+<meta name="description" content="Gran Turismo 2&#39;s race AI, rubber-banding, tire degradation, and endurance pit logic interact directly inside OVL0_RACE&#39;s 30 Hz NTSC / 25 Hz PAL...">
+<meta name="robots" content="index, follow">
+<link rel="canonical" href="https://virtualonno.github.io/turismo2/book/findings--ai-catchup-tire-wear-and-endurance-pits.html">
+<meta property="og:url" content="https://virtualonno.github.io/turismo2/book/findings--ai-catchup-tire-wear-and-endurance-pits.html">
+<meta property="og:type" content="article">
+<meta property="og:title" content="AI braking inversion, timestep catch-up, tire wear, and endurance pit stops | Gran Turismo 2 Technical Reference">
+<meta property="og:description" content="Gran Turismo 2&#39;s race AI, rubber-banding, tire degradation, and endurance pit logic interact directly inside OVL0_RACE&#39;s 30 Hz NTSC / 25 Hz PAL...">
+<meta property="og:image" content="https://virtualonno.github.io/turismo2/assets/social-preview.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="AI braking inversion, timestep catch-up, tire wear, and endurance pit stops | Gran Turismo 2 Technical Reference">
+<meta name="twitter:description" content="Gran Turismo 2&#39;s race AI, rubber-banding, tire degradation, and endurance pit logic interact directly inside OVL0_RACE&#39;s 30 Hz NTSC / 25 Hz PAL...">
+<meta name="twitter:image" content="https://virtualonno.github.io/turismo2/assets/social-preview.png">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"TechArticle","headline":"AI braking inversion, timestep catch-up, tire wear, and endurance pit stops","description":"Gran Turismo 2's race AI, rubber-banding, tire degradation, and endurance pit logic interact directly inside OVL0_RACE's 30 Hz NTSC / 25 Hz PAL...","url":"https://virtualonno.github.io/turismo2/book/findings--ai-catchup-tire-wear-and-endurance-pits.html","isPartOf":{"@type":"WebSite","name":"Gran Turismo 2","url":"https://virtualonno.github.io/turismo2/"},"image":"https://virtualonno.github.io/turismo2/assets/social-preview.png","dateModified":"2027-01-01T19:59:09Z"},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Gran Turismo 2","item":"https://virtualonno.github.io/turismo2/"},{"@type":"ListItem","position":2,"name":"Investigations and findings"},{"@type":"ListItem","position":3,"name":"AI braking inversion, timestep catch-up, tire wear, and endurance pit stops","item":"https://virtualonno.github.io/turismo2/book/findings--ai-catchup-tire-wear-and-endurance-pits.html"}]}]}</script>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main class="page">
+<header class="running-head">
+<a href="../index.html#contents">&larr; Contents</a>
+<span class="running-title">Chapter 31. AI braking inversion, timestep catch-up, tire wear, and endurance pit stops</span>
+</header>
+<header class="chapter-head">
+<p class="chapter-label">Chapter 31</p>
+<h1 id="ai-braking-inversion-timestep-catch-up-tire-wear-and-endurance-pit-stops">AI braking inversion, timestep catch-up, tire wear, and endurance pit stops</h1>
+</header>
+<article class="prose chapter-prose" style="--ch-prefix: &quot;31.&quot;;">
+<p>Gran Turismo 2&#39;s race AI, rubber-banding, tire degradation, and endurance pit logic interact
+directly inside <code>OVL0_RACE</code>&#39;s 30 Hz NTSC / 25 Hz PAL fixed-point simulation loop. Four mechanical
+couplings drive the race behaviors players feel on track: an AI braking-distance estimator that
+multiplies by worn-tire grip instead of dividing by it (shrinking predicted stopping distance as
+tires degrade), a catch-up engine that dilates each car&#39;s physics integration step <code>time_step_q16</code>
+(accelerating tire wear alongside velocity while leaving leader slowdown active in the pit lane),
+a compound wear slope that doubles abruptly at grip index <code>175</code> and feeds degraded <code>grip_factor</code>
+into the tire load-sensitivity curve before clamping, and a distance-triggered pit-stop state
+machine with a <code>100.0 km/h</code> entry trap and regional pit-wall rescue divergence.</p>
+<h2 id="ai-lookahead-tables-banked-corners-pure-pursuit-and-proximity-radar">AI lookahead tables, banked corners, pure pursuit, and proximity radar</h2>
+<p>Each AI car reads its driving and lookahead parameters from a 4-entry active table
+(<code>g_race_tire_slip_params[4]</code>), populated during race initialization from the 5-row static table
+<code>g_race_feedback_table.tires[5]</code> (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/physics/car_drivetrain_tires_and_sim_init.c"><code>src/OVL0_RACE/physics/car_drivetrain_tires_and_sim_init.c</code></a>).
+Rows <code>0</code> through <code>3</code> correspond to the four vehicle drivetrain grip groups (<code>0</code> = RWD, <code>1</code> = FWD
+and front-primary AWD, <code>2</code> = AWD center-diff / VCD / torque-split, <code>3</code> = ATTESA rear-variable AWD),
+while row <code>4</code> overrides all four groups whenever the course carries <code>COURSE_FLAG_DIRT</code>.</p>
+<p>Corner speed targets are computed by <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/ai/car_course_line_pit_and_ai.c#L75"><code>car_compute_course_line_corner_speed()</code></a>
+(<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/ai/car_course_line_pit_and_ai.c"><code>src/OVL0_RACE/ai/car_course_line_pit_and_ai.c</code></a>). For favorable banking—<code>bank &lt; 0</code> on right turns
+(<code>radius &gt;= 0</code>), dividing grip-scaled radius by <code>4096 + gt_sin_tbl[bank &amp; 0xfff]</code>, or <code>bank &gt; 0</code> on
+left turns (<code>radius &lt; 0</code>), dividing by <code>4096 - gt_sin_tbl[bank &amp; 0xfff]</code>—the solver raises cornering
+speed; off-camber banking is ignored rather than penalized. Resulting target speed is clamped
+between <code>22,760</code> Q12 (~<code>20 km/h</code>) and <code>data-&gt;top_speed_q12</code>.</p>
+<p>Lateral path tracking in <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/ai/car_course_line_pit_and_ai.c#L981"><code>race_ai_update_driving_controls()</code></a> uses pure pursuit: it computes the
+required yaw rate as <code>fixed_mul_q12_trunc((long long)speed * cross / len, 1304)</code>, where the Q12
+constant <code>1304 / 4096 = 0.31836</code> approximates <code>1 / pi</code> to convert curvature (<code>2 * v * cross / L^2</code>
+rad/s) into 12-bit binary turns per second. The controller subtracts the average front slip angle
+<code>(wheels[0].slip_angle + wheels[1].slip_angle) / 2</code> as countersteer and lifts the <code>±peak_slip_angle</code>
+clamp on dirt courses so rally AI can sustain drift angles. Traffic avoidance runs in
+<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/physics/car_proximity_and_wall_collision.c#L71"><code>race_update_car_pair_proximity()</code></a> (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/physics/car_proximity_and_wall_collision.c"><code>src/OVL0_RACE/physics/car_proximity_and_wall_collision.c</code></a>),
+which bins rivals within <code>20.0 m</code> (<code>0x14000</code> Q12) into 8 directional zones (<code>ai_traffic_zones[8]</code>)
+and drives a 3-tier <code>ai_throttle_reduction</code>: <code>4096</code> (full lift) when closing speed <code>rel_v &lt; -40968</code>
+(<code>&gt; 36 km/h</code>), <code>2048</code> (half lift) when time-to-collision <code>(gap &lt;&lt; 12) / -rel_v &lt; 12288</code> (<code>&lt; 3.0 s</code>),
+and <code>1024</code> (quarter lift) when longitudinal separation <code>gap &lt; 8192</code> (<code>&lt; 2.0 m</code>).</p>
+<h3 id="worn-tire-ai-braking-multiplies-inverse_grip-by-grip_factor-and-shortens-stopping-distance-by-4375">Worn-tire AI braking multiplies inverse_grip by grip_factor and shortens stopping distance by 43.75%</h3>
+<p>Inside <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/ai/car_course_line_pit_and_ai.c#L354"><code>race_update_ai_braking_and_throttle_scale()</code></a> (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/ai/car_course_line_pit_and_ai.c"><code>src/OVL0_RACE/ai/car_course_line_pit_and_ai.c</code></a>),
+the AI estimates the braking distance required to decelerate from current velocity <code>v0</code> to the
+upcoming corner target <code>v1</code> by multiplying <code>delta = (v0 + v1) * (v0 - v1) &gt;&gt; 12</code> by a deceleration
+reciprocal term <code>grip</code>. Because <code>data-&gt;inverse_grip</code> (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/physics/car_spec_and_init.c"><code>src/OVL0_RACE/physics/car_spec_and_init.c</code></a>)
+already stores <code>4096 / mu</code> (inversely proportional to tire friction), the tire-wear-off branch sets
+<code>grip = data-&gt;inverse_grip &gt;&gt; 1</code> (representing <code>1 / (2 * mu)</code>).</p>
+<p>When tire wear is active and the car is on track, however, the code sums all four wheels&#39;
+<code>grip_factor</code> (<code>4096</code> fresh down to <code>3072</code> at <code>0.75</code> max wear) into <code>short sum</code> and evaluates
+<code>grip = (sum * data-&gt;inverse_grip) &gt;&gt; 15</code>. Shifting by <code>15</code> equals dividing by <code>4</code> (mean of 4
+wheels), by <code>4096</code> (Q12 normalization), and by <code>2</code> (<code>&gt;&gt; 1</code>), so the formula multiplies
+<code>inverse_grip / 2</code> by the mean <code>grip_factor</code> instead of dividing by it. As tires wear down and
+physical braking distance grows as <code>1 / g_mean</code>, the AI&#39;s predicted braking distance shrinks
+linearly as <code>g_mean</code>, causing endurance AI cars on red tires to brake progressively later into
+corners and overshoot braking zones.</p>
+<div class="math-block" tabindex="0">
+<div class="math-row"><span class="math-label">braking_fresh:</span> <math xmlns="http://www.w3.org/1998/Math/MathML" display="block" aria-label="d_fresh = delta * frac(inverse_grip, 2)"><mrow><msub><mi>d</mi><mi>fresh</mi></msub><mo>=</mo><mrow><mi>δ</mi><mo>·</mo><mfrac><msub><mi>inverse</mi><mi>grip</mi></msub><mn>2</mn></mfrac></mrow></mrow></math></div>
+<div class="math-row"><span class="math-label">braking_retail:</span> <math xmlns="http://www.w3.org/1998/Math/MathML" display="block" aria-label="d_retail = delta * ((sum_4 * inverse_grip) &gt;&gt; 15) = d_fresh * g_mean"><mrow><mrow><msub><mi>d</mi><mi>retail</mi></msub><mo>=</mo><mrow><mi>δ</mi><mo>·</mo><mrow><mo>(</mo><mrow><mrow><mo>(</mo><mrow><msub><mi>sum</mi><mn>4</mn></msub><mo>·</mo><msub><mi>inverse</mi><mi>grip</mi></msub></mrow><mo>)</mo></mrow><mo>&gt;&gt;</mo><mn>15</mn></mrow><mo>)</mo></mrow></mrow></mrow><mo>=</mo><mrow><msub><mi>d</mi><mi>fresh</mi></msub><mo>·</mo><msub><mi>g</mi><mi>mean</mi></msub></mrow></mrow></math></div>
+<div class="math-row"><span class="math-label">braking_physical:</span> <math xmlns="http://www.w3.org/1998/Math/MathML" display="block" aria-label="d_phys = frac(d_fresh, g_mean)"><mrow><msub><mi>d</mi><mi>phys</mi></msub><mo>=</mo><mfrac><msub><mi>d</mi><mi>fresh</mi></msub><msub><mi>g</mi><mi>mean</mi></msub></mfrac></mrow></math></div>
+<div class="math-row"><span class="math-label">shortfall_ratio:</span> <math xmlns="http://www.w3.org/1998/Math/MathML" display="block" aria-label="frac(d_retail, d_phys) = g_mean^2 = 0.75^2 = 0.5625"><mrow><mrow><mrow><mfrac><msub><mi>d</mi><mi>retail</mi></msub><msub><mi>d</mi><mi>phys</mi></msub></mfrac><mo>=</mo><msup><msub><mi>g</mi><mi>mean</mi></msub><mn>2</mn></msup></mrow><mo>=</mo><msup><mn>0.75</mn><mn>2</mn></msup></mrow><mo>=</mo><mn>0.5625</mn></mrow></math></div>
+<div class="math-row"><span class="math-label">wear_slope_low:</span> <math xmlns="http://www.w3.org/1998/Math/MathML" display="block" aria-label="v_low = floor(frac((G - 175) &lt;&lt; 12, 100)) + 4096"><mrow><msub><mi>v</mi><mi>low</mi></msub><mo>=</mo><mrow><mrow><mo>⌊</mo><mfrac><mrow><mrow><mo>(</mo><mrow><mi>G</mi><mo>−</mo><mn>175</mn></mrow><mo>)</mo></mrow><mo>&lt;&lt;</mo><mn>12</mn></mrow><mn>100</mn></mfrac><mo>⌋</mo></mrow><mo>+</mo><mn>4096</mn></mrow></mrow></math></div>
+<div class="math-row"><span class="math-label">wear_slope_high:</span> <math xmlns="http://www.w3.org/1998/Math/MathML" display="block" aria-label="v_high = floor(frac((G - 175) &lt;&lt; 12, 50)) + 4096"><mrow><msub><mi>v</mi><mi>high</mi></msub><mo>=</mo><mrow><mrow><mo>⌊</mo><mfrac><mrow><mrow><mo>(</mo><mrow><mi>G</mi><mo>−</mo><mn>175</mn></mrow><mo>)</mo></mrow><mo>&lt;&lt;</mo><mn>12</mn></mrow><mn>50</mn></mfrac><mo>⌋</mo></mrow><mo>+</mo><mn>4096</mn></mrow></mrow></math></div>
+<div class="math-row"><span class="math-label">wear_channels:</span> <math xmlns="http://www.w3.org/1998/Math/MathML" display="block" aria-label="lateral_wear = floor(frac(v * 8, 100))"><mrow><msub><mi>lateral</mi><mi>wear</mi></msub><mo>=</mo><mrow><mo>⌊</mo><mfrac><mrow><mi>v</mi><mo>·</mo><mn>8</mn></mrow><mn>100</mn></mfrac><mo>⌋</mo></mrow></mrow></math></div>
+<div class="math-row"><span class="math-label">slip_channel:</span> <math xmlns="http://www.w3.org/1998/Math/MathML" display="block" aria-label="slip_wear = floor(frac(v * 35, 100))"><mrow><msub><mi>slip</mi><mi>wear</mi></msub><mo>=</mo><mrow><mo>⌊</mo><mfrac><mrow><mi>v</mi><mo>·</mo><mn>35</mn></mrow><mn>100</mn></mfrac><mo>⌋</mo></mrow></mrow></math></div>
+<div class="math-row"><span class="math-label">preset1_ratio:</span> <math xmlns="http://www.w3.org/1998/Math/MathML" display="block" aria-label="ratio = floor(frac(wear &lt;&lt; 12, 160000))"><mrow><mi>ratio</mi><mo>=</mo><mrow><mo>⌊</mo><mfrac><mrow><mi>wear</mi><mo>&lt;&lt;</mo><mn>12</mn></mrow><mn>160000</mn></mfrac><mo>⌋</mo></mrow></mrow></math></div>
+<div class="math-row"><span class="math-label">preset1_grip:</span> <math xmlns="http://www.w3.org/1998/Math/MathML" display="block" aria-label="grip_factor = 4096 - ((614 * ratio) &gt;&gt; 12)"><mrow><msub><mi>grip</mi><mi>factor</mi></msub><mo>=</mo><mrow><mn>4096</mn><mo>−</mo><mrow><mo>(</mo><mrow><mrow><mo>(</mo><mrow><mn>614</mn><mo>·</mo><mi>ratio</mi></mrow><mo>)</mo></mrow><mo>&gt;&gt;</mo><mn>12</mn></mrow><mo>)</mo></mrow></mrow></mrow></math></div>
+</div>
+<p><em>Constructed worked trace:</em> comparing <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/ai/car_course_line_pit_and_ai.c#L354"><code>race_update_ai_braking_and_throttle_scale()</code></a> braking-distance
+estimates on flat asphalt (<code>surface_scale = 256</code>, <code>pitch = 0</code>, <code>inverse_grip = 418</code> for <code>1.00g</code>
+deceleration) braking from <code>v0 = 180 km/h</code> (<code>50.0 m/s = 204,800</code> Q12) to <code>v1 = 90 km/h</code>
+(<code>25.0 m/s = 102,400</code> Q12, giving <code>delta = 7,680,000</code> = <code>1,875.0 m^2/s^2</code>):</p>
+<div class="table-wrap">
+<table>
+<thead>
+<tr><th>Tire condition</th><th class="align-right">Mean <code>grip_factor</code></th><th class="align-right"><code>grip</code> term (<code>Q12</code>)</th><th class="align-right">Estimated <code>braking</code> (<code>Q12</code>)</th><th class="align-right">Estimated distance (<code>m</code>)</th><th class="align-right">Ratio vs fresh</th><th class="align-right">Deficit vs physical</th></tr>
+</thead>
+<tbody>
+<tr><td>Fresh (<code>1.00</code>)</td><td class="align-right"><code>4096</code> (<code>1.00</code>)</td><td class="align-right"><code>209</code></td><td class="align-right"><code>391,875</code></td><td class="align-right"><code>95.67 m</code></td><td class="align-right"><code>1.000x</code></td><td class="align-right"><code>0.00%</code></td></tr>
+<tr><td>Max wear (<code>0.75</code>, retail bug)</td><td class="align-right"><code>3072</code> (<code>0.75</code>)</td><td class="align-right"><code>156</code> (<code>(12288 * 418) &gt;&gt; 15</code>)</td><td class="align-right"><code>292,500</code></td><td class="align-right"><code>71.41 m</code></td><td class="align-right"><code>0.746x</code></td><td class="align-right"><code>-44.02%</code> (<code>-56.15 m</code> late)</td></tr>
+<tr><td>Max wear (<code>0.75</code>, physical <code>1 / g</code>)</td><td class="align-right"><code>3072</code> (<code>0.75</code>)</td><td class="align-right"><code>279</code> (<code>209 / 0.75</code>)</td><td class="align-right"><code>522,500</code></td><td class="align-right"><code>127.56 m</code></td><td class="align-right"><code>1.333x</code></td><td class="align-right"><code>0.00%</code></td></tr>
+</tbody>
+</table>
+</div>
+<p>Even before integer truncation (<code>156.75 -&gt; 156</code>), multiplying instead of dividing leaves the AI
+with <code>g_mean^2 = 0.75^2 = 56.25%</code> of the physically needed stopping distance—an exact <code>43.75%</code>
+shortfall at maximum tire wear.</p>
+<p class="evidence-block"><span class="evidence-label">Sources:</span> <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/ai/car_course_line_pit_and_ai.c"><code>src/OVL0_RACE/ai/car_course_line_pit_and_ai.c</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/ai/car_course_line_pit_and_ai.c#L75"><code>car_compute_course_line_corner_speed()</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/ai/car_course_line_pit_and_ai.c#L354"><code>race_update_ai_braking_and_throttle_scale()</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/ai/car_course_line_pit_and_ai.c#L981"><code>race_ai_update_driving_controls()</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/physics/car_proximity_and_wall_collision.c"><code>src/OVL0_RACE/physics/car_proximity_and_wall_collision.c</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/physics/car_proximity_and_wall_collision.c#L71"><code>race_update_car_pair_proximity()</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/physics/car_spec_and_init.c"><code>src/OVL0_RACE/physics/car_spec_and_init.c</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/physics/car_drivetrain_tires_and_sim_init.c"><code>src/OVL0_RACE/physics/car_drivetrain_tires_and_sim_init.c</code></a>, <code>g_race_feedback_table</code> <span class="evidence-scope">(japan-arcade; usa-arcade; japan-sim; europe-arcade; europe-sim; usa-sim &mdash; source)</span>.</p>
+<h2 id="timestep-dilation-catch-up-and-pit-lane-asymmetry">Timestep-dilation catch-up and pit-lane asymmetry</h2>
+<p>Rather than altering engine torque or cornering grip, Gran Turismo 2 implements race rubber-banding
+by scaling each car&#39;s individual physics integration step <code>car-&gt;time_step_q16</code> inside
+<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/physics/car_collision_and_time_scaling.c"><code>src/OVL0_RACE/physics/car_collision_and_time_scaling.c</code></a>. A car running with a <code>+10%</code> dilated <code>dt</code>
+advances <code>1.10</code> seconds of physics per real second, increasing speed, acceleration, steering rate,
+and tire wear simultaneously.</p>
+<h3 id="catch-up-dilates-physics-dt-alongside-wear-and-leaves-leader-slowdown-active-in-pit-lane">Catch-up dilates physics dt alongside wear and leaves leader slowdown active in pit lane</h3>
+<p>Default 1-player race presets configure <code>±409 / 4096</code> (<code>±9.985%</code>) timestep bounds:
+<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/physics/car_collision_and_time_scaling.c#L921"><code>car_set_leading_time_scale()</code></a> linearly reduces a leading car&#39;s <code>dt</code> across a <code>10–50 m</code> gap
+(<code>655,360..3,276,800</code> Q16), while <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/physics/car_collision_and_time_scaling.c#L906"><code>car_set_trailing_time_scale()</code></a> linearly boosts a trailing car&#39;s
+<code>dt</code> across a <code>50–100 m</code> gap (<code>3,276,800..6,553,600</code> Q16). In 2-player Split-Screen races,
+<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/physics/car_drivetrain_tires_and_sim_init.c#L1112"><code>race_apply_setup_triplet_preset()</code></a> replaces the boost envelope with Preset 1 (<code>+15%</code>, <code>+614/4096</code>,
+across <code>20–1,000 m</code>) or Preset 2 (<code>+20%</code>, <code>+819/4096</code>, across <code>10–200 m</code>).</p>
+<p>Two architectural side effects follow directly from scaling <code>car-&gt;time_step_q16</code>:</p>
+<ol>
+<li><strong>Asymmetric pit-lane cancellation:</strong> Both <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/physics/car_collision_and_time_scaling.c#L906"><code>car_set_trailing_time_scale()</code></a> and <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/physics/car_collision_and_time_scaling.c#L875"><code>car_set_pair_catchup_scale()</code></a> check <code>!(car-&gt;flags &amp; CAR_FLAG_OFF_TRACK_SURFACE)</code> (bit <code>0x10</code>, set while inside the pit lane) and zero the trailing boost while pitting. <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/physics/car_collision_and_time_scaling.c#L921"><code>car_set_leading_time_scale()</code></a> omits that check completely, so a leading car entering the pit lane continues running at up to <code>-9.985%</code> slow-motion physics while traversing pit entry and pit exit.</li>
+<li><strong>Coupled tire-wear acceleration:</strong> During every simulation tick, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/physics/car_drivetrain_tires_and_sim_init.c#L498"><code>drive_update_wear()</code></a> (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/physics/car_drivetrain_tires_and_sim_init.c"><code>src/OVL0_RACE/physics/car_drivetrain_tires_and_sim_init.c</code></a>) multiplies incremental tire wear by <code>DRIVE_SCRATCH-&gt;dt</code> (loaded from <code>car-&gt;time_step_q16</code>). A trailing car receiving a <code>+9.985%</code> (1P) or <code>+20%</code> (2P) catch-up boost therefore burns through its tires proportionally faster per second of wall-clock time.</li>
+</ol>
+<p><em>Constructed worked trace:</em> exact Q16 <code>car-&gt;time_step_q16</code> step durations across NTSC 60 Hz
+(<code>30 Hz</code> physics, base <code>2184</code>) and PAL 50 Hz (<code>25 Hz</code> physics, base <code>2621</code>):</p>
+<div class="table-wrap">
+<table>
+<thead>
+<tr><th>Catch-up regime</th><th class="align-right">Q12 scale factor</th><th class="align-right">NTSC <code>dt</code> (<code>Q16</code>)</th><th class="align-right">NTSC step (<code>ms</code>)</th><th class="align-right">PAL <code>dt</code> (<code>Q16</code>)</th><th class="align-right">PAL step (<code>ms</code>)</th><th>Pit-lane active</th></tr>
+</thead>
+<tbody>
+<tr><td>1P Leader slowdown (<code>-9.985%</code>, <code>&gt;= 50 m</code>)</td><td class="align-right"><code>3687 / 4096</code></td><td class="align-right"><code>1965</code></td><td class="align-right"><code>29.984 ms</code></td><td class="align-right"><code>2359</code></td><td class="align-right"><code>35.995 ms</code></td><td><strong>Yes (unchecked)</strong></td></tr>
+<tr><td>Neutral (<code>0%</code>)</td><td class="align-right"><code>4096 / 4096</code></td><td class="align-right"><code>2184</code></td><td class="align-right"><code>33.325 ms</code></td><td class="align-right"><code>2621</code></td><td class="align-right"><code>39.993 ms</code></td><td>Yes</td></tr>
+<tr><td>1P Trailing boost (<code>+9.985%</code>, <code>&gt;= 100 m</code>)</td><td class="align-right"><code>4505 / 4096</code></td><td class="align-right"><code>2402</code></td><td class="align-right"><code>36.652 ms</code></td><td class="align-right"><code>2882</code></td><td class="align-right"><code>43.976 ms</code></td><td>No (cancelled)</td></tr>
+<tr><td>2P Preset 1 boost (<code>+15.0%</code>, <code>&gt;= 1000 m</code>)</td><td class="align-right"><code>4710 / 4096</code></td><td class="align-right"><code>2511</code></td><td class="align-right"><code>38.315 ms</code></td><td class="align-right"><code>3013</code></td><td class="align-right"><code>45.975 ms</code></td><td>No (cancelled)</td></tr>
+<tr><td>2P Preset 2 boost (<code>+20.0%</code>, <code>&gt;= 200 m</code>)</td><td class="align-right"><code>4915 / 4096</code></td><td class="align-right"><code>2620</code></td><td class="align-right"><code>39.978 ms</code></td><td class="align-right"><code>3145</code></td><td class="align-right"><code>47.989 ms</code></td><td>No (cancelled)</td></tr>
+</tbody>
+</table>
+</div>
+<p class="evidence-block"><span class="evidence-label">Sources:</span> <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/physics/car_collision_and_time_scaling.c"><code>src/OVL0_RACE/physics/car_collision_and_time_scaling.c</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/physics/car_collision_and_time_scaling.c#L921"><code>car_set_leading_time_scale()</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/physics/car_collision_and_time_scaling.c#L906"><code>car_set_trailing_time_scale()</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/physics/car_collision_and_time_scaling.c#L875"><code>car_set_pair_catchup_scale()</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/physics/car_drivetrain_tires_and_sim_init.c#L1112"><code>race_apply_setup_triplet_preset()</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/physics/car_drivetrain_tires_and_sim_init.c"><code>src/OVL0_RACE/physics/car_drivetrain_tires_and_sim_init.c</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/physics/car_drivetrain_tires_and_sim_init.c#L498"><code>drive_update_wear()</code></a> <span class="evidence-scope">(japan-arcade; usa-arcade; japan-sim; europe-arcade; europe-sim; usa-sim &mdash; source)</span>.</p>
+<h2 id="compound-wear-kink-load-curve-scaling-and-piecewise-grip-telemetry">Compound wear kink, load-curve scaling, and piecewise grip telemetry</h2>
+<p>Tire degradation in Gran Turismo 2 runs through a three-stage fixed-point pipeline: per-compound
+wear coefficients generated once at car initialization, per-wheel wear integration into a
+four-segment piecewise <code>grip_factor</code> and <code>wear_indicator</code> curve, and pre-scaling of wheel contact
+load before evaluating the tire&#39;s nonlinear load-sensitivity table.</p>
+<figure class="diagram-figure">
+<div class="diagram-scroll" tabindex="0">
+<svg class="tikz-diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520.2 470" width="520.2" height="470" role="img" aria-label="Piecewise Preset 1 tire-wear pipeline from compound grip G through cold warm-up, pit trigger at wear 139,180, final-segment cliff, and HUD RGB mapping.">
+<defs>
+<marker id="tikz-arr-1" viewBox="0 0 10 9" refX="8.5" refY="4.5" markerWidth="7.5" markerHeight="6.5" orient="auto"><path d="M 0 1 L 9 4.5 L 0 8 L 2.2 4.5 Z" fill="#000000"/></marker>
+<marker id="tikz-arr-s-1" viewBox="0 0 10 9" refX="1.5" refY="4.5" markerWidth="7.5" markerHeight="6.5" orient="auto"><path d="M 10 1 L 1 4.5 L 10 8 L 7.8 4.5 Z" fill="#000000"/></marker>
+</defs>
+<path d="M 260.1 44 L 260.1 76" fill="none" stroke="#000000" stroke-width="0.9" marker-end="url(#tikz-arr-1)"/>
+<path d="M 260.1 106 L 260.1 138" fill="none" stroke="#000000" stroke-width="0.9" marker-end="url(#tikz-arr-1)"/>
+<path d="M 260.1 168 L 260.1 200" fill="none" stroke="#000000" stroke-width="0.9" marker-end="url(#tikz-arr-1)"/>
+<path d="M 126.1 230 C 126.1 252 109.7 252 109.7 274" fill="none" stroke="#000000" stroke-width="0.9" marker-end="url(#tikz-arr-1)"/>
+<path d="M 394.1 230 C 394.1 252 366.8 252 366.8 274" fill="none" stroke="#000000" stroke-width="0.9" marker-end="url(#tikz-arr-1)"/>
+<path d="M 366.8 318 C 366.8 334 260.1 334 260.1 350" fill="none" stroke="#000000" stroke-width="0.9" marker-end="url(#tikz-arr-1)"/>
+<path d="M 260.1 394 L 260.1 426" fill="none" stroke="#000000" stroke-width="0.9" marker-end="url(#tikz-arr-1)"/>
+<rect x="73.9" y="14" width="372.3" height="30" fill="#ffffff" stroke="#000000" stroke-width="0.9"/>
+<text x="260.1" y="32.9" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="11.5" fill="#000000"><tspan x="260.1">Compound grip G: kink at G = 175 (2x slope, 4.375x slip/lateral)</tspan></text>
+<rect x="43.3" y="76" width="433.7" height="30" fill="#ffffff" stroke="#000000" stroke-width="0.9"/>
+<text x="260.1" y="94.9" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="11.5" fill="#000000"><tspan x="260.1">drive_update_wear(): integrate wheel-&gt;tire_wear scaled by time_step_q16</tspan></text>
+<rect x="39.3" y="138" width="441.7" height="30" fill="#ffffff" stroke="#000000" stroke-width="0.9"/>
+<text x="260.1" y="156.9" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="11.5" fill="#000000"><tspan x="260.1">Cold warm-up (-20k..0): grip 3687 -&gt; 4096, indicator -63..0 (Blue -&gt; Green)</tspan></text>
+<rect x="50.8" y="200" width="418.7" height="30" fill="#ffffff" stroke="#000000" stroke-width="0.9"/>
+<text x="260.1" y="218.9" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="11.5" fill="#000000"><tspan x="260.1">Mid wear (0..160k): grip 4096 -&gt; 3482, indicator 0..63 (Green -&gt; Orange)</tspan></text>
+<rect x="14" y="274" width="191.5" height="44" fill="#ffffff" stroke="#000000" stroke-width="0.9"/>
+<text x="109.7" y="292.4" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="11.5" fill="#000000"><tspan x="109.7">CAR_FLAG_PIT_NEEDED /</tspan><tspan x="109.7" dy="15">CAR_FLAG_PIT_REQUESTED</tspan></text>
+<rect x="227.5" y="274" width="278.8" height="44" fill="#ffffff" stroke="#000000" stroke-width="0.9"/>
+<text x="366.8" y="292.4" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="11.5" fill="#000000"><tspan x="366.8">Final cliff (160k..200k, 2.67x slope): grip 3482</tspan><tspan x="366.8" dy="15">-&gt; 3072, indicator 64..127 (Orange -&gt; Red)</tspan></text>
+<rect x="131.8" y="350" width="256.5" height="44" fill="#ffffff" stroke="#000000" stroke-width="0.9"/>
+<text x="260.1" y="368.4" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="11.5" fill="#000000"><tspan x="260.1">load = (grip_factor * contact_load) &gt;&gt; 12 -&gt;</tspan><tspan x="260.1" dy="15">eval_engine_curve_clamped(load_curve)</tspan></text>
+<rect x="63.9" y="426" width="392.4" height="30" fill="#ffffff" stroke="#000000" stroke-width="0.9"/>
+<text x="260.1" y="444.9" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="11.5" fill="#000000"><tspan x="260.1">race_value_to_rgb(wear_indicator) -&gt; race_hud_draw_tire_status()</tspan></text>
+<rect x="66.4" y="237" width="103" height="30" rx="1.5" fill="#ffffff" stroke="none"/>
+<text x="117.9" y="248.9" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="10" font-style="italic" fill="#000000"><tspan x="117.9">wear = 139,180</tspan><tspan x="117.9" dy="13">(grip 3562 &lt; 3563)</tspan></text>
+</svg>
+</div>
+<figcaption><strong>Figure 31.1:</strong> Piecewise Preset 1 tire-wear pipeline from compound grip G through cold warm-up, pit trigger at wear 139,180, final-segment cliff, and HUD RGB mapping.</figcaption>
+</figure>
+<h3 id="grip-index-175-doubles-compound-wear-rate-and-preset-1-triggers-pits-at-wear-139180">Grip index 175 doubles compound wear rate and Preset 1 triggers pits at wear 139,180</h3>
+<p>When <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/physics/car_spec_and_init.c#L337"><code>race_car_build_physics_from_spec()</code></a> (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/physics/car_spec_and_init.c"><code>src/OVL0_RACE/physics/car_spec_and_init.c</code></a>) derives
+wear rates from each axle&#39;s base grip index <code>G = axle_grip[j]</code>, it splits around <code>G = 175</code>: for
+<code>G &lt; 175</code>, <code>v = ((G - 175) &lt;&lt; 12) / 100 + 4096</code>; for <code>G &gt;= 175</code>,
+<code>v = ((G - 175) &lt;&lt; 12) / 50 + 4096</code>, floored at <code>512</code>. Crossing <code>G = 175</code> (soft racing compounds)
+instantly doubles the slope of wear sensitivity per grip point. The routine then assigns
+<code>car-&gt;lateral_wear[j] = (v * 8) / 100</code> and <code>car-&gt;slip_wear[j] = (v * 35) / 100</code>, penalizing
+longitudinal wheelspin and lockup <code>35 / 8 = 4.375x</code> as harshly as lateral cornering slip.</p>
+<p>Each physics tick, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/physics/car_drivetrain_tires_and_sim_init.c#L298"><code>race_update_tire_wear_and_grip()</code></a> (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/physics/car_drivetrain_tires_and_sim_init.c"><code>src/OVL0_RACE/physics/car_drivetrain_tires_and_sim_init.c</code></a>)
+maps <code>wheel-&gt;tire_wear</code> onto Q12 <code>grip_factor</code> and signed 8-bit HUD <code>wear_indicator</code>, then scales
+<code>load = (wheel-&gt;grip_factor * wheel-&gt;contact_load) &gt;&gt; 12</code> <em>before</em> evaluating
+<code>eval_engine_curve_clamped(&amp;tire-&gt;load_curve, load)</code>. Because <code>load_curve</code> is concave (diminishing
+grip per unit load at high weight transfer), reducing <code>load</code> before curve lookup produces a gentler
+grip drop on heavily loaded outer wheels than scaling output force directly.</p>
+<p><a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/physics/car_drivetrain_tires_and_sim_init.c#L1078"><code>race_apply_extended_setup_preset()</code></a> defines two endurance wear presets: Preset 1
+(<code>RACE_SETUP_PRESET_GRIP</code>) spans <code>-20,000 -&gt; 0 -&gt; 160,000 -&gt; 200,000</code> (<code>reset = 10%</code> loss = <code>409</code>,
+<code>pit_trigger = 13%</code> loss -&gt; <code>race_drivetrain_tire_force_scale_q12 = ((100 - 13) &lt;&lt; 12) / 100 = 3563</code>,
+<code>breakpoint = 15%</code> loss = <code>614</code>, <code>max = 25%</code> loss = <code>1024</code>), while Preset 2 (<code>RACE_SETUP_PRESET_WEAR</code>)
+halves every wear milestone (<code>-10,000 -&gt; 0 -&gt; 80,000 -&gt; 100,000</code>), doubling wear rate. In both
+presets, the final segment (<code>160k -&gt; 200k</code>, losing <code>10%</code> grip over <code>40,000</code> units) falls
+<code>(10 / 40) / (15 / 160) = 2.667x</code> steeper than the <code>0 -&gt; 160k</code> mid-wear segment.</p>
+<p><a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/hud/race_hud_race_display_and_sprites.c#L508"><code>race_hud_draw_tire_status()</code></a> (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/hud/race_hud_race_display_and_sprites.c"><code>src/OVL0_RACE/hud/race_hud_race_display_and_sprites.c</code></a>) passes
+<code>wear_indicator</code> to <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/session/race_progress.c#L380"><code>race_value_to_rgb()</code></a> (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/session/race_progress.c"><code>src/OVL0_RACE/session/race_progress.c</code></a>), mapping cold
+tires (<code>-63..-1</code>) from blue <code>(0, 0, 126)</code> to green <code>(0, 126, 0)</code>, mid-wear (<code>0..31</code>) from green to
+yellow <code>(124, 126, 0)</code>, late-mid (<code>32..63</code>) from yellow to orange <code>(126, 64, 0)</code>, and final-cliff
+wear (<code>64..127</code>) from orange to pure red <code>(126, 0, 0)</code> (with <code>&lt; -63</code> returning black).</p>
+<p><em>Constructed worked trace:</em> evaluating <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/physics/car_drivetrain_tires_and_sim_init.c#L298"><code>race_update_tire_wear_and_grip()</code></a> across Preset 1&#39;s exact
+integer boundaries reveals a 26-unit quantization delay on the AI/HUD pit trigger
+(<code>wheel-&gt;tire_wear &gt;= 0 &amp;&amp; wheel-&gt;grip_factor &lt; 3563</code>). Under continuous arithmetic, losing <code>534</code>
+Q12 units (<code>4096 - 534 = 3562 &lt; 3563</code>) would occur at <code>534 / 614 * 160,000 = 139,153.09</code>
+(<code>139,154</code>), but integer truncation of <code>ratio = ((long long)wear &lt;&lt; 12) / 160000</code> holds <code>ratio</code> at
+<code>3562</code> through <code>wear = 139,179</code> before crossing to <code>ratio = 3563</code> at <code>wear = 139,180</code>:</p>
+<div class="table-wrap">
+<table>
+<thead>
+<tr><th class="align-right"><code>tire_wear</code></th><th class="align-right"><code>ratio</code> (<code>Q12</code>)</th><th class="align-right"><code>grip_factor</code> (<code>Q12</code>)</th><th class="align-right"><code>wear_indicator</code></th><th>HUD RGB <code>(R, G, B)</code></th><th>Pit trigger (<code>&lt; 3563</code>)</th><th>Segment</th></tr>
+</thead>
+<tbody>
+<tr><td class="align-right"><code>-20,000</code></td><td class="align-right"><code>4096</code></td><td class="align-right"><code>3687</code> (<code>0.900x</code>)</td><td class="align-right"><code>-63</code></td><td><code>(0, 0, 126)</code> Blue</td><td>No</td><td>Cold start (<code>-10%</code>)</td></tr>
+<tr><td class="align-right"><code>0</code></td><td class="align-right"><code>0</code></td><td class="align-right"><code>4096</code> (<code>1.000x</code>)</td><td class="align-right"><code>0</code></td><td><code>(0, 126, 0)</code> Green</td><td>No</td><td>Optimal warm peak</td></tr>
+<tr><td class="align-right"><code>80,000</code></td><td class="align-right"><code>2048</code></td><td class="align-right"><code>3789</code> (<code>0.925x</code>)</td><td class="align-right"><code>+32</code></td><td><code>(126, 126, 0)</code> Yellow</td><td>No</td><td>Mid-wear halfway</td></tr>
+<tr><td class="align-right"><code>139,154</code></td><td class="align-right"><code>3562</code></td><td class="align-right"><code>3563</code> (<code>0.870x</code>)</td><td class="align-right"><code>+55</code></td><td><code>(126, 80, 0)</code> Amber</td><td><strong>No</strong> (continuous mark, Q12 held)</td><td>Pre-trigger hold</td></tr>
+<tr><td class="align-right"><code>139,179</code></td><td class="align-right"><code>3562</code></td><td class="align-right"><code>3563</code> (<code>0.870x</code>)</td><td class="align-right"><code>+55</code></td><td><code>(126, 80, 0)</code> Amber</td><td><strong>No</strong> (last non-trigger integer)</td><td>Pre-trigger hold</td></tr>
+<tr><td class="align-right"><code>139,180</code></td><td class="align-right"><code>3563</code></td><td class="align-right"><code>3562</code> (<code>0.870x</code>)</td><td class="align-right"><code>+55</code></td><td><code>(126, 80, 0)</code> Amber</td><td><strong>Yes</strong> (<code>3562 &lt; 3563</code> fires)</td><td>Exact pit trigger</td></tr>
+<tr><td class="align-right"><code>160,000</code></td><td class="align-right"><code>0</code> (cliff)</td><td class="align-right"><code>3482</code> (<code>0.850x</code>)</td><td class="align-right"><code>+64</code></td><td><code>(126, 63, 0)</code> Orange</td><td>Yes</td><td>Breakpoint (<code>2.67x</code> cliff)</td></tr>
+<tr><td class="align-right"><code>200,000</code></td><td class="align-right"><code>4096</code></td><td class="align-right"><code>3072</code> (<code>0.750x</code>)</td><td class="align-right"><code>+127</code></td><td><code>(126, 0, 0)</code> Red</td><td>Yes</td><td>Clamped max wear (<code>-25%</code>)</td></tr>
+</tbody>
+</table>
+</div>
+<p class="evidence-block"><span class="evidence-label">Sources:</span> <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/physics/car_spec_and_init.c"><code>src/OVL0_RACE/physics/car_spec_and_init.c</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/physics/car_spec_and_init.c#L337"><code>race_car_build_physics_from_spec()</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/physics/car_drivetrain_tires_and_sim_init.c"><code>src/OVL0_RACE/physics/car_drivetrain_tires_and_sim_init.c</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/physics/car_drivetrain_tires_and_sim_init.c#L298"><code>race_update_tire_wear_and_grip()</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/physics/car_drivetrain_tires_and_sim_init.c#L1078"><code>race_apply_extended_setup_preset()</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/hud/race_hud_race_display_and_sprites.c"><code>src/OVL0_RACE/hud/race_hud_race_display_and_sprites.c</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/hud/race_hud_race_display_and_sprites.c#L508"><code>race_hud_draw_tire_status()</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/session/race_progress.c"><code>src/OVL0_RACE/session/race_progress.c</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/session/race_progress.c#L380"><code>race_value_to_rgb()</code></a> <span class="evidence-scope">(japan-arcade; usa-arcade; japan-sim; europe-arcade; europe-sim; usa-sim &mdash; source)</span>.</p>
+<h2 id="endurance-pit-stop-state-machine-and-regional-pit-wall-divergence">Endurance pit-stop state machine and regional pit-wall divergence</h2>
+<p>Pit-lane progression is governed by <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/ai/car_course_line_pit_and_ai.c#L642"><code>race_update_pit_stop_state()</code></a> (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/ai/car_course_line_pit_and_ai.c"><code>src/OVL0_RACE/ai/car_course_line_pit_and_ai.c</code></a>)
+against the course&#39;s <code>CAR_COURSE_LINE_PIT_SERVICE</code> sync point table. At race start,
+<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/physics/car_spec_and_init.c#L924"><code>race_initialize_car()</code></a> (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/physics/car_spec_and_init.c"><code>src/OVL0_RACE/physics/car_spec_and_init.c</code></a>) assigns each car&#39;s pit-box
+index via <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/course/course_line_surface_and_placement.c#L297"><code>race_initial_car_reverse_index()</code></a> (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/course/course_line_surface_and_placement.c"><code>src/OVL0_RACE/course/course_line_surface_and_placement.c</code></a>),
+which returns <code>8 - car_index</code> whenever the pit-service line exists—placing car <code>0</code> (the player) at
+point <code>8</code> (the farthest stall down pit road) and AI cars <code>1..5</code> at points <code>7..3</code> ahead of the
+player.</p>
+<figure class="diagram-figure">
+<div class="diagram-scroll" tabindex="0">
+<svg class="tikz-diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 371.4 658" width="371.4" height="658" role="img" aria-label="Endurance pit-stop finite state machine showing final-lap lockout, 100.0 km/h speed-trap abort, 5.0 s service stop, and US/EU pit-wall rescue.">
+<defs>
+<marker id="tikz-arr-2" viewBox="0 0 10 9" refX="8.5" refY="4.5" markerWidth="7.5" markerHeight="6.5" orient="auto"><path d="M 0 1 L 9 4.5 L 0 8 L 2.2 4.5 Z" fill="#000000"/></marker>
+<marker id="tikz-arr-s-2" viewBox="0 0 10 9" refX="1.5" refY="4.5" markerWidth="7.5" markerHeight="6.5" orient="auto"><path d="M 10 1 L 1 4.5 L 10 8 L 7.8 4.5 Z" fill="#000000"/></marker>
+</defs>
+<path d="M 134.8 147.5 L 134.8 179.5" fill="none" stroke="#000000" stroke-width="0.9" marker-end="url(#tikz-arr-2)"/>
+<path d="M 111.9 209.5 C 111.9 231.5 106.5 231.5 106.5 253.5" fill="none" stroke="#000000" stroke-width="0.9" marker-end="url(#tikz-arr-2)"/>
+<path d="M 157.6 209.5 C 157.6 231.5 163 231.5 163 253.5" fill="none" stroke="#000000" stroke-width="0.9" marker-end="url(#tikz-arr-2)"/>
+<path d="M 178.9 268.5 C 214.9 268.5 214.9 194.5 170.4 194.5" fill="none" stroke="#000000" stroke-width="0.9" marker-end="url(#tikz-arr-2)"/>
+<path d="M 134.8 283.5 C 134.8 305.5 176.3 305.5 176.3 327.5 L 176.3 357.5 C 176.3 379.5 142.9 379.5 142.9 401.5" fill="none" stroke="#000000" stroke-width="0.9" marker-end="url(#tikz-arr-2)"/>
+<path d="M 163 283.5 C 163 305.5 216.3 305.5 216.3 327.5 L 216.3 357.5 C 216.3 379.5 159.2 379.5 159.2 401.5" fill="none" stroke="#000000" stroke-width="0.9" marker-end="url(#tikz-arr-2)"/>
+<path d="M 106.5 283.5 C 106.5 305.5 94.8 305.5 94.8 327.5" fill="none" stroke="#000000" stroke-width="0.9" marker-end="url(#tikz-arr-2)"/>
+<path d="M 62.4 357.5 C 62.4 379.5 110.3 379.5 110.3 401.5" fill="none" stroke="#000000" stroke-width="0.9" marker-end="url(#tikz-arr-2)"/>
+<path d="M 127.1 357.5 L 126.6 401.5" fill="none" stroke="#000000" stroke-width="0.9" marker-end="url(#tikz-arr-2)"/>
+<path d="M 172.9 416.5 C 240.9 416.5 240.9 194.5 170.4 194.5" fill="none" stroke="#000000" stroke-width="0.9" marker-end="url(#tikz-arr-2)"/>
+<circle cx="134.8" cy="140.5" r="6" fill="#000000"/>
+<rect x="99.1" y="179.5" width="71.3" height="30" rx="7" ry="7" fill="#ffffff" stroke="#000000" stroke-width="0.9"/>
+<text x="134.8" y="198.4" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="11.5" fill="#000000"><tspan x="134.8">NORMAL</tspan></text>
+<rect x="90.6" y="253.5" width="88.3" height="30" rx="7" ry="7" fill="#ffffff" stroke="#000000" stroke-width="0.9"/>
+<text x="134.8" y="272.4" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="11.5" fill="#000000"><tspan x="134.8">PIT_ENTRY</tspan></text>
+<rect x="96.6" y="401.5" width="76.4" height="30" rx="7" ry="7" fill="#ffffff" stroke="#000000" stroke-width="0.9"/>
+<text x="134.8" y="420.4" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="11.5" fill="#000000"><tspan x="134.8">PIT_EXIT</tspan></text>
+<rect x="44.2" y="327.5" width="101" height="30" rx="7" ry="7" fill="#ffffff" stroke="#000000" stroke-width="0.9"/>
+<text x="94.8" y="346.4" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="11.5" fill="#000000"><tspan x="94.8">PIT_SERVICE</tspan></text>
+<rect x="24.5" y="69" width="169.3" height="43" rx="1.5" fill="#ffffff" stroke="none"/>
+<text x="109.2" y="80.9" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="10" font-style="italic" fill="#000000"><tspan x="109.2">Human crosses points[1] on pit</tspan><tspan x="109.2" dy="13">surface / AI crosses points[0]</tspan><tspan x="109.2" dy="13">with PIT_REQUESTED</tspan></text>
+<rect x="98.8" y="22" width="123.1" height="43" rx="1.5" fill="#ffffff" stroke="none"/>
+<text x="160.3" y="33.9" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="10" font-style="italic" fill="#000000"><tspan x="160.3">US/EU only - stuck</tspan><tspan x="160.3" dy="13">AI on pit surface with</tspan><tspan x="160.3" dy="13">ai_recovery_flags</tspan></text>
+<rect x="208.9" y="216.5" width="140.5" height="30" rx="1.5" fill="#ffffff" stroke="none"/>
+<text x="279.1" y="228.4" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="10" font-style="italic" fill="#000000"><tspan x="279.1">Human leaves pit</tspan><tspan x="279.1" dy="13">surface before speed trap</tspan></text>
+<rect x="84.5" y="472" width="142.1" height="43" rx="1.5" fill="#ffffff" stroke="none"/>
+<text x="155.5" y="483.9" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="10" font-style="italic" fill="#000000"><tspan x="155.5">Final lap blocked (Notice</tspan><tspan x="155.5" dy="13">8, 2 s) or no service</tspan><tspan x="155.5" dy="13">needed (Notice 9, 2 s)</tspan></text>
+<rect x="112.2" y="290.5" width="154.8" height="30" rx="1.5" fill="#ffffff" stroke="none"/>
+<text x="189.6" y="302.4" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="10" font-style="italic" fill="#000000"><tspan x="189.6">Speed &gt; 100.0 km/h at box -</tspan><tspan x="189.6" dy="13">25.0 m (Notice 7 abort, 2 s)</tspan></text>
+<rect x="41.9" y="528.5" width="117.4" height="30" rx="1.5" fill="#ffffff" stroke="none"/>
+<text x="100.6" y="540.4" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="10" font-style="italic" fill="#000000"><tspan x="100.6">Speed &lt;= 100.0 km/h</tspan><tspan x="100.6" dy="13">at box - 25.0 m</tspan></text>
+<rect x="22" y="593" width="128.7" height="43" rx="1.5" fill="#ffffff" stroke="none"/>
+<text x="86.4" y="604.9" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="10" font-style="italic" fill="#000000"><tspan x="86.4">ai_delay 5.0 s finishes</tspan><tspan x="86.4" dy="13">(tires reset at 4.0</tspan><tspan x="86.4" dy="13">s, 1.0 s launch rev)</tspan></text>
+<rect x="75.7" y="364.5" width="102.3" height="30" rx="1.5" fill="#ffffff" stroke="none"/>
+<text x="126.8" y="376.4" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="10" font-style="italic" fill="#000000"><tspan x="126.8">Overshot box by</tspan><tspan x="126.8" dy="13">&gt;= 0.5 m (0x8000)</tspan></text>
+<rect x="224.4" y="332.3" width="122.9" height="30" rx="1.5" fill="#ffffff" stroke="none"/>
+<text x="285.9" y="344.2" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="10" font-style="italic" fill="#000000"><tspan x="285.9">Crosses pit-exit sync</tspan><tspan x="285.9" dy="13">mark (Notice 6, 2 s)</tspan></text>
+</svg>
+</div>
+<figcaption><strong>Figure 31.2:</strong> Endurance pit-stop finite state machine showing final-lap lockout, 100.0 km/h speed-trap abort, 5.0 s service stop, and US/EU pit-wall rescue.</figcaption>
+</figure>
+<h3 id="pit-service-locks-out-the-final-lap-aborts-above-100-kmh-resets-tires-at-40-s-and-rescues-stuck-useu-ai">Pit service locks out the final lap, aborts above 100 km/h, resets tires at 4.0 s, and rescues stuck US/EU AI</h3>
+<p>Four hard boundaries define pit execution in <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/ai/car_course_line_pit_and_ai.c#L642"><code>race_update_pit_stop_state()</code></a>:</p>
+<ol>
+<li><strong>Final-lap lockout:</strong> If <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/physics/car_transmission_and_engine.c#L429"><code>race_car_check_finish_condition()</code></a> returns nonzero upon entering <code>CAR_DRIVING_MODE_PIT_ENTRY</code>, the state machine immediately forces <code>CAR_DRIVING_MODE_PIT_EXIT</code> and displays Notice <code>8</code> for <code>2.0 s</code> (<code>race_simulation_fps * 2</code>), prohibiting last-lap service. Similarly, entering with zero wear/damage triggers Notice <code>9</code> and immediate pass-through.</li>
+<li><strong>The <code>100.0 km/h</code> speed-trap abort at <code>25.0 m</code>:</strong> When a car crosses <code>mark = points[car-&gt;reverse_index].distance - 0x190000</code> (<code>25.0 m</code> ahead of its assigned stall), if <code>car-&gt;longitudinal_velocity &gt; 0x1bc87</code> (<code>113,799</code> Q12 m/s = <code>27.783 m/s</code> ≈ <code>100.02 km/h</code>), pit entry aborts straight into <code>CAR_DRIVING_MODE_PIT_EXIT</code> with Notice <code>7</code> (<code>2.0 s</code>), denying service for excessive pit-entry speed.</li>
+<li><strong>The <code>5.0 s</code> service stop with <code>4.0 s</code> cold reset and <code>1.0 s</code> launch rev:</strong> Crossing the stall mark (<code>points[car-&gt;reverse_index].distance</code>) calls <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/physics/car_spec_and_init.c#L760"><code>race_car_reset_motion_state()</code></a>, arms <code>car-&gt;ai_delay = race_simulation_fps * 5</code> (<code>150</code> ticks NTSC / <code>125</code> ticks PAL), and raises Notice <code>11</code>. Exactly <code>4.0 s</code> into the stop—when <code>car-&gt;ai_delay == race_simulation_fps</code>—the engine calls <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/physics/car_spec_and_init.c#L613"><code>race_car_reset_tire_state()</code></a>, restoring all four wheels to cold <code>race_initial_tire_condition</code> (<code>-20,000</code> in Preset 1, <code>-10%</code> grip). During the final <code>1.0 s</code>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/ai/car_course_line_pit_and_ai.c#L800"><code>race_ai_update_launch_controls()</code></a> modulates throttle against redline to hold launch RPM before releasing the car into <code>CAR_DRIVING_MODE_PIT_EXIT</code>.</li>
+</ol>
+<figure class="diagram-figure dsl-timing">
+<div class="diagram-scroll" tabindex="0">
+<svg class="tikz-diagram tikz-dsl" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 682 335.6" width="682" height="335.6" role="img" aria-label="Endurance pit-service 5.0 s stop timeline (NTSC 30 Hz = 150 ticks; PAL 25 Hz = 125 ticks)">
+<defs>
+<marker id="tm-arr-3" viewBox="0 0 10 9" refX="8.5" refY="4.5" markerWidth="6.5" markerHeight="5.5" orient="auto"><path d="M 0 1 L 9 4.5 L 0 8 L 2.2 4.5 Z" fill="#000000"/></marker>
+</defs>
+<text x="341" y="18" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="12" font-weight="700" fill="#000000">Endurance pit-service 5.0 s stop timeline (NTSC 30 Hz = 150 ticks; PAL 25 Hz = 125 ticks)</text>
+<line x1="120" y1="50" x2="120" y2="311.6" stroke="#d0d0d0" stroke-width="0.7" stroke-dasharray="2,3"/>
+<text x="120" y="44" text-anchor="middle" font-family='"CMU Typewriter Text", "Latin Modern Mono", "Consolas", "Courier New", monospace' font-size="8.5" fill="#333333">0</text>
+<line x1="228" y1="50" x2="228" y2="311.6" stroke="#d0d0d0" stroke-width="0.7" stroke-dasharray="2,3"/>
+<text x="228" y="44" text-anchor="middle" font-family='"CMU Typewriter Text", "Latin Modern Mono", "Consolas", "Courier New", monospace' font-size="8.5" fill="#333333">1</text>
+<line x1="336" y1="50" x2="336" y2="311.6" stroke="#d0d0d0" stroke-width="0.7" stroke-dasharray="2,3"/>
+<text x="336" y="44" text-anchor="middle" font-family='"CMU Typewriter Text", "Latin Modern Mono", "Consolas", "Courier New", monospace' font-size="8.5" fill="#333333">2</text>
+<line x1="444" y1="50" x2="444" y2="311.6" stroke="#d0d0d0" stroke-width="0.7" stroke-dasharray="2,3"/>
+<text x="444" y="44" text-anchor="middle" font-family='"CMU Typewriter Text", "Latin Modern Mono", "Consolas", "Courier New", monospace' font-size="8.5" fill="#333333">3</text>
+<line x1="552" y1="50" x2="552" y2="311.6" stroke="#d0d0d0" stroke-width="0.7" stroke-dasharray="2,3"/>
+<text x="552" y="44" text-anchor="middle" font-family='"CMU Typewriter Text", "Latin Modern Mono", "Consolas", "Courier New", monospace' font-size="8.5" fill="#333333">4</text>
+<line x1="660" y1="50" x2="660" y2="311.6" stroke="#d0d0d0" stroke-width="0.7" stroke-dasharray="2,3"/>
+<text x="660" y="44" text-anchor="middle" font-family='"CMU Typewriter Text", "Latin Modern Mono", "Consolas", "Courier New", monospace' font-size="8.5" fill="#333333">5</text>
+<text x="660" y="326.6" text-anchor="end" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="9" font-style="italic" fill="#444444">(seconds from stall stop)</text>
+<line x1="12" y1="50" x2="660" y2="50" stroke="#000000" stroke-width="0.6"/>
+<text x="110" y="106.2" text-anchor="end" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="10" font-weight="700" fill="#000000">Pit FSM</text>
+<line x1="12" y1="129.2" x2="660" y2="129.2" stroke="#000000" stroke-width="0.6"/>
+<text x="110" y="185.4" text-anchor="end" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="10" font-weight="700" fill="#000000">Tire state</text>
+<line x1="12" y1="232.4" x2="660" y2="232.4" stroke="#000000" stroke-width="0.6"/>
+<text x="110" y="288.6" text-anchor="end" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="10" font-weight="700" fill="#000000">Throttle / Engine</text>
+<line x1="12" y1="311.6" x2="660" y2="311.6" stroke="#000000" stroke-width="0.8"/>
+<polygon points="120,98.2 125,103.2 120,108.2 115,103.2" fill="#000000"/>
+<rect x="120" y="89.2" width="540" height="28" fill="#f0f0f0" stroke="#000000" stroke-width="1.0"/>
+<text x="390" y="106.4" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="9.2" fill="#000000">CAR_DRIVING_MODE_PIT_SERVICE (Notice 11)</text>
+<rect x="120" y="168.4" width="432" height="28" fill="#ffffff" stroke="#000000" stroke-width="1.0"/>
+<text x="336" y="185.6" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="9.2" fill="#000000">Worn tires on car (service in progress)</text>
+<polygon points="552,177.4 557,182.4 552,187.4 547,182.4" fill="#000000"/>
+<rect x="552" y="168.4" width="108" height="28" fill="#dcdcdc" stroke="#000000" stroke-width="1.0"/>
+<text x="606" y="185.4" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="8.5" font-weight="700" fill="#000000">3</text>
+<rect x="120" y="271.6" width="432" height="28" fill="#ffffff" stroke="#000000" stroke-width="1.0"/>
+<text x="336" y="288.8" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="9.2" fill="#000000">Stationary (drive disengaged)</text>
+<rect x="552" y="271.6" width="108" height="28" fill="#f0f0f0" stroke="#000000" stroke-width="1.0"/>
+<text x="606" y="288.6" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="8.5" font-weight="700" fill="#000000">4</text>
+<polygon points="660,98.2 665,103.2 660,108.2 655,103.2" fill="#000000"/>
+<path d="M 552 196.4 L 552 216.4 L 558 216.4 L 558 271.6" fill="none" stroke="#000000" stroke-width="0.9" stroke-dasharray="3,2" marker-end="url(#tm-arr-3)"/>
+<rect x="566" y="209.4" width="53.7" height="14" rx="2" fill="#ffffff" fill-opacity="0.96"/>
+<text x="592.8" y="219.4" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="8.6" font-style="italic" fill="#000000">final 1.0 s</text>
+<path d="M 120 98.2 L 120 87.7 L 128 87.7 L 128 77.2" fill="none" stroke="#555555" stroke-width="0.8"/>
+<rect x="120" y="58" width="235.7" height="19.2" rx="2" fill="#ffffff" fill-opacity="0.96" stroke="#888888" stroke-width="0.7"/>
+<text x="126" y="69.3" text-anchor="start" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="8.6" fill="#000000">1. Cross box mark: reset motion, ai_delay = 5 * fps</text>
+<path d="M 660 98.2 L 660 87.7 L 652 87.7 L 652 77.2" fill="none" stroke="#555555" stroke-width="0.8"/>
+<rect x="438.8" y="58" width="221.2" height="19.2" rx="2" fill="#ffffff" fill-opacity="0.96" stroke="#888888" stroke-width="0.7"/>
+<text x="444.8" y="69.3" text-anchor="start" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="8.6" fill="#000000">5. Release to CAR_DRIVING_MODE_PIT_EXIT</text>
+<line x1="552" y1="177.4" x2="552" y2="156.4" stroke="#555555" stroke-width="0.8"/>
+<rect x="442" y="137.2" width="218" height="19.2" rx="2" fill="#ffffff" fill-opacity="0.96" stroke="#888888" stroke-width="0.7"/>
+<text x="448" y="148.5" text-anchor="start" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="8.6" fill="#000000">2. ai_delay == fps: race_car_reset_tire_state()</text>
+<path d="M 606 168.4 L 606 162.4 L 310.1 162.4 L 310.1 156.4" fill="none" stroke="#555555" stroke-width="0.8"/>
+<rect x="120" y="137.2" width="198.1" height="19.2" rx="2" fill="#ffffff" fill-opacity="0.96" stroke="#888888" stroke-width="0.7"/>
+<text x="126" y="148.5" text-anchor="start" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="8.6" fill="#000000">3. Cold fresh tires (-20k wear, 0.90x grip)</text>
+<path d="M 606 271.6 L 606 265.6 L 540 265.6 L 540 259.6" fill="none" stroke="#555555" stroke-width="0.8"/>
+<rect x="339.2" y="240.4" width="208.7" height="19.2" rx="2" fill="#ffffff" fill-opacity="0.96" stroke="#888888" stroke-width="0.7"/>
+<text x="345.2" y="251.7" text-anchor="start" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="8.6" fill="#000000">4. race_ai_update_launch_controls() revving</text>
+</svg>
+</div>
+<figcaption><strong>Figure 31.3:</strong> Pit service runs for 5.0 s after reaching the stall mark; fresh cold tires install at t = 4.0 s, followed by 1.0 s of automated launch RPM modulation.</figcaption>
+</figure>
+<ol start="4">
+<li><strong>JP vs US/EU pit-wall rescue divergence (<code>#if GT2_LOCALE_JP</code>):</strong> On Japanese pressings (<code>japan/arcade</code>, <code>japan/sim</code>), <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/ai/car_course_line_pit_and_ai.c#L627"><code>RACE_PIT_SKIP_UNREQUESTED_AI</code></a> returns immediately from <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/ai/car_course_line_pit_and_ai.c#L642"><code>race_update_pit_stop_state()</code></a> for any AI car lacking <code>CAR_FLAG_PIT_REQUESTED</code>, and <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/ai/car_course_line_pit_and_ai.c#L981"><code>race_ai_update_driving_controls()</code></a> uses a fixed <code>40 m</code> (<code>40 &lt;&lt; 16</code>) recovery lookahead without an automatic reverse-recovery entry. On North American and European pressings (<code>usa/*</code>, <code>europe/*</code>), Polyphony Digital removed the early AI return, added a rescue branch that forces stuck off-track AI cars (<code>CAR_FLAG_OFF_TRACK_SURFACE &amp;&amp; ai_recovery_flags &amp;&amp; dist &lt; length</code>) into <code>CAR_DRIVING_MODE_PIT_ENTRY</code> with <code>RACE_AI_STATE_RECOVERY_TURN</code>, and shortened reverse recovery lookahead to <code>10 m</code> (<code>10 &lt;&lt; 16</code>)—preventing AI cars knocked into pit-entry walls from wedging permanently.</li>
+</ol>
+<p class="evidence-block"><span class="evidence-label">Sources:</span> <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/ai/car_course_line_pit_and_ai.c"><code>src/OVL0_RACE/ai/car_course_line_pit_and_ai.c</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/ai/car_course_line_pit_and_ai.c#L642"><code>race_update_pit_stop_state()</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/ai/car_course_line_pit_and_ai.c#L800"><code>race_ai_update_launch_controls()</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/ai/car_course_line_pit_and_ai.c#L981"><code>race_ai_update_driving_controls()</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/course/course_line_surface_and_placement.c"><code>src/OVL0_RACE/course/course_line_surface_and_placement.c</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/course/course_line_surface_and_placement.c#L297"><code>race_initial_car_reverse_index()</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/physics/car_spec_and_init.c"><code>src/OVL0_RACE/physics/car_spec_and_init.c</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/physics/car_spec_and_init.c#L924"><code>race_initialize_car()</code></a> <span class="evidence-scope">(japan-arcade; usa-arcade; japan-sim; europe-arcade; europe-sim; usa-sim &mdash; source, build-diff)</span>.</p>
+</article>
+<footer class="running-foot">
+<a class="foot-prev" href="findings--garage-encoding-and-hybrid-mechanics.html">&larr; 30. Garage encoding, hybrid car hydration, and integer dyno pipelines</a>
+<a class="foot-center" href="../index.html#contents">Contents</a>
+<a class="foot-next" href="findings--two-disc-overlay-and-scratchpad-pipeline.html">32. Two-disc overlay architecture, 0-byte retail heap, and Scratchpad pipeline &rarr;</a>
+</footer>
+</main>
+</body>
+</html>

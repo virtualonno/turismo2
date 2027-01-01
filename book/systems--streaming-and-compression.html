@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Streaming, compression, and asynchronous CD I/O | Gran Turismo 2 Technical Reference</title>
+<meta name="description" content="Gran Turismo 2 routes all post-boot disc access through a single asynchronous CD-ROM command VM (src/RESIDENT/cd/cd_stream_driver.c) paired...">
+<meta name="robots" content="index, follow">
+<link rel="canonical" href="https://virtualonno.github.io/turismo2/book/systems--streaming-and-compression.html">
+<meta property="og:url" content="https://virtualonno.github.io/turismo2/book/systems--streaming-and-compression.html">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Streaming, compression, and asynchronous CD I/O | Gran Turismo 2 Technical Reference">
+<meta property="og:description" content="Gran Turismo 2 routes all post-boot disc access through a single asynchronous CD-ROM command VM (src/RESIDENT/cd/cd_stream_driver.c) paired...">
+<meta property="og:image" content="https://virtualonno.github.io/turismo2/assets/social-preview.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Streaming, compression, and asynchronous CD I/O | Gran Turismo 2 Technical Reference">
+<meta name="twitter:description" content="Gran Turismo 2 routes all post-boot disc access through a single asynchronous CD-ROM command VM (src/RESIDENT/cd/cd_stream_driver.c) paired...">
+<meta name="twitter:image" content="https://virtualonno.github.io/turismo2/assets/social-preview.png">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"TechArticle","headline":"Streaming, compression, and asynchronous CD I/O","description":"Gran Turismo 2 routes all post-boot disc access through a single asynchronous CD-ROM command VM (src/RESIDENT/cd/cd_stream_driver.c) paired...","url":"https://virtualonno.github.io/turismo2/book/systems--streaming-and-compression.html","isPartOf":{"@type":"WebSite","name":"Gran Turismo 2","url":"https://virtualonno.github.io/turismo2/"},"image":"https://virtualonno.github.io/turismo2/assets/social-preview.png","dateModified":"2027-01-01T19:59:09Z"},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Gran Turismo 2","item":"https://virtualonno.github.io/turismo2/"},{"@type":"ListItem","position":2,"name":"Systems"},{"@type":"ListItem","position":3,"name":"Streaming, compression, and asynchronous CD I/O","item":"https://virtualonno.github.io/turismo2/book/systems--streaming-and-compression.html"}]}]}</script>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main class="page">
+<header class="running-head">
+<a href="../index.html#contents">&larr; Contents</a>
+<span class="running-title">Chapter 5. Streaming, compression, and asynchronous CD I/O</span>
+</header>
+<header class="chapter-head">
+<p class="chapter-label">Chapter 5</p>
+<h1 id="streaming-compression-and-asynchronous-cd-io">Streaming, compression, and asynchronous CD I/O</h1>
+</header>
+<article class="prose chapter-prose" style="--ch-prefix: &quot;5.&quot;;">
+<p>Gran Turismo 2 routes all post-boot disc access through a single asynchronous CD-ROM command VM
+(<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/cd/cd_stream_driver.c"><code>src/RESIDENT/cd/cd_stream_driver.c</code></a>) paired with a three-mode RFC 1951/1952 <code>gzip</code> decoder
+(<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/cd/inflate_tables.c"><code>src/RESIDENT/cd/inflate_tables.c</code></a>) and a headerless LZSS decompressor
+(<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/cd/lzss_decompress.c"><code>src/RESIDENT/cd/lzss_decompress.c</code></a>). Together they unpack runtime overlays, car geometry, textures,
+course packs, and localized text banks without stalling VSync or allocating a second full-file
+staging buffer.</p>
+<h2 id="three-mode-inflategzipstream-architecture">Three-mode <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/cd/inflate_tables.c#L155"><code>inflateGzipStream()</code></a> architecture</h2>
+<p><code>inflateGzipStream(struct InflateState *state)</code> (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/cd/inflate_tables.c"><code>src/RESIDENT/cd/inflate_tables.c</code></a>) implements
+RFC 1951/1952 DEFLATE supporting stored, fixed-Huffman, and dynamic-Huffman blocks with a
+1,536-entry linear Huffman node arena (12 KiB). Its 76-byte <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/include/inflate.h#L9"><code>InflateState</code></a> (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/include/inflate.h"><code>include/inflate.h</code></a>)
+takes three optional callbacks (<code>poll</code>, <code>refill</code>, and <code>flush</code>), letting one decoder drive three
+distinct execution models:</p>
+<div class="table-wrap">
+<table>
+<thead>
+<tr><th>Mode</th><th>Entry point</th><th><code>poll</code></th><th><code>refill</code></th><th><code>flush</code></th><th>Use case</th></tr>
+</thead>
+<tbody>
+<tr><td>Synchronous RAM</td><td><a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/render/debug_text_and_gpu_utils.c#L744"><code>load_overlay_with_callback()</code></a> (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/render/debug_text_and_gpu_utils.c"><code>src/RESIDENT/render/debug_text_and_gpu_utils.c</code></a>)</td><td><code>0</code></td><td><code>0</code></td><td><code>0</code></td><td>One-shot inflation of <code>GT2.OVL</code> overlays to <code>0x80010000</code> and <code>BOOT</code> TIM splash screens.</td></tr>
+<tr><td>On-demand CD ring</td><td><a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/cd/load_gtzip_tim.c#L61"><code>InflateCdStream()</code></a> / <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/cd/load_gtzip_tim.c#L35"><code>InflateCdStreamWithBuffers()</code></a> (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/cd/load_gtzip_tim.c"><code>src/RESIDENT/cd/load_gtzip_tim.c</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/cd/sector_read.c"><code>src/RESIDENT/cd/sector_read.c</code></a>)</td><td><code>0</code></td><td><a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/cd/sector_read.c#L10"><code>cd_stream_refill_inflate_sector</code></a></td><td><code>0</code></td><td>Streams 2,048 B sectors on demand from <code>cd_stream_driver.c</code>&#39;s asynchronous ring buffer directly into destination RAM.</td></tr>
+<tr><td>Stackful C coroutine</td><td><a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/cd/inflate_stream.c#L63"><code>inflate_stream_start()</code></a> / <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/cd/inflate_resume.c#L3"><code>inflate_stream_step()</code></a> (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/cd/inflate_stream.c"><code>src/RESIDENT/cd/inflate_stream.c</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/cd/inflate_resume.c"><code>src/RESIDENT/cd/inflate_resume.c</code></a>)</td><td><a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/cd/inflate_stream.c#L17"><code>inflate_suspend</code></a></td><td><code>0</code></td><td><a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/cd/inflate_stream.c#L23"><code>inflate_suspend_on_flush</code></a></td><td>Frame-sliced multi-frame decompression (Arcade 3D car previews and textures at bounded per-frame byte budgets without stalling menu VSync).</td></tr>
+</tbody>
+</table>
+</div>
+<p>The bit-pump pulls 16-bit little-endian halfwords (<code>*in++</code>), skips the 10-byte gzip header plus
+optional NUL-terminated <code>FNAME</code>, ignores <code>FEXTRA</code>/<code>FCOMMENT</code>/<code>FHCRC</code>, and leaves the trailing
+8-byte <code>CRC32</code>/<code>ISIZE</code> unverified. LZ77 back-references copy byte by byte from
+<code>out - matchDistance</code> up to 32,768 bytes back.</p>
+<h2 id="stackful-coroutine-decompression-sp-pivot--setjmplongjmp">Stackful coroutine decompression (<code>$sp</code> pivot + <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/runtime/setjmp.s#L13"><code>setjmp</code></a>/<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/runtime/setjmp.s#L38"><code>longjmp</code></a>)</h2>
+<p>Instead of rewriting the 1,058-instruction DEFLATE engine as an explicit resumable state machine,
+<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/cd/inflate_stream.c"><code>src/RESIDENT/cd/inflate_stream.c</code></a> allocates a 16 KiB <code>struct InflateWorkspace</code>:</p>
+<div class="table-wrap">
+<table>
+<thead>
+<tr><th>Workspace offset</th><th class="align-right">Size</th><th>Field</th><th>Role</th></tr>
+</thead>
+<tbody>
+<tr><td><code>0x0000..0x004B</code></td><td class="align-right">76 B</td><td><a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/include/inflate.h#L9"><code>InflateState</code></a></td><td>Bit-pump cursors, output bounds, and coroutine callbacks</td></tr>
+<tr><td><code>0x004C..0x004F</code></td><td class="align-right">4 B</td><td>Padding</td><td>8-byte alignment</td></tr>
+<tr><td><code>0x0050..0x304F</code></td><td class="align-right">12,288 B</td><td>Huffman node pool (<code>[1536]</code>)</td><td>Dynamic and fixed Huffman decode trees</td></tr>
+<tr><td><code>0x3050..0x3FFF</code></td><td class="align-right">4,016 B</td><td>Private <code>stack[1004]</code></td><td>Coroutine call stack (<code>$sp</code> pivoted to <code>&amp;stack[1003]</code>)</td></tr>
+</tbody>
+</table>
+</div>
+<ol>
+<li><a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/cd/inflate_stream.c#L63"><code>inflate_stream_start()</code></a> stores the active pointer in <code>g_inflate_stream_state</code>, captures the caller context via <code>setjmp(g_inflate_caller_jmpbuf)</code>, and on <code>case 0</code> invokes <code>PSX_START_INFLATE(&amp;workspace-&gt;stack[1003])</code> (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/include/psx_intrinsics.h"><code>include/psx_intrinsics.h</code></a>), saving old <code>$sp</code> in <code>$v1</code> and installing the coroutine stack inside the <code>jal inflate_stream_worker</code> branch delay slot.</li>
+<li><a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/cd/inflate_stream.c#L17"><code>inflate_suspend()</code></a> (invoked at five DEFLATE block/table checkpoints) and <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/cd/inflate_stream.c#L23"><code>inflate_suspend_on_flush()</code></a> (fired when <code>output == output_end</code>) save worker registers into <code>g_inflate_worker_jmpbuf</code> and yield via <code>longjmp(g_inflate_caller_jmpbuf, 1)</code>.</li>
+<li>On subsequent frames, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/cd/inflate_resume.c#L3"><code>inflate_stream_step()</code></a> (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/cd/inflate_resume.c"><code>src/RESIDENT/cd/inflate_resume.c</code></a>) switches back into <code>g_inflate_worker_jmpbuf</code>. After a flush yield, <code>output_end</code> advances by <code>inflate_output_size</code> while <code>output</code> continues monotonically across the flat destination buffer, keeping the entire 32 KiB LZ77 history directly addressable without a separate ring copy.</li>
+<li>When <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/cd/inflate_tables.c#L155"><code>inflateGzipStream()</code></a> returns, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/cd/inflate_stream.c#L10"><code>inflate_stream_worker()</code></a> zeroes <code>g_inflate_stream_state</code> and returns <code>2</code> through <code>longjmp(g_inflate_caller_jmpbuf, 2)</code>.</li>
+</ol>
+<figure class="diagram-figure">
+<div class="diagram-scroll" tabindex="0">
+<svg class="tikz-diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 693.3 646.5" width="693.3" height="646.5" role="img" aria-label="Flowchart">
+<defs>
+<marker id="tikz-arr-0" viewBox="0 0 10 9" refX="8.5" refY="4.5" markerWidth="7.5" markerHeight="6.5" orient="auto"><path d="M 0 1 L 9 4.5 L 0 8 L 2.2 4.5 Z" fill="#000000"/></marker>
+<marker id="tikz-arr-s-0" viewBox="0 0 10 9" refX="1.5" refY="4.5" markerWidth="7.5" markerHeight="6.5" orient="auto"><path d="M 10 1 L 1 4.5 L 10 8 L 7.8 4.5 Z" fill="#000000"/></marker>
+</defs>
+<rect x="14" y="25.5" width="340" height="244" fill="none" stroke="#333333" stroke-width="0.85" stroke-dasharray="4,3"/>
+<rect x="20" y="18" width="212.3" height="31" fill="#ffffff" stroke="none"/>
+<text x="24" y="29" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="10.5" font-style="italic" fill="#000000"><tspan x="24">Three modes of inflateGzipStream</tspan><tspan x="24" dy="14">(src/RESIDENT/cd/inflate_tables.c)</tspan></text>
+<rect x="376" y="68.5" width="303.3" height="158" fill="none" stroke="#333333" stroke-width="0.85" stroke-dasharray="4,3"/>
+<rect x="382" y="61" width="216" height="31" fill="#ffffff" stroke="none"/>
+<text x="386" y="72" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="10.5" font-style="italic" fill="#000000"><tspan x="386">16 KiB InflateWorkspace</tspan><tspan x="386" dy="14">(src/RESIDENT/cd/inflate_stream.c)</tspan></text>
+<rect x="72.3" y="301.5" width="548.7" height="331" fill="none" stroke="#333333" stroke-width="0.85" stroke-dasharray="4,3"/>
+<rect x="78.3" y="294" width="285.1" height="17" fill="#ffffff" stroke="none"/>
+<text x="82.3" y="305" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="10.5" font-style="italic" fill="#000000"><tspan x="82.3">Frame-sliced coroutine handoff (setjmp / longjmp)</tspan></text>
+<path d="M 346.6 375.5 C 346.6 391.5 250.6 391.5 250.6 407.5" fill="none" stroke="#000000" stroke-width="0.9" marker-end="url(#tikz-arr-0)"/>
+<path d="M 250.6 451.5 C 250.6 467.5 196.2 467.5 196.2 483.5" fill="none" stroke="#000000" stroke-width="0.9" marker-end="url(#tikz-arr-0)"/>
+<path d="M 196.2 542.5 C 196.2 558.5 346.6 558.5 346.6 574.5" fill="none" stroke="#000000" stroke-width="0.9" marker-end="url(#tikz-arr-0)"/>
+<path d="M 536.2 596.5 C 641 596.5 641 429.5 496.6 429.5" fill="none" stroke="#000000" stroke-width="0.9" marker-end="url(#tikz-arr-0)"/>
+<path d="M 442.6 451.5 C 442.6 467.5 465.6 467.5 465.6 483.5 L 465.6 491" fill="none" stroke="#000000" stroke-width="0.9" marker-end="url(#tikz-arr-0)"/>
+<path d="M 184 255.5 C 184 293.5 223.3 293.5 223.3 331.5" fill="none" stroke="#000000" stroke-width="0.9" marker-end="url(#tikz-arr-0)"/>
+<path d="M 527.6 156.5 C 527.6 157.5 671.3 157.5 671.3 158.5 L 671.3 375.5 C 671.3 391.5 442.6 391.5 442.6 407.5" fill="none" stroke="#000000" stroke-width="0.9"/>
+<path d="M 527.6 212.5 C 527.6 272 470 272 470 331.5" fill="none" stroke="#000000" stroke-width="0.9"/>
+<rect x="39.7" y="69.5" width="288.7" height="44" fill="#ffffff" stroke="#000000" stroke-width="0.9"/>
+<text x="184" y="87.9" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="11.5" fill="#000000"><tspan x="184">Sync RAM: load_overlay_with_callback (poll=0,</tspan><tspan x="184" dy="15">refill=0, flush=0) → GT2.OVL to 0x80010000</tspan></text>
+<rect x="63.4" y="125.5" width="241.2" height="59" fill="#ffffff" stroke="#000000" stroke-width="0.9"/>
+<text x="184" y="143.9" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="11.5" fill="#000000"><tspan x="184">On-demand CD ring: InflateCdStream</tspan><tspan x="184" dy="15">(refill=cd_stream_refill_inflate_sector)</tspan><tspan x="184" dy="15">← g_cd_stream_state 8/16-sector ring</tspan></text>
+<rect x="48.9" y="196.5" width="270.2" height="59" fill="#ffffff" stroke="#000000" stroke-width="0.9"/>
+<text x="184" y="214.9" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="11.5" fill="#000000"><tspan x="184">Incremental coroutine: inflate_stream_start</tspan><tspan x="184" dy="15">/ inflate_stream_step (poll=inflate_suspend,</tspan><tspan x="184" dy="15">flush=inflate_suspend_on_flush)</tspan></text>
+<rect x="430.2" y="112.5" width="194.8" height="44" fill="#ffffff" stroke="#000000" stroke-width="0.9"/>
+<text x="527.6" y="130.9" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="11.5" fill="#000000"><tspan x="527.6">InflateState (76 B) + pad (4 B)</tspan><tspan x="527.6" dy="15">+ Huffman pool[1536] (12,288 B)</tspan></text>
+<rect x="406" y="168.5" width="243.3" height="44" fill="#ffffff" stroke="#000000" stroke-width="0.9"/>
+<text x="527.6" y="186.9" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="11.5" fill="#000000"><tspan x="527.6">Private stack[1004] (4,016 B; $sp</tspan><tspan x="527.6" dy="15">pivoted to &amp;stack[1003] in jal delay slot)</tspan></text>
+<rect x="153.9" y="331.5" width="385.5" height="44" fill="#ffffff" stroke="#000000" stroke-width="0.9"/>
+<text x="346.6" y="349.9" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="11.5" fill="#000000"><tspan x="346.6">Frame 0: inflate_stream_start → setjmp(g_inflate_caller_jmpbuf)</tspan><tspan x="346.6" dy="15">→ pivot $sp → inflate_stream_worker</tspan></text>
+<rect x="196.6" y="407.5" width="300" height="44" fill="#ffffff" stroke="#000000" stroke-width="0.9"/>
+<text x="346.6" y="425.9" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="11.5" fill="#000000"><tspan x="346.6">inflateGzipStream runs on private 4,016 B stack</tspan><tspan x="346.6" dy="15">over flat output buffer (keeps 32 KiB LZ77 history)</tspan></text>
+<rect x="88.3" y="483.5" width="216" height="59" fill="#ffffff" stroke="#000000" stroke-width="0.9"/>
+<text x="196.2" y="501.9" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="11.5" fill="#000000"><tspan x="196.2">inflate_suspend (5 checkpoints) or</tspan><tspan x="196.2" dy="15">inflate_suspend_on_flush (output</tspan><tspan x="196.2" dy="15">== output_end) → longjmp(caller, 1)</tspan></text>
+<rect x="157.1" y="574.5" width="379.1" height="44" fill="#ffffff" stroke="#000000" stroke-width="0.9"/>
+<text x="346.6" y="592.9" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="11.5" fill="#000000"><tspan x="346.6">Next frame: inflate_stream_step →</tspan><tspan x="346.6" dy="15">longjmp(g_inflate_worker_jmpbuf, 1); flush advances output_end</tspan></text>
+<rect x="326.2" y="491" width="278.8" height="44" fill="#ffffff" stroke="#000000" stroke-width="0.9"/>
+<text x="465.6" y="509.4" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="11.5" fill="#000000"><tspan x="465.6">Stream end: g_inflate_stream_state = 0 →</tspan><tspan x="465.6" dy="15">longjmp(g_inflate_caller_jmpbuf, 2) → return 1</tspan></text>
+</svg>
+</div>
+</figure>
+<h2 id="companion-headerless-lzss-lzss_decompress">Companion headerless LZSS (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/cd/lzss_decompress.c#L3"><code>lzss_decompress()</code></a>)</h2>
+<p><a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/cd/lzss_decompress.c"><code>src/RESIDENT/cd/lzss_decompress.c</code></a> implements a separate LSB-first flag-byte LZSS decompressor
+(bit <code>0</code> literal, bit <code>1</code> length <code>3..258</code> with 2-byte short distance <code>1..128</code> or 3-byte long
+distance <code>1..32,768</code>). Whenever <code>distance &gt;= 4</code>, the copy inner loop uses unaligned 32-bit
+<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/include/psx_intrinsics.h#L132"><code>PSX_READ_U32_UNALIGNED</code></a> / <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/include/psx_intrinsics.h#L149"><code>PSX_WRITE_U32_UNALIGNED</code></a> (<code>lwr</code>/<code>lwl</code> + <code>swr</code>/<code>swl</code>) transfers. It
+unpacks <code>OVL5_MOVIE</code>&#39;s planar MDEC DC planes (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL5_MOVIE/movie_loop.c"><code>src/OVL5_MOVIE/movie_loop.c</code></a>) and compressed Arcade
+lists (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL2_ARCADE/car/arcade_list.c"><code>src/OVL2_ARCADE/car/arcade_list.c</code></a>).</p>
+<h2 id="asynchronous-cd-streaming-driver-g_cd_stream_state">Asynchronous CD streaming driver (<code>g_cd_stream_state</code>)</h2>
+<p><a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/cd/cd_stream_driver.c"><code>src/RESIDENT/cd/cd_stream_driver.c</code></a> drives <code>g_cd_stream_state</code> (364 B) through <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/lib/cd/s_014.c#L5"><code>CdSyncCallback()</code></a>,
+<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/lib/cd/s_015.c#L5"><code>CdReadyCallback()</code></a>, and a VSync hook (<code>cd_stream_vsync_update</code> at priority <code>0x30000</code>), pulling
+sector payloads via <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/lib/cd/s_021.c#L3"><code>CdGetSector()</code></a> / <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/cd/cd_get_sector.s#L12"><code>cd_get_sector()</code></a> (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/cd/cd_get_sector.s"><code>src/RESIDENT/cd/cd_get_sector.s</code></a>).</p>
+<p>A 10-entry bytecode command table (<code>cd_stream_sequence_table[10]</code>) sequences TOC reads (<code>[1]</code>),
+pause (<code>[2]</code>), CD-DA playback (<code>[3]</code>/<code>[4]</code>), XA ADPCM and FMV <code>CdlReadS</code> (<code>[5]</code>/<code>[6]</code>), data
+<code>CdlReadN</code> (<code>[7]</code>/<code>[8]</code>), and <code>CdlSeekL</code> (<code>[9]</code>). Setting <code>CdlModeSize1 (0x20)</code> delivers
+2,340-byte raw sectors carrying 12-byte MSF+XA subheaders before each 2,048-byte payload.
+<code>cd_stream_ready_callback</code> reads the 12-byte header, converts BCD MSF to LBA
+(<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/cd/cd_position.c#L8"><code>cd_position_to_lba()</code></a>), resets the 8-VSync watchdog, and invokes the active sector callback:</p>
+<ul>
+<li><strong>Ring-buffer mode (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/render/resident_font_and_math.c#L1894"><code>ConfigureCdStreamWindow()</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/render/resident_font_and_math.c"><code>src/RESIDENT/render/resident_font_and_math.c</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/render/debug_text_and_gpu_utils.c"><code>src/RESIDENT/render/debug_text_and_gpu_utils.c</code></a>):</strong> Writes 512 words into each ring slot (<code>16 × 2,048 = 32</code> KiB on <code>japan/arcade</code>, <code>8 × 2,048 = 16</code> KiB on the five later discs), pauses the drive (<code>sequence 2</code>) when full, and triggers immediate re-seek (<code>sequence 8</code>) on any LBA mismatch. <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/cd/sector_read.c#L10"><code>cd_stream_refill_inflate_sector()</code></a> consumes sectors atomically via <code>cd_stream_pop_sector</code> and <code>cd_stream_wait_for_sector</code>, re-issuing <code>sequence 8</code> as soon as ring slots free up.</li>
+<li><strong>Linear byte-seek mode (<code>cd_stream_buffer_sector_callback</code>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/runtime/runtime_hooks_tail.c"><code>src/RESIDENT/runtime/runtime_hooks_tail.c</code></a>):</strong> Discards leading words for sub-sector byte seeks (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/cd/cd_stream_seek.c#L24"><code>cd_stream_seek_bytes()</code></a>) and copies directly into the destination buffer.</li>
+</ul>
+<p>Volume lookups in <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/cd/volume_directory.c"><code>src/RESIDENT/cd/volume_directory.c</code></a> (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/cd/volume_directory.c#L72"><code>volume_read_file()</code></a>,
+<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/cd/volume_directory.c#L77"><code>volume_inflate_file()</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/cd/volume_directory.c#L50"><code>volume_read_at_offset()</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/cd/volume_directory.c#L59"><code>volume_inflate_at_offset()</code></a>) use fallthrough
+sector-to-byte thunks (<code>PSX_SECTOR_TO_BYTES_A1</code> in <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/include/psx_thunks.h"><code>include/psx_thunks.h</code></a>) to widen 2 KiB sector
+indices by <code>&lt;&lt; 11</code> in zero extra stack frames. Drive lid opens (<code>CdlStatShellOpen</code>) or more than 10
+repeated <code>CdlGetlocL</code> reads reset the VM to TOC re-read. <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/cd/cd_stream_table.c#L38"><code>cd_stream_play_track</code></a>
+(<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/cd/cd_stream_table.c"><code>src/RESIDENT/cd/cd_stream_table.c</code></a>) plays <code>MUSIC.DAT</code> XA tracks at 2× speed (<code>0xC0</code>) in Japan
+versus 1× speed (<code>0x40</code>) in North America and Europe.</p>
+<p class="evidence-block"><span class="evidence-label">Sources:</span> <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/cd/inflate_tables.c"><code>src/RESIDENT/cd/inflate_tables.c</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/cd/inflate_stream.c"><code>src/RESIDENT/cd/inflate_stream.c</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/cd/inflate_resume.c"><code>src/RESIDENT/cd/inflate_resume.c</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/cd/lzss_decompress.c"><code>src/RESIDENT/cd/lzss_decompress.c</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/cd/cd_stream_driver.c"><code>src/RESIDENT/cd/cd_stream_driver.c</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/cd/cd_stream_seek.c"><code>src/RESIDENT/cd/cd_stream_seek.c</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/cd/cd_stream_table.c"><code>src/RESIDENT/cd/cd_stream_table.c</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/cd/volume_directory.c"><code>src/RESIDENT/cd/volume_directory.c</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/render/resident_font_and_math.c"><code>src/RESIDENT/render/resident_font_and_math.c</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/include/psx_intrinsics.h"><code>include/psx_intrinsics.h</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/include/psx_thunks.h"><code>include/psx_thunks.h</code></a>.</p>
+</article>
+<footer class="running-foot">
+<a class="foot-prev" href="systems--boot-and-overlays.html">&larr; 4. Boot sequence, resident kernel, and overlay switching</a>
+<a class="foot-center" href="../index.html#contents">Contents</a>
+<a class="foot-next" href="systems--memory-and-runtime-allocators.html">6. Memory architecture, CRUNTIME heap, and packed databases &rarr;</a>
+</footer>
+</main>
+</body>
+</html>

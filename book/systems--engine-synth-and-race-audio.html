@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Engine synthesizer, race effects, and XA music | Gran Turismo 2 Technical Reference</title>
+<meta name="description" content="During a race, up to six vehicles compete for PlayStation&#39;s 24 SPU voices alongside shared impact and surface effects while MUSIC.DAT streams continuous...">
+<meta name="robots" content="index, follow">
+<link rel="canonical" href="https://virtualonno.github.io/turismo2/book/systems--engine-synth-and-race-audio.html">
+<meta property="og:url" content="https://virtualonno.github.io/turismo2/book/systems--engine-synth-and-race-audio.html">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Engine synthesizer, race effects, and XA music | Gran Turismo 2 Technical Reference">
+<meta property="og:description" content="During a race, up to six vehicles compete for PlayStation&#39;s 24 SPU voices alongside shared impact and surface effects while MUSIC.DAT streams continuous...">
+<meta property="og:image" content="https://virtualonno.github.io/turismo2/assets/social-preview.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Engine synthesizer, race effects, and XA music | Gran Turismo 2 Technical Reference">
+<meta name="twitter:description" content="During a race, up to six vehicles compete for PlayStation&#39;s 24 SPU voices alongside shared impact and surface effects while MUSIC.DAT streams continuous...">
+<meta name="twitter:image" content="https://virtualonno.github.io/turismo2/assets/social-preview.png">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"TechArticle","headline":"Engine synthesizer, race effects, and XA music","description":"During a race, up to six vehicles compete for PlayStation's 24 SPU voices alongside shared impact and surface effects while MUSIC.DAT streams continuous...","url":"https://virtualonno.github.io/turismo2/book/systems--engine-synth-and-race-audio.html","isPartOf":{"@type":"WebSite","name":"Gran Turismo 2","url":"https://virtualonno.github.io/turismo2/"},"image":"https://virtualonno.github.io/turismo2/assets/social-preview.png","dateModified":"2027-01-01T19:59:09Z"},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Gran Turismo 2","item":"https://virtualonno.github.io/turismo2/"},{"@type":"ListItem","position":2,"name":"Systems"},{"@type":"ListItem","position":3,"name":"Engine synthesizer, race effects, and XA music","item":"https://virtualonno.github.io/turismo2/book/systems--engine-synth-and-race-audio.html"}]}]}</script>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main class="page">
+<header class="running-head">
+<a href="../index.html#contents">&larr; Contents</a>
+<span class="running-title">Chapter 20. Engine synthesizer, race effects, and XA music</span>
+</header>
+<header class="chapter-head">
+<p class="chapter-label">Chapter 20</p>
+<h1 id="engine-synthesizer-race-effects-and-xa-music">Engine synthesizer, race effects, and XA music</h1>
+</header>
+<article class="prose chapter-prose" style="--ch-prefix: &quot;20.&quot;;">
+<p>During a race, up to six vehicles compete for PlayStation&#39;s 24 SPU voices alongside shared impact
+and surface effects while <code>MUSIC.DAT</code> streams continuous stereo CD-XA audio directly into the SPU&#39;s
+CD mixer. <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/render/race_car_geometry_sound_and_sky.c"><code>src/OVL0_RACE/render/race_car_geometry_sound_and_sky.c</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/render/race_simulation_and_audio.c"><code>src/OVL0_RACE/render/race_simulation_and_audio.c</code></a>,
+<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/audio/sound_driver.c"><code>src/RESIDENT/audio/sound_driver.c</code></a>, and <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/audio/bgm_table.c"><code>src/RESIDENT/audio/bgm_table.c</code></a> coordinate SPU bank
+allocation, dual-channel <code>ENGN</code> RPM synthesis, 3D Doppler pitch shifting, tire/turbo effects, and
+regional soundtrack playback.</p>
+<h2 id="per-race-spu-bank-loading-race_setup_car_sound_banks">Per-race SPU bank loading (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/render/race_car_geometry_sound_and_sky.c#L328"><code>race_setup_car_sound_banks()</code></a>)</h2>
+<p>Because SPU RAM holds only 512 KiB minus <code>/sound/sys.ins</code> and reverb memory,
+<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/render/race_car_geometry_sound_and_sky.c#L328"><code>race_setup_car_sound_banks()</code></a> (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/render/race_car_geometry_sound_and_sky.c"><code>src/OVL0_RACE/render/race_car_geometry_sound_and_sky.c</code></a>) snapshots
+<code>sound_buffer_state</code> before loading transient race banks into a 1,024-byte workspace and restores
+the watermark afterward:</p>
+<ul>
+<li><strong>Player vehicle banks:</strong> Loads two <code>ENGN</code> slots per human car (1 car in 1P, 2 cars in 2P split screen): the base engine bank (<code>first_car_bank_id + group * 9</code>) and the car&#39;s exhaust/muffler upgrade variant (<code>car_bank_id + sound_variant_index + 1</code>).</li>
+<li><strong>AI opponent shared banks:</strong> In 1-player races (<code>car_count &lt; 2</code>), the remaining two SPU bank slots load two shared opponent engine banks (<code>GT2_VOL_SOLO_BANK_A</code> and <code>GT2_VOL_SOLO_BANK_B</code>), selected per AI car by <code>car-&gt;is_turbo</code> (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/render/race_simulation_and_audio.c#L220"><code>race_start_car_voice()</code></a>).</li>
+<li><strong>Shared race effect bank:</strong> <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/render/race_car_geometry_sound_and_sky.c#L314"><code>race_start_sound_bank_once()</code></a> loads the shared collision, blow-off valve, turbo whine, road noise, and tire-screech sample bank (<code>race_shared_effect_sound_bank</code>).</li>
+</ul>
+<h2 id="six-voice-car-audio-channels-and-priority-groups">Six-voice car audio channels and priority groups</h2>
+<p><a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/render/race_car_geometry_sound_and_sky.c#L191"><code>race_init_car_voice()</code></a> binds each active car to up to six SPU channels grouped into a contiguous
+priority band (<code>base_priority = voice-&gt;priority_group * 6</code>, where the active viewport&#39;s player car
+takes <code>priority_group = 1</code> and camera-sorted opponents take <code>voiceIndex + 1</code>):</p>
+<div class="table-wrap">
+<table>
+<thead>
+<tr><th>Channel</th><th class="align-right">Priority offset</th><th>Player (<code>voice_mode == 0</code>)</th><th>AI (<code>voice_mode == 1</code>)</th><th>Function</th></tr>
+</thead>
+<tbody>
+<tr><td><code>engine0</code></td><td class="align-right"><code>+0</code></td><td>Active (on-throttle <code>ENGN</code>, muted flag 1)</td><td>Disabled</td><td>Primary on-throttle engine loop (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/audio/sound_driver.c#L355"><code>engine_sound_update()</code></a>)</td></tr>
+<tr><td><code>engine1</code></td><td class="align-right"><code>+1</code></td><td>Active (off-throttle/exhaust <code>ENGN</code>)</td><td>Active (<code>× 3276/4096</code> = 0.8×)</td><td>Off-throttle / opponent engine loop (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/audio/sound_driver.c#L355"><code>engine_sound_update()</code></a>)</td></tr>
+<tr><td><code>effect_voice0</code></td><td class="align-right"><code>+2</code></td><td>Active (<code>(previous_rpm &lt;&lt; 12) / 6144</code> pitch)</td><td>Active</td><td>Turbocharger / supercharger spool whine (<code>boost_level</code>)</td></tr>
+<tr><td><code>effect_voice2</code></td><td class="align-right"><code>+3</code></td><td>Active</td><td>Active</td><td>Surface type 1 (kerb / rumble strip) pitch &amp; gain</td></tr>
+<tr><td><code>effect_voice3</code></td><td class="align-right"><code>+3</code></td><td>Active (<code>× 614/4096</code> pitch)</td><td>Active</td><td>Surface type 5 (gravel / dirt / off-road) noise</td></tr>
+<tr><td><code>effect_voice1</code></td><td class="align-right"><code>+4</code></td><td>Active</td><td>Active</td><td>Surface type 0 (asphalt tire squeal / road scrub)</td></tr>
+<tr><td>One-shot SFX</td><td class="align-right"><code>+0</code></td><td><code>boost_delta &gt; 0</code> -&gt; sample 4; impact -&gt; sample 5</td><td>Impact -&gt; sample 5</td><td>Turbo blow-off valve hiss (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/render/race_car_geometry_sound_and_sky.c#L304"><code>race_play_car_sound_effect()</code></a>) &amp; wall/car impacts</td></tr>
+</tbody>
+</table>
+</div>
+<h3 id="dual-voice-engn-rpm-crossfader-engine_sound_update">Dual-voice <code>ENGN</code> RPM crossfader (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/audio/sound_driver.c#L355"><code>engine_sound_update()</code></a>)</h3>
+<p>In <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/audio/sound_driver.c"><code>src/RESIDENT/audio/sound_driver.c</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/audio/sound_driver.c#L355"><code>engine_sound_update()</code></a> clamps RPM to <code>&gt;= 200</code>, selects
+the two adjacent RPM-banded ADPCM loops bracketing the current RPM, crossfades between them along a
+quarter-wave sine curve (<code>gt_sin_tbl</code>), clamps pitch slew to <code>2×</code> / <code>0.5×</code> and volume slew to
+<code>±4096</code> per tick to prevent SPU zipper artifacts, and enables hardware reverb (<code>rev = 1</code>,
+<code>adsr = 0x3000F</code>).</p>
+<h2 id="3d-distance-attenuation-stereo-panning-and-doppler-shift">3D distance attenuation, stereo panning, and Doppler shift</h2>
+<p><a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/render/race_simulation_and_audio.c#L57"><code>race_render_car_lod_for_view()</code></a> and <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/render/race_simulation_and_audio.c#L254"><code>race_update_car_voice_params()</code></a>
+(<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/render/race_simulation_and_audio.c"><code>src/OVL0_RACE/render/race_simulation_and_audio.c</code></a>) compute spatial audio relative to the active camera:</p>
+<figure class="diagram-figure">
+<div class="diagram-scroll" tabindex="0">
+<svg class="tikz-diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 458.6 424" width="458.6" height="424" role="img" aria-label="Flowchart">
+<defs>
+<marker id="tikz-arr-0" viewBox="0 0 10 9" refX="8.5" refY="4.5" markerWidth="7.5" markerHeight="6.5" orient="auto"><path d="M 0 1 L 9 4.5 L 0 8 L 2.2 4.5 Z" fill="#000000"/></marker>
+<marker id="tikz-arr-s-0" viewBox="0 0 10 9" refX="1.5" refY="4.5" markerWidth="7.5" markerHeight="6.5" orient="auto"><path d="M 10 1 L 1 4.5 L 10 8 L 7.8 4.5 Z" fill="#000000"/></marker>
+</defs>
+<path d="M 229.3 44 L 229.3 76" fill="none" stroke="#000000" stroke-width="0.9" marker-end="url(#tikz-arr-0)"/>
+<path d="M 229.3 120 L 229.3 152" fill="none" stroke="#000000" stroke-width="0.9" marker-end="url(#tikz-arr-0)"/>
+<path d="M 229.3 196 L 229.3 228" fill="none" stroke="#000000" stroke-width="0.9" marker-end="url(#tikz-arr-0)"/>
+<path d="M 229.3 258 L 229.3 290" fill="none" stroke="#000000" stroke-width="0.9" marker-end="url(#tikz-arr-0)"/>
+<path d="M 229.3 334 L 229.3 366" fill="none" stroke="#000000" stroke-width="0.9" marker-end="url(#tikz-arr-0)"/>
+<rect x="73" y="14" width="312.5" height="30" fill="#ffffff" stroke="#000000" stroke-width="0.9"/>
+<text x="229.3" y="32.9" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="11.5" fill="#000000"><tspan x="229.3">Octagonal 3D camera distance: max + mid/2 + min/4</tspan></text>
+<rect x="81.1" y="76" width="296.3" height="44" fill="#ffffff" stroke="#000000" stroke-width="0.9"/>
+<text x="229.3" y="94.4" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="11.5" fill="#000000"><tspan x="229.3">Overlapped MIPS_DIV_START: attenuation =</tspan><tspan x="229.3" dy="15">(0x80000 or 0x18000) / ((dist &gt;&gt; 16) + 1), cap 16384</tspan></text>
+<rect x="83.3" y="152" width="291.9" height="44" fill="#ffffff" stroke="#000000" stroke-width="0.9"/>
+<text x="229.3" y="170.4" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="11.5" fill="#000000"><tspan x="229.3">GTE dot products: pan_right_q12 = dot(dir, right),</tspan><tspan x="229.3" dy="15">pan_q12 = dot(dir, up) -&gt; voice_pan_volume()</tspan></text>
+<rect x="14" y="228" width="430.6" height="30" fill="#ffffff" stroke="#000000" stroke-width="0.9"/>
+<text x="229.3" y="246.9" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="11.5" fill="#000000"><tspan x="229.3">Doppler ratio = ((ref + b) &lt;&lt; 12) / (ref + a) when camera speed range &lt; ref/2</tspan></text>
+<rect x="97" y="290" width="264.6" height="44" fill="#ffffff" stroke="#000000" stroke-width="0.9"/>
+<text x="229.3" y="308.4" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="11.5" fill="#000000"><tspan x="229.3">Interior vs chase/replay mix (bumper/chase</tspan><tspan x="229.3" dy="15">locks player gain=4096, pan=0, level=16384)</tspan></text>
+<rect x="78.5" y="366" width="301.6" height="44" fill="#ffffff" stroke="#000000" stroke-width="0.9"/>
+<text x="229.3" y="384.4" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="11.5" fill="#000000"><tspan x="229.3">race_update_car_voice() -&gt; engine_sound_update()</tspan><tspan x="229.3" dy="15">+ 4x sound_effect_voice_update()</tspan></text>
+</svg>
+</div>
+</figure>
+<ul>
+<li><strong>Distance attenuation:</strong> Uses numerator <code>0x80000</code> for player/replay cars or <code>0x18000</code> for non-replay AI opponents, dividing by <code>(cameraDistance &gt;&gt; 16) + 1</code>, capping at <code>16384</code>, and silencing distant AI cars whose attenuation falls below <code>1024</code>.</li>
+<li><strong>3D Doppler equation:</strong> Whenever camera speed <code>range &lt; doppler_reference_speed &gt;&gt; 1</code>, computes radial car velocity <code>a</code> and radial camera velocity <code>b</code> along <code>carDirection</code> via <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/render/resident_font_and_math.c#L1272"><code>gte_svector_dot_q12()</code></a> and sets pitch multiplier <code>ratio = ((long long)(ref + b) &lt;&lt; 12) / (ref + a)</code>.</li>
+<li><strong>Player driving-view override:</strong> During live driving (<code>!replay</code> and <code>!voiceView-&gt;inside</code>), the player&#39;s own car locks Doppler <code>gain = 4096</code>, center pan <code>0</code>, and full level <code>16384</code>, selecting distinct <code>(throttle, brake, clutch)</code> mix ratios for bumper (<code>12288, 6144, 12288</code>) versus chase (<code>8601, 11059, 8601</code>) cameras.</li>
+<li><strong>Ghost-car muting (<code>GT2_MUTE_GHOST_CAR</code>):</strong> On the four late-December discs, ghost cars silence their engine and tire feedback inside <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/session/race_progress.c"><code>src/OVL0_RACE/session/race_progress.c</code></a>.</li>
+</ul>
+<h2 id="regional-musicdat-cd-xa-race-soundtracks">Regional <code>MUSIC.DAT</code> CD-XA race soundtracks</h2>
+<p><code>g_music_data_table[21]</code> (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/audio/bgm_table.c"><code>src/RESIDENT/audio/bgm_table.c</code></a>) defines 21 interleaved CD-XA tracks per
+region inside <code>MUSIC.DAT</code>: 6 region-specific race music tracks (<code>0..5</code>) followed by 15 Masahiro
+Andoh / Isamu Ohira menu and race cues (<code>ohira_01</code>..<code>ohira_18</code>, tracks <code>6..20</code>):</p>
+<div class="table-wrap">
+<table>
+<thead>
+<tr><th>Track slots</th><th>Japan (<code>GT2_LOCALE_JP</code>, 2× XA <code>0xc0</code>, vol 192)</th><th>North America (<code>GT2_LOCALE_US</code>, 1× XA <code>0x40</code>, vol 240)</th><th>Europe (<code>GT2_LOCALE_EU</code>, 1× XA <code>0x40</code>, vol 240)</th></tr>
+</thead>
+<tbody>
+<tr><td><code>0..5</code> (race BGM)</td><td><code>M01J</code>, <code>M03J</code>, <code>M04J</code>, <code>M05J</code>, <code>M07J</code>, <code>M08J</code></td><td>Apollo 440, Garbage, Rob Zombie, Soul Coughing, Stone Temple Pilots, The Crystal Method</td><td>Alex Gifford (<code>&quot;Alex Grifford&quot;</code>), Ash, Everything But The Girl, Fatboy Slim, Mansun, Stereophonics (<code>&quot;The Theif&quot;</code>)</td></tr>
+<tr><td><code>6..20</code> (menu &amp; shared)</td><td><code>ohira_01</code>..<code>ohira_18</code> (2× sector spans)</td><td><code>ohira_01</code>..<code>ohira_18</code> (1× sector spans)</td><td><code>ohira_01</code>..<code>ohira_18</code> (1× sector spans)</td></tr>
+</tbody>
+</table>
+</div>
+<p class="evidence-block"><span class="evidence-label">Sources:</span> <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/render/race_car_geometry_sound_and_sky.c"><code>src/OVL0_RACE/render/race_car_geometry_sound_and_sky.c</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/render/race_simulation_and_audio.c"><code>src/OVL0_RACE/render/race_simulation_and_audio.c</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/session/race_progress.c"><code>src/OVL0_RACE/session/race_progress.c</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/audio/sound_driver.c"><code>src/RESIDENT/audio/sound_driver.c</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/audio/bgm_table.c"><code>src/RESIDENT/audio/bgm_table.c</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/include/gt2_timing.h"><code>include/gt2_timing.h</code></a>.</p>
+</article>
+<footer class="running-foot">
+<a class="foot-prev" href="systems--sound-and-sequencer.html">&larr; 19. 24-voice SPU sound engine and SEQG sequencer</a>
+<a class="foot-center" href="../index.html#contents">Contents</a>
+<a class="foot-next" href="systems--movie-playback.html">21. Full-motion movie playback &rarr;</a>
+</footer>
+</main>
+</body>
+</html>

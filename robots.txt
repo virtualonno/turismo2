@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://virtualonno.github.io/turismo2/sitemap.xml

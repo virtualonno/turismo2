@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Race rules, timing clock, and session lifecycle | Gran Turismo 2 Technical Reference</title>
+<meta name="description" content="Every race, time trial, machine test, license exam, and demo replay inside OVL0_RACE is orchestrated by the RaceMenuLoop C++ state machine...">
+<meta name="robots" content="index, follow">
+<link rel="canonical" href="https://virtualonno.github.io/turismo2/book/systems--race-rules-and-session-lifecycle.html">
+<meta property="og:url" content="https://virtualonno.github.io/turismo2/book/systems--race-rules-and-session-lifecycle.html">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Race rules, timing clock, and session lifecycle | Gran Turismo 2 Technical Reference">
+<meta property="og:description" content="Every race, time trial, machine test, license exam, and demo replay inside OVL0_RACE is orchestrated by the RaceMenuLoop C++ state machine...">
+<meta property="og:image" content="https://virtualonno.github.io/turismo2/assets/social-preview.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Race rules, timing clock, and session lifecycle | Gran Turismo 2 Technical Reference">
+<meta name="twitter:description" content="Every race, time trial, machine test, license exam, and demo replay inside OVL0_RACE is orchestrated by the RaceMenuLoop C++ state machine...">
+<meta name="twitter:image" content="https://virtualonno.github.io/turismo2/assets/social-preview.png">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"TechArticle","headline":"Race rules, timing clock, and session lifecycle","description":"Every race, time trial, machine test, license exam, and demo replay inside OVL0_RACE is orchestrated by the RaceMenuLoop C++ state machine...","url":"https://virtualonno.github.io/turismo2/book/systems--race-rules-and-session-lifecycle.html","isPartOf":{"@type":"WebSite","name":"Gran Turismo 2","url":"https://virtualonno.github.io/turismo2/"},"image":"https://virtualonno.github.io/turismo2/assets/social-preview.png","dateModified":"2027-01-01T19:59:09Z"},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Gran Turismo 2","item":"https://virtualonno.github.io/turismo2/"},{"@type":"ListItem","position":2,"name":"Systems"},{"@type":"ListItem","position":3,"name":"Race rules, timing clock, and session lifecycle","item":"https://virtualonno.github.io/turismo2/book/systems--race-rules-and-session-lifecycle.html"}]}]}</script>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main class="page">
+<header class="running-head">
+<a href="../index.html#contents">&larr; Contents</a>
+<span class="running-title">Chapter 18. Race rules, timing clock, and session lifecycle</span>
+</header>
+<header class="chapter-head">
+<p class="chapter-label">Chapter 18</p>
+<h1 id="race-rules-timing-clock-and-session-lifecycle">Race rules, timing clock, and session lifecycle</h1>
+</header>
+<section class="chapter-lead">
+<p>Every race, time trial, machine test, license exam, and demo replay inside <code>OVL0_RACE</code> is
+orchestrated by the <code>RaceMenuLoop</code> C++ state machine (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/session/race_menu_loop.cpp"><code>src/OVL0_RACE/session/race_menu_loop.cpp</code></a>,
+<code>arcade_race_loop.cpp</code>, <code>gran_turismo_race_loop.cpp</code>, <code>quick_menu.cpp</code>), backed by the 1/3 ms
+master clock (<code>race_clock_and_sector_timing.c</code>), lap/split and championship scoring
+(<code>race_timing.c</code>, <code>race_session.c</code>), license pass/fail rules (<code>race_license_pages.c</code>,
+<code>race_license_ui_and_result_transition.c</code>), and time-dilation rubber-banding
+(<code>car_collision_and_time_scaling.c</code>).</p>
+</section>
+<nav class="chapter-toc" aria-label="Chapter contents">
+<p class="chapter-toc-title">Contents</p>
+<ol>
+<li><a href="#racemenuloop-computed-goto-session-lifecycle">RaceMenuLoop computed-goto session lifecycle</a></li>
+<li><a href="#master-13-ms-race-clock-and-startfinish-validation">Master 1/3 ms race clock and start/finish validation</a></li>
+<li><a href="#lap-completion-championship-points-and-standings">Lap completion, championship points, and standings</a></li>
+<li><a href="#license-test-failure-stop-zones-and-mechanical-damage-rules">License test failure, stop zones, and mechanical damage rules</a></li>
+<li><a href="#per-car-time-dilation-rubber-banding">Per-car time-dilation rubber-banding</a></li>
+</ol>
+</nav>
+<article class="prose chapter-prose" style="--ch-prefix: &quot;18.&quot;;">
+<h2 id="racemenuloop-computed-goto-session-lifecycle"><code>RaceMenuLoop</code> computed-<code>goto</code> session lifecycle</h2>
+<p><a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/session/race_menu_loop.cpp#L314"><code>RaceMenuLoop::run()</code></a> drives every racing mode through 10 GNU C computed-<code>goto</code> states
+(<code>&amp;&amp;s_intro</code> through <code>&amp;&amp;s_results</code>), composing <code>RaceViewLoop</code>, <code>PreQuickMenuIO</code>, and <code>QuickMenu</code>
+as value members (<code>_vptr</code> at <code>+0x0C</code>):</p>
+<figure class="diagram-figure">
+<div class="diagram-scroll" tabindex="0">
+<svg class="tikz-diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 690.6 516" width="690.6" height="516" role="img" aria-label="Flowchart">
+<defs>
+<marker id="tikz-arr-0" viewBox="0 0 10 9" refX="8.5" refY="4.5" markerWidth="7.5" markerHeight="6.5" orient="auto"><path d="M 0 1 L 9 4.5 L 0 8 L 2.2 4.5 Z" fill="#000000"/></marker>
+<marker id="tikz-arr-s-0" viewBox="0 0 10 9" refX="1.5" refY="4.5" markerWidth="7.5" markerHeight="6.5" orient="auto"><path d="M 10 1 L 1 4.5 L 10 8 L 7.8 4.5 Z" fill="#000000"/></marker>
+</defs>
+<path d="M 307.2 44 L 307.2 76" fill="none" stroke="#000000" stroke-width="0.9" marker-end="url(#tikz-arr-0)"/>
+<path d="M 307.2 106 L 307.2 138" fill="none" stroke="#000000" stroke-width="0.9" marker-end="url(#tikz-arr-0)"/>
+<path d="M 307.2 168 L 307.2 200" fill="none" stroke="#000000" stroke-width="0.9" marker-end="url(#tikz-arr-0)"/>
+<path d="M 307.2 230 L 307.2 262" fill="none" stroke="#000000" stroke-width="0.9" marker-end="url(#tikz-arr-0)"/>
+<path d="M 307.2 292 L 307.2 324" fill="none" stroke="#000000" stroke-width="0.9" marker-end="url(#tikz-arr-0)"/>
+<path d="M 201.1 354 C 201.1 376 138.3 376 138.3 398" fill="none" stroke="#000000" stroke-width="0.9" marker-end="url(#tikz-arr-0)"/>
+<path d="M 262.6 413 C 636.4 413 636.4 339 473 339" fill="none" stroke="#000000" stroke-width="0.9" marker-end="url(#tikz-arr-0)"/>
+<path d="M 413.3 354 C 413.3 376 442.5 376 442.5 398" fill="none" stroke="#000000" stroke-width="0.9" marker-end="url(#tikz-arr-0)"/>
+<path d="M 600.4 413 C 662.4 413 662.4 91 437.1 91" fill="none" stroke="#000000" stroke-width="0.9" marker-end="url(#tikz-arr-0)"/>
+<path d="M 442.5 428 C 442.5 450 307.2 450 307.2 472" fill="none" stroke="#000000" stroke-width="0.9" marker-end="url(#tikz-arr-0)"/>
+<rect x="277.7" y="14" width="59" height="30" fill="#ffffff" stroke="#000000" stroke-width="0.9"/>
+<text x="307.2" y="32.9" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="11.5" fill="#000000"><tspan x="307.2">s_intro</tspan></text>
+<rect x="177.4" y="76" width="259.7" height="30" fill="#ffffff" stroke="#000000" stroke-width="0.9"/>
+<text x="307.2" y="94.9" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="11.5" fill="#000000"><tspan x="307.2">s_pre_race (PreQuickMenuIO / QuickMenu)</tspan></text>
+<rect x="136.6" y="138" width="341.3" height="30" fill="#ffffff" stroke="#000000" stroke-width="0.9"/>
+<text x="307.2" y="156.9" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="11.5" fill="#000000"><tspan x="307.2">s_setup_normal (race_ctx_setup_cars, load course/audio)</tspan></text>
+<rect x="162.9" y="200" width="288.7" height="30" fill="#ffffff" stroke="#000000" stroke-width="0.9"/>
+<text x="307.2" y="218.9" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="11.5" fill="#000000"><tspan x="307.2">s_race_normal (RaceViewLoop: live race / test)</tspan></text>
+<rect x="252.1" y="262" width="110.2" height="30" fill="#ffffff" stroke="#000000" stroke-width="0.9"/>
+<text x="307.2" y="280.9" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="11.5" fill="#000000"><tspan x="307.2">s_finish_normal</tspan></text>
+<rect x="141.4" y="324" width="331.7" height="30" fill="#ffffff" stroke="#000000" stroke-width="0.9"/>
+<text x="307.2" y="342.9" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="11.5" fill="#000000"><tspan x="307.2">s_post_race (ArcadeRaceLoop / GranTurismoRaceLoop)</tspan></text>
+<rect x="14" y="398" width="248.6" height="30" fill="#ffffff" stroke="#000000" stroke-width="0.9"/>
+<text x="138.3" y="416.9" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="11.5" fill="#000000"><tspan x="138.3">s_setup_alt -&gt; s_race_alt -&gt; s_finish_alt</tspan></text>
+<rect x="284.6" y="398" width="315.8" height="30" fill="#ffffff" stroke="#000000" stroke-width="0.9"/>
+<text x="442.5" y="416.9" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="11.5" fill="#000000"><tspan x="442.5">s_results (Standings, Points, Name Entry, Prize Car)</tspan></text>
+<rect x="81.6" y="472" width="451.2" height="30" fill="#ffffff" stroke="#000000" stroke-width="0.9"/>
+<text x="307.2" y="490.9" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="11.5" fill="#000000"><tspan x="307.2">overlay_switch_to_entry -&gt; OVL1_TITLE / OVL2_ARCADE / OVL4_GTMENU</tspan></text>
+<rect x="126" y="367.5" width="87.5" height="17" rx="1.5" fill="#ffffff" stroke="none"/>
+<text x="169.7" y="379.4" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="10" font-style="italic" fill="#000000"><tspan x="169.7">Replay / Demo</tspan></text>
+<rect x="630.5" y="243.5" width="38.1" height="17" rx="1.5" fill="#ffffff" stroke="none"/>
+<text x="649.6" y="255.4" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="10" font-style="italic" fill="#000000"><tspan x="649.6">Retry</tspan></text>
+<rect x="358.8" y="441.5" width="32.1" height="17" rx="1.5" fill="#ffffff" stroke="none"/>
+<text x="374.9" y="453.4" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="10" font-style="italic" fill="#000000"><tspan x="374.9">Exit</tspan></text>
+</svg>
+</div>
+</figure>
+<p><code>QuickMenu</code> (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/menus/quick_menu.cpp"><code>src/OVL0_RACE/menus/quick_menu.cpp</code></a>) runs at 352×480i (PAL letterboxed <code>y = 16, h = 480</code>)
+with 64 KiB of primitive space (borrowing <code>g_car_resource_workspace</code>) and 6 ordering-table layers
+(<code>count = { 2, 32, 32, 280, 280, 4 }</code>), handling pre-race setup, in-race pause (<code>race_pause_menu.c</code>),
+car settings (<code>race_settings_menu.c</code>, <code>race_setup_menu_and_preview.c</code>), and replay/retry menus. <code>ArcadeRaceLoop</code> and
+<code>GranTurismoRaceLoop</code> each override only 5 of the 10 virtual <code>step_*</code> hooks; returning <code>0</code> falls
+back to sticky direction <code>m_default_action</code> (<code>3</code> forward / <code>2</code> backward).</p>
+<h2 id="master-13-ms-race-clock-and-startfinish-validation">Master 1/3 ms race clock and start/finish validation</h2>
+<p><a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/session/race_clock_and_sector_timing.c#L19"><code>race_reset_clock_and_sector_timing()</code></a> (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/session/race_clock_and_sector_timing.c"><code>src/OVL0_RACE/session/race_clock_and_sector_timing.c</code></a>) zeroes
+<code>g_race_elapsed_time</code> (a 3,000-tick-per-second clock matching both 30 Hz NTSC at <code>+100</code> ticks and
+25 Hz PAL at <code>+120</code> ticks without fractional drift, converting to milliseconds via <code>raw / 3</code>) and
+resets the 4-sector × 6-car crossing tables (<code>sector_crossing_times[4][6]</code>,
+<code>sector_crossing_car_indices[4][6]</code>):</p>
+<ul>
+<li><strong>Sub-frame crossing interpolation:</strong> Whenever a car crosses a drag marker (<code>400 &lt;&lt; 16</code> or <code>1000 &lt;&lt; 16</code> Q16 m for Machine Tests <code>G400</code>/<code>G1000</code>), a sector split mark, or the start/finish line, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/session/race_clock_and_sector_timing.c#L92"><code>race_process_car_lap_and_split_crossings</code></a> interpolates exact crossing time using <code>part = (dist * tick_step) / span</code> (<code>tick_step = GT2_LAP_TIME_SCALE_NUM</code> = 100 NTSC / 120 PAL; <code>GT2_LAP_TIME_SCALE_HALF</code> = 50/60 for dormant <code>frame_interval == 1</code>) and divides <code>(g_race_elapsed_time + part) / 3</code> for millisecond precision.</li>
+<li><strong>Reverse-crossing protection (<code>CAR_FLAG_PRE_START_LAP</code>):</strong> Backing across the start/finish seam (<code>old + length / 2 &lt; pos</code>) sets <code>CAR_FLAG_PRE_START_LAP</code> (bit 1), subtracting 1 from adjusted lap in <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/session/race_progress.c#L11"><code>race_get_adjusted_lap()</code></a> (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/session/race_progress.c"><code>src/OVL0_RACE/session/race_progress.c</code></a>) and clearing the bit only once the car drives back forward across the seam — preventing phantom lap completions.</li>
+<li><strong>Point-to-point finish (<code>COURSE_FLAG_POINT_TO_POINT</code>):</strong> Rally and point-to-point stages finish at the final split marker (<code>checkpoint == split_marks.count - 1</code>). All five discs after <code>japan/arcade</code> call <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/session/race_session.c#L287"><code>race_process_car_finish_time()</code></a> <em>before</em> resetting <code>car-&gt;lap_start_time = time</code> (<code>GT2_RECORD_BEFORE_START_RESET</code>).</li>
+</ul>
+<h2 id="lap-completion-championship-points-and-standings">Lap completion, championship points, and standings</h2>
+<p><a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/session/race_timing.c#L135"><code>race_handle_lap_completion()</code></a> (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/session/race_timing.c"><code>src/OVL0_RACE/session/race_timing.c</code></a>) governs session completion rules:</p>
+<ul>
+<li><strong>Free Run / Time Trial / Practice:</strong> Runs up to 999 laps (unless <code>COURSE_FLAG_POINT_TO_POINT</code> is set), recording every clean lap into <code>records</code>, updating <code>best_lap</code> when <code>!car-&gt;motion.hud.warning</code>, and flashing a 2-second (<code>GT2_TWO_SECOND_FRAMES</code>: 120 NTSC / 100 PAL) delta popup via <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/session/race_timing.c#L54"><code>race_record_split_time()</code></a>.</li>
+<li><strong>Standard, Event, and Endurance races:</strong> Finishes when <code>lap_number == lap_limit</code> (defaulting <code>0 -&gt; 100</code>; <code>lap_limit == 99</code> activates timed endurance checks via <code>g_race_finish_check_state = 1</code> and <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/session/race_clock_and_sector_timing.c#L299"><code>race_check_finish_condition()</code></a>), switches the car into post-finish AI autopilot (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/ai/car_course_line_pit_and_ai.c#L561"><code>race_apply_post_finish_driving_mode()</code></a>), starts the finish banner (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/hud/race_hud_countdown_results_and_gauges.c#L293"><code>race_hud_start_finish_display()</code></a>), and requests victory/finish BGM (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/render/race_view_setup.c#L523"><code>race_music_request_mode_track()</code></a>).</li>
+<li><strong>Championship points (<code>g_race_points_by_place[8]</code>):</strong> Awards <code>{ 8, 6, 4, 3, 2, 1 }</code> for 1st through 6th place inside <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/session/race_timing.c#L87"><code>update_race_grid</code></a>; championship series ties break in favor of the lower car index (Player 1). <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/session/gran_turismo_race_loop.cpp#L305"><code>GranTurismoRaceLoop::step_post_race()</code></a> writes the completion nibble for only the series header (<code>0501</code>) upon finishing the final championship leg.</li>
+</ul>
+<h2 id="license-test-failure-stop-zones-and-mechanical-damage-rules">License test failure, stop zones, and mechanical damage rules</h2>
+<p><a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/physics/car_collision_and_time_scaling.c#L715"><code>car_get_mode_rule_class()</code></a> categorizes every session into rule class <code>0</code> (standard race), <code>1</code>
+(license exam), or <code>2</code> (mechanical damage enabled):</p>
+<ul>
+<li><strong>License exam failure (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/physics/car_update_control_and_recording.c#L123"><code>car_check_test_failure_and_stop_zone()</code></a>, <code>race_license_pages.c</code>):</strong> Immediate disqualification triggers on off-course wheel counts (<code>impact_state_latched == 2</code>), wall hits above ~60 km/h tarmac / ~91 km/h rally (<code>reason = 5</code>), or failing to come to rest within the stop zone below <code>GT2_SPEED_TIME_LIMIT</code> (<code>1138</code> ≈ 1.0 km/h on NTSC; <code>1707</code> ≈ 1.5 km/h on PAL). Clean finishes grade <code>0</code> fail, <code>1</code> hidden Kids Prize (after <code>attempts &gt;= testSetup[48]</code>), <code>2</code> Bronze, <code>3</code> Silver, or <code>4</code> Gold via <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/results/race_license_ui_and_result_transition.c#L608"><code>race_update_license_test_rank()</code></a>.</li>
+<li><strong>Mechanical damage (rule class 2):</strong> Wall hits <code>&gt;= 30 km/h</code> bend the struck wheel&#39;s steering geometry on human cars while AI and autopilot cars remain exempt.</li>
+</ul>
+<h2 id="per-car-time-dilation-rubber-banding">Per-car time-dilation rubber-banding</h2>
+<p>GT2 adjusts race competitiveness without altering horsepower or grip by scaling each car&#39;s
+individual physics integration step <code>car-&gt;step</code> and <code>car-&gt;inverse_step</code> through <code>car-&gt;scale</code>
+(<code>4096 = 1.0×</code>):</p>
+<ul>
+<li><strong>Default envelope (<code>g_race_options[20..28]</code>):</strong> Trailing cars ramp from <code>1.0×</code> at 50 m behind up to <code>+10%</code> (<code>+409/4096</code>) at 100 m or <code>&gt;= 1</code> lap down; leading cars ramp from <code>1.0×</code> at 10 m ahead down to <code>-10%</code> (<code>-409/4096</code>) at 50 m or <code>&gt;= 1</code> lap ahead.</li>
+<li><strong>Modes and exclusions:</strong> Supports player-relative catch-up (default), adjacent-rank accordion chaining (<code>g_race_use_adjacent_rank_catchup != 0</code>), and 2-player battle boost (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/physics/car_collision_and_time_scaling.c#L895"><code>race_apply_pair_catchup_scales()</code></a>, accelerating only the trailing human player by up to <code>+15%</code> or <code>+20%</code>). Pit-lane membership (<code>car-&gt;flags &amp; 0x10</code>) clamps trailing scale back to <code>4096</code> (<code>1.0×</code>). Only <code>japan/arcade</code> retains the global multiplier <code>g_race_scale_q12</code> (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/physics/race_car_performance.c#L7"><code>race_set_scale_percent()</code></a>).</li>
+</ul>
+<p class="evidence-block"><span class="evidence-label">Sources:</span> <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/session/race_menu_loop.cpp"><code>src/OVL0_RACE/session/race_menu_loop.cpp</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/session/arcade_race_loop.cpp"><code>src/OVL0_RACE/session/arcade_race_loop.cpp</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/session/gran_turismo_race_loop.cpp"><code>src/OVL0_RACE/session/gran_turismo_race_loop.cpp</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/menus/quick_menu.cpp"><code>src/OVL0_RACE/menus/quick_menu.cpp</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/session/race_clock_and_sector_timing.c"><code>src/OVL0_RACE/session/race_clock_and_sector_timing.c</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/session/race_timing.c"><code>src/OVL0_RACE/session/race_timing.c</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/session/race_session.c"><code>src/OVL0_RACE/session/race_session.c</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/session/race_progress.c"><code>src/OVL0_RACE/session/race_progress.c</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/physics/car_collision_and_time_scaling.c"><code>src/OVL0_RACE/physics/car_collision_and_time_scaling.c</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/results/race_license_ui_and_result_transition.c"><code>src/OVL0_RACE/results/race_license_ui_and_result_transition.c</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/include/gt2_timing.h"><code>include/gt2_timing.h</code></a>.</p>
+</article>
+<footer class="running-foot">
+<a class="foot-prev" href="systems--ai-lines-and-pit-strategy.html">&larr; 17. AI racing lines, overtaking, and pit strategy</a>
+<a class="foot-center" href="../index.html#contents">Contents</a>
+<a class="foot-next" href="systems--sound-and-sequencer.html">19. 24-voice SPU sound engine and SEQG sequencer &rarr;</a>
+</footer>
+</main>
+</body>
+</html>

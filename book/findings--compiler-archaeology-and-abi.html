@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Compiler archaeology and ABI contracts | Gran Turismo 2 Technical Reference</title>
+<meta name="description" content="Gran Turismo 2&#39;s 47 retail executables preserve a layered 1999 Unix PlayStation toolchain history: game C and C++ units witnessing GNU C/C++ 2.8.1 (-frtti...">
+<meta name="robots" content="index, follow">
+<link rel="canonical" href="https://virtualonno.github.io/turismo2/book/findings--compiler-archaeology-and-abi.html">
+<meta property="og:url" content="https://virtualonno.github.io/turismo2/book/findings--compiler-archaeology-and-abi.html">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Compiler archaeology and ABI contracts | Gran Turismo 2 Technical Reference">
+<meta property="og:description" content="Gran Turismo 2&#39;s 47 retail executables preserve a layered 1999 Unix PlayStation toolchain history: game C and C++ units witnessing GNU C/C++ 2.8.1 (-frtti...">
+<meta property="og:image" content="https://virtualonno.github.io/turismo2/assets/social-preview.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Compiler archaeology and ABI contracts | Gran Turismo 2 Technical Reference">
+<meta name="twitter:description" content="Gran Turismo 2&#39;s 47 retail executables preserve a layered 1999 Unix PlayStation toolchain history: game C and C++ units witnessing GNU C/C++ 2.8.1 (-frtti...">
+<meta name="twitter:image" content="https://virtualonno.github.io/turismo2/assets/social-preview.png">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"TechArticle","headline":"Compiler archaeology and ABI contracts","description":"Gran Turismo 2's 47 retail executables preserve a layered 1999 Unix PlayStation toolchain history: game C and C++ units witnessing GNU C/C++ 2.8.1 (-frtti...","url":"https://virtualonno.github.io/turismo2/book/findings--compiler-archaeology-and-abi.html","isPartOf":{"@type":"WebSite","name":"Gran Turismo 2","url":"https://virtualonno.github.io/turismo2/"},"image":"https://virtualonno.github.io/turismo2/assets/social-preview.png","dateModified":"2027-01-01T19:59:09Z"},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Gran Turismo 2","item":"https://virtualonno.github.io/turismo2/"},{"@type":"ListItem","position":2,"name":"Investigations and findings"},{"@type":"ListItem","position":3,"name":"Compiler archaeology and ABI contracts","item":"https://virtualonno.github.io/turismo2/book/findings--compiler-archaeology-and-abi.html"}]}]}</script>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main class="page">
+<header class="running-head">
+<a href="../index.html#contents">&larr; Contents</a>
+<span class="running-title">Chapter 25. Compiler archaeology and ABI contracts</span>
+</header>
+<header class="chapter-head">
+<p class="chapter-label">Chapter 25</p>
+<h1 id="compiler-archaeology-and-abi-contracts">Compiler archaeology and ABI contracts</h1>
+</header>
+<article class="prose chapter-prose" style="--ch-prefix: &quot;25.&quot;;">
+<p>Gran Turismo 2&#39;s 47 retail executables preserve a layered 1999 Unix PlayStation toolchain history:
+game C and C++ units witnessing GNU C/C++ 2.8.1 (<code>-frtti -fno-exceptions -fvtable-thunks</code>), a
+17-unit <code>CRUNTIME.LIB</code> witnessing EGCS / GCC 2.95.2 (<code>base_alias_check</code>), <code>libgcc2</code> RTTI compiled
+without vtable thunks, 63 Sony PlayStation Programmer Tool Runtime Library 4.6/4.7 modules built
+with Sony&#39;s Unix MIPS toolchain (<code>gcc 2.7.2</code> / <code>gcc 2.8.1</code> / <code>egcs</code>/<code>gcc 2.95.x</code>), a 4-byte-aligned
+GNU <code>as</code>/<code>ld</code> 2.9.1 ECOFF link + <code>eco2exe</code> (never SN Systems <code>PSYLINK</code>), and RFC 1952 <code>gzip -9</code>
+streams in <code>GT2.OVL</code> carrying <code>OS = 3</code> (Unix) whose 36 of 36 streams and 6 of 6 containers
+reproduce bit-for-bit under 1993 Unix <strong>GNU <code>gzip 1.2.4</code></strong> (uniquely witnessed on <code>japan/arcade</code>
+<code>OVL0_RACE.bin</code>, where <code>gzip 1.2.4</code> <code>deflate.c</code> leaves stale byte <code>raw[283144] = 0x10</code> unzeroed in
+<code>window[]</code> past EOF and does not clamp <code>nice_match</code> to <code>lookahead = 26</code>, picking <code>dist = 196</code> over
+<code>dist = 36</code> at token <code>#6906</code> for a <code>+3</code>-bit / <code>+1</code>-byte / <code>align4</code> shift relative to modern
+<code>gzip</code>). To rebuild retail objects byte-for-byte, this
+repository pins SN Systems&#39; Win32 PsyQ 4.4 (<code>CC1PSX.EXE</code>/<code>CC1PLPSX.EXE</code>, <code>2.8.1 SN32 BUILD 4.0.0010</code>) and PsyQ
+4.6 (<code>CC1PSX.EXE</code>, <code>2.95.2 19991024 BUILD 4.0.0030</code>); those binaries match strictly through
+<strong>upstream GCC backend codegen equivalence</strong>, not as evidence that Polyphony Digital compiled GT2
+with Win32 PsyQ. Every finding below is verified directly against the matched source tree and pinned
+reconstruction compilers across all six retail discs.</p>
+<h2 id="compiler-mix-unix-build-evidence-and-reconstruction-equivalence">Compiler mix, Unix build evidence, and reconstruction equivalence</h2>
+<div class="table-wrap">
+<table>
+<thead>
+<tr><th>Code layer</th><th class="align-right">Units</th><th>Binary codegen / pinned reconstruction compiler</th><th>Key ABI / codegen signature</th></tr>
+</thead>
+<tbody>
+<tr><td>Game C (<code>BOOT</code>, <code>RESIDENT</code>, <code>OVL0</code>–<code>OVL5</code>)</td><td class="align-right">257</td><td>GCC 2.8.1 (pinned PsyQ 4.4 <code>CC1PSX.EXE</code>, <code>2.8.1 SN32 BUILD 4.0.0010</code>)</td><td><code>-O2 -G0 -mgas -msplit-addresses -fsigned-char -mhard-float</code></td></tr>
+<tr><td>Game C++ (18 classes + 5 classless units)</td><td class="align-right">28</td><td>G++ 2.8.1 (pinned PsyQ 4.4 <code>CC1PLPSX.EXE</code>, <code>2.8.1 SN32 BUILD 4.0.0010</code>)</td><td><code>-frtti -fno-exceptions -fvtable-thunks</code> (4-byte vtable slots)</td></tr>
+<tr><td><code>CRUNTIME.LIB</code> (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/CRUNTIME.LST"><code>src/RESIDENT/CRUNTIME.LST</code></a>)</td><td class="align-right">17</td><td>EGCS / GCC 2.95.2 (pinned PsyQ 4.6 <code>CC1PSX.EXE</code>, <code>2.95.2 19991024 BUILD 4.0.0030</code>)</td><td>EGCS <code>alias.c</code> <code>base_alias_check</code> stack-restore reordering</td></tr>
+<tr><td><code>libgcc2</code> and RTTI (<code>rtti_cast.cpp</code>, <code>libgcc_division.c</code>)</td><td class="align-right">6</td><td>GCC/G++ 2.8.1 (pinned PsyQ 4.4 <code>CC1PSX</code>/<code>CC1PLPSX</code>, <code>libgcc</code> recipe)</td><td><code>-fexceptions</code>, classic 8-byte vtable entries without <code>-fvtable-thunks</code>, checked <code>divu</code></td></tr>
+<tr><td>Sony Runtime Library 4.6/4.7 C modules (<code>src/lib/</code>)</td><td class="align-right">23</td><td>Sony Unix MIPS <code>gcc 2.7.2</code> / <code>2.8.1</code> recipes</td><td>Three per-archive recipes (<code>runtime-library-4-1</code>, <code>4-6-cd-pad</code>, <code>ecoff-v1</code>)</td></tr>
+</tbody>
+</table>
+</div>
+<h3 id="cruntimelib-compilation-with-gcc-2952-base-alias-scheduling">CRUNTIME.LIB compilation with GCC 2.95.2 base-alias scheduling</h3>
+<p>The 17 own-code C runtime and heap units listed in <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/CRUNTIME.LST"><code>src/RESIDENT/CRUNTIME.LST</code></a> (<code>crt_init.c</code>
+through <code>hp_merge.c</code>) witness EGCS / GCC 2.95.x scheduling rather than GCC 2.8.1. In
+<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/crt/crt_vspr.c#L12"><code>crt_vsprintf()</code></a> (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/crt/crt_vspr.c"><code>src/RESIDENT/crt/crt_vspr.c</code></a>), the retail epilogue schedules <code>lw $ra, 20($sp)</code>
+ahead of the NUL-terminator store <code>sb $zero, 0($s0)</code>. GCC 2.8.1 cannot legally perform that reorder
+because <code>base_alias_check</code> (distinguishing <code>$sp</code>-based stack slots from pointer arguments in
+<code>alias.c</code>) was introduced in EGCS / GCC 2.95. Reconstructing all 17 units with the pinned PsyQ 4.6
+<code>CC1PSX.EXE</code> (<code>2.95.2 19991024 BUILD 4.0.0030</code>) rather than PsyQ 4.4&#39;s <code>CC1PSX.EXE</code>
+(<code>2.8.1 SN32 BUILD 4.0.0010</code>) reproduces every byte identically across all six discs via upstream
+GCC 2.95.2 backend equivalence.</p>
+<p class="evidence-block"><span class="evidence-label">Sources:</span> <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/CRUNTIME.LST"><code>src/RESIDENT/CRUNTIME.LST</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/crt/crt_vspr.c"><code>src/RESIDENT/crt/crt_vspr.c</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/crt/crt_vspr.c#L12"><code>crt_vsprintf()</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/config/gt2/builds.tsv"><code>config/gt2/builds.tsv</code></a>, <code>docs/building.md</code> <span class="evidence-scope">(japan-arcade; usa-arcade; japan-sim; europe-arcade; europe-sim; usa-sim &mdash; source, toolchain)</span>.</p>
+<h3 id="free-list-coalescing-bug-in-cruntime-heap_free">Free-list coalescing bug in CRUNTIME heap_free()</h3>
+<p><a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/memory/hp_free.c#L10"><code>heap_free()</code></a> (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/memory/hp_free.c"><code>src/RESIDENT/memory/hp_free.c</code></a>) contains a latent coalescing loop defect that hangs or
+corrupts the heap if a freed block has an immediately preceding free neighbor (<code>block-&gt;prev</code>).
+After clearing <code>block-&gt;used = 0</code>, the first <code>while</code> loop walks forward across any contiguous free
+successors (<code>block = neighbor; neighbor = neighbor-&gt;next</code>), leaving <code>block</code> on the rightmost free
+block whose <code>block-&gt;next</code> is either <code>NULL</code> or allocated. The second loop then executes
+<code>while ((neighbor = block-&gt;prev) &amp;&amp; !neighbor-&gt;used) heap_merge_next(block);</code> — passing <code>block</code>
+instead of updating <code>block = neighbor</code> before calling <code>heap_merge_next(block)</code>. Because
+<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/memory/hp_merge.c#L3"><code>heap_merge_next()</code></a> merges <code>block</code> with <code>block-&gt;next</code> rather than <code>block-&gt;prev</code>, <code>block-&gt;prev</code>
+remains unchanged and free: the loop absorbs every subsequent block until <code>block-&gt;next == NULL</code>
+and then spins indefinitely. Retail 2 MiB consoles never trigger the loop because the CRT heap is
+0 bytes on five discs (3,680 B on <code>japan/arcade</code>) and <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/memory/hp_free.c#L10"><code>heap_free()</code></a> is only reachable through
+<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/builtin_delete.c#L4"><code>__builtin_delete()</code></a> (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/builtin_delete.c"><code>src/RESIDENT/builtin_delete.c</code></a>).</p>
+<p class="evidence-block"><span class="evidence-label">Sources:</span> <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/memory/hp_free.c"><code>src/RESIDENT/memory/hp_free.c</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/memory/hp_free.c#L10"><code>heap_free()</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/memory/hp_merge.c"><code>src/RESIDENT/memory/hp_merge.c</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/memory/hp_merge.c#L3"><code>heap_merge_next()</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/memory/hp_init.c"><code>src/RESIDENT/memory/hp_init.c</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/memory/hp_init.c#L4"><code>crt_init_heap()</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/builtin_delete.c"><code>src/RESIDENT/builtin_delete.c</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/builtin_delete.c#L4"><code>__builtin_delete()</code></a> <span class="evidence-scope">(japan-arcade; usa-arcade; japan-sim; europe-arcade; europe-sim; usa-sim &mdash; source)</span>.</p>
+<h3 id="unaligned-memset-returns-the-word-aligned-advanced-pointer">Unaligned memset() returns the word-aligned advanced pointer</h3>
+<p>In <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/crt/crt_init.c"><code>src/RESIDENT/crt/crt_init.c</code></a>, <code>memset(void *dest, int value, unsigned int size)</code> aligns <code>dest</code> on
+calls with <code>size &gt;= 4</code> and <code>(dest &amp; 3) != 0</code> by emitting a leading <code>swr</code> (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/include/psx_intrinsics.h#L125"><code>PSX_SWR_MEM</code></a>) and
+advancing <code>dest = (unsigned char *)dest + (4 - count)</code> before its word-fill loop. At function exit,
+it executes <code>return dest;</code> without preserving the original caller pointer, returning a pointer
+1–3 bytes past the start of any unaligned buffer of length 4 or greater.</p>
+<p class="evidence-block"><span class="evidence-label">Sources:</span> <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/crt/crt_init.c"><code>src/RESIDENT/crt/crt_init.c</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/crt/crt_init.c#L14"><code>memset()</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/include/psx_intrinsics.h"><code>include/psx_intrinsics.h</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/include/psx_intrinsics.h#L125"><code>PSX_SWR_MEM</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/include/psx_intrinsics.h#L129"><code>PSX_SWL_SPAN</code></a> <span class="evidence-scope">(japan-arcade; usa-arcade; japan-sim; europe-arcade; europe-sim; usa-sim &mdash; source)</span>.</p>
+<h3 id="gnu-as-291-unsigned-division-delay-slot-expansion-versus-gran-turismo-1">GNU as 2.9.1 unsigned division delay-slot expansion versus Gran Turismo 1</h3>
+<p>Under <code>.set noreorder</code>, <code>binutils-2.9.1</code> expands checked unsigned division (<code>divu $d, $s, $t</code>)
+into <code>bne $t, $0, +8</code> with <code>divu $0, $s, $t</code> inside the branch delay slot, followed by <code>break 7</code>
+and <code>mflo $d</code>. GNU <code>as</code> 2.8.1 (used on Gran Turismo 1) emits <code>divu</code> before <code>bne</code> with a delay-slot
+<code>nop</code>. The five checked divisions inside <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/libgcc_division.c#L130"><code>__divdi3()</code></a> (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/libgcc_division.c"><code>src/RESIDENT/libgcc_division.c</code></a>) directly
+witness the GNU <code>as</code> 2.9.1 expansion. Simultaneously, GNU <code>ld</code> 2.9.1 links ECOFF objects with
+4-byte input section alignment (removing stock BFD&#39;s 16-byte section padding while preserving
+16-byte <code>COMMON</code> alignment) and emits <code>COMMON</code>/<code>SCOMMON</code> symbols in object link order (<code>*.LNK</code>)
+rather than by hash table order.</p>
+<p class="evidence-block"><span class="evidence-label">Sources:</span> <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/libgcc_division.c"><code>src/RESIDENT/libgcc_division.c</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/libgcc_division.c#L130"><code>__divdi3()</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/config/gt2/builds.tsv"><code>config/gt2/builds.tsv</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/config/gt2/RESIDENT.LNK"><code>config/gt2/RESIDENT.LNK</code></a>, <code>docs/building.md</code> <span class="evidence-scope">(japan-arcade; usa-arcade; japan-sim; europe-arcade; europe-sim; usa-sim &mdash; source, toolchain)</span>.</p>
+<h2 id="c-abi-layout-and-classless-front-end-witnesses">C++ ABI layout and classless front-end witnesses</h2>
+<h3 id="gnu-c-281-vtable-thunk-abi-versus-classic-libgcc2-rtti">GNU C++ 2.8.1 vtable-thunk ABI versus classic libgcc2 RTTI</h3>
+<p>The 28 game C++ units compile with <code>-frtti -fno-exceptions -fvtable-thunks</code>, producing compact
+4-byte vtable entries (<code>offset-to-top</code>, RTTI thunk <code>__tf*</code>, virtual function pointers). By
+contrast, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/rtti_cast.cpp"><code>src/RESIDENT/rtti_cast.cpp</code></a> (implementing <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/include/rtti_cast.h#L8"><code>type_info</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/rtti_cast.cpp#L4"><code>__user_type_info</code></a>,
+<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/rtti_cast.cpp#L11"><code>__si_type_info</code></a>, and <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/rtti_cast.cpp#L24"><code>__class_type_info</code></a> from <code>libgcc2</code> <code>cp/tinfo.cc</code>) compiles under the <code>libgcc</code>
+recipe with <code>-frtti -fexceptions</code> and <em>without</em> <code>-fvtable-thunks</code>, producing classic 8-byte GCC
+vtable entries (<code>{ delta, index, pfn }</code>) and DWARF2 <code>.eh_frame</code>. Under GCC 2.8.1&#39;s pre-Itanium
+object layout, <code>_vptr</code> is placed after the data members of the base class that introduces virtuals:
+<code>+0x00</code> for <code>ScreenViewLoop</code> and all 14 descendants, <code>+0x04</code> for <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/include/rtti_cast.h#L8"><code>type_info</code></a>, and <code>+0x0C</code> for
+<code>RaceMenuLoop</code> (<code>ArcadeRaceLoop</code> and <code>GranTurismoRaceLoop</code>).</p>
+<p class="evidence-block"><span class="evidence-label">Sources:</span> <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/rtti_cast.cpp"><code>src/RESIDENT/rtti_cast.cpp</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/menu/screen_view_loop.cpp"><code>src/RESIDENT/menu/screen_view_loop.cpp</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/session/race_menu_loop.cpp"><code>src/OVL0_RACE/session/race_menu_loop.cpp</code></a>, <code>docs/building.md</code> <span class="evidence-scope">(japan-arcade; usa-arcade; japan-sim; europe-arcade; europe-sim; usa-sim &mdash; source, toolchain)</span>.</p>
+<h3 id="five-classless-translation-units-requiring-the-c-front-end">Five classless translation units requiring the C++ front end</h3>
+<p>Testing 16 classless units under the pinned GCC 2.8.1 C compiler (<code>CC1PSX.EXE</code>, <code>-O2 -G0</code>) proves
+that 11 produce byte-identical output as C while five require the G++ 2.8.1 C++ front end
+(<code>CC1PLPSX.EXE</code>) even without classes: <code>menu_car_parts.cpp</code> (+4 B in
+<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL1_TITLE/race/menu_car_parts.cpp#L486"><code>GTMenuBuildRandomCarEntry</code></a>..<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL1_TITLE/race/menu_car_parts.cpp#L700"><code>GTMenuGetWheelFilenameKey</code></a> plus in-place diffs in
+<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL1_TITLE/race/menu_car_parts.cpp#L23"><code>GTMenuBuildCarPartsCache()</code></a>), <code>title_race_entries.cpp</code> (+8 B across the <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/include/car/car_prep_entry.h#L21"><code>CarRecord</code></a> reference
+loop), <code>ordering_table.cpp</code> (+8 B with first diffs in <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/render/ordering_table.cpp#L33"><code>ot_pool_finalize()</code></a>), <code>menu_race_codes.cpp</code>
+(60 literal bytes and 26–52 relocated pointer bytes reordered), and <code>volume_paths.cpp</code> (a pure data
+unit with zero functions whose path literal emission order shifts 3,423–6,325 bytes across the six
+discs).</p>
+<p class="evidence-block"><span class="evidence-label">Sources:</span> <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL1_TITLE/race/menu_car_parts.cpp"><code>src/OVL1_TITLE/race/menu_car_parts.cpp</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL1_TITLE/race/menu_car_parts.cpp#L23"><code>GTMenuBuildCarPartsCache()</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL1_TITLE/race/title_race_entries.cpp"><code>src/OVL1_TITLE/race/title_race_entries.cpp</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/render/ordering_table.cpp"><code>src/RESIDENT/render/ordering_table.cpp</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/render/ordering_table.cpp#L33"><code>ot_pool_finalize()</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL1_TITLE/race/menu_race_codes.cpp"><code>src/OVL1_TITLE/race/menu_race_codes.cpp</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/cd/volume_paths.cpp"><code>src/RESIDENT/cd/volume_paths.cpp</code></a>, <code>docs/building.md</code> <span class="evidence-scope">(japan-arcade; usa-arcade; japan-sim; europe-arcade; europe-sim; usa-sim &mdash; source, toolchain)</span>.</p>
+<h2 id="relocation-shiftability-and-cross-overlay-abi-contracts">Relocation shiftability and cross-overlay ABI contracts</h2>
+<h3 id="playstation-relocation-shiftability-across-0x100-and-0x1000-byte-deltas">PlayStation relocation shiftability across 0x100 and 0x1000 byte deltas</h3>
+<p>All 47 distinct Gran Turismo 2 executables (<code>BOOT</code>, <code>RESIDENT</code>, and <code>OVL0_RACE</code>..<code>OVL5_MOVIE</code>
+across all six retail discs) link cleanly under uniform origin shifts at both <code>+0x100</code> bytes
+(within-page <code>%lo</code> and 26-bit <code>J</code>/<code>JAL</code> shift) and <code>+0x1000</code> bytes (forcing <code>%hi</code>/<code>%lo</code> 64 KiB
+page-boundary carries). Uniform shifting proves that main-RAM symbol references resolve through
+linker relocations rather than pinned <code>0x80xxxxxx</code> literals, while moving adjacent sections and
+objects together preserves relative adjacency (distinct from inserting intra-section padding).
+During shifted linking, <code>config/gt2/*.LNK</code> <code>org</code> and <code>group org(...)</code> directives, overlay load
+addresses (<code>0x80010000</code>), <code>RESIDENT</code> entry addresses (<code>pc0</code>), <code>.bss</code>/<code>.sbss</code> starts, and exported
+cross-overlay main-RAM base symbols shift coherently while remaining inside PlayStation 2 MiB RAM
+(<code>0x80000000..0x80200000</code>), whereas hardware addresses outside main RAM — Scratchpad
+(<code>0x1F800000..0x1F8003FF</code>), MMIO (<code>0x1F801000..0x1F801FFF</code>), and BIOS ROM — stay pinned at their
+fixed absolute addresses.</p>
+<p class="evidence-block"><span class="evidence-label">Sources:</span> <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/config/gt2/builds.tsv"><code>config/gt2/builds.tsv</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/config/gt2/RESIDENT.LNK"><code>config/gt2/RESIDENT.LNK</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/config/gt2/OVL0_RACE.LNK"><code>config/gt2/OVL0_RACE.LNK</code></a>, <code>docs/runtime-verification.md</code> <span class="evidence-scope">(japan-arcade; usa-arcade; japan-sim; europe-arcade; europe-sim; usa-sim &mdash; source, toolchain)</span>.</p>
+<h3 id="gte-cop2-inline-primitives-fallthrough-thunks-and-the-81-symbol-overlay-bridge">GTE COP2 inline primitives, fallthrough thunks, and the 81-symbol overlay bridge</h3>
+<p>Gran Turismo 2 isolates every hardware and ABI boundary behind four clean-room interfaces:</p>
+<ol>
+<li><strong>COP2/GTE inline primitives (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/include/gte_inline.h"><code>include/gte_inline.h</code></a>):</strong> Direct register-allocated <code>c2 0x&lt;imm25&gt;</code> opcodes (<code>RTPS</code>, <code>RTPT</code>, <code>MVMVA</code>, <code>NCLIP</code>, <code>INTPL</code>, <code>SQR0</code>, <code>GPF</code>, <code>GPL</code>) and <code>mtc2</code>/<code>mfc2</code>/ <code>ctc2</code>/<code>cfc2</code> macros with explicit leading-<code>nop</code> suffixes (<code>_N1</code>, <code>_B</code>, <code>_NR</code>) avoiding Sony Runtime Library <code>inline_c.h</code>&#39;s fixed <code>$t4</code>–<code>$t6</code> clobbers.</li>
+<li><strong>MIPS R3000A primitives (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/include/psx_intrinsics.h"><code>include/psx_intrinsics.h</code></a>):</strong> 24-bit GPU ordering-table tag splices (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/include/psx_intrinsics.h#L86"><code>PSX_OT_LINK</code></a> via <code>lwl</code>/<code>swl</code> at byte <code>+2</code> preserving the upper word-count byte), unaligned 32-bit word loads/stores (<code>lwr</code>/<code>lwl</code>/<code>swr</code>/<code>swl</code>), overlapped <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/include/psx_intrinsics.h#L32"><code>MIPS_DIV_START</code></a>/<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/include/psx_intrinsics.h#L38"><code>MIPS_MFLO</code></a> asynchronous divide sequences, and the branch-delay-slot coroutine stack pivot (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/include/psx_intrinsics.h#L19"><code>PSX_START_INFLATE</code></a>).</li>
+<li><strong>47 fallthrough entry thunks (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/include/psx_thunks.h"><code>include/psx_thunks.h</code></a>):</strong> Zero-overhead entry labels placed immediately ahead of their C <code>static</code> bodies that shift <code>$a0</code>–<code>$a2</code> right-to-left, inject a singleton state pointer (<code>g_cd_stream_state</code>, <code>g_card_manager_state</code>, <code>g_pad_ports_state</code>, <code>g_display_vsync_state</code>) or <code>sll $5, $5, 11</code> sector-to-byte conversion, and fall straight into the C body without allocating a stack frame or saving <code>$ra</code>.</li>
+<li><strong>Cross-overlay export contract (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/overlay_exports.s"><code>src/RESIDENT/overlay_exports.s</code></a>):</strong> 81 <code>xref</code> directives force <code>RESIDENT</code> to retain and export Sony SDK and <code>CRUNTIME.LIB</code> routines in retail link order so all six overlays bind dynamically through the exported resident symbol tables and <code>RESIDENT</code> binds back to <code>OVL0_RACE</code> through the shared race overlay symbol tables.</li>
+</ol>
+<p class="evidence-block"><span class="evidence-label">Sources:</span> <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/include/gte_inline.h"><code>include/gte_inline.h</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/include/psx_intrinsics.h"><code>include/psx_intrinsics.h</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/include/psx_thunks.h"><code>include/psx_thunks.h</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/overlay_exports.s"><code>src/RESIDENT/overlay_exports.s</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/config/gt2/RESIDENT.LNK"><code>config/gt2/RESIDENT.LNK</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/config/gt2/OVL0_RACE.LNK"><code>config/gt2/OVL0_RACE.LNK</code></a> <span class="evidence-scope">(japan-arcade; usa-arcade; japan-sim; europe-arcade; europe-sim; usa-sim &mdash; source)</span>.</p>
+</article>
+<footer class="running-foot">
+<a class="foot-prev" href="findings.html">&larr; 24. Preservation findings</a>
+<a class="foot-center" href="../index.html#contents">Contents</a>
+<a class="foot-next" href="findings--regional-and-disc-revisions.html">26. Regional and disc revision deltas &rarr;</a>
+</footer>
+</main>
+</body>
+</html>

@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Engine curves, drivetrains, tires, and suspension | Gran Turismo 2 Technical Reference</title>
+<meta name="description" content="Gran Turismo 2 constructs each car&#39;s runtime propulsion, differential, tire, and suspension model from the 31-table car-parts database...">
+<meta name="robots" content="index, follow">
+<link rel="canonical" href="https://virtualonno.github.io/turismo2/book/systems--engine-drivetrain-and-suspension.html">
+<meta property="og:url" content="https://virtualonno.github.io/turismo2/book/systems--engine-drivetrain-and-suspension.html">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Engine curves, drivetrains, tires, and suspension | Gran Turismo 2 Technical Reference">
+<meta property="og:description" content="Gran Turismo 2 constructs each car&#39;s runtime propulsion, differential, tire, and suspension model from the 31-table car-parts database...">
+<meta property="og:image" content="https://virtualonno.github.io/turismo2/assets/social-preview.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Engine curves, drivetrains, tires, and suspension | Gran Turismo 2 Technical Reference">
+<meta name="twitter:description" content="Gran Turismo 2 constructs each car&#39;s runtime propulsion, differential, tire, and suspension model from the 31-table car-parts database...">
+<meta name="twitter:image" content="https://virtualonno.github.io/turismo2/assets/social-preview.png">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"TechArticle","headline":"Engine curves, drivetrains, tires, and suspension","description":"Gran Turismo 2 constructs each car's runtime propulsion, differential, tire, and suspension model from the 31-table car-parts database...","url":"https://virtualonno.github.io/turismo2/book/systems--engine-drivetrain-and-suspension.html","isPartOf":{"@type":"WebSite","name":"Gran Turismo 2","url":"https://virtualonno.github.io/turismo2/"},"image":"https://virtualonno.github.io/turismo2/assets/social-preview.png","dateModified":"2027-01-01T19:59:09Z"},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Gran Turismo 2","item":"https://virtualonno.github.io/turismo2/"},{"@type":"ListItem","position":2,"name":"Systems"},{"@type":"ListItem","position":3,"name":"Engine curves, drivetrains, tires, and suspension","item":"https://virtualonno.github.io/turismo2/book/systems--engine-drivetrain-and-suspension.html"}]}]}</script>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main class="page">
+<header class="running-head">
+<a href="../index.html#contents">&larr; Contents</a>
+<span class="running-title">Chapter 15. Engine curves, drivetrains, tires, and suspension</span>
+</header>
+<header class="chapter-head">
+<p class="chapter-label">Chapter 15</p>
+<h1 id="engine-curves-drivetrains-tires-and-suspension">Engine curves, drivetrains, tires, and suspension</h1>
+</header>
+<article class="prose chapter-prose" style="--ch-prefix: &quot;15.&quot;;">
+<p>Gran Turismo 2 constructs each car&#39;s runtime propulsion, differential, tire, and suspension model
+from the 31-table car-parts database (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/car/packed_table.c"><code>src/RESIDENT/car/packed_table.c</code></a>, <code>engine_curve.c</code>) before
+evaluating it per tick inside <code>OVL0_RACE</code> (<code>car_transmission_and_engine.c</code>, <code>car_wheel_update.c</code>,
+<code>car_drivetrain_tires_and_sim_init.c</code>, and <code>car_suspension_and_gears.c</code>).</p>
+<h2 id="engine-torque-curves-rev-limiter-and-twin-stage-turbochargers">Engine torque curves, rev limiter, and twin-stage turbochargers</h2>
+<ul>
+<li><strong>16-point dyno reconstruction (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/car/engine_curve.c"><code>src/RESIDENT/car/engine_curve.c</code></a>):</strong> <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/car/engine_curve.c#L185"><code>build_engine_curve()</code></a> converts each vehicle&#39;s 16-point torque curve into Q12 rev/s (<code>(rpm &lt;&lt; 12) / 60</code>) and Q2 N·m, pre-dividing out steady-state turbo boost (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/car/engine_curve.c#L113"><code>eval_turbo_boost_clamped()</code></a> / <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/car/engine_curve.c#L76"><code>engine_calc_turbo_boost()</code></a>) so live spool lag scales down smoothly from the peak dyno envelope. <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/car/engine_curve.c#L248"><code>compute_dyno_curve()</code></a> and <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/car/engine_curve.c#L294"><code>compute_car_max_power()</code></a> derive garage display curves and metric PS ratings.</li>
+<li><strong>500 RPM hysteresis rev limiter (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/physics/car_transmission_and_engine.c"><code>src/OVL0_RACE/physics/car_transmission_and_engine.c</code></a>):</strong> Linear engine braking scales with <code>engine_speed</code>; <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/physics/car_transmission_and_engine.c#L314"><code>race_compute_throttle_output()</code></a> latches fuel cut at <code>max_rpm</code> and restores power only once speed falls below <code>max_rpm - 500</code>.</li>
+<li><strong>Twin-stage turbo and blow-off valve (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/car/engine_curve.c#L124"><code>engine_init_turbo_curve()</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/physics/car_transmission_and_engine.c#L335"><code>race_compute_engine_output()</code></a>):</strong> Models up to two independent turbo stages across three boost shapes below <code>peak_rpm</code> (mode 0 concave parabola, mode 1 quadratic, mode 2 linear) and a 4× gentler parabolic falloff up to <code>3 * peak_rpm</code>. Closed-loop target turbine RPM feeds back the previous tick&#39;s boost gain through per-stage spool lag; a blow-off valve arms above 93.75% throttle and fires a one-frame audio pulse (<code>boost_delta</code>) when lifting below 87.5%. On <code>japan/arcade</code> (<code>SCPS-10116</code>), <code>GT2_BOOST_TORQUE_FACTOR = 2352</code> created a 3.03× step at <code>torque == 2352</code>, patched to the Q12 reciprocal <code>7133</code> on all five later discs.</li>
+</ul>
+<h3 id="specialty-powertrains-prius-hybrid-cvt-and-1-gear-governor">Specialty powertrains: Prius Hybrid, CVT, and 1-gear governor</h3>
+<p>Two non-conventional drivetrains execute in <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/physics/car_wheel_update.c"><code>src/OVL0_RACE/physics/car_wheel_update.c</code></a>:</p>
+<ul>
+<li><strong>Hybrid electric (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/physics/car_wheel_update.c#L57"><code>race_compute_speed_regulated_drive_torque()</code></a>, <code>mode == 1</code>, Toyota Prius):</strong> Combines electric motor torque minus speed-proportional back-EMF with an internal-combustion governor that stays off below 3 km/h, holds 1,000 RPM from 3–10 km/h, ramps linearly to <code>settings-&gt;limit</code> at 130 km/h, and outputs separate electric-whine and gas audio levels.</li>
+<li><strong>CVT (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/physics/car_wheel_update.c#L19"><code>race_compute_variable_ratio_engine_output()</code></a>, <code>mode == 2</code>):</strong> Slews effective gear ratio continuously between <code>ratios[2] / ratios[1]</code> and <code>1.0</code> to hold peak-torque engine speed.</li>
+<li><strong>1-gear top-speed bypass (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/physics/race_car_performance.c#L16"><code>race_car_estimate_top_speed()</code></a> in <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/physics/race_car_performance.c"><code>src/OVL0_RACE/physics/race_car_performance.c</code></a>):</strong> Any vehicle with <code>gears-&gt;count == 1</code> skips the 500-step iterative drag/drive equilibrium solver and assigns a fixed 180 km/h (<code>0x32028</code>) top-speed estimate.</li>
+</ul>
+<h2 id="transmission-clutch-seven-awd2wd-topologies-and-eight-differentials">Transmission, clutch, seven AWD/2WD topologies, and eight differentials</h2>
+<p><a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/physics/car_transmission_and_engine.c#L67"><code>race_build_transmission_data()</code></a> (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/physics/car_transmission_and_engine.c"><code>src/OVL0_RACE/physics/car_transmission_and_engine.c</code></a>) calls
+<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/car/engine_curve.c#L18"><code>calculateGearRatios()</code></a> when auto-gearing is active, computes per-gear combined ratios, calculates
+tire geometry via <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/car/engine_curve.c#L545"><code>calculate_tire_dimensions_q12()</code></a>, and derives axle rotational inertias and
+flywheel mass:</p>
+<div class="math-block" tabindex="0">
+<div class="math-row"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block" aria-label="ratio_combined = frac((gear_ratio * final_drive) &lt;&lt; 12, 1000000)"><mrow><msub><mi>ratio</mi><mi>combined</mi></msub><mo>=</mo><mfrac><mrow><mrow><mo>(</mo><mrow><msub><mi>gear</mi><mi>ratio</mi></msub><mo>·</mo><msub><mi>final</mi><mi>drive</mi></msub></mrow><mo>)</mo></mrow><mo>&lt;&lt;</mo><mn>12</mn></mrow><mn>1000000</mn></mfrac></mrow></math></div>
+</div>
+<ul>
+<li><strong>Automatic shifting and 4-state clutch (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/physics/car_suspension_and_gears.c"><code>src/OVL0_RACE/physics/car_suspension_and_gears.c</code></a>):</strong> <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/physics/car_suspension_and_gears.c#L551"><code>determine_next_gear()</code></a> requires a locked clutch (<code>active == 1</code>), all driven wheels grounded, and longitudinal slip within peak limits so the gearbox never shifts mid-air or mid-wheelspin; above 75% throttle, <code>downshift_rpm</code> drops by 500 RPM. <code>car-&gt;active</code> tracks four clutch states: <code>0</code> disengaged (free rev), <code>1</code> locked (couples flywheel inertia to driven axles), <code>2</code> launch slip (locks with a 0.2 s shift lockout once synchronized), and <code>3</code> gear-change rev match.</li>
+<li><strong>Seven drivetrain topologies (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/car/engine_curve.c#L571"><code>resolve_drivetrain_settings()</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/car/engine_curve.c"><code>src/RESIDENT/car/engine_curve.c</code></a>):</strong> <code>0</code> RWD (FR/MR/RR), <code>1</code> FWD, <code>2</code> FWD-biased viscous AWD, <code>3</code> 50/50 open + viscous center AWD, <code>4</code> VCD variable center diff, <code>5</code> electronic ATTESA E-TS AWD (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/physics/car_wheel_update.c#L199"><code>race_compute_axle_torque_transfer_limit_q12()</code></a>, steering- and slip-modulated), and <code>6</code> fixed-split AWD. On dirt/rally courses (<code>course_entry[4] &amp; 4</code>), AWD modes <code>0</code>, <code>1</code>, and <code>3</code> are overridden to a fixed 50:50 split (<code>mode = 6</code>, <code>amount = 2048</code>), leaving only tunable VCD free.</li>
+</ul>
+<h3 id="four-pass-wheel-and-differential-solver">Four-pass wheel and differential solver</h3>
+<figure class="diagram-figure">
+<div class="diagram-scroll" tabindex="0">
+<svg class="tikz-diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 712.2 132" width="712.2" height="132" role="img" aria-label="Flowchart">
+<defs>
+<marker id="tikz-arr-1" viewBox="0 0 10 9" refX="8.5" refY="4.5" markerWidth="7.5" markerHeight="6.5" orient="auto"><path d="M 0 1 L 9 4.5 L 0 8 L 2.2 4.5 Z" fill="#000000"/></marker>
+<marker id="tikz-arr-s-1" viewBox="0 0 10 9" refX="1.5" refY="4.5" markerWidth="7.5" markerHeight="6.5" orient="auto"><path d="M 10 1 L 1 4.5 L 10 8 L 7.8 4.5 Z" fill="#000000"/></marker>
+</defs>
+<path d="M 157.5 66 L 189.5 66" fill="none" stroke="#000000" stroke-width="0.9" marker-end="url(#tikz-arr-1)"/>
+<path d="M 327.9 66 L 359.9 66" fill="none" stroke="#000000" stroke-width="0.9" marker-end="url(#tikz-arr-1)"/>
+<path d="M 522 66 L 554 66" fill="none" stroke="#000000" stroke-width="0.9" marker-end="url(#tikz-arr-1)"/>
+<rect x="14" y="21.5" width="143.5" height="89" fill="#ffffff" stroke="#000000" stroke-width="0.9"/>
+<text x="85.8" y="39.9" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="11.5" fill="#000000"><tspan x="85.8">Pass 1:</tspan><tspan x="85.8" dy="15">race_compute_wheel_</tspan><tspan x="85.8" dy="15">reaction_torques</tspan><tspan x="85.8" dy="15">(road reaction &amp;</tspan><tspan x="85.8" dy="15">brake caliper torque)</tspan></text>
+<rect x="189.5" y="14" width="138.3" height="104" fill="#ffffff" stroke="#000000" stroke-width="0.9"/>
+<text x="258.7" y="32.4" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="11.5" fill="#000000"><tspan x="258.7">Pass 2:</tspan><tspan x="258.7" dy="15">race_apply_steering_</tspan><tspan x="258.7" dy="15">biased_lsd_torque</tspan><tspan x="258.7" dy="15">(AYC modes &#39;y&#39;/&#39;t&#39;:</tspan><tspan x="258.7" dy="15">±12.5% speed bias,</tspan><tspan x="258.7" dy="15">+7/16 vs -9/16)</tspan></text>
+<rect x="359.9" y="36.5" width="162.1" height="59" fill="#ffffff" stroke="#000000" stroke-width="0.9"/>
+<text x="440.9" y="54.9" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="11.5" fill="#000000"><tspan x="440.9">Pass 3: Center diff / axle</tspan><tspan x="440.9" dy="15">torque split &amp; trapezoidal</tspan><tspan x="440.9" dy="15">wheel angular integration</tspan></text>
+<rect x="554" y="36.5" width="144.3" height="59" fill="#ffffff" stroke="#000000" stroke-width="0.9"/>
+<text x="626.1" y="54.9" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="11.5" fill="#000000"><tspan x="626.1">Pass 4: Left/right</tspan><tspan x="626.1" dy="15">axle diff solver across</tspan><tspan x="626.1" dy="15">8 codes &#39;frnmhvyt&#39;</tspan></text>
+</svg>
+</div>
+</figure>
+<p>In Pass 2 (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/physics/car_wheel_update.c#L139"><code>race_apply_steering_biased_lsd_torque()</code></a>), Active Yaw Control (<code>modes 6</code> and <code>7</code>, above
+<code>11,380</code> Q12 m/s ≈ 10 km/h) transfers asymmetric torques across the axle, dissipating <code>2/16</code>
+(12.5%) of the transfer magnitude as net braking drag:</p>
+<div class="math-block" tabindex="0">
+<div class="math-row"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block" aria-label="T_ayc = (yaw_deficit * preload_j) &gt;&gt; 12"><mrow><msub><mi>T</mi><mi>ayc</mi></msub><mo>=</mo><mrow><mrow><mo>(</mo><mrow><msub><mi>yaw</mi><mi>deficit</mi></msub><mo>·</mo><msub><mi>preload</mi><mi>j</mi></msub></mrow><mo>)</mo></mrow><mo>&gt;&gt;</mo><mn>12</mn></mrow></mrow></math></div>
+<div class="math-row"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block" aria-label="Delta_T_gain = frac(7 * T_ayc, 16)"><mrow><mi>Delta_T_gain</mi><mo>=</mo><mfrac><mrow><mn>7</mn><mo>·</mo><msub><mi>T</mi><mi>ayc</mi></msub></mrow><mn>16</mn></mfrac></mrow></math></div>
+<div class="math-row"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block" aria-label="Delta_T_loss = - frac(9 * T_ayc, 16)"><mrow><mi>Delta_T_loss</mi><mo>=</mo><mrow><mo>−</mo><mfrac><mrow><mn>9</mn><mo>·</mo><msub><mi>T</mi><mi>ayc</mi></msub></mrow><mn>16</mn></mfrac></mrow></mrow></math></div>
+<div class="math-row"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block" aria-label="Delta_T_net = Delta_T_gain + Delta_T_loss = - frac(2 * T_ayc, 16)"><mrow><mrow><mi>Delta_T_net</mi><mo>=</mo><mrow><mi>Delta_T_gain</mi><mo>+</mo><mi>Delta_T_loss</mi></mrow></mrow><mo>=</mo><mrow><mo>−</mo><mfrac><mrow><mn>2</mn><mo>·</mo><msub><mi>T</mi><mi>ayc</mi></msub></mrow><mn>16</mn></mfrac></mrow></mrow></math></div>
+</div>
+<div class="table-wrap">
+<table>
+<thead>
+<tr><th>Diff index / code (<code>race_differential_type_codes</code>)</th><th>Differential type</th><th>Parameterization in <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/physics/car_transmission_and_engine.c#L67"><code>race_build_transmission_data()</code></a></th></tr>
+</thead>
+<tbody>
+<tr><td><code>0</code> (<code>&#39;f&#39;</code>)</td><td>Free / unpowered axle</td><td><code>preload = accel = decel = 0</code></td></tr>
+<tr><td><code>1</code> (<code>&#39;r&#39;</code>)</td><td>Locked spool</td><td><code>preload = accel = decel = 0</code> (rigid axle lock)</td></tr>
+<tr><td><code>2</code> (<code>&#39;n&#39;</code>)</td><td>Standard open differential</td><td><code>preload = accel = decel = 0</code></td></tr>
+<tr><td><code>3</code> (<code>&#39;m&#39;</code>) / <code>4</code> (<code>&#39;h&#39;</code>)</td><td>Mechanical 1/1.5/2-way &amp; helical LSD</td><td><code>preload = spec * 160564 / 4096</code>; Q12 <code>accel</code>/<code>decel</code> fractions</td></tr>
+<tr><td><code>5</code> (<code>&#39;v&#39;</code>)</td><td>Quadratic viscous LSD</td><td><code>preload = spec^2</code> (Q12); speed-difference torque coupling</td></tr>
+<tr><td><code>6</code> (<code>&#39;y&#39;</code>) / <code>7</code> (<code>&#39;t&#39;</code>)</td><td>Mitsubishi Active Yaw Control (AYC)</td><td>Above 10 km/h, biases target axle speed ±12.5% with <code>+7/16</code> / <code>-9/16</code> split (12.5% net drag)</td></tr>
+</tbody>
+</table>
+</div>
+<h2 id="tire-slip-wear-curves-and-one-way-combined-slip">Tire slip, wear curves, and one-way combined slip</h2>
+<ul>
+<li><strong>Longitudinal slip deadzone (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/physics/car_drivetrain_tires_and_sim_init.c#L118"><code>race_car_compute_longitudinal_slip_ratios()</code></a>):</strong> Projects ground velocity onto wheel heading, treats wheel speeds below <code>GT2_SLIP_THRESHOLD</code> (<code>568</code> ≈ 0.50 km/h in Japan; <code>70</code> ≈ 0.06 km/h in USA and Europe) as locked, clamps to <code>[-4096, +4096]</code>, and fades linearly below 20 km/h.</li>
+<li><strong>Cold warm-up and asphalt-only wear (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/physics/car_drivetrain_tires_and_sim_init.c#L498"><code>drive_update_wear()</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/physics/car_drivetrain_tires_and_sim_init.c#L298"><code>race_update_tire_wear_and_grip()</code></a>):</strong> Wear accumulates only on asphalt (<code>surface == 0</code>) outside the pit lane and is completely skipped on kerbs, grass, and dirt. Grip follows a 3-segment curve: cold warm-up (<code>wear &lt; 0</code> from <code>race_initial_tire_condition</code> up to peak grip at <code>0</code>), linear wear (<code>0..breakpoint</code>), and steep cliff falloff (<code>breakpoint..max</code>). Wear scales vertical load ahead of the 4-point nonlinear <code>load_curve</code>, combines chassis roll with static camber through the 4-point <code>angle_curve</code> (<code>0°..20°</code>), and multiplies by surface grip.</li>
+<li><strong>One-way combined slip ceiling (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/physics/car_drivetrain_tires_and_sim_init.c#L211"><code>race_evaluate_tire_slip_curves()</code></a>):</strong> Rather than an isotropic friction circle, longitudinal traction is evaluated independently and returns a lateral grip ceiling (<code>wheel-&gt;limit</code>); lateral force from the 8-point <code>0°..90°</code> curve clamps to <code>[-wheel-&gt;limit, +wheel-&gt;limit]</code>, damped below 5 km/h by a low-speed lateral viscous stabilizer.</li>
+</ul>
+<h2 id="five-pass-suspension-solver-update_car_suspensions">Five-pass suspension solver (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/physics/car_suspension_and_gears.c#L82"><code>update_car_suspensions()</code></a>)</h2>
+<p><a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/physics/car_suspension_and_gears.c#L82"><code>update_car_suspensions()</code></a> (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/physics/car_suspension_and_gears.c"><code>src/OVL0_RACE/physics/car_suspension_and_gears.c</code></a>) integrates pitch, roll,
+heave, and per-wheel vertical loads in five sequential passes:</p>
+<ol>
+<li><strong>Compression lengths and bottoming mask:</strong> Computes road-to-body vertical cosine <code>inv_scale</code> and per-wheel <code>susp_len[k]</code>, setting <code>car-&gt;ground_mask</code> bits wherever <code>susp_len &lt; min_comp</code>.</li>
+<li><strong>Springs, progressive bump stops, and square-root dampers (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/physics/car_suspension_and_gears.c#L9"><code>update_wheel_suspension_force</code></a>):</strong> Linear springs (<code>10..255</code> -&gt; <code>1.6..8.5 kgf/mm</code>), quadratic bump stops below <code>travel_threshold_q12</code>, and digressive <code>sqrt()</code> bump/rebound dampers fitted by <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/physics/car_spec_and_init.c#L104"><code>race_fit_damper_curve()</code></a> over 2-tick averaged compression velocity <code>v_avg</code>:</li>
+</ol>
+<div class="math-block" tabindex="0">
+<div class="math-row"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block" aria-label="F_spring = - fixed_mul_q12(c_clamp, k_spring) + fixed_mul_q12((d_bump^2) &gt;&gt; 12, k_bump)"><mrow><msub><mi>F</mi><mi>spring</mi></msub><mo>=</mo><mrow><mrow><mo>−</mo><mrow><mi>fixed_mul_q12</mi><mo>(</mo><msub><mi>c</mi><mi mathvariant="normal">clamp</mi></msub><mo>,</mo><msub><mi>k</mi><mi>spring</mi></msub><mo>)</mo></mrow></mrow><mo>+</mo><mrow><mi>fixed_mul_q12</mi><mo>(</mo><mrow><mrow><mo>(</mo><msup><msub><mi>d</mi><mi>bump</mi></msub><mn>2</mn></msup><mo>)</mo></mrow><mo>&gt;&gt;</mo><mn>12</mn></mrow><mo>,</mo><msub><mi>k</mi><mi>bump</mi></msub><mo>)</mo></mrow></mrow></mrow></math></div>
+<div class="math-row"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block" aria-label="F_bound = b_1 + fixed_mul_q12(b_2, sqrt(-v_avg - b_0))"><mrow><msub><mi>F</mi><mi>bound</mi></msub><mo>=</mo><mrow><msub><mi>b</mi><mn>1</mn></msub><mo>+</mo><mrow><mi>fixed_mul_q12</mi><mo>(</mo><msub><mi>b</mi><mn>2</mn></msub><mo>,</mo><msqrt><mrow><mrow><mo>−</mo><msub><mi>v</mi><mi>avg</mi></msub></mrow><mo>−</mo><msub><mi>b</mi><mn>0</mn></msub></mrow></msqrt><mo>)</mo></mrow></mrow></mrow></math></div>
+<div class="math-row"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block" aria-label="F_rebound = - r_1 - fixed_mul_q12(r_2, sqrt(v_avg - r_0))"><mrow><msub><mi>F</mi><mi>rebound</mi></msub><mo>=</mo><mrow><mrow><mo>−</mo><msub><mi>r</mi><mn>1</mn></msub></mrow><mo>−</mo><mrow><mi>fixed_mul_q12</mi><mo>(</mo><msub><mi>r</mi><mn>2</mn></msub><mo>,</mo><msqrt><mrow><msub><mi>v</mi><mi>avg</mi></msub><mo>−</mo><msub><mi>r</mi><mn>0</mn></msub></mrow></msqrt><mo>)</mo></mrow></mrow></mrow></math></div>
+</div>
+<ol start="3">
+<li><strong>Quadratic anti-roll bars, downforce, and CG transfer:</strong> ARBs apply a signed quadratic force from left-minus-right suspension travel <code>diff = comp_L - comp_R</code>, combined with front/rear aerodynamic downforce and longitudinal/lateral CG weight transfer into per-corner Scratchpad forces:</li>
+</ol>
+<div class="math-block" tabindex="0">
+<div class="math-row"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block" aria-label="F_arb = sgn(diff) * fixed_mul_q12(k_arb, (diff^2) &gt;&gt; 12)"><mrow><msub><mi>F</mi><mi>arb</mi></msub><mo>=</mo><mrow><mrow><mi>sgn</mi><mo>(</mo><mi>diff</mi><mo>)</mo></mrow><mo>·</mo><mrow><mi>fixed_mul_q12</mi><mo>(</mo><msub><mi>k</mi><mi>arb</mi></msub><mo>,</mo><mrow><mrow><mo>(</mo><msup><mi>diff</mi><mn>2</mn></msup><mo>)</mo></mrow><mo>&gt;&gt;</mo><mn>12</mn></mrow><mo>)</mo></mrow></mrow></mrow></math></div>
+</div>
+<ol start="4">
+<li><strong>Pitch, roll, and heave integration:</strong> Integrates spring torques first, then damper torques with zero-crossing stability clamps so stiff dampers cannot invert angular velocity. Retains Gran Turismo 1&#39;s roll-damper bug where roll damping multiplies by <code>front_pitch_gain</code> and <code>rear_pitch_gain</code> instead of <code>front_roll_gain</code> and <code>rear_roll_gain</code>, cutting roll damping by 40–70% (<a href="findings--physics-and-simulation-anomalies.html">physics-and-simulation-anomalies.md</a>):</li>
+</ol>
+<div class="math-block" tabindex="0">
+<div class="math-row"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block" aria-label="Delta_omega_roll_spring = ((F_s0 - F_s1) * gain_roll_f + (F_s2 - F_s3) * gain_roll_r) * dt"><mrow><mi>Delta_omega_roll_spring</mi><mo>=</mo><mrow><mrow><mo>(</mo><mrow><mrow><mrow><mo>(</mo><mrow><msub><mi>F</mi><mi>s0</mi></msub><mo>−</mo><msub><mi>F</mi><mi>s1</mi></msub></mrow><mo>)</mo></mrow><mo>·</mo><msub><mi>gain_roll</mi><mi>f</mi></msub></mrow><mo>+</mo><mrow><mrow><mo>(</mo><mrow><msub><mi>F</mi><mi>s2</mi></msub><mo>−</mo><msub><mi>F</mi><mi>s3</mi></msub></mrow><mo>)</mo></mrow><mo>·</mo><msub><mi>gain_roll</mi><mi>r</mi></msub></mrow></mrow><mo>)</mo></mrow><mo>·</mo><mi>dt</mi></mrow></mrow></math></div>
+<div class="math-row"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block" aria-label="Delta_omega_roll_damper = ((F_d0 - F_d1) * gain_pitch_f + (F_d2 - F_d3) * gain_pitch_r) * dt"><mrow><mi>Delta_omega_roll_damper</mi><mo>=</mo><mrow><mrow><mo>(</mo><mrow><mrow><mrow><mo>(</mo><mrow><msub><mi>F</mi><mi>d0</mi></msub><mo>−</mo><msub><mi>F</mi><mi>d1</mi></msub></mrow><mo>)</mo></mrow><mo>·</mo><msub><mi>gain_pitch</mi><mi>f</mi></msub></mrow><mo>+</mo><mrow><mrow><mo>(</mo><mrow><msub><mi>F</mi><mi>d2</mi></msub><mo>−</mo><msub><mi>F</mi><mi>d3</mi></msub></mrow><mo>)</mo></mrow><mo>·</mo><msub><mi>gain_pitch</mi><mi>r</mi></msub></mrow></mrow><mo>)</mo></mrow><mo>·</mo><mi>dt</mi></mrow></mrow></math></div>
+</div>
+<ol start="5">
+<li><strong>Geometric bottoming clamp:</strong> Resolves any remaining <code>ground_mask</code> penetrations directly into <code>car-&gt;roll</code>, <code>car-&gt;pitch</code>, <code>car-&gt;pos_z</code>, and downward vertical velocity.</li>
+</ol>
+<p class="evidence-block"><span class="evidence-label">Sources:</span> <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/car/engine_curve.c"><code>src/RESIDENT/car/engine_curve.c</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/physics/car_transmission_and_engine.c"><code>src/OVL0_RACE/physics/car_transmission_and_engine.c</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/physics/car_wheel_update.c"><code>src/OVL0_RACE/physics/car_wheel_update.c</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/physics/car_wheel_update_dispatch.c"><code>src/OVL0_RACE/physics/car_wheel_update_dispatch.c</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/physics/car_drivetrain_tires_and_sim_init.c"><code>src/OVL0_RACE/physics/car_drivetrain_tires_and_sim_init.c</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/physics/car_suspension_and_gears.c"><code>src/OVL0_RACE/physics/car_suspension_and_gears.c</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/physics/race_car_performance.c"><code>src/OVL0_RACE/physics/race_car_performance.c</code></a>.</p>
+</article>
+<footer class="running-foot">
+<a class="foot-prev" href="systems--vehicle-dynamics.html">&larr; 14. Vehicle dynamics</a>
+<a class="foot-center" href="../index.html#contents">Contents</a>
+<a class="foot-next" href="systems--track-collision-and-ai.html">16. Track surface, collision, replays, and AI &rarr;</a>
+</footer>
+</main>
+</body>
+</html>

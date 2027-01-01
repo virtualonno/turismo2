@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Replays, ghosts, and camera paths | Gran Turismo 2 Technical Reference</title>
+<meta name="description" content="Gran Turismo 2 replays are deterministic input-log simulations rather than keyframed position recordings.">
+<meta name="robots" content="index, follow">
+<link rel="canonical" href="https://virtualonno.github.io/turismo2/book/systems--replays-ghosts-and-cameras.html">
+<meta property="og:url" content="https://virtualonno.github.io/turismo2/book/systems--replays-ghosts-and-cameras.html">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Replays, ghosts, and camera paths | Gran Turismo 2 Technical Reference">
+<meta property="og:description" content="Gran Turismo 2 replays are deterministic input-log simulations rather than keyframed position recordings.">
+<meta property="og:image" content="https://virtualonno.github.io/turismo2/assets/social-preview.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Replays, ghosts, and camera paths | Gran Turismo 2 Technical Reference">
+<meta name="twitter:description" content="Gran Turismo 2 replays are deterministic input-log simulations rather than keyframed position recordings.">
+<meta name="twitter:image" content="https://virtualonno.github.io/turismo2/assets/social-preview.png">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"TechArticle","headline":"Replays, ghosts, and camera paths","description":"Gran Turismo 2 replays are deterministic input-log simulations rather than keyframed position recordings.","url":"https://virtualonno.github.io/turismo2/book/systems--replays-ghosts-and-cameras.html","isPartOf":{"@type":"WebSite","name":"Gran Turismo 2","url":"https://virtualonno.github.io/turismo2/"},"image":"https://virtualonno.github.io/turismo2/assets/social-preview.png","dateModified":"2027-01-01T19:59:09Z"},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Gran Turismo 2","item":"https://virtualonno.github.io/turismo2/"},{"@type":"ListItem","position":2,"name":"Systems"},{"@type":"ListItem","position":3,"name":"Replays, ghosts, and camera paths","item":"https://virtualonno.github.io/turismo2/book/systems--replays-ghosts-and-cameras.html"}]}]}</script>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main class="page">
+<header class="running-head">
+<a href="../index.html#contents">&larr; Contents</a>
+<span class="running-title">Chapter 13. Replays, ghosts, and camera paths</span>
+</header>
+<header class="chapter-head">
+<p class="chapter-label">Chapter 13</p>
+<h1 id="replays-ghosts-and-camera-paths">Replays, ghosts, and camera paths</h1>
+</header>
+<article class="prose chapter-prose" style="--ch-prefix: &quot;13.&quot;;">
+<p>Gran Turismo 2 replays are deterministic input-log simulations rather than keyframed position
+recordings. During playback, <code>OVL0_RACE</code> re-runs the full fixed-point vehicle physics loop from a
+delta-RLE bit-packed <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/include/race/input_stream.h#L19"><code>InputStream</code></a> (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/camera/input_stream.c"><code>src/OVL0_RACE/camera/input_stream.c</code></a>, <code>race_input_control.c</code>),
+while <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/camera/camera_path.c"><code>src/OVL0_RACE/camera/camera_path.c</code></a> and <code>camera_presets.c</code> drive live chase/bumper views, nine
+interactive replay cameras, and per-course <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/include/race/camera_path.h#L61"><code>CameraEventList</code></a> trackside splines.</p>
+<h2 id="deterministic-inputstream-delta-rle-recording">Deterministic <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/include/race/input_stream.h#L19"><code>InputStream</code></a> delta-RLE recording</h2>
+<p>Live play and replay playback share the identical quantization path in
+<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/camera/race_input_control.c#L36"><code>race_record_or_play_input_control()</code></a> (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/camera/race_input_control.c"><code>src/OVL0_RACE/camera/race_input_control.c</code></a>): analog throttle and
+brake inputs (<code>0..255</code>) right-shift by 4 into 4-bit nibbles (<code>0..15</code>) and expand through
+<code>s_pedal_input_scale[16]</code> (<code>0, 273, 546, ..., 4096</code>) <em>before</em> feeding physics, guaranteeing that
+live runs and saved replays see bit-identical pedal curves.</p>
+<p>Each tick&#39;s 4-field driver packet <code>{ pad_flags, buttons, steer, throttle | (brake &lt;&lt; 4) }</code> feeds
+<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/camera/input_stream.c#L149"><code>input_stream_record()</code></a> (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/camera/input_stream.c"><code>src/OVL0_RACE/camera/input_stream.c</code></a>), which collapses identical consecutive
+frames into variable-length runs (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/camera/input_stream.c#L90"><code>input_stream_put_run()</code></a>):</p>
+<div class="table-wrap">
+<table>
+<thead>
+<tr><th>Header bit(s)</th><th>Meaning</th><th>Payload bytes following header</th></tr>
+</thead>
+<tbody>
+<tr><td>Bits <code>0..2</code></td><td><code>repeat &amp; 7</code></td><td>Low 3 bits of identical-frame run length</td></tr>
+<tr><td>Bit <code>3</code> (<code>0x08</code>)</td><td><code>pad_flags</code> changed</td><td>1 byte if set</td></tr>
+<tr><td>Bit <code>4</code> (<code>0x10</code>)</td><td><a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/menu/psx_view_loop.cpp#L11"><code>buttons</code></a> changed</td><td>1 byte if set</td></tr>
+<tr><td>Bit <code>5</code> (<code>0x20</code>)</td><td><code>steer</code> changed</td><td>1 byte if set</td></tr>
+<tr><td>Bit <code>6</code> (<code>0x40</code>)</td><td><code>throttle \| (brake &lt;&lt; 4)</code> changed</td><td>1 byte if set</td></tr>
+<tr><td>Bit <code>7</code> (<code>0x80</code>)</td><td>Extended repeat count</td><td>1–4 byte big-endian prefix varint for <code>repeat &gt;&gt; 3</code> (<code>goto one/two/three</code> tail labels)</td></tr>
+</tbody>
+</table>
+</div>
+<p>Recording continues for 5 seconds after crossing the finish line (1 second in license tests). When
+saved to a <code>*REPLAY</code> Memory Card container (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/save/resident_replay_dir_and_media.c#L984"><code>pack_race_replay()</code></a> for full 6-car replays,
+<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/save/resident_replay_dir_and_media.c#L1099"><code>pack_single_car_replay()</code></a> for best-lap ghosts), no additional gzip or LZSS pass is applied: all
+space savings come from <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/include/race/input_stream.h#L19"><code>InputStream</code></a> run-length encoding.</p>
+<h2 id="slot-1-ghosts-flying-lap-interpolation-and-time-trial-lap-skipping">Slot-1 ghosts, flying-lap interpolation, and Time Trial lap skipping</h2>
+<ul>
+<li><strong>Full-physics ghost execution:</strong> In Time Trial and License replays, slot 1 runs the complete vehicle dynamics pipeline from the saved <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/include/race/input_stream.h#L19"><code>InputStream</code></a>, including suspension and wheel spin (while muting ghost audio on late-December discs under <code>GT2_MUTE_GHOST_CAR</code>).</li>
+<li><strong>Start-crossing pose interpolation (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/physics/car_update_control_and_recording.c#L924"><code>race_interpolate_recorded_car_pose()</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/physics/car_update_control_and_recording.c"><code>src/OVL0_RACE/physics/car_update_control_and_recording.c</code></a>):</strong> Because flying-lap ghosts start at a sub-frame phase offset relative to the player&#39;s start/finish crossing, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/physics/car_update_control_and_recording.c#L924"><code>race_interpolate_recorded_car_pose()</code></a> blends consecutive motion snapshots by the crossing fraction — wrapping yaw and track distance cleanly across the <code>0</code>/<code>length</code> seam — so ghosts do not stutter by up to 33 ms (NTSC) or 40 ms (PAL).</li>
+<li><strong>Ghost LOD translucency (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/render/race_simulation_and_audio.c#L57"><code>race_render_car_lod_for_view()</code></a>):</strong> Depending on <code>g_race_type_selection</code>, ghost cars switch to <code>materialVariant = 3, lodOverride = 3</code> unconditionally or once camera distance drops below <code>0x30000</code> / <code>0x50000</code> so the player can see through a nearby ghost.</li>
+<li><strong>4-lap jump controls (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/camera/race_input_control.c"><code>src/OVL0_RACE/camera/race_input_control.c</code></a>):</strong> During Time Trial replays, pressing <code>L1</code> or <code>R1</code> jumps backward or forward across up to 4 recorded laps.</li>
+</ul>
+<h2 id="driving-cameras-and-the-13-car-mounted-presets">Driving cameras and the 13 car-mounted presets</h2>
+<p><a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/camera/camera_path.c#L100"><code>camera_init_viewport()</code></a> (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/camera/camera_path.c"><code>src/OVL0_RACE/camera/camera_path.c</code></a>) initializes each <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/camera/camera_path.c#L69"><code>CameraView</code></a> (<code>320 × 240</code>
+NTSC / <code>320 × 256</code> PAL, halved vertically for 2P split screen in <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/camera/camera_path.c#L126"><code>camera_set_viewport_projection()</code></a>).
+During driving (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/camera/camera_path.c#L206"><code>camera_update_driving_view()</code></a>), holding <code>0x200</code> flips to the rear view
+(<code>view-&gt;flip = 1</code>), pressing <code>0x100</code> cycles <code>view-&gt;option</code> across bumper (<code>0</code>), near chase (<code>1</code>),
+and far chase (<code>2</code>), and <code>g_race_start_countdown_frames</code> plays the timed grid fly-by sequence.</p>
+<p>Chase camera offsets (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/camera/camera_presets.c"><code>src/OVL0_RACE/camera/camera_presets.c</code></a>) adjust for full-screen vs split-screen
+aspect ratios:</p>
+<div class="table-wrap">
+<table>
+<thead>
+<tr><th>Chase view</th><th>Full-screen <code>(Y, Z)</code> Q12</th><th>Split-screen <code>(Y, Z)</code> Q12</th><th>Projection distances <code>g_camera_projection_distances[4]</code></th></tr>
+</thead>
+<tbody>
+<tr><td>Near chase (<code>0</code>)</td><td><code>(117964, 353894)</code></td><td><code>(82575, 424673)</code></td><td><code>277</code> (standard), <code>216</code>, <code>190</code></td></tr>
+<tr><td>Far chase (<code>1</code>)</td><td><code>(117964, 445644)</code></td><td><code>(106168, 557056)</code></td><td>Scaled by <code>GT2_CAMERA_HALF_HEIGHT</code> (<code>132</code> NTSC / <code>121</code> PAL)</td></tr>
+</tbody>
+</table>
+</div>
+<p><code>g_camera_car_presets[13]</code> defines 13 rigid car-mounted offsets and Euler angles: Preset <code>0</code>
+(bumper, <code>y = 52428</code>), Presets <code>1..6</code> (front/rear three-quarter fender and wheel angles), Preset
+<code>7</code> (rear-facing bumper, <code>yaw = 2048</code>), Presets <code>8..11</code> (left/right low side mounts at
+<code>x = ±98304, y = 26214</code> facing forward or backward), and Preset <code>12</code> (<code>z = 983040, pitch = 1024</code>,
+a high world-axis-locked top-down overhead camera reachable via <code>cam_mode == 3</code> in replays).</p>
+<h2 id="replay-camera-modes-spline-paths-and-gte-lzcr-normalization">Replay camera modes, spline paths, and GTE <code>LZCR</code> normalization</h2>
+<figure class="diagram-figure">
+<div class="diagram-scroll" tabindex="0">
+<svg class="tikz-diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 622.6 559" width="622.6" height="559" role="img" aria-label="Flowchart">
+<defs>
+<marker id="tikz-arr-0" viewBox="0 0 10 9" refX="8.5" refY="4.5" markerWidth="7.5" markerHeight="6.5" orient="auto"><path d="M 0 1 L 9 4.5 L 0 8 L 2.2 4.5 Z" fill="#000000"/></marker>
+<marker id="tikz-arr-s-0" viewBox="0 0 10 9" refX="1.5" refY="4.5" markerWidth="7.5" markerHeight="6.5" orient="auto"><path d="M 10 1 L 1 4.5 L 10 8 L 7.8 4.5 Z" fill="#000000"/></marker>
+</defs>
+<path d="M 333.8 58 L 333.8 90" fill="none" stroke="#000000" stroke-width="0.9" marker-end="url(#tikz-arr-0)"/>
+<path d="M 333.8 136 C 333.8 158 173.2 158 173.2 180" fill="none" stroke="#000000" stroke-width="0.9" marker-end="url(#tikz-arr-0)"/>
+<path d="M 333.8 136 C 333.8 158 437.2 158 437.2 180" fill="none" stroke="#000000" stroke-width="0.9" marker-end="url(#tikz-arr-0)"/>
+<path d="M 173.2 224 C 173.2 240 333.8 240 333.8 256" fill="none" stroke="#000000" stroke-width="0.9" marker-end="url(#tikz-arr-0)"/>
+<path d="M 333.8 302 C 333.8 324 150.7 324 150.7 346 L 150.7 353.5" fill="none" stroke="#000000" stroke-width="0.9" marker-end="url(#tikz-arr-0)"/>
+<path d="M 333.8 302 C 333.8 324 539 324 539 346 L 539 353.5" fill="none" stroke="#000000" stroke-width="0.9" marker-end="url(#tikz-arr-0)"/>
+<path d="M 333.8 302 C 333.8 324 37.1 324 37.1 346 L 37.1 405 C 37.1 415 333.8 415 333.8 425" fill="none" stroke="#000000" stroke-width="0.9" marker-end="url(#tikz-arr-0)"/>
+<path d="M 333.8 302 C 333.8 324 355.9 324 355.9 346" fill="none" stroke="#000000" stroke-width="0.9" marker-end="url(#tikz-arr-0)"/>
+<path d="M 150.7 397.5 L 150.7 405 C 150.7 453 229.5 453 229.5 501" fill="none" stroke="#000000" stroke-width="0.9" marker-end="url(#tikz-arr-0)"/>
+<path d="M 355.9 405 C 355.9 415 433.1 415 433.1 425 L 433.1 469 C 433.1 485 438.2 485 438.2 501" fill="none" stroke="#000000" stroke-width="0.9" marker-end="url(#tikz-arr-0)"/>
+<rect x="197.2" y="14" width="273.3" height="44" fill="#ffffff" stroke="#000000" stroke-width="0.9"/>
+<text x="333.8" y="32.4" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="11.5" fill="#000000"><tspan x="333.8">camera_update_replay_controls (SQUARE</tspan><tspan x="333.8" dy="15">cycles 9 modes; UP/DOWN switch target car)</tspan></text>
+<polygon points="333.8,90 413.8,113 333.8,136 253.9,113" fill="#ffffff" stroke="#000000" stroke-width="0.9"/>
+<text x="333.8" y="116.9" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="11.5" fill="#000000"><tspan x="333.8">cam_mode (0..8)</tspan></text>
+<rect x="80.9" y="180" width="184.7" height="44" fill="#ffffff" stroke="#000000" stroke-width="0.9"/>
+<text x="173.2" y="198.4" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="11.5" fill="#000000"><tspan x="173.2">Match (lap % mod, track_pos)</tspan><tspan x="173.2" dy="15">against CameraEventList</tspan></text>
+<rect x="287.6" y="180" width="299.3" height="44" fill="#ffffff" stroke="#000000" stroke-width="0.9"/>
+<text x="437.2" y="198.4" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="11.5" fill="#000000"><tspan x="437.2">Select chase view or g_camera_car_presets[0..12]</tspan><tspan x="437.2" dy="15">(mode 3 -&gt; Preset 12 overhead)</tspan></text>
+<polygon points="333.8,256 444.5,279 333.8,302 223.2,279" fill="#ffffff" stroke="#000000" stroke-width="0.9"/>
+<text x="333.8" y="282.9" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="11.5" fill="#000000"><tspan x="333.8">CameraEvent type (0..3)</tspan></text>
+<rect x="59.1" y="353.5" width="183.1" height="44" fill="#ffffff" stroke="#000000" stroke-width="0.9"/>
+<text x="150.7" y="371.9" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="11.5" fill="#000000"><tspan x="150.7">Evaluate piecewise-linear or</tspan><tspan x="150.7" dy="15">Q24 cubic spline + FOV lerp</tspan></text>
+<rect x="469.5" y="353.5" width="139.1" height="44" fill="#ffffff" stroke="#000000" stroke-width="0.9"/>
+<text x="539" y="371.9" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="11.5" fill="#000000"><tspan x="539">Fixed world camera</tspan><tspan x="539" dy="15">position &amp; orientation</tspan></text>
+<rect x="256.6" y="425" width="154.5" height="44" fill="#ffffff" stroke="#000000" stroke-width="0.9"/>
+<text x="333.8" y="443.4" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="11.5" fill="#000000"><tspan x="333.8">Bind car-mounted</tspan><tspan x="333.8" dy="15">preset from event record</tspan></text>
+<rect x="264.3" y="346" width="183.3" height="59" fill="#ffffff" stroke="#000000" stroke-width="0.9"/>
+<text x="355.9" y="364.4" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="11.5" fill="#000000"><tspan x="355.9">Track car along spline;</tspan><tspan x="355.9" dy="15">projection = camera_distance</tspan><tspan x="355.9" dy="15">* 13824 / denom</tspan></text>
+<rect x="170.9" y="501" width="326" height="44" fill="#ffffff" stroke="#000000" stroke-width="0.9"/>
+<text x="333.8" y="519.4" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="11.5" fill="#000000"><tspan x="333.8">camera_set_rotation_from_direction: COP2</tspan><tspan x="333.8" dy="15">LZCS/LZCR normalize -&gt; fixed_sqrt -&gt; camera matrix</tspan></text>
+<rect x="198" y="149.5" width="111" height="17" rx="1.5" fill="#ffffff" stroke="none"/>
+<text x="253.5" y="161.4" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="10" font-style="italic" fill="#000000"><tspan x="253.5">8 (Trackside event)</tspan></text>
+<rect x="328.1" y="143" width="114.8" height="30" rx="1.5" fill="#ffffff" stroke="none"/>
+<text x="385.5" y="154.9" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="10" font-style="italic" fill="#000000"><tspan x="385.5">0..7 (Car-mounted /</tspan><tspan x="385.5" dy="13">Chase / Overhead)</tspan></text>
+<rect x="194.9" y="315.5" width="94.8" height="17" rx="1.5" fill="#ffffff" stroke="none"/>
+<text x="242.3" y="327.4" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="10" font-style="italic" fill="#000000"><tspan x="242.3">0: Tracking path</tspan></text>
+<rect x="394.2" y="315.5" width="84.5" height="17" rx="1.5" fill="#ffffff" stroke="none"/>
+<text x="436.4" y="327.4" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="10" font-style="italic" fill="#000000"><tspan x="436.4">1: Fixed world</tspan></text>
+<rect x="22" y="328" width="76.8" height="17" rx="1.5" fill="#ffffff" stroke="none"/>
+<text x="60.4" y="339.9" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="10" font-style="italic" fill="#000000"><tspan x="60.4">2: Car preset</tspan></text>
+<rect x="291.7" y="231.5" width="106.3" height="17" rx="1.5" fill="#ffffff" stroke="none"/>
+<text x="344.9" y="243.4" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="10" font-style="italic" fill="#000000"><tspan x="344.9">3: Auto-zoom path</tspan></text>
+</svg>
+</div>
+</figure>
+<p>In <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/camera/camera_path.c#L151"><code>camera_update_viewport()</code></a>, after computing the target pose, the camera derives frame velocity
+<code>delta = pos - prev</code>, normalizes the direction vector with <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/render/resident_font_and_math.c#L44"><code>normalize_scaled_vector()</code></a>, extracts
+Euler angles via <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/render/resident_font_and_math.c#L1085"><code>matrix_to_rot()</code></a>, and caches forward (<code>axis_z</code>) and right (<code>axis_x</code>) unit vectors
+consumed by 3D audio panning and Doppler calculations. Inside <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/camera/camera_path.c#L653"><code>camera_set_rotation_from_direction()</code></a>,
+32-bit direction vectors are shifted into 15-bit precision using PlayStation GTE&#39;s hardware
+leading-zero counter (<code>LZCS</code>/<code>LZCR</code>) ahead of <code>fixed_sqrt</code> so distant telephoto trackside cameras
+never lose angular precision or overflow 32-bit squares.</p>
+<p class="evidence-block"><span class="evidence-label">Sources:</span> <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/camera/input_stream.c"><code>src/OVL0_RACE/camera/input_stream.c</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/camera/race_input_control.c"><code>src/OVL0_RACE/camera/race_input_control.c</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/camera/camera_path.c"><code>src/OVL0_RACE/camera/camera_path.c</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/camera/camera_presets.c"><code>src/OVL0_RACE/camera/camera_presets.c</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/physics/car_update_control_and_recording.c"><code>src/OVL0_RACE/physics/car_update_control_and_recording.c</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/physics/car_update_control_and_recording.c#L924"><code>race_interpolate_recorded_car_pose()</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/render/race_simulation_and_audio.c"><code>src/OVL0_RACE/render/race_simulation_and_audio.c</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/render/race_simulation_and_audio.c#L57"><code>race_render_car_lod_for_view()</code></a>.</p>
+</article>
+<footer class="running-foot">
+<a class="foot-prev" href="systems--hud-and-telemetry.html">&larr; 12. Race HUD, gauges, telemetry, and result overlays</a>
+<a class="foot-center" href="../index.html#contents">Contents</a>
+<a class="foot-next" href="systems--vehicle-dynamics.html">14. Vehicle dynamics &rarr;</a>
+</footer>
+</main>
+</body>
+</html>

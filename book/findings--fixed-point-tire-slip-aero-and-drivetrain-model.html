@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fixed-point tire slip, aerodynamics, drivetrain topologies, and ABS/TCS | Gran Turismo 2 Technical Reference</title>
+<meta name="description" content="Every vehicle in Gran Turismo 2 runs through one integer fixed-point dynamics pipeline inside OVL0_RACE (30 Hz NTSC / 25 Hz PAL) using Q12 (1.0 = 4096)...">
+<meta name="robots" content="index, follow">
+<link rel="canonical" href="https://virtualonno.github.io/turismo2/book/findings--fixed-point-tire-slip-aero-and-drivetrain-model.html">
+<meta property="og:url" content="https://virtualonno.github.io/turismo2/book/findings--fixed-point-tire-slip-aero-and-drivetrain-model.html">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Fixed-point tire slip, aerodynamics, drivetrain topologies, and ABS/TCS | Gran Turismo 2 Technical Reference">
+<meta property="og:description" content="Every vehicle in Gran Turismo 2 runs through one integer fixed-point dynamics pipeline inside OVL0_RACE (30 Hz NTSC / 25 Hz PAL) using Q12 (1.0 = 4096)...">
+<meta property="og:image" content="https://virtualonno.github.io/turismo2/assets/social-preview.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Fixed-point tire slip, aerodynamics, drivetrain topologies, and ABS/TCS | Gran Turismo 2 Technical Reference">
+<meta name="twitter:description" content="Every vehicle in Gran Turismo 2 runs through one integer fixed-point dynamics pipeline inside OVL0_RACE (30 Hz NTSC / 25 Hz PAL) using Q12 (1.0 = 4096)...">
+<meta name="twitter:image" content="https://virtualonno.github.io/turismo2/assets/social-preview.png">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"TechArticle","headline":"Fixed-point tire slip, aerodynamics, drivetrain topologies, and ABS/TCS","description":"Every vehicle in Gran Turismo 2 runs through one integer fixed-point dynamics pipeline inside OVL0_RACE (30 Hz NTSC / 25 Hz PAL) using Q12 (1.0 = 4096)...","url":"https://virtualonno.github.io/turismo2/book/findings--fixed-point-tire-slip-aero-and-drivetrain-model.html","isPartOf":{"@type":"WebSite","name":"Gran Turismo 2","url":"https://virtualonno.github.io/turismo2/"},"image":"https://virtualonno.github.io/turismo2/assets/social-preview.png","dateModified":"2027-01-01T19:59:09Z"},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Gran Turismo 2","item":"https://virtualonno.github.io/turismo2/"},{"@type":"ListItem","position":2,"name":"Investigations and findings"},{"@type":"ListItem","position":3,"name":"Fixed-point tire slip, aerodynamics, drivetrain topologies, and ABS/TCS","item":"https://virtualonno.github.io/turismo2/book/findings--fixed-point-tire-slip-aero-and-drivetrain-model.html"}]}]}</script>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main class="page">
+<header class="running-head">
+<a href="../index.html#contents">&larr; Contents</a>
+<span class="running-title">Chapter 34. Fixed-point tire slip, aerodynamics, drivetrain topologies, and ABS/TCS</span>
+</header>
+<header class="chapter-head">
+<p class="chapter-label">Chapter 34</p>
+<h1 id="fixed-point-tire-slip-aerodynamics-drivetrain-topologies-and-abstcs">Fixed-point tire slip, aerodynamics, drivetrain topologies, and ABS/TCS</h1>
+</header>
+<section class="chapter-lead">
+<p>Every vehicle in Gran Turismo 2 runs through one integer fixed-point dynamics pipeline inside
+<code>OVL0_RACE</code> (<code>30 Hz</code> NTSC / <code>25 Hz</code> PAL) using Q12 (<code>1.0 = 4096</code>) forces, angles, and velocities
+paired with Q16 (<code>1.0 = 65536</code>) timesteps. Reconstructing the full tire, drivetrain, aerodynamic,
+and driver-aid chain across all six retail discs uncovers five foundational contracts—including a
+major regional physics divergence between Japanese and Western discs: a closed-form longitudinal
+slip solver whose low-speed deadband tightens by <strong>8.11×</strong> outside Japan (<code>GT2_SLIP_THRESHOLD = 568</code>
+on Japan vs <code>70</code> on USA and Europe) alongside the <code>SCPS-10116</code> turbo boost reciprocal patch; a
+coupled friction-ellipse tire model where a shared-X lookup (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/physics/car_update_control_and_recording.c#L232"><code>race_interpolate_curve_pair()</code></a>)
+caps lateral force at <code>[-slip_curve_y, +slip_curve_y]</code> while ramping slip-angle authority across
+<code>1.0–10.0 km/h</code> and adding low-speed viscous lateral damping below <code>5.0 km/h</code>; seven distinct
+<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/include/car/race_car_data.h#L9"><code>CarDrivetrainType</code></a> topologies converting driven-axle speeds through the Q12 <code>1 / (2*pi)</code> factor
+<code>652</code>; a shared aerodynamic pressure scaler (<code>race_aero_force_base = 1024</code>) that slashes <strong>both</strong>
+drag and front/rear downforce by <strong>75%</strong> at full slipstream; and proportional ABS and TCS
+controllers with yaw-deficit brake modulation, lateral-slip front-wheel brake injection, and
+drivetrain-filtered throttle cuts.</p>
+</section>
+<nav class="chapter-toc" aria-label="Chapter contents">
+<p class="chapter-toc-title">Contents</p>
+<ol>
+<li><a href="#summary-of-findings">Summary of findings</a></li>
+<li><a href="#single-tick-simulation-order-and-q12q16-fixed-point-equations">Single-tick simulation order and Q12/Q16 fixed-point equations</a></li>
+<li><a href="#longitudinal-slip-ratios-the-811-jp-vs-western-deadband-and-turbo-deltas">Longitudinal slip ratios, the 8.11× JP vs Western deadband, and turbo deltas</a></li>
+<li><a href="#paired-friction-ellipse-curves-and-lateral-slip-angle-dynamics">Paired friction-ellipse curves and lateral slip-angle dynamics</a></li>
+<li><a href="#seven-drivetrain-topologies-1--2pi-rpm-coupling-and-attesa-derating">Seven drivetrain topologies, 1 / (2*pi) RPM coupling, and ATTESA derating</a></li>
+<li><a href="#aerodynamics-and-the-75-slipstream-drag-and-downforce-cut">Aerodynamics and the 75% slipstream drag and downforce cut</a></li>
+<li><a href="#proportional-abs-yaw-stabilizing-brake-injection-and-tcs">Proportional ABS, yaw-stabilizing brake injection, and TCS</a></li>
+</ol>
+</nav>
+<article class="prose chapter-prose" style="--ch-prefix: &quot;34.&quot;;">
+<h2 id="summary-of-findings">Summary of findings</h2>
+<div class="table-wrap">
+<table>
+<thead>
+<tr><th>Subsystem</th><th>Core fixed-point equation or branch</th><th>Quantitative contract / regional delta</th><th>Scope</th></tr>
+</thead>
+<tbody>
+<tr><td>Longitudinal tire slip &amp; JP/West deadband</td><td><a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/physics/car_drivetrain_tires_and_sim_init.c#L118"><code>race_car_compute_longitudinal_slip_ratios()</code></a> tests <code>|speed| &lt;= GT2_SLIP_THRESHOLD</code>, then scales <code>|v| &lt; 22760</code> (<code>20 km/h</code>) by <code>(v * 737) &gt;&gt; 12</code></td><td><strong>JP <code>GT2_SLIP_THRESHOLD = 568</code> (<code>0.50 km/h</code>) vs US/EU <code>70</code> (<code>0.06 km/h</code>) — 8.11× tighter Western deadband</strong></td><td>JP vs US/EU</td></tr>
+<tr><td>Turbo boost normalization delta</td><td><a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/physics/car_transmission_and_engine.c#L335"><code>race_compute_engine_output()</code></a> scales <code>car-&gt;boost_gain - GT2_BOOST_GAIN_BIAS</code> by <code>GT2_BOOST_TORQUE_FACTOR</code> below <code>torque == 2352</code></td><td><code>japan/arcade</code> (<code>4096</code>, <code>2352</code>, <code>&gt;&gt; 16</code>) creates a <code>3.03×</code> step jump at <code>torque = 2352</code>; all 5 later discs fix to (<code>3072</code>, <code>7133</code>, <code>&gt;&gt; 17</code>)</td><td>Wave 1 vs 2–3</td></tr>
+<tr><td>Paired friction-ellipse &amp; lateral slip</td><td><a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/physics/car_update_control_and_recording.c#L232"><code>race_interpolate_curve_pair()</code></a> outputs longitudinal <code>force</code> + lateral cap <code>slip_curve_y</code>; <code>slip_gain</code> ramps <code>1.0–10.0 km/h</code>; viscous damper <code>&lt; 5.0 km/h</code></td><td>Odd-symmetric quadrant fold <code>[-2048..2048] -&gt; [0..1024]</code> (<code>0..90°</code>); lateral force strictly clamped to <code>[-slip_curve_y, +slip_curve_y]</code></td><td>All 6 discs</td></tr>
+<tr><td>Seven drivetrain topologies (<code>0..6</code>)</td><td><a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/physics/car_drivetrain_tires_and_sim_init.c#L70"><code>race_engine_speed_from_driven_axles()</code></a> + <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/physics/car_wheel_update.c#L224"><code>race_update_axle_drive_torques_and_speeds()</code></a> dispatch <code>CAR_DRIVE_RWD</code>..<code>CAR_DRIVE_AWD_TORQUE_SPLIT</code></td><td>Engine speed converts axle speed via <code>652 / 4096 ≈ 1 / (2*pi)</code> and <code>* 60 &gt;&gt; 12</code> to RPM; ATTESA (<code>5</code>) derates center transfer by <code>|lateral_load|</code> down to <code>0.25×</code></td><td>All 6 discs</td></tr>
+<tr><td>Aerodynamics &amp; 75% slipstream cut</td><td><code>race_aero_force_base = (2 &lt;&lt; 12) / 8 = 1024</code> (<code>0.25</code> Q12) drives one <code>aero_scale</code> for drag and both axles&#39; downforce</td><td>Full draft (<code>slipstream_level = 4096</code>) cuts drag <strong>and</strong> front/rear downforce to <code>25%</code> (<code>-75%</code>); decays at <code>-dt / 64</code> when out of tow</td><td>All 6 discs</td></tr>
+<tr><td>Proportional ABS &amp; TCS controllers</td><td><a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/physics/car_update_control_and_recording.c#L308"><code>car_adjust_wheel_limits()</code></a> scales active <code>brake_input</code> (floored at <code>1</code>) + injects outside-front brake; <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/physics/car_update_control_and_recording.c#L376"><code>car_apply_traction_control()</code></a> scales <code>throttle_demand</code></td><td>ABS never zeros an active brake input (<code>!v -&gt; v = 1</code>); TCS skips front axle on RWD <strong>and</strong> ATTESA (<code>CAR_DRIVE_AWD_REAR_VARIABLE</code>)</td><td>All 6 discs</td></tr>
+</tbody>
+</table>
+</div>
+<h2 id="single-tick-simulation-order-and-q12q16-fixed-point-equations">Single-tick simulation order and Q12/Q16 fixed-point equations</h2>
+<p>All physical speeds in <code>OVL0_RACE</code> use Q12 meters per second (<code>4096 = 1.0 m/s</code>), giving
+<code>1.0 km/h = 4096 * 1000 / 3600 = 1137.78 ≈ 1138</code>. Every 30 Hz NTSC (<code>dt = 2184</code> Q16 = <code>33.325 ms</code>)
+or 25 Hz PAL (<code>dt = 2621</code> Q16 = <code>39.993 ms</code>) tick executes one deterministic multi-pass pipeline
+across <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/physics/car_update_control_and_recording.c#L471"><code>race_update_car_control_inputs()</code></a> (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/physics/car_update_control_and_recording.c"><code>src/OVL0_RACE/physics/car_update_control_and_recording.c</code></a>)
+and <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/physics/car_drivetrain_tires_and_sim_init.c#L529"><code>race_update_drivetrains_and_tire_forces()</code></a> (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/physics/car_drivetrain_tires_and_sim_init.c"><code>src/OVL0_RACE/physics/car_drivetrain_tires_and_sim_init.c</code></a>),
+staging intermediate per-car vectors inside the 892-byte Scratchpad <code>DRIVE_SCRATCH</code> workspace.</p>
+<figure class="diagram-figure dsl-timing">
+<div class="diagram-scroll" tabindex="0">
+<svg class="tikz-diagram tikz-dsl" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 686.3 515.2" width="686.3" height="515.2" role="img" aria-label="Per-tick vehicle physics pass order (race_update_car_control_inputs -&gt; race_update_drivetrains_and_tire_forces)">
+<defs>
+<marker id="tm-arr-0" viewBox="0 0 10 9" refX="8.5" refY="4.5" markerWidth="6.5" markerHeight="5.5" orient="auto"><path d="M 0 1 L 9 4.5 L 0 8 L 2.2 4.5 Z" fill="#000000"/></marker>
+</defs>
+<text x="343.2" y="18" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="12" font-weight="700" fill="#000000">Per-tick vehicle physics pass order (race_update_car_control_inputs</text>
+<text x="343.2" y="34" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="12" font-weight="700" fill="#000000">-&gt; race_update_drivetrains_and_tire_forces)</text>
+<line x1="124.3" y1="66" x2="124.3" y2="491.2" stroke="#d0d0d0" stroke-width="0.7" stroke-dasharray="2,3"/>
+<text x="124.3" y="60" text-anchor="middle" font-family='"CMU Typewriter Text", "Latin Modern Mono", "Consolas", "Courier New", monospace' font-size="8.5" fill="#333333">0</text>
+<line x1="232.3" y1="66" x2="232.3" y2="491.2" stroke="#d0d0d0" stroke-width="0.7" stroke-dasharray="2,3"/>
+<text x="232.3" y="60" text-anchor="middle" font-family='"CMU Typewriter Text", "Latin Modern Mono", "Consolas", "Courier New", monospace' font-size="8.5" fill="#333333">2</text>
+<line x1="340.3" y1="66" x2="340.3" y2="491.2" stroke="#d0d0d0" stroke-width="0.7" stroke-dasharray="2,3"/>
+<text x="340.3" y="60" text-anchor="middle" font-family='"CMU Typewriter Text", "Latin Modern Mono", "Consolas", "Courier New", monospace' font-size="8.5" fill="#333333">4</text>
+<line x1="448.3" y1="66" x2="448.3" y2="491.2" stroke="#d0d0d0" stroke-width="0.7" stroke-dasharray="2,3"/>
+<text x="448.3" y="60" text-anchor="middle" font-family='"CMU Typewriter Text", "Latin Modern Mono", "Consolas", "Courier New", monospace' font-size="8.5" fill="#333333">6</text>
+<line x1="556.3" y1="66" x2="556.3" y2="491.2" stroke="#d0d0d0" stroke-width="0.7" stroke-dasharray="2,3"/>
+<text x="556.3" y="60" text-anchor="middle" font-family='"CMU Typewriter Text", "Latin Modern Mono", "Consolas", "Courier New", monospace' font-size="8.5" fill="#333333">8</text>
+<line x1="664.3" y1="66" x2="664.3" y2="491.2" stroke="#d0d0d0" stroke-width="0.7" stroke-dasharray="2,3"/>
+<text x="664.3" y="60" text-anchor="middle" font-family='"CMU Typewriter Text", "Latin Modern Mono", "Consolas", "Courier New", monospace' font-size="8.5" fill="#333333">10</text>
+<text x="664.3" y="506.2" text-anchor="end" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="9" font-style="italic" fill="#444444">(stage index)</text>
+<line x1="12" y1="66" x2="664.3" y2="66" stroke="#000000" stroke-width="0.6"/>
+<text x="114.3" y="122.2" text-anchor="end" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="10" font-weight="700" fill="#000000">Pre-input &amp; Aero</text>
+<line x1="12" y1="169.2" x2="664.3" y2="169.2" stroke="#000000" stroke-width="0.6"/>
+<text x="114.3" y="225.4" text-anchor="end" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="10" font-weight="700" fill="#000000">Input &amp; Steering</text>
+<line x1="12" y1="272.4" x2="664.3" y2="272.4" stroke="#000000" stroke-width="0.6"/>
+<text x="114.3" y="339.8" text-anchor="end" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="10" font-weight="700" fill="#000000">Slip &amp; Driver Aids</text>
+<line x1="12" y1="386.8" x2="664.3" y2="386.8" stroke="#000000" stroke-width="0.6"/>
+<text x="114.3" y="468.2" text-anchor="end" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="10" font-weight="700" fill="#000000">Force &amp; Drivetrain</text>
+<line x1="12" y1="491.2" x2="664.3" y2="491.2" stroke="#000000" stroke-width="0.8"/>
+<rect x="124.3" y="105.2" width="75.6" height="28" fill="#f0f0f0" stroke="#000000" stroke-width="1.0"/>
+<text x="162.1" y="122.2" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="8.5" font-weight="700" fill="#000000">1</text>
+<rect x="199.9" y="105.2" width="75.6" height="28" fill="#ffffff" stroke="#000000" stroke-width="1.0"/>
+<text x="237.7" y="122.2" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="8.5" font-weight="700" fill="#000000">2</text>
+<rect x="275.5" y="208.4" width="86.4" height="28" fill="#f0f0f0" stroke="#000000" stroke-width="1.0"/>
+<text x="318.7" y="225.4" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="8.5" font-weight="700" fill="#000000">3</text>
+<rect x="361.9" y="322.8" width="75.6" height="28" fill="#dcdcdc" stroke="#000000" stroke-width="1.0"/>
+<text x="399.7" y="339.8" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="8.5" font-weight="700" fill="#000000">4</text>
+<rect x="437.5" y="322.8" width="75.6" height="28" fill="#dcdcdc" stroke="#000000" stroke-width="1.0"/>
+<text x="475.3" y="339.8" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="8.5" font-weight="700" fill="#000000">5</text>
+<rect x="513.1" y="451.2" width="75.6" height="28" fill="#f0f0f0" stroke="#000000" stroke-width="1.0"/>
+<text x="550.9" y="468.2" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="8.5" font-weight="700" fill="#000000">6</text>
+<rect x="588.7" y="451.2" width="75.6" height="28" fill="#ffffff" stroke="#000000" stroke-width="1.0"/>
+<text x="626.5" y="468.2" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="8.5" font-weight="700" fill="#000000">7</text>
+<path d="M 193.9 133.2 L 193.9 153.2 L 205.9 153.2 L 205.9 133.2" fill="none" stroke="#000000" stroke-width="0.9" stroke-dasharray="3,2" marker-end="url(#tm-arr-0)"/>
+<rect x="213.9" y="146.2" width="64.3" height="14" rx="2" fill="#ffffff" fill-opacity="0.96"/>
+<text x="246.1" y="156.2" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="8.6" font-style="italic" fill="#000000">contact load</text>
+<path d="M 355.9 236.4 L 355.9 256.4 L 367.9 256.4 L 367.9 322.8" fill="none" stroke="#000000" stroke-width="0.9" stroke-dasharray="3,2" marker-end="url(#tm-arr-0)"/>
+<rect x="375.9" y="249.4" width="91" height="14" rx="2" fill="#ffffff" fill-opacity="0.96"/>
+<text x="421.4" y="259.4" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="8.6" font-style="italic" fill="#000000">DRIVE_SCRATCH</text>
+<path d="M 507.1 350.8 L 507.1 370.8 L 519.1 370.8 L 519.1 451.2" fill="none" stroke="#000000" stroke-width="0.9" stroke-dasharray="3,2" marker-end="url(#tm-arr-0)"/>
+<rect x="527.1" y="363.8" width="79.2" height="14" rx="2" fill="#ffffff" fill-opacity="0.96"/>
+<text x="566.7" y="373.8" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="8.6" font-style="italic" fill="#000000">clamped pedals</text>
+<line x1="162.1" y1="105.2" x2="162.1" y2="93.2" stroke="#555555" stroke-width="0.8"/>
+<rect x="124.3" y="74" width="200.1" height="19.2" rx="2" fill="#ffffff" fill-opacity="0.96" stroke="#888888" stroke-width="0.7"/>
+<text x="130.3" y="85.3" text-anchor="start" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="8.6" fill="#000000">1. 1. dt, aero drag/downforce, engine curve</text>
+<path d="M 237.7 105.2 L 237.7 99.2 L 342.4 99.2 L 342.4 93.2" fill="none" stroke="#555555" stroke-width="0.8"/>
+<rect x="334.4" y="74" width="190.1" height="19.2" rx="2" fill="#ffffff" fill-opacity="0.96" stroke="#888888" stroke-width="0.7"/>
+<text x="340.4" y="85.3" text-anchor="start" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="8.6" fill="#000000">2. 2. Tire wear/grip &amp; wheel slip angles</text>
+<line x1="318.7" y1="208.4" x2="318.7" y2="196.4" stroke="#555555" stroke-width="0.8"/>
+<rect x="210.2" y="177.2" width="217" height="19.2" rx="2" fill="#ffffff" fill-opacity="0.96" stroke="#888888" stroke-width="0.7"/>
+<text x="216.2" y="188.5" text-anchor="start" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="8.6" fill="#000000">3. 3. Pad/AI inputs, Ackermann + toe, cos/sin</text>
+<line x1="399.7" y1="322.8" x2="399.7" y2="310.8" stroke="#555555" stroke-width="0.8"/>
+<rect x="377.9" y="280.4" width="140.2" height="30.4" rx="2" fill="#ffffff" fill-opacity="0.96" stroke="#888888" stroke-width="0.7"/>
+<text x="383.9" y="291.7" text-anchor="start" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="8.6" fill="#000000">4. 4. Longitudinal slip ratios</text>
+<text x="383.9" y="302.9" text-anchor="start" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="8.6" fill="#000000">(GT2_SLIP_THRESHOLD)</text>
+<path d="M 475.3 322.8 L 475.3 311.2 L 349.9 311.2 L 349.9 299.6" fill="none" stroke="#555555" stroke-width="0.8"/>
+<rect x="159.1" y="280.4" width="198.8" height="19.2" rx="2" fill="#ffffff" fill-opacity="0.96" stroke="#888888" stroke-width="0.7"/>
+<text x="165.1" y="291.7" text-anchor="start" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="8.6" fill="#000000">5. 5. Yaw deficit, lateral slip, TCS &amp; ABS</text>
+<path d="M 550.9 451.2 L 550.9 445.2 L 501.1 445.2 L 501.1 439.2" fill="none" stroke="#555555" stroke-width="0.8"/>
+<rect x="267.4" y="420" width="241.7" height="19.2" rx="2" fill="#ffffff" fill-opacity="0.96" stroke="#888888" stroke-width="0.7"/>
+<text x="273.4" y="431.3" text-anchor="start" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="8.6" fill="#000000">6. 6. Paired curves, friction ellipse, long/lat forces</text>
+<path d="M 626.5 451.2 L 626.5 432.6 L 501.1 432.6 L 501.1 414" fill="none" stroke="#555555" stroke-width="0.8"/>
+<rect x="266.7" y="394.8" width="242.4" height="19.2" rx="2" fill="#ffffff" fill-opacity="0.96" stroke="#888888" stroke-width="0.7"/>
+<text x="272.7" y="406.1" text-anchor="start" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="8.6" fill="#000000">7. 7. Wheel speeds, 7-mode axles, RPM &amp; gear shift</text>
+</svg>
+</div>
+<figcaption><strong>Figure 34.1:</strong> Sequential pass order for all active cars on one physics tick; Scratchpad DRIVE_SCRATCH carries wheel trig (cos/sin steer), longitudinal slip ratios, yaw deficit, lateral slip, and axle drive/brake torques across stages.</figcaption>
+</figure>
+<div class="math-block" tabindex="0">
+<div class="math-row"><span class="math-label">wheel_proj_vel:</span> <math xmlns="http://www.w3.org/1998/Math/MathML" display="block" aria-label="v_w = ((cos(delta) * v_x) &gt;&gt; 12) - ((sin(delta) * v_z) &gt;&gt; 12)"><mrow><msub><mi>v</mi><mi>w</mi></msub><mo>=</mo><mrow><mrow><mo>(</mo><mrow><mrow><mo>(</mo><mrow><mrow><mi mathvariant="normal">cos</mi><mo>(</mo><mi>δ</mi><mo>)</mo></mrow><mo>·</mo><msub><mi>v</mi><mi>x</mi></msub></mrow><mo>)</mo></mrow><mo>&gt;&gt;</mo><mn>12</mn></mrow><mo>)</mo></mrow><mo>−</mo><mrow><mo>(</mo><mrow><mrow><mo>(</mo><mrow><mrow><mi mathvariant="normal">sin</mi><mo>(</mo><mi>δ</mi><mo>)</mo></mrow><mo>·</mo><msub><mi>v</mi><mi>z</mi></msub></mrow><mo>)</mo></mrow><mo>&gt;&gt;</mo><mn>12</mn></mrow><mo>)</mo></mrow></mrow></mrow></math></div>
+<div class="math-row"><span class="math-label">long_slip_ratio:</span> <math xmlns="http://www.w3.org/1998/Math/MathML" display="block" aria-label="s_long = clamp(floor(frac((k_s * (v_w - v_wheel)) &lt;&lt; 12, v_ref)), -4096, 4096)"><mrow><msub><mi>s</mi><mi>long</mi></msub><mo>=</mo><mrow><mi mathvariant="normal">clamp</mi><mo>(</mo><mrow><mo>⌊</mo><mfrac><mrow><mrow><mo>(</mo><mrow><msub><mi>k</mi><mi>s</mi></msub><mo>·</mo><mrow><mo>(</mo><mrow><msub><mi>v</mi><mi>w</mi></msub><mo>−</mo><msub><mi>v</mi><mi>wheel</mi></msub></mrow><mo>)</mo></mrow></mrow><mo>)</mo></mrow><mo>&lt;&lt;</mo><mn>12</mn></mrow><msub><mi>v</mi><mi>ref</mi></msub></mfrac><mo>⌋</mo></mrow><mo>,</mo><mrow><mo>−</mo><mn>4096</mn></mrow><mo>,</mo><mn>4096</mn><mo>)</mo></mrow></mrow></math></div>
+<div class="math-row"><span class="math-label">low_speed_atten:</span> <math xmlns="http://www.w3.org/1998/Math/MathML" display="block" aria-label="s_eff = ((((abs(v_ref) * 737) &gt;&gt; 12) * s_long) &gt;&gt; 12)"><mrow><msub><mi>s</mi><mi>eff</mi></msub><mo>=</mo><mrow><mo>(</mo><mrow><mrow><mo>(</mo><mrow><mrow><mo>(</mo><mrow><mrow><mo>(</mo><mrow><mrow><mi mathvariant="normal">abs</mi><mo>(</mo><msub><mi>v</mi><mi>ref</mi></msub><mo>)</mo></mrow><mo>·</mo><mn>737</mn></mrow><mo>)</mo></mrow><mo>&gt;&gt;</mo><mn>12</mn></mrow><mo>)</mo></mrow><mo>·</mo><msub><mi>s</mi><mi>long</mi></msub></mrow><mo>)</mo></mrow><mo>&gt;&gt;</mo><mn>12</mn></mrow><mo>)</mo></mrow></mrow></math></div>
+<div class="math-row"><span class="math-label">lat_weight_ramp:</span> <math xmlns="http://www.w3.org/1998/Math/MathML" display="block" aria-label="w_lat = clamp(((v_planar - 1138) * 1638) &gt;&gt; 12, 0, 4096)"><mrow><msub><mi>w</mi><mi>lat</mi></msub><mo>=</mo><mrow><mi mathvariant="normal">clamp</mi><mo>(</mo><mrow><mrow><mo>(</mo><mrow><mrow><mo>(</mo><mrow><msub><mi>v</mi><mi>planar</mi></msub><mo>−</mo><mn>1138</mn></mrow><mo>)</mo></mrow><mo>·</mo><mn>1638</mn></mrow><mo>)</mo></mrow><mo>&gt;&gt;</mo><mn>12</mn></mrow><mo>,</mo><mn>0</mn><mo>,</mo><mn>4096</mn><mo>)</mo></mrow></mrow></math></div>
+<div class="math-row"><span class="math-label">engine_speed_q12:</span> <math xmlns="http://www.w3.org/1998/Math/MathML" display="block" aria-label="omega_e = (652 * ((gear_ratio * v_driven) &gt;&gt; 12)) &gt;&gt; 12"><mrow><msub><mi>ω</mi><mi>e</mi></msub><mo>=</mo><mrow><mrow><mo>(</mo><mrow><mn>652</mn><mo>·</mo><mrow><mo>(</mo><mrow><mrow><mo>(</mo><mrow><msub><mi>gear</mi><mi>ratio</mi></msub><mo>·</mo><msub><mi>v</mi><mi>driven</mi></msub></mrow><mo>)</mo></mrow><mo>&gt;&gt;</mo><mn>12</mn></mrow><mo>)</mo></mrow></mrow><mo>)</mo></mrow><mo>&gt;&gt;</mo><mn>12</mn></mrow></mrow></math></div>
+<div class="math-row"><span class="math-label">aero_slipstream:</span> <math xmlns="http://www.w3.org/1998/Math/MathML" display="block" aria-label="q_eff = ((1024 + ((3072 * (4096 - s_draft)) &gt;&gt; 12)) * q_dyn) &gt;&gt; 12"><mrow><msub><mi>q</mi><mi>eff</mi></msub><mo>=</mo><mrow><mrow><mo>(</mo><mrow><mrow><mo>(</mo><mrow><mn>1024</mn><mo>+</mo><mrow><mo>(</mo><mrow><mrow><mo>(</mo><mrow><mn>3072</mn><mo>·</mo><mrow><mo>(</mo><mrow><mn>4096</mn><mo>−</mo><msub><mi>s</mi><mi>draft</mi></msub></mrow><mo>)</mo></mrow></mrow><mo>)</mo></mrow><mo>&gt;&gt;</mo><mn>12</mn></mrow><mo>)</mo></mrow></mrow><mo>)</mo></mrow><mo>·</mo><msub><mi>q</mi><mi>dyn</mi></msub></mrow><mo>)</mo></mrow><mo>&gt;&gt;</mo><mn>12</mn></mrow></mrow></math></div>
+<div class="math-row"><span class="math-label">abs_brake_scale:</span> <math xmlns="http://www.w3.org/1998/Math/MathML" display="block" aria-label="b_out = max(1, (clamp((b_gain * (4096 - (((s_long - limit_i) * a_i) &gt;&gt; 12))) &gt;&gt; 12, 0, 4096) * b_in) &gt;&gt; 12)"><mrow><msub><mi>b</mi><mi>out</mi></msub><mo>=</mo><mrow><mi mathvariant="normal">max</mi><mo>(</mo><mn>1</mn><mo>,</mo><mrow><mrow><mo>(</mo><mrow><mrow><mi mathvariant="normal">clamp</mi><mo>(</mo><mrow><mrow><mo>(</mo><mrow><msub><mi>b</mi><mi>gain</mi></msub><mo>·</mo><mrow><mo>(</mo><mrow><mn>4096</mn><mo>−</mo><mrow><mo>(</mo><mrow><mrow><mo>(</mo><mrow><mrow><mo>(</mo><mrow><msub><mi>s</mi><mi>long</mi></msub><mo>−</mo><msub><mi>limit</mi><mi>i</mi></msub></mrow><mo>)</mo></mrow><mo>·</mo><msub><mi>a</mi><mi>i</mi></msub></mrow><mo>)</mo></mrow><mo>&gt;&gt;</mo><mn>12</mn></mrow><mo>)</mo></mrow></mrow><mo>)</mo></mrow></mrow><mo>)</mo></mrow><mo>&gt;&gt;</mo><mn>12</mn></mrow><mo>,</mo><mn>0</mn><mo>,</mo><mn>4096</mn><mo>)</mo></mrow><mo>·</mo><msub><mi>b</mi><mi>in</mi></msub></mrow><mo>)</mo></mrow><mo>&gt;&gt;</mo><mn>12</mn></mrow><mo>)</mo></mrow></mrow></math></div>
+<div class="math-row"><span class="math-label">tcs_throttle:</span> <math xmlns="http://www.w3.org/1998/Math/MathML" display="block" aria-label="t_out = (clamp((((s_min - s_thresh) * ((gain * (4096 - bias)) &gt;&gt; 12)) &gt;&gt; 12) + 4096, 0, 4096) * t_in) &gt;&gt; 12"><mrow><msub><mi>t</mi><mi>out</mi></msub><mo>=</mo><mrow><mrow><mo>(</mo><mrow><mrow><mi mathvariant="normal">clamp</mi><mo>(</mo><mrow><mrow><mo>(</mo><mrow><mrow><mo>(</mo><mrow><mrow><mo>(</mo><mrow><msub><mi>s</mi><mi mathvariant="normal">min</mi></msub><mo>−</mo><msub><mi>s</mi><mi>thresh</mi></msub></mrow><mo>)</mo></mrow><mo>·</mo><mrow><mo>(</mo><mrow><mrow><mo>(</mo><mrow><mi>gain</mi><mo>·</mo><mrow><mo>(</mo><mrow><mn>4096</mn><mo>−</mo><mi>bias</mi></mrow><mo>)</mo></mrow></mrow><mo>)</mo></mrow><mo>&gt;&gt;</mo><mn>12</mn></mrow><mo>)</mo></mrow></mrow><mo>)</mo></mrow><mo>&gt;&gt;</mo><mn>12</mn></mrow><mo>)</mo></mrow><mo>+</mo><mn>4096</mn></mrow><mo>,</mo><mn>0</mn><mo>,</mo><mn>4096</mn><mo>)</mo></mrow><mo>·</mo><msub><mi>t</mi><mi>in</mi></msub></mrow><mo>)</mo></mrow><mo>&gt;&gt;</mo><mn>12</mn></mrow></mrow></math></div>
+</div>
+<h2 id="longitudinal-slip-ratios-the-811-jp-vs-western-deadband-and-turbo-deltas">Longitudinal slip ratios, the 8.11× JP vs Western deadband, and turbo deltas</h2>
+<p><a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/physics/car_drivetrain_tires_and_sim_init.c#L118"><code>race_car_compute_longitudinal_slip_ratios()</code></a> (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/physics/car_drivetrain_tires_and_sim_init.c"><code>src/OVL0_RACE/physics/car_drivetrain_tires_and_sim_init.c</code></a>)
+projects each wheel&#39;s ground velocity <code>(velocity_x, velocity_z)</code> along the steered tire heading
+<code>(cos(steer), sin(steer))</code> precomputed into <code>DRIVE_SCRATCH</code>:
+<code>velocity = fixed_mul_q12_trunc(slip-&gt;z, wheel-&gt;velocity_x) - fixed_mul_q12_trunc(slip-&gt;x, wheel-&gt;velocity_z)</code>.
+It then compares <code>velocity</code> against the wheel&#39;s circumferential speed <code>speed = wheel-&gt;speed</code>
+across three regimes governed by the compile-time threshold <code>GT2_SLIP_THRESHOLD</code>
+(<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/include/gt2_race_config.h"><code>include/gt2_race_config.h</code></a>):</p>
+<ol>
+<li><strong>Near-zero wheel-speed deadband (<code>(unsigned int)(speed + T) &lt;= 2 * T</code>):</strong> When the wheel is effectively stationary or locked (<code>|speed| &lt;= T</code>), any nonzero ground velocity saturates <code>slip-&gt;ratio = 4096</code>, assigns <code>slip-&gt;direction = -1</code> (forward slide) or <code>+1</code> (reverse slide), and marks <code>slip-&gt;reference = -1</code> (braking reference = <code>velocity</code>). Equal speeds yield <code>0</code>.</li>
+<li><strong>Traction regime (<code>speed &gt; 0 &amp;&amp; velocity &lt;= speed</code>, or <code>speed &lt; 0 &amp;&amp; velocity &gt;= speed</code>):</strong> Divides <code>((long long)fixed_mul_q12_trunc(wheel-&gt;speed_factor, velocity - speed) &lt;&lt; 12)</code> by <code>speed</code> and marks <code>slip-&gt;reference = +1</code> (traction reference = <code>speed</code>).</li>
+<li><strong>Braking regime (ground speed exceeds wheel speed):</strong> Applies the identical deadband guard to <code>velocity</code> (<code>(unsigned int)(velocity + T) &lt;= 2 * T -&gt; ratio = 0</code>), else divides by <code>velocity</code> and marks <code>slip-&gt;reference = -1</code>.</li>
+</ol>
+<p>After clamping <code>slip-&gt;ratio</code> to <code>[-4096, +4096]</code>, the solver attenuates low-speed numerical
+stiffness whenever the active reference speed <code>|v_ref| &lt; 22,760</code> (<code>20.0 km/h</code>) by multiplying
+<code>slip-&gt;ratio</code> by <code>(v_ref * 737) &gt;&gt; 12</code> (since <code>22,760 * 737 / 4096 = 4,095.2 ≈ 4096</code>, producing
+a continuous linear ramp from <code>0</code> at rest to <code>1.0</code> at <code>20.0 km/h</code>).</p>
+<h3 id="japans-gt2_slip_threshold--568-is-811-wider-than-usaeuropes-70">Japan&#39;s <code>GT2_SLIP_THRESHOLD = 568</code> is 8.11× wider than USA/Europe&#39;s <code>70</code></h3>
+<p>In <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/include/gt2_race_config.h"><code>include/gt2_race_config.h</code></a>, both Japanese discs (<code>japan/arcade</code> <code>SCPS-10116</code>, <code>japan/sim</code>
+<code>SCPS-10117</code>) compile <code>GT2_SLIP_THRESHOLD = 568</code> (<code>0.499 km/h</code>, <code>0.139 m/s</code>), whereas all four
+Western discs (<code>usa/arcade</code>, <code>usa/sim</code>, <code>europe/arcade</code>, <code>europe/sim</code>) tighten it by <strong>8.11×</strong> to
+<code>GT2_SLIP_THRESHOLD = 70</code> (<code>0.062 km/h</code>, <code>0.017 m/s</code>). Between <code>0.06 km/h</code> and <code>0.50 km/h</code>—right
+at standing-start launch, hairpin lockup release, and license stop-line crawl—Japanese builds snap
+<code>slip-&gt;ratio</code> directly to the deadband saturation branch (<code>4096</code> before low-speed attenuation)
+while US and European builds continue evaluating the continuous quotient <code>(v_w - v_wheel) / v_ref</code>.</p>
+<p><em>Constructed worked trace:</em> evaluating <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/physics/car_drivetrain_tires_and_sim_init.c#L118"><code>race_car_compute_longitudinal_slip_ratios()</code></a> during a
+low-speed launch (<code>speed_factor = 4096</code>, ground speed <code>velocity = 100</code> Q12 = <code>0.088 km/h</code>,
+spinning wheel <code>speed</code> ramping from <code>50</code> to <code>1,000</code> Q12):</p>
+<div class="table-wrap">
+<table>
+<thead>
+<tr><th class="align-right">Wheel <code>speed</code> (Q12)</th><th class="align-right">Wheel speed (<code>km/h</code>)</th><th>Japan (<code>T = 568</code>) branch &amp; <code>ratio</code></th><th>US/EU (<code>T = 70</code>) branch &amp; <code>ratio</code></th><th>Divergence</th></tr>
+</thead>
+<tbody>
+<tr><td class="align-right"><code>50</code></td><td class="align-right"><code>0.044 km/h</code></td><td>Deadband (<code>|50| &lt;= 568</code>), <code>ref = -1</code>, atten <code>v=100</code> -&gt; <code>ratio = 17</code></td><td>Deadband (<code>|50| &lt;= 70</code>), <code>ref = -1</code>, atten <code>v=100</code> -&gt; <code>ratio = 17</code></td><td>Identical</td></tr>
+<tr><td class="align-right"><code>200</code></td><td class="align-right"><code>0.176 km/h</code></td><td><strong>Deadband</strong> (<code>|200| &lt;= 568</code>), <code>dir = +1</code>, <code>ref = -1</code> (brake sign!), <code>ratio = 17</code></td><td><strong>Traction</strong> (<code>200 &gt; 70</code>), <code>raw = -2048</code>, atten <code>v=200</code> -&gt; <code>ratio = -17</code>, <code>ref = +1</code></td><td>Opposite force channel (brake vs drive)</td></tr>
+<tr><td class="align-right"><code>500</code></td><td class="align-right"><code>0.439 km/h</code></td><td><strong>Deadband</strong> (<code>|500| &lt;= 568</code>), <code>ref = -1</code>, <code>ratio = 17</code></td><td><strong>Traction</strong> (<code>500 &gt; 70</code>), <code>raw = -3276</code>, atten <code>v=500</code> -&gt; <code>ratio = -71</code>, <code>ref = +1</code></td><td><code>4.18×</code> slip magnitude + opposite channel</td></tr>
+<tr><td class="align-right"><code>569</code></td><td class="align-right"><code>0.500 km/h</code></td><td>Exits deadband -&gt; Traction, <code>raw = -3376</code>, atten -&gt; <code>ratio = -84</code></td><td>Traction, <code>raw = -3376</code>, atten -&gt; <code>ratio = -84</code></td><td>Re-converges above <code>568</code></td></tr>
+</tbody>
+</table>
+</div>
+<p class="evidence-block"><span class="evidence-label">Sources:</span> <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/physics/car_drivetrain_tires_and_sim_init.c"><code>src/OVL0_RACE/physics/car_drivetrain_tires_and_sim_init.c</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/physics/car_drivetrain_tires_and_sim_init.c#L118"><code>race_car_compute_longitudinal_slip_ratios()</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/physics/car_drivetrain_tires_and_sim_init.c#L194"><code>race_update_longitudinal_slip_ratios()</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/include/gt2_race_config.h"><code>include/gt2_race_config.h</code></a>, <code>GT2_SLIP_THRESHOLD</code> <span class="evidence-scope">(japan-arcade; usa-arcade; japan-sim; europe-arcade; europe-sim; usa-sim &mdash; source, build-diff)</span>.</p>
+<h3 id="japanarcade-turbo-boost-step-discontinuity-vs-all-five-later-discs"><code>japan/arcade</code> turbo boost step discontinuity vs all five later discs</h3>
+<p>Separately, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/physics/car_transmission_and_engine.c#L335"><code>race_compute_engine_output()</code></a> (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/physics/car_transmission_and_engine.c"><code>src/OVL0_RACE/physics/car_transmission_and_engine.c</code></a>)
+computes turbo gauge/audio intensity <code>car-&gt;boost_level</code> from <code>val = car-&gt;boost_gain - GT2_BOOST_GAIN_BIAS</code>
+and <code>torque = race_compute_throttle_output(car, eff_throttle)</code>. Below <code>torque == 2352</code>, it scales
+<code>val</code> by <code>(torque * GT2_BOOST_TORQUE_FACTOR) &gt;&gt; 12</code> before squaring (<code>(level * level) &gt;&gt; GT2_BOOST_SQUARE_SHIFT</code>).
+On <code>japan/arcade</code> (<code>SCPS-10116</code>), <code>GT2_BOOST_TORQUE_FACTOR = 2352</code> instead of the Q12 reciprocal
+<code>4096^2 / 2352 = 7133</code>, causing a <code>3.03×</code> jump between <code>torque = 2351</code> (<code>level = val * 1350 &gt;&gt; 12</code>)
+and <code>torque = 2352</code> (<code>level = val</code>), paired with <code>GT2_BOOST_GAIN_BIAS = 4096</code> and
+<code>GT2_BOOST_SQUARE_SHIFT = 16</code>. Every subsequent disc (<code>usa/arcade</code>, <code>japan/sim</code>, <code>europe/arcade</code>,
+<code>europe/sim</code>, <code>usa/sim</code>) fixes all three constants to <code>GT2_BOOST_GAIN_BIAS = 3072</code>,
+<code>GT2_BOOST_TORQUE_FACTOR = 7133</code>, and <code>GT2_BOOST_SQUARE_SHIFT = 17</code>—restoring continuity at
+<code>torque = 2351</code> (<code>2351 * 7133 &gt;&gt; 12 = 4094</code> vs <code>4096</code> at <code>2352</code>).</p>
+<p class="evidence-block"><span class="evidence-label">Sources:</span> <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/physics/car_transmission_and_engine.c"><code>src/OVL0_RACE/physics/car_transmission_and_engine.c</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/physics/car_transmission_and_engine.c#L335"><code>race_compute_engine_output()</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/physics/car_transmission_and_engine.c#L314"><code>race_compute_throttle_output()</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/include/gt2_race_config.h"><code>include/gt2_race_config.h</code></a>, <code>GT2_BOOST_GAIN_BIAS</code>, <code>GT2_BOOST_TORQUE_FACTOR</code>, <code>GT2_BOOST_SQUARE_SHIFT</code> <span class="evidence-scope">(japan-arcade; usa-arcade; japan-sim; europe-arcade; europe-sim; usa-sim &mdash; source, build-diff)</span>.</p>
+<h2 id="paired-friction-ellipse-curves-and-lateral-slip-angle-dynamics">Paired friction-ellipse curves and lateral slip-angle dynamics</h2>
+<p>Gran Turismo 2 enforces longitudinal-lateral tire traction coupling without square roots at force
+evaluation time by storing two curves on a shared slip-ratio X axis inside each axle&#39;s
+<code>struct RaceCarTireCurves</code> (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/include/car/race_car_data.h"><code>include/car/race_car_data.h</code></a>). Every tick,
+<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/physics/car_drivetrain_tires_and_sim_init.c#L211"><code>race_evaluate_tire_slip_curves()</code></a> calls <code>race_interpolate_curve_pair(&amp;axle-&gt;slip_grip_x_curve, &amp;axle-&gt;slip_grip_y_curve, ratio, &amp;scratch_car-&gt;wheels[j].force, &amp;car-&gt;wheels[j].slip_curve_y)</code>
+(<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/physics/car_update_control_and_recording.c"><code>src/OVL0_RACE/physics/car_update_control_and_recording.c</code></a>). The first curve yields the normalized
+longitudinal force (<code>slip-&gt;force</code>), scaled by <code>wheel-&gt;grip</code> into <code>wheel-&gt;drive_force</code> or
+<code>wheel-&gt;brake_force</code>; the second curve yields <code>wheel-&gt;slip_curve_y</code>, the **maximum remaining
+lateral force budget** at the current longitudinal slip ratio.</p>
+<figure class="diagram-figure">
+<div class="diagram-scroll" tabindex="0">
+<svg class="tikz-diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 629.2 349" width="629.2" height="349" role="img" aria-label="Closed-loop tire friction-ellipse, lateral slip-angle ramp, and ABS/TCS modulation across one physics tick.">
+<defs>
+<marker id="tikz-arr-2" viewBox="0 0 10 9" refX="8.5" refY="4.5" markerWidth="7.5" markerHeight="6.5" orient="auto"><path d="M 0 1 L 9 4.5 L 0 8 L 2.2 4.5 Z" fill="#000000"/></marker>
+<marker id="tikz-arr-s-2" viewBox="0 0 10 9" refX="1.5" refY="4.5" markerWidth="7.5" markerHeight="6.5" orient="auto"><path d="M 10 1 L 1 4.5 L 10 8 L 7.8 4.5 Z" fill="#000000"/></marker>
+</defs>
+<path d="M 196.3 44 C 196.3 60 109.3 60 109.3 76 L 109.3 83.5" fill="none" stroke="#000000" stroke-width="0.9" marker-end="url(#tikz-arr-2)"/>
+<path d="M 169.7 127.5 L 169.7 135 C 169.7 151 470.7 151 470.7 167" fill="none" stroke="#000000" stroke-width="0.9" marker-end="url(#tikz-arr-2)"/>
+<path d="M 48.9 127.5 L 48.9 135 C 48.9 151 91.9 151 91.9 167" fill="none" stroke="#000000" stroke-width="0.9" marker-end="url(#tikz-arr-2)"/>
+<path d="M 415.6 44 C 415.6 60 306.4 60 306.4 76" fill="none" stroke="#000000" stroke-width="0.9" marker-end="url(#tikz-arr-2)"/>
+<path d="M 306.4 135 C 306.4 151 304.4 151 304.4 167" fill="none" stroke="#000000" stroke-width="0.9" marker-end="url(#tikz-arr-2)"/>
+<path d="M 304.4 211 C 304.4 227 415.8 227 415.8 243" fill="none" stroke="#000000" stroke-width="0.9" marker-end="url(#tikz-arr-2)"/>
+<path d="M 91.9 211 C 91.9 227 213.4 227 213.4 243" fill="none" stroke="#000000" stroke-width="0.9" marker-end="url(#tikz-arr-2)"/>
+<path d="M 314.6 273 L 314.6 305" fill="none" stroke="#000000" stroke-width="0.9" marker-end="url(#tikz-arr-2)"/>
+<path d="M 311.5 44 C 311.5 60 511.7 60 511.7 76 L 511.7 83.5" fill="none" stroke="#000000" stroke-width="0.9" marker-end="url(#tikz-arr-2)"/>
+<path d="M 511.7 127.5 L 511.7 135 C 511.7 151 583.5 151 583.5 167" fill="none" stroke="#000000" stroke-width="0.9" marker-end="url(#tikz-arr-2)"/>
+<rect x="164" y="14" width="179.9" height="30" fill="#ffffff" stroke="#000000" stroke-width="0.9"/>
+<text x="253.9" y="32.9" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="11.5" fill="#000000"><tspan x="253.9">Longitudinal slip_ratio (Q12)</tspan></text>
+<rect x="14.9" y="83.5" width="188.8" height="44" fill="#ffffff" stroke="#000000" stroke-width="0.9"/>
+<text x="109.3" y="101.9" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="11.5" fill="#000000"><tspan x="109.3">race_interpolate_curve_pair():</tspan><tspan x="109.3" dy="15">shared X lookup</tspan></text>
+<rect x="439" y="167" width="176.3" height="44" fill="#ffffff" stroke="#000000" stroke-width="0.9"/>
+<text x="527.1" y="185.4" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="11.5" fill="#000000"><tspan x="527.1">slip-&gt;force * wheel-&gt;grip</tspan><tspan x="527.1" dy="15">-&gt; drive_force / brake_force</tspan></text>
+<rect x="14" y="167" width="155.7" height="44" fill="#ffffff" stroke="#000000" stroke-width="0.9"/>
+<text x="91.9" y="185.4" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="11.5" fill="#000000"><tspan x="91.9">wheel-&gt;slip_curve_y:</tspan><tspan x="91.9" dy="15">remaining lateral budget</tspan></text>
+<rect x="365.8" y="14" width="99.5" height="30" fill="#ffffff" stroke="#000000" stroke-width="0.9"/>
+<text x="415.6" y="32.9" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="11.5" fill="#000000"><tspan x="415.6">Wheel (vx, vz)</tspan></text>
+<rect x="225.7" y="76" width="161.4" height="59" fill="#ffffff" stroke="#000000" stroke-width="0.9"/>
+<text x="306.4" y="94.4" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="11.5" fill="#000000"><tspan x="306.4">race_update_wheel_slip_</tspan><tspan x="306.4" dy="15">angles_and_weights():</tspan><tspan x="306.4" dy="15">ramp 1..10 km/h + atan2</tspan></text>
+<rect x="191.7" y="167" width="225.3" height="44" fill="#ffffff" stroke="#000000" stroke-width="0.9"/>
+<text x="304.4" y="185.4" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="11.5" fill="#000000"><tspan x="304.4">race_evaluate_lateral_force_curve():</tspan><tspan x="304.4" dy="15">fold [-2048..2048] -&gt; [0..1024]</tspan></text>
+<rect x="156.5" y="243" width="316.3" height="30" fill="#ffffff" stroke="#000000" stroke-width="0.9"/>
+<text x="314.6" y="261.9" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="11.5" fill="#000000"><tspan x="314.6">Clamp lateral force to [-slip_curve_y, +slip_curve_y]</tspan></text>
+<rect x="118.1" y="305" width="393.1" height="30" fill="#ffffff" stroke="#000000" stroke-width="0.9"/>
+<text x="314.6" y="323.9" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="11.5" fill="#000000"><tspan x="314.6">Low-speed viscous damper (|v_wheel| &lt; 5 km/h &amp; |delta| &lt; 1 km/h)</tspan></text>
+<rect x="409.1" y="83.5" width="205.2" height="44" fill="#ffffff" stroke="#000000" stroke-width="0.9"/>
+<text x="511.7" y="101.9" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="11.5" fill="#000000"><tspan x="511.7">car_apply_traction_control() &amp;</tspan><tspan x="511.7" dy="15">car_adjust_wheel_limits() (ABS)</tspan></text>
+</svg>
+</div>
+<figcaption><strong>Figure 34.2:</strong> Closed-loop tire friction-ellipse, lateral slip-angle ramp, and ABS/TCS modulation across one physics tick.</figcaption>
+</figure>
+<p>Lateral slip angles are computed earlier in the tick by <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/physics/car_drivetrain_tires_and_sim_init.c#L382"><code>race_update_wheel_slip_angles_and_weights()</code></a>:</p>
+<ul>
+<li><strong>Speed-ramp weight (<code>wheel-&gt;slip_gain</code>):</strong> If either <code>|vx| &gt; 11,380</code> or <code>|vy| &gt; 11,380</code> (<code>10.0 km/h</code>), <code>slip_gain = 4096</code>. Otherwise, it computes planar wheel speed via <code>ComputeSquareRoot(((vy * vy) &gt;&gt; 12) + ((vx * vx) &gt;&gt; 12), 6)</code>: speeds <code>&lt;= 1,138</code> (<code>1.0 km/h</code>) zero both <code>slip_gain</code> and <code>slip_angle</code>; speeds between <code>1,138</code> and <code>11,380</code> ramp linearly via <code>((speed - 1138) * 1638) &gt;&gt; 12</code> (<code>1638 / 4096 = 0.3999 ≈ 4096 / (11380 - 1138)</code>).</li>
+<li><strong>Quadrant-folded lateral curve (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/physics/car_drivetrain_tires_and_sim_init.c#L428"><code>race_evaluate_lateral_force_curve()</code></a>):</strong> Given signed 12-bit slip angle delta in <code>[-2048, +2048]</code> (<code>±180°</code>, flipping <code>+2048</code> when <code>wheel-&gt;speed &lt;= 0</code>), the evaluator folds angles symmetrically into <code>[0, 1024]</code> (<code>0..90°</code>) with odd sign preservation (<code>f(-a) = -f(a)</code>, <code>f(2048 - a) = f(a)</code>), multiplies by <code>wheel-&gt;slip_gain</code>, clamps strictly to <code>[-wheel-&gt;slip_curve_y, +wheel-&gt;slip_curve_y]</code>, records <code>wheel-&gt;lateral_slip = abs(force)</code>, and multiplies by <code>wheel-&gt;grip</code> to obtain <code>wheel-&gt;lateral_force</code>.</li>
+<li><strong>Low-speed lateral viscous damping:</strong> Inside <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/physics/car_drivetrain_tires_and_sim_init.c#L529"><code>race_update_drivetrains_and_tire_forces()</code></a>, whenever <code>|wheel-&gt;speed| &lt; 5,690</code> (<code>5.0 km/h</code>) and <code>|longitudinal_velocity - wheel-&gt;speed| &lt; 1,138</code> (<code>1.0 km/h</code>), the solver projects lateral ground velocity <code>v = cos(steer) * vz + sin(steer) * vx</code>, scales it by <code>14,742 / 4096 = 3.599</code> (clamped at <code>±8192</code> above <code>|v| &gt; 2275</code>, <code>2.0 km/h</code>), weights by <code>(5690 - |wheel-&gt;speed|) * 2948 &gt;&gt; 12</code> (linearly fading from <code>4095</code> at rest to <code>0</code> at <code>5.0 km/h</code>), and adds the stabilizing damping term directly onto <code>wheel-&gt;lateral_force</code>.</li>
+</ul>
+<p class="evidence-block"><span class="evidence-label">Sources:</span> <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/physics/car_drivetrain_tires_and_sim_init.c"><code>src/OVL0_RACE/physics/car_drivetrain_tires_and_sim_init.c</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/physics/car_drivetrain_tires_and_sim_init.c#L211"><code>race_evaluate_tire_slip_curves()</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/physics/car_drivetrain_tires_and_sim_init.c#L382"><code>race_update_wheel_slip_angles_and_weights()</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/physics/car_drivetrain_tires_and_sim_init.c#L428"><code>race_evaluate_lateral_force_curve()</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/physics/car_drivetrain_tires_and_sim_init.c#L529"><code>race_update_drivetrains_and_tire_forces()</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/physics/car_update_control_and_recording.c"><code>src/OVL0_RACE/physics/car_update_control_and_recording.c</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/physics/car_update_control_and_recording.c#L208"><code>race_interpolate_curve()</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/physics/car_update_control_and_recording.c#L232"><code>race_interpolate_curve_pair()</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/include/car/race_car_data.h"><code>include/car/race_car_data.h</code></a> <span class="evidence-scope">(japan-arcade; usa-arcade; japan-sim; europe-arcade; europe-sim; usa-sim &mdash; source)</span>.</p>
+<h2 id="seven-drivetrain-topologies-1--2pi-rpm-coupling-and-attesa-derating">Seven drivetrain topologies, <code>1 / (2*pi)</code> RPM coupling, and ATTESA derating</h2>
+<p>Gran Turismo 2 models seven distinct drivetrains via <code>enum CarDrivetrainType</code> (<code>0..6</code> in
+<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/include/car/race_car_data.h"><code>include/car/race_car_data.h</code></a>). Every topology governs four separate systems: driven-axle speed
+coupling into engine RPM (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/physics/car_drivetrain_tires_and_sim_init.c#L70"><code>race_engine_speed_from_driven_axles()</code></a> in
+<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/physics/car_drivetrain_tires_and_sim_init.c"><code>src/OVL0_RACE/physics/car_drivetrain_tires_and_sim_init.c</code></a>), axle torque distribution and
+center-differential locking (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/physics/car_wheel_update.c#L224"><code>race_update_axle_drive_torques_and_speeds()</code></a> in
+<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/physics/car_wheel_update.c"><code>src/OVL0_RACE/physics/car_wheel_update.c</code></a>), AI/TCS grip-group lookup (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/physics/car_spec_and_init.c#L57"><code>race_car_get_grip_group()</code></a>
+in <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/physics/car_spec_and_init.c"><code>src/OVL0_RACE/physics/car_spec_and_init.c</code></a>), and automatic-transmission / TCS driven-wheel
+scanning (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/physics/car_suspension_and_gears.c#L551"><code>determine_next_gear()</code></a> in <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/physics/car_suspension_and_gears.c"><code>src/OVL0_RACE/physics/car_suspension_and_gears.c</code></a> and
+<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/physics/car_update_control_and_recording.c#L376"><code>car_apply_traction_control()</code></a> in <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/physics/car_update_control_and_recording.c"><code>src/OVL0_RACE/physics/car_update_control_and_recording.c</code></a>).</p>
+<div class="table-wrap">
+<table>
+<thead>
+<tr><th class="align-right">Code</th><th><a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/include/car/race_car_data.h#L9"><code>CarDrivetrainType</code></a></th><th>Engine-speed axle source (<code>v_driven</code>)</th><th>Axle torque split <code>(front, rear)</code></th><th class="align-right">Grip group (<code>tires[0..3]</code>)</th><th>TCS scanned axles</th></tr>
+</thead>
+<tbody>
+<tr><td class="align-right"><code>0</code></td><td><code>CAR_DRIVE_RWD</code></td><td><code>axle[1]</code></td><td><code>(0, drive)</code></td><td class="align-right"><code>0</code></td><td>Rear only</td></tr>
+<tr><td class="align-right"><code>1</code></td><td><code>CAR_DRIVE_FWD</code></td><td><code>axle[0]</code></td><td><code>(drive, 0)</code></td><td class="align-right"><code>1</code></td><td>Front only</td></tr>
+<tr><td class="align-right"><code>2</code></td><td><code>CAR_DRIVE_AWD_FRONT_PRIMARY</code></td><td><code>axle[0]</code></td><td><code>(drive - t, t)</code>, <code>t = split * (axle[0] - axle[1]) &gt;&gt; 12</code></td><td class="align-right"><code>1</code></td><td>Front &amp; rear</td></tr>
+<tr><td class="align-right"><code>3</code></td><td><code>CAR_DRIVE_AWD_CENTER_DIFF</code></td><td><code>(axle[0] + axle[1]) / 2</code></td><td><code>(drive / 2, drive / 2)</code> + viscous slip damping <code>split * (axle[0] - axle[1])</code></td><td class="align-right"><code>2</code></td><td>Front &amp; rear</td></tr>
+<tr><td class="align-right"><code>4</code></td><td><code>CAR_DRIVE_AWD_VARIABLE</code></td><td><code>axle[1]</code></td><td>Lockable center (<code>axle[0] == axle[1]</code>) or <code>(split * drive, drive - front)</code></td><td class="align-right"><code>2</code></td><td>Front &amp; rear</td></tr>
+<tr><td class="align-right"><code>5</code></td><td><code>CAR_DRIVE_AWD_REAR_VARIABLE</code></td><td><code>axle[1]</code></td><td>ATTESA: <code>limit = (scale(lat) * split * |axle[1] - axle[0]|) * drive &gt;&gt; 13</code></td><td class="align-right"><code>3</code></td><td><strong>Rear only</strong></td></tr>
+<tr><td class="align-right"><code>6</code></td><td><code>CAR_DRIVE_AWD_TORQUE_SPLIT</code></td><td><code>axle[1] + split * (axle[0] - axle[1]) &gt;&gt; 12</code></td><td><code>(split * drive, drive - front)</code> (lockable under <code>differential_slip_limit</code>)</td><td class="align-right"><code>2</code></td><td>Front &amp; rear</td></tr>
+</tbody>
+</table>
+</div>
+<h3 id="exact-652-q12-1--2pi-conversion-and-attesa-lateral-load-derating">Exact <code>652</code> Q12 (<code>1 / (2*pi)</code>) conversion and ATTESA lateral-load derating</h3>
+<p>Once <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/physics/car_drivetrain_tires_and_sim_init.c#L70"><code>race_engine_speed_from_driven_axles()</code></a> selects or blends <code>v_driven</code> (negating in reverse
+<code>gear == 0</code> and clamping negative values to <code>0</code>), it computes:</p>
+<p><code>engine_speed = fixed_mul_q12_floor64(652, fixed_mul_q12_floor64(gear_ratios[gear], v_driven))</code>.</p>
+<p>Here <code>652 / 4096 = 0.15918</code> encodes <code>1 / (2*pi) = 0.159155</code> (<code>4096 / (2*pi) = 651.90</code>),
+converting angular velocity in Q12 rad/s into Q12 revolutions per second (<code>rev/s</code>); downstream,
+<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/physics/car_drivetrain_tires_and_sim_init.c#L99"><code>race_update_engine_rpm_clamped()</code></a> and <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/physics/car_drivetrain_tires_and_sim_init.c#L268"><code>race_update_engine_rpm_unclamped()</code></a> multiply <code>engine_speed</code>
+by <code>60</code> (<code>&gt;&gt; 12</code>) to produce integer RPM. Clutch transitions run a four-state machine in
+<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/physics/car_drivetrain_tires_and_sim_init.c#L451"><code>drive_engine_update()</code></a> (<code>CAR_DRIVE_STATE_DISENGAGED</code>, <code>ENGAGED</code>, <code>ENGAGING</code>, <code>SHIFTING</code>), syncing
+<code>engine_speed</code> onto <code>target_speed</code> with a <code>race_simulation_fps / 5</code> (<code>6</code> ticks NTSC / <code>5</code> ticks PAL)
+shift lock timer.</p>
+<p>For <code>CAR_DRIVE_AWD_REAR_VARIABLE</code> (ATTESA E-TS), <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/physics/car_wheel_update.c#L199"><code>race_compute_axle_torque_transfer_limit_q12()</code></a>
+(<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/physics/car_wheel_update.c"><code>src/OVL0_RACE/physics/car_wheel_update.c</code></a>) actively <strong>derates front-axle transfer under cornering</strong>:
+when <code>|car-&gt;lateral_load| &lt;= 1024</code>, transfer gain <code>scale = 4096</code> (<code>1.00</code>); between <code>1025</code> and
+<code>4095</code>, <code>scale = 1024 + (4096 - |lateral_load|)</code>; above <code>4095</code>, <code>scale</code> bottoms out at <code>1024</code>
+(<code>0.25</code>). The front transfer cap is then <code>((scale * torque_split * |axle[1] - axle[0]|) &gt;&gt; 24) * drive / 2</code>
+(halved relative to the full <code>drive</code> torque so maximum front share approaches <code>50%</code>). In addition,
+<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/physics/car_update_control_and_recording.c#L376"><code>car_apply_traction_control()</code></a> places <code>CAR_DRIVE_AWD_REAR_VARIABLE</code> in the same <code>axle == 0 -&gt; continue</code>
+branch as <code>CAR_DRIVE_RWD</code>, monitoring only the rear tires for traction-control intervention.</p>
+<p class="evidence-block"><span class="evidence-label">Sources:</span> <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/include/car/race_car_data.h"><code>include/car/race_car_data.h</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/physics/car_drivetrain_tires_and_sim_init.c"><code>src/OVL0_RACE/physics/car_drivetrain_tires_and_sim_init.c</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/physics/car_drivetrain_tires_and_sim_init.c#L70"><code>race_engine_speed_from_driven_axles()</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/physics/car_drivetrain_tires_and_sim_init.c#L99"><code>race_update_engine_rpm_clamped()</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/physics/car_drivetrain_tires_and_sim_init.c#L268"><code>race_update_engine_rpm_unclamped()</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/physics/car_drivetrain_tires_and_sim_init.c#L451"><code>drive_engine_update()</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/physics/car_wheel_update.c"><code>src/OVL0_RACE/physics/car_wheel_update.c</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/physics/car_wheel_update.c#L199"><code>race_compute_axle_torque_transfer_limit_q12()</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/physics/car_wheel_update.c#L224"><code>race_update_axle_drive_torques_and_speeds()</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/physics/car_wheel_update.c#L139"><code>race_apply_steering_biased_lsd_torque()</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/physics/car_spec_and_init.c"><code>src/OVL0_RACE/physics/car_spec_and_init.c</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/physics/car_spec_and_init.c#L57"><code>race_car_get_grip_group()</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/physics/car_suspension_and_gears.c"><code>src/OVL0_RACE/physics/car_suspension_and_gears.c</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/physics/car_suspension_and_gears.c#L551"><code>determine_next_gear()</code></a> <span class="evidence-scope">(japan-arcade; usa-arcade; japan-sim; europe-arcade; europe-sim; usa-sim &mdash; source)</span>.</p>
+<h2 id="aerodynamics-and-the-75-slipstream-drag-and-downforce-cut">Aerodynamics and the 75% slipstream drag and downforce cut</h2>
+<p><a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/physics/car_update_control_and_recording.c#L268"><code>car_update_aerodynamic_forces()</code></a> (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/physics/car_update_control_and_recording.c"><code>src/OVL0_RACE/physics/car_update_control_and_recording.c</code></a>)
+computes one shared dynamic-pressure scalar <code>aero_scale</code> for each car every tick:</p>
+<ol>
+<li>Takes <code>speed_s = |longitudinal_velocity| &gt;&gt; 5</code> and squares it: <code>q_dyn = (speed_s * speed_s) &gt;&gt; 12</code>.</li>
+<li>Integrates <code>car-&gt;slipstream_level</code> (<code>0..4096</code>): while drafting (<code>slipstream_rate != 0</code>), adds <code>(slipstream_rate * dt) &gt;&gt; 16</code> up to <code>4096</code>; outside a draft (<code>slipstream_rate == 0</code>), decays linearly by <code>dt / 64</code> per tick (<code>34</code> Q12 units per NTSC tick = <code>120.5</code> ticks / <code>4.02 s</code> from full draft to zero; <code>40</code> units per PAL tick = <code>102.4</code> ticks / <code>4.10 s</code>).</li>
+<li>Evaluates <code>aero_scale = (base + (((4096 - base) * (4096 - slipstream_level)) &gt;&gt; 12)) * q_dyn &gt;&gt; 12</code> using <code>base = race_aero_force_base</code>.</li>
+<li>Multiplies <strong>both</strong> <code>aero_drag_area</code> (with sign opposing velocity) <strong>and</strong> <code>aero_downforce_area[0..1]</code> (front and rear axles) by that single <code>aero_scale &gt;&gt; 12</code>.</li>
+</ol>
+<p>During initialization, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/physics/car_drivetrain_tires_and_sim_init.c#L1139"><code>race_load_feedback_parameters()</code></a>
+(<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/physics/car_drivetrain_tires_and_sim_init.c"><code>src/OVL0_RACE/physics/car_drivetrain_tires_and_sim_init.c</code></a>) derives <code>race_aero_force_base</code> from
+the first two bytes of <code>g_race_feedback_table</code> (<code>aero_area_tenths = 8</code>, <code>aero_force_numerator = 2</code>):
+<code>race_aero_force_base = (2 &lt;&lt; 12) / 8 = 1024</code> (<code>0.25</code> in Q12). At full slipstream
+(<code>slipstream_level = 4096</code>), <code>aero_scale</code> collapses to <code>1024 / 4096 = 25%</code> of clean-air pressure—
+simultaneously removing <strong>75% of aerodynamic drag</strong> and **75% of front and rear aerodynamic
+downforce** in high-speed drafting trains.</p>
+<p><em>Constructed worked trace:</em> aerodynamic scaling at <code>300 km/h</code> (<code>83.33 m/s = 341,333</code> Q12,
+<code>speed_s = 10,666</code>, <code>q_dyn = 27,774</code>) across <code>slipstream_level</code> from clean air to full tow:</p>
+<div class="table-wrap">
+<table>
+<thead>
+<tr><th class="align-right"><code>slipstream_level</code> (Q12)</th><th class="align-right">Draft fraction</th><th class="align-right">Effective multiplier <code>(1024 + 3072*(1-s)) / 4096</code></th><th class="align-right"><code>aero_scale</code></th><th class="align-right">Drag retained</th><th class="align-right">Front &amp; rear downforce retained</th></tr>
+</thead>
+<tbody>
+<tr><td class="align-right"><code>0</code></td><td class="align-right"><code>0%</code> (clean air)</td><td class="align-right"><code>4096 / 4096</code> (<code>1.0000</code>)</td><td class="align-right"><code>27,774</code></td><td class="align-right"><code>100.0%</code></td><td class="align-right"><code>100.0%</code></td></tr>
+<tr><td class="align-right"><code>1,024</code></td><td class="align-right"><code>25%</code></td><td class="align-right"><code>3328 / 4096</code> (<code>0.8125</code>)</td><td class="align-right"><code>22,566</code></td><td class="align-right"><code>81.25%</code></td><td class="align-right"><code>81.25%</code></td></tr>
+<tr><td class="align-right"><code>2,048</code></td><td class="align-right"><code>50%</code></td><td class="align-right"><code>2560 / 4096</code> (<code>0.6250</code>)</td><td class="align-right"><code>17,358</code></td><td class="align-right"><code>62.50%</code></td><td class="align-right"><code>62.50%</code></td></tr>
+<tr><td class="align-right"><code>3,072</code></td><td class="align-right"><code>75%</code></td><td class="align-right"><code>1792 / 4096</code> (<code>0.4375</code>)</td><td class="align-right"><code>12,151</code></td><td class="align-right"><code>43.75%</code></td><td class="align-right"><code>43.75%</code></td></tr>
+<tr><td class="align-right"><code>4,096</code></td><td class="align-right"><code>100%</code> (full tow)</td><td class="align-right"><code>1024 / 4096</code> (<code>0.2500</code>)</td><td class="align-right"><code>6,943</code></td><td class="align-right"><strong><code>25.00%</code></strong> (<code>-75%</code>)</td><td class="align-right"><strong><code>25.00%</code></strong> (<code>-75%</code>)</td></tr>
+</tbody>
+</table>
+</div>
+<p class="evidence-block"><span class="evidence-label">Sources:</span> <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/physics/car_update_control_and_recording.c"><code>src/OVL0_RACE/physics/car_update_control_and_recording.c</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/physics/car_update_control_and_recording.c#L268"><code>car_update_aerodynamic_forces()</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/physics/car_drivetrain_tires_and_sim_init.c"><code>src/OVL0_RACE/physics/car_drivetrain_tires_and_sim_init.c</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/physics/car_drivetrain_tires_and_sim_init.c#L1139"><code>race_load_feedback_parameters()</code></a>, <code>g_race_feedback_table</code>, <code>race_aero_force_base</code> <span class="evidence-scope">(japan-arcade; usa-arcade; japan-sim; europe-arcade; europe-sim; usa-sim &mdash; source)</span>.</p>
+<h2 id="proportional-abs-yaw-stabilizing-brake-injection-and-tcs">Proportional ABS, yaw-stabilizing brake injection, and TCS</h2>
+<p>Immediately after longitudinal slip computation, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/physics/car_update_control_and_recording.c#L471"><code>race_update_car_control_inputs()</code></a>
+(<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/physics/car_update_control_and_recording.c"><code>src/OVL0_RACE/physics/car_update_control_and_recording.c</code></a>) computes two vehicle-level stability
+metrics in <code>DRIVE_SCRATCH-&gt;cars[n]</code>:</p>
+<ul>
+<li><strong><code>yaw_deficit</code> (<code>0..4096</code>):</strong> Compares actual <code>yaw_velocity</code> against the Ackermann kinematic target <code>(v_long * sin(steer)) / (wheelbase * 25736 &gt;&gt; 12) &lt;&lt; 7</code> (<code>25,736 / 4096 = 6.2832 = 2*pi</code>!). When understeering (<code>|yaw_velocity| &lt; limit</code>), <code>yaw_deficit = 4096 - (|yaw_velocity| &lt;&lt; 12) / limit</code>.</li>
+<li><strong><code>lateral_slip</code> (<code>0..4096</code>):</strong> When body drift angle <code>atan2(-v_lat, v_long)</code> opposes <code>yaw_velocity</code> (oversteer / slide), scales <code>angle * v_long</code> (<code>fixed_mul_q12_floor64_shift(..., 2)</code>), clamped to <code>4096</code>.</li>
+</ul>
+<p>AI drivers (and players under AI override) pull their ABS/TCS tuning directly from the 5×16-byte
+<code>g_race_feedback_table.tires[5]</code> table decoded by <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/physics/car_drivetrain_tires_and_sim_init.c#L1187"><code>race_initialize_simulation_parameters()</code></a> into
+<code>g_race_tire_slip_params[0..3]</code> (using row <code>4</code> on <code>COURSE_FLAG_DIRT</code> tracks):</p>
+<figure class="diagram-figure dsl-bytefield">
+<div class="diagram-scroll" tabindex="0">
+<svg class="tikz-diagram tikz-dsl" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 710 226" width="710" height="226" role="img" aria-label="g_race_feedback_table.tires[row] (16 B per grip group: RWD, FWD, AWD, ATTESA, Dirt)">
+<defs>
+<pattern id="byf-hatch-3" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="6" stroke="#888888" stroke-width="0.75"/></pattern>
+</defs>
+<text x="355" y="20" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="12" font-weight="700" fill="#000000">g_race_feedback_table.tires[row] (16 B per grip group:</text>
+<text x="355" y="36" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="12" font-weight="700" fill="#000000">RWD, FWD, AWD, ATTESA, Dirt) (16 B, little-endian)</text>
+<rect x="18" y="70" width="189.7" height="54" fill="#ffffff" stroke="#000000" stroke-width="1.0"/>
+<text x="20" y="66" text-anchor="start" font-family='"CMU Typewriter Text", "Latin Modern Mono", "Consolas", "Courier New", monospace' font-size="8.5" fill="#222222">+0x00</text>
+<text x="112.8" y="93.3" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="10" font-weight="700" fill="#000000">rate / base / v_off</text>
+<text x="112.8" y="107.8" text-anchor="middle" font-family='"CMU Typewriter Text", "Latin Modern Mono", "Consolas", "Courier New", monospace' font-size="8.2" fill="#333333">inv_rate, scale, v_off (3 B)</text>
+<rect x="207.7" y="70" width="147.7" height="54" fill="#f3f3f3" stroke="#000000" stroke-width="1.0"/>
+<text x="209.7" y="66" text-anchor="start" font-family='"CMU Typewriter Text", "Latin Modern Mono", "Consolas", "Courier New", monospace' font-size="8.5" fill="#222222">+0x03</text>
+<text x="281.5" y="93.3" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="10" font-weight="700" fill="#000000">low/mid/hi_gain</text>
+<text x="281.5" y="107.8" text-anchor="middle" font-family='"CMU Typewriter Text", "Latin Modern Mono", "Consolas", "Courier New", monospace' font-size="8.2" fill="#333333">slip gains (%) (3 B)</text>
+<rect x="355.4" y="70" width="173.9" height="54" fill="#ffffff" stroke="#000000" stroke-width="1.0"/>
+<text x="357.4" y="66" text-anchor="start" font-family='"CMU Typewriter Text", "Latin Modern Mono", "Consolas", "Courier New", monospace' font-size="8.5" fill="#222222">+0x06</text>
+<text x="442.3" y="93.3" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="10" font-weight="700" fill="#000000">inv_spd / min/max</text>
+<text x="442.3" y="107.8" text-anchor="middle" font-family='"CMU Typewriter Text", "Latin Modern Mono", "Consolas", "Courier New", monospace' font-size="8.2" fill="#333333">speed &amp; slip bounds (3 B)</text>
+<rect x="529.3" y="70" width="162.7" height="54" fill="#e6e6e6" stroke="#000000" stroke-width="1.0"/>
+<text x="531.3" y="66" text-anchor="start" font-family='"CMU Typewriter Text", "Latin Modern Mono", "Consolas", "Courier New", monospace' font-size="8.5" fill="#222222">+0x09</text>
+<text x="610.7" y="93.3" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="10" font-weight="700" fill="#000000">limit_rate</text>
+<text x="610.7" y="107.8" text-anchor="middle" font-family='"CMU Typewriter Text", "Latin Modern Mono", "Consolas", "Courier New", monospace' font-size="8.2" fill="#333333">20 -&gt; 0.20 (ABS yaw) (1 B)</text>
+<text x="692" y="66" text-anchor="end" font-family='"CMU Typewriter Text", "Latin Modern Mono", "Consolas", "Courier New", monospace' font-size="8.5" fill="#222222">+0x0A</text>
+<rect x="18" y="154" width="154.7" height="54" fill="#e6e6e6" stroke="#000000" stroke-width="1.0"/>
+<text x="20" y="150" text-anchor="start" font-family='"CMU Typewriter Text", "Latin Modern Mono", "Consolas", "Courier New", monospace' font-size="8.5" fill="#222222">+0x0A</text>
+<text x="95.3" y="177.3" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="10" font-weight="700" fill="#000000">limit_thresh</text>
+<text x="95.3" y="191.8" text-anchor="middle" font-family='"CMU Typewriter Text", "Latin Modern Mono", "Consolas", "Courier New", monospace' font-size="8.2" fill="#333333">10 (30 dirt) -&gt; 0.10 (1 B)</text>
+<rect x="172.7" y="154" width="118" height="54" fill="#e6e6e6" stroke="#000000" stroke-width="1.0"/>
+<text x="174.7" y="150" text-anchor="start" font-family='"CMU Typewriter Text", "Latin Modern Mono", "Consolas", "Courier New", monospace' font-size="8.5" fill="#222222">+0x0B</text>
+<text x="231.7" y="177.3" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="10" font-weight="700" fill="#000000">tcs_scale</text>
+<text x="231.7" y="191.8" text-anchor="middle" font-family='"CMU Typewriter Text", "Latin Modern Mono", "Consolas", "Courier New", monospace' font-size="8.2" fill="#333333">20 -&gt; 2.0 Q12 (1 B)</text>
+<rect x="290.7" y="154" width="154.7" height="54" fill="#e6e6e6" stroke="#000000" stroke-width="1.0"/>
+<text x="292.7" y="150" text-anchor="start" font-family='"CMU Typewriter Text", "Latin Modern Mono", "Consolas", "Courier New", monospace' font-size="8.5" fill="#222222">+0x0C</text>
+<text x="368" y="177.3" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="10" font-weight="700" fill="#000000">tcs_thresh</text>
+<text x="368" y="191.8" text-anchor="middle" font-family='"CMU Typewriter Text", "Latin Modern Mono", "Consolas", "Courier New", monospace' font-size="8.2" fill="#333333">75 (50 dirt) -&gt; 0.75 (1 B)</text>
+<rect x="445.3" y="154" width="118" height="54" fill="#e6e6e6" stroke="#000000" stroke-width="1.0"/>
+<text x="447.3" y="150" text-anchor="start" font-family='"CMU Typewriter Text", "Latin Modern Mono", "Consolas", "Courier New", monospace' font-size="8.5" fill="#222222">+0x0D</text>
+<text x="504.3" y="177.3" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="10" font-weight="700" fill="#000000">tcs_gain</text>
+<text x="504.3" y="191.8" text-anchor="middle" font-family='"CMU Typewriter Text", "Latin Modern Mono", "Consolas", "Courier New", monospace' font-size="8.2" fill="#333333">40 -&gt; 4.0 Q12 (1 B)</text>
+<rect x="563.3" y="154" width="128.7" height="54" fill="#f3f3f3" stroke="#000000" stroke-width="1.0"/>
+<text x="565.3" y="150" text-anchor="start" font-family='"CMU Typewriter Text", "Latin Modern Mono", "Consolas", "Courier New", monospace' font-size="8.5" fill="#222222">+0x0E</text>
+<text x="627.7" y="177.3" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="10" font-weight="700" fill="#000000">front_wt / pad</text>
+<text x="627.7" y="191.8" text-anchor="middle" font-family='"CMU Typewriter Text", "Latin Modern Mono", "Consolas", "Courier New", monospace' font-size="8.2" fill="#333333">100/70/50%, pad (2 B)</text>
+<text x="692" y="150" text-anchor="end" font-family='"CMU Typewriter Text", "Latin Modern Mono", "Consolas", "Courier New", monospace' font-size="8.5" fill="#222222">+0x10</text>
+</svg>
+</div>
+<figcaption><strong>Figure 34.3:</strong> Decoded by race_initialize_simulation_parameters() into struct RaceSlipParam; bytes +0x09..+0x0D supply AI ABS brake-injection and TCS gain/threshold parameters.</figcaption>
+</figure>
+<h3 id="abs-floors-active-brake-input-at-1-and-injects-outside-front-braking-on-lateral-slide">ABS floors active brake input at <code>1</code> and injects outside-front braking on lateral slide</h3>
+<p><code>car_adjust_wheel_limits(car, rate, threshold)</code> runs for both players (using car-spec ASM/ABS
+settings) and AI (using <code>RaceSlipParam.limit_rate</code> and <code>limit_threshold</code>) in three steps:</p>
+<ol>
+<li><strong>Yaw-deficit outside-wheel tightening:</strong> Starts from <code>limits[0..1] = tire[0].peak_slip_pos</code> and <code>limits[2..3] = tire[1].peak_slip_pos</code>. With <code>race_wheel_limit_percent[0] = 100</code>, any nonzero <code>yaw_deficit</code> multiplies the outside pair of wheels (<code>1, 3</code> if <code>yaw_velocity &gt; 0</code>, else <code>0, 2</code>) by <code>max(0, 4096 - yaw_deficit * 100 / 100) &gt;&gt; 12</code>, lowering their allowable brake slip to resist outside-tire lockup while turning.</li>
+<li><strong>Lateral-slip front-wheel yaw stabilization:</strong> If <code>rate != 0</code> and <code>lateral_slip &gt; threshold</code>, the controller injects <code>delta = (rate * (lateral_slip - threshold)) &gt;&gt; 9</code> directly onto the outside front wheel&#39;s <code>brake_input</code> (<code>wheels[1]</code> if <code>yaw_velocity &gt; 0</code>, else <code>wheels[0]</code>, clamped to <code>4096</code>)—implementing active stability braking even when the driver is off the brake pedal.</li>
+<li><strong>Proportional brake modulation with non-zero floor:</strong> For every wheel with <code>brake_input != 0</code>, it computes <code>v = b * (4096 - ((slip_ratio - limits[i]) * a &gt;&gt; 12)) &gt;&gt; 12</code> (clamped to <code>[0, 4096]</code>), multiplies <code>v = (v * brake_input) &gt;&gt; 12</code>, and enforces <code>if (!v) v = 1;</code>. An active brake request is therefore modulated proportionally down to <code>1 / 4096</code> (<code>0.024%</code>) but is never extinguished to zero while the pedal or yaw-stability injection remains active.</li>
+</ol>
+<p class="evidence-block"><span class="evidence-label">Sources:</span> <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/physics/car_update_control_and_recording.c"><code>src/OVL0_RACE/physics/car_update_control_and_recording.c</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/physics/car_update_control_and_recording.c#L308"><code>car_adjust_wheel_limits()</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/physics/car_update_control_and_recording.c#L471"><code>race_update_car_control_inputs()</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/physics/car_drivetrain_tires_and_sim_init.c"><code>src/OVL0_RACE/physics/car_drivetrain_tires_and_sim_init.c</code></a>, <code>g_race_feedback_table</code>, <code>race_wheel_limit_percent</code>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/physics/car_drivetrain_tires_and_sim_init.c#L1187"><code>race_initialize_simulation_parameters()</code></a> <span class="evidence-scope">(japan-arcade; usa-arcade; japan-sim; europe-arcade; europe-sim; usa-sim &mdash; source)</span>.</p>
+<h3 id="tcs-combines-lateral-load-threshold-falloff-with-player-countersteer-bias">TCS combines lateral-load threshold falloff with player countersteer bias</h3>
+<p><code>car_apply_traction_control(car, gain, slip_scale, grip_bias)</code> gates on <code>drive_active == CAR_DRIVE_STATE_ENGAGED</code>,
+<code>engine_power &gt; 0</code>, and <code>throttle_demand != 0</code>. It scans loaded (<code>contact_load != 0</code>) driven wheels
+(skipping the front axle on <code>RWD</code> and <code>AWD_REAR_VARIABLE</code>, and skipping the rear axle on <code>FWD</code>) to
+find the most negative longitudinal slip <code>min_slip</code> and its axle&#39;s <code>peak_slip_neg</code>. Before invoking
+TCS, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/physics/car_update_control_and_recording.c#L471"><code>race_update_car_control_inputs()</code></a> compresses that threshold under cornering load using
+<code>compute_threshold_falloff_q12(car-&gt;lateral_load, scale, threshold)</code> (for players, fixed threshold
+<code>1024</code> = <code>0.25g</code>; for AI, <code>0.75</code> asphalt / <code>0.50</code> dirt) and computes <code>grip_bias = (countersteer * traction_bias) &gt;&gt; 12</code>
+in forward gears (<code>gear != 0</code>, zero in reverse). The resulting throttle multiplier—<code>fixed_mul_q12_low32_trunc(min_slip - threshold * slip_scale &gt;&gt; 12, gain * (4096 - grip_bias) &gt;&gt; 12) + 4096</code>,
+clamped to <code>[0, 4096]</code>—smoothly bleeds throttle demand as wheelspin exceeds the cornering-adjusted peak while easing off
+intervention when a human driver deliberately countersteers.</p>
+<p class="evidence-block"><span class="evidence-label">Sources:</span> <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/physics/car_update_control_and_recording.c"><code>src/OVL0_RACE/physics/car_update_control_and_recording.c</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/physics/car_update_control_and_recording.c#L376"><code>car_apply_traction_control()</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/physics/car_update_control_and_recording.c#L430"><code>compute_threshold_falloff_q12()</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/physics/car_update_control_and_recording.c#L471"><code>race_update_car_control_inputs()</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/physics/car_drivetrain_tires_and_sim_init.c"><code>src/OVL0_RACE/physics/car_drivetrain_tires_and_sim_init.c</code></a>, <code>g_race_feedback_table</code>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL0_RACE/physics/car_drivetrain_tires_and_sim_init.c#L1187"><code>race_initialize_simulation_parameters()</code></a> <span class="evidence-scope">(japan-arcade; usa-arcade; japan-sim; europe-arcade; europe-sim; usa-sim &mdash; source)</span>.</p>
+</article>
+<footer class="running-foot">
+<a class="foot-prev" href="findings--event-synthesizer-license-grading-and-machine-tests.html">&larr; 33. Event Synthesizer, license grading, and Machine Tests</a>
+<a class="foot-center" href="../index.html#contents">Contents</a>
+<a class="foot-next" href="building.html">A. Building and toolchain &rarr;</a>
+</footer>
+</main>
+</body>
+</html>

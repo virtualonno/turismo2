@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Memory architecture, CRUNTIME heap, and packed databases | Gran Turismo 2 Technical Reference</title>
+<meta name="description" content="Because PlayStation retail consoles provide exactly 2,048 KiB of main RAM (0x80000000..0x801FFFFF) with no hardware MMU or virtual memory, Gran Turismo 2...">
+<meta name="robots" content="index, follow">
+<link rel="canonical" href="https://virtualonno.github.io/turismo2/book/systems--memory-and-runtime-allocators.html">
+<meta property="og:url" content="https://virtualonno.github.io/turismo2/book/systems--memory-and-runtime-allocators.html">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Memory architecture, CRUNTIME heap, and packed databases | Gran Turismo 2 Technical Reference">
+<meta property="og:description" content="Because PlayStation retail consoles provide exactly 2,048 KiB of main RAM (0x80000000..0x801FFFFF) with no hardware MMU or virtual memory, Gran Turismo 2...">
+<meta property="og:image" content="https://virtualonno.github.io/turismo2/assets/social-preview.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Memory architecture, CRUNTIME heap, and packed databases | Gran Turismo 2 Technical Reference">
+<meta name="twitter:description" content="Because PlayStation retail consoles provide exactly 2,048 KiB of main RAM (0x80000000..0x801FFFFF) with no hardware MMU or virtual memory, Gran Turismo 2...">
+<meta name="twitter:image" content="https://virtualonno.github.io/turismo2/assets/social-preview.png">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"TechArticle","headline":"Memory architecture, CRUNTIME heap, and packed databases","description":"Because PlayStation retail consoles provide exactly 2,048 KiB of main RAM (0x80000000..0x801FFFFF) with no hardware MMU or virtual memory, Gran Turismo 2...","url":"https://virtualonno.github.io/turismo2/book/systems--memory-and-runtime-allocators.html","isPartOf":{"@type":"WebSite","name":"Gran Turismo 2","url":"https://virtualonno.github.io/turismo2/"},"image":"https://virtualonno.github.io/turismo2/assets/social-preview.png","dateModified":"2027-01-01T19:59:09Z"},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Gran Turismo 2","item":"https://virtualonno.github.io/turismo2/"},{"@type":"ListItem","position":2,"name":"Systems"},{"@type":"ListItem","position":3,"name":"Memory architecture, CRUNTIME heap, and packed databases","item":"https://virtualonno.github.io/turismo2/book/systems--memory-and-runtime-allocators.html"}]}]}</script>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main class="page">
+<header class="running-head">
+<a href="../index.html#contents">&larr; Contents</a>
+<span class="running-title">Chapter 6. Memory architecture, CRUNTIME heap, and packed databases</span>
+</header>
+<header class="chapter-head">
+<p class="chapter-label">Chapter 6</p>
+<h1 id="memory-architecture-cruntime-heap-and-packed-databases">Memory architecture, CRUNTIME heap, and packed databases</h1>
+</header>
+<article class="prose chapter-prose" style="--ch-prefix: &quot;6.&quot;;">
+<p>Because PlayStation retail consoles provide exactly 2,048 KiB of main RAM (<code>0x80000000..0x801FFFFF</code>)
+with no hardware MMU or virtual memory, Gran Turismo 2 eschews dynamic <code>malloc</code>-style fragmentation
+in gameplay and instead partitions RAM into four deterministic tiers: a static overlay BSS arena
+wiped on every mode change, a persistent <code>RESIDENT</code> BSS pool, a <code>CRUNTIME.LIB</code> best-fit block heap
+used only when extra devkit RAM is present, and the 1 KiB Scratchpad data cache.</p>
+<h2 id="four-tier-memory-ownership-model">Four-tier memory ownership model</h2>
+<div class="table-wrap">
+<table>
+<thead>
+<tr><th>Tier</th><th>Address window (<code>usa/sim</code>)</th><th>Reset lifetime</th><th>Primary consumers</th></tr>
+</thead>
+<tbody>
+<tr><td>Overlay scratch BSS (<code>_edata.._fbss</code>)</td><td><code>0x800A8D5C..0x801C93AF</code> (1,181,268 B)</td><td>Zeroed on every overlay switch (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/boot/overlay_bss_clear.c#L8"><code>overlay_clear_edata_to_fbss()</code></a>)</td><td><code>g_race_context</code> (course packs, 6 car models, 224 KiB prim buffer, 68 KiB OT), <code>g_gtmenu_car_data_buffer</code> (800 KiB), <code>g_gtmenu_shared_arena</code> (181 KiB), <code>g_movie_ring_mem</code> (563–567 KiB), <code>g_boot_volume_work_entries</code> (768 KiB)</td></tr>
+<tr><td>Persistent <code>RESIDENT</code> BSS (<code>_fbss.._end</code>)</td><td><code>0x801C93B0..0x801F0D5F</code> (162,224 B)</td><td>Zeroed once at boot (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/crt0.s#L22"><code>crt0_resident_entry()</code></a>)</td><td><code>g_game_state</code> / <code>g_race_block_base</code>, <code>g_volume_directory</code> (40–48 KiB), <code>g_cd_stream_state</code>, <code>g_sound_voice_state</code>, <code>g_card_manager_state</code>, <code>g_pad_ports_state</code>, <code>g_overlay_archive_table</code></td></tr>
+<tr><td><code>CRUNTIME.LIB</code> block heap &amp; stack</td><td><code>0x801F0D60..0x801FFF00</code> (~60.7 KiB)</td><td>Initialized once in <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/memory/hp_init.c#L4"><code>crt_init_heap()</code></a></td><td>64 KiB stack guard (<code>g_heap_safety_margin_bytes = 65536</code>); 0 B heap on 5 retail discs (3,680 B on <code>japan/arcade</code>); ~6 MiB heap on 8 MiB devkits for <code>GT2.OVL</code> caching</td></tr>
+<tr><td>Scratchpad RAM (D-cache)</td><td><code>0x1F800000..0x1F8003FF</code> (1,024 B)</td><td>Transient per routine / pass</td><td>8 COP2/GTE renderers, 6-level affine subdivision stack / 14-node <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/include/render/clip_buffer.h#L8"><code>ClipBuffer</code></a>, per-tick physics <code>car-&gt;step</code> and suspension forces, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/OVL4_GTMENU/gtmenu_entries.c#L48"><code>gtmenu_init_car_entry()</code></a> dyno workspace</td></tr>
+</tbody>
+</table>
+</div>
+<h2 id="cruntimelib-best-fit-block-heap-and-stack-guard"><code>CRUNTIME.LIB</code> best-fit block heap and stack guard</h2>
+<p>The 17-unit <code>CRUNTIME.LIB</code> archive (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/CRUNTIME.LST"><code>src/RESIDENT/CRUNTIME.LST</code></a>, witnessing GCC 2.95.2 codegen and
+reproduced via SN Systems&#39; pinned Win32 PsyQ 4.6 <code>CC1PSX.EXE</code>) implements a doubly-linked 16-byte-aligned block allocator over 16-byte <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/include/runtime/heap_block.h#L8"><code>HeapBlock</code></a> headers
+(<code>{ next, prev, size, flag }</code>):</p>
+<ul>
+<li><strong>Initialization (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/memory/hp_init.c"><code>src/RESIDENT/memory/hp_init.c</code></a>):</strong> <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/memory/hp_init.c#L4"><code>crt_init_heap()</code></a> aligns <code>_end</code> up to 16 bytes (<code>heap_start = ((int)(_end + 15) &amp; -16) | 0x80000000</code>) and reserves <code>g_heap_safety_margin_bytes = 65536</code> below <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/crt0.s#L87"><code>g_crt_saved_sp</code></a> (<code>0x801FFF00</code>). When <code>heap_start &gt;= heap_end</code> (as on five of the six retail 2 MiB builds), <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/crt/crt_fmt.c#L374"><code>initBlockHeap()</code></a> receives <code>size = 0</code>.</li>
+<li><strong>Allocation (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/memory/hp_alloc.c"><code>src/RESIDENT/memory/hp_alloc.c</code></a>, <code>hp_split.c</code>):</strong> <code>heap_alloc_best_fit(size)</code> rounds <code>size</code> up to a 16-byte multiple, scans <code>heapFirstBlock</code> for the smallest free block with <code>block-&gt;size &gt;= size</code> (strict <code>&lt;</code>, breaking ties in favor of the earlier block), calls <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/memory/hp_split.c#L3"><code>heap_split_block()</code></a> whenever <code>blk-&gt;size &gt;= size + 32</code> (requiring room for a 16-byte tail header plus at least 16 bytes of free payload), marks <code>best-&gt;flag = 1</code>, and returns <code>best + 1</code>.</li>
+<li><strong>Freeing and latent coalescing bug (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/memory/hp_free.c"><code>src/RESIDENT/memory/hp_free.c</code></a>, <code>hp_merge.c</code>):</strong> <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/memory/hp_free.c#L10"><code>heap_free()</code></a> walks forward across contiguous free blocks, then attempts to merge backward by calling <code>heap_merge_next(block)</code> while <code>block-&gt;prev</code> is free without advancing <code>block = neighbor</code>. On any freed block preceded by a free neighbor, that loop absorbs trailing blocks and spins indefinitely (see <a href="findings--compiler-archaeology-and-abi.html#free-list-coalescing-bug-in-cruntime-heap_free">compiler archaeology</a>).</li>
+<li><strong>Stack-overflow guard (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/render/resident_font_and_math.c"><code>src/RESIDENT/render/resident_font_and_math.c</code></a>):</strong> <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/render/resident_font_and_math.c#L1871"><code>check_stack_heap_gap()</code></a> reads live <code>$sp</code> via <code>PSX_READ_SP(stack)</code> and compares <code>stack - (heapFirstBlock + heapTotalBytes)</code>. If negative, it logs <code>&quot;Stack Overflow (%d bytes)&quot;</code> along with heap top, heap end, and stack addresses via <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/lib/c2/c63.s#L7"><code>printf()</code></a>.</li>
+</ul>
+<h2 id="cruntimelib-stringformat-routines-and-libgcc2-runtime"><code>CRUNTIME.LIB</code> string/format routines and <code>libgcc2</code> runtime</h2>
+<p>Alongside the heap, <code>CRUNTIME.LIB</code> supplies <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/crt/crt_init.c#L14"><code>memset()</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/crt/crt_init.c#L58"><code>strcpy()</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/crt/crt_mcpy.c#L1"><code>crt_memcpy()</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/crt/crt_mcmp.c#L3"><code>crt_memcmp()</code></a>,
+<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/crt/crt_cmp.c#L1"><code>crt_strcmp()</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/crt/crt_ncmp.c#L2"><code>crt_strncasecmp()</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/crt/crt_ncpy.c#L5"><code>crt_strncpy_no_pad()</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/crt/crt_len.c#L2"><code>crt_strlen()</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/crt/crt_cat.c#L5"><code>crt_strcat()</code></a>,
+<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/crt/crt_abs.c#L1"><code>crt_abs()</code></a>, and callback-driven formatting (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/crt/crt_fmt.c#L244"><code>formatToCallback()</code></a> in <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/crt/crt_fmt.c"><code>src/RESIDENT/crt/crt_fmt.c</code></a>,
+<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/crt/crt_vspr.c#L12"><code>crt_vsprintf()</code></a> in <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/crt/crt_vspr.c"><code>src/RESIDENT/crt/crt_vspr.c</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/crt/crt_sprt.c#L3"><code>crt_sprintf_gtos_alias</code></a> in <code>crt_sprt.c</code>). Note
+that <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/crt/crt_init.c#L14"><code>memset()</code></a> (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/crt/crt_init.c"><code>src/RESIDENT/crt/crt_init.c</code></a>) uses <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/include/psx_intrinsics.h#L125"><code>PSX_SWR_MEM</code></a> / <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/include/psx_intrinsics.h#L129"><code>PSX_SWL_SPAN</code></a> for unaligned head
+and tail bytes and returns the word-aligned advanced destination pointer on unaligned calls of
+4+ bytes.</p>
+<p>Six units under the <code>libgcc</code> recipe (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/runtime_ctors.c"><code>src/RESIDENT/runtime_ctors.c</code></a>, <code>runtime_dtors.c</code>,
+<code>rtti_cast.cpp</code>, <code>builtin_delete.c</code>, <code>libgcc_division.c</code>, <code>libgcc_clz.c</code>) supply C++ constructor
+iteration (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/runtime_ctors.c#L32"><code>__main()</code></a>), <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/builtin_delete.c#L4"><code>__builtin_delete()</code></a> forwarding to <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/memory/hp_free.c#L10"><code>heap_free()</code></a>, GCC 2.8.1 RTTI
+(<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/rtti_cast.cpp#L61"><code>__rtti_user()</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/rtti_cast.cpp#L55"><code>__rtti_si()</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/rtti_cast.cpp#L48"><code>__rtti_class()</code></a>), and software 64-bit signed division
+(<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/libgcc_division.c#L130"><code>__divdi3()</code></a> backed by <code>g_libgcc_clz_table</code> and inline <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/include/compiler.h#L23"><code>MIPS_MULTU_HILO</code></a>).</p>
+<h2 id="packed-parameter-databases">Packed parameter databases</h2>
+<p>Rather than holding all 600+ vehicle parameter records permanently in <code>RESIDENT</code> BSS, Gran Turismo
+2 loads compressed relational table directories (<code>/carparam/*.dat.gz</code>) transiently into overlay
+scratch arenas (<code>0xC8000</code> = 800 KiB in <code>OVL3_CARPREP</code> and <code>OVL4_GTMENU</code>):</p>
+<figure class="diagram-figure">
+<div class="diagram-scroll" tabindex="0">
+<svg class="tikz-diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 371.4 424" width="371.4" height="424" role="img" aria-label="Flowchart">
+<defs>
+<marker id="tikz-arr-0" viewBox="0 0 10 9" refX="8.5" refY="4.5" markerWidth="7.5" markerHeight="6.5" orient="auto"><path d="M 0 1 L 9 4.5 L 0 8 L 2.2 4.5 Z" fill="#000000"/></marker>
+<marker id="tikz-arr-s-0" viewBox="0 0 10 9" refX="1.5" refY="4.5" markerWidth="7.5" markerHeight="6.5" orient="auto"><path d="M 10 1 L 1 4.5 L 10 8 L 7.8 4.5 Z" fill="#000000"/></marker>
+</defs>
+<path d="M 185.7 44 L 185.7 76" fill="none" stroke="#000000" stroke-width="0.9" marker-end="url(#tikz-arr-0)"/>
+<path d="M 185.7 106 L 185.7 138" fill="none" stroke="#000000" stroke-width="0.9" marker-end="url(#tikz-arr-0)"/>
+<path d="M 185.7 182 L 185.7 214" fill="none" stroke="#000000" stroke-width="0.9" marker-end="url(#tikz-arr-0)"/>
+<path d="M 185.7 258 L 185.7 290" fill="none" stroke="#000000" stroke-width="0.9" marker-end="url(#tikz-arr-0)"/>
+<path d="M 185.7 334 L 185.7 366" fill="none" stroke="#000000" stroke-width="0.9" marker-end="url(#tikz-arr-0)"/>
+<rect x="14" y="14" width="343.4" height="30" fill="#ffffff" stroke="#000000" stroke-width="0.9"/>
+<text x="185.7" y="32.9" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="11.5" fill="#000000"><tspan x="185.7">GT2.VOL /carparam/*.dat.gz (packed_table_file_indices)</tspan></text>
+<rect x="32.9" y="76" width="305.6" height="30" fill="#ffffff" stroke="#000000" stroke-width="0.9"/>
+<text x="185.7" y="94.9" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="11.5" fill="#000000"><tspan x="185.7">InflateCdStream into 800 KiB overlay scratch arena</tspan></text>
+<rect x="20.5" y="138" width="330.3" height="44" fill="#ffffff" stroke="#000000" stroke-width="0.9"/>
+<text x="185.7" y="156.4" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="11.5" fill="#000000"><tspan x="185.7">TableDirectory (g_car_data_table_directory /</tspan><tspan x="185.7" dy="15">override_table_directory / g_combined_table_directory)</tspan></text>
+<rect x="30.5" y="214" width="310.3" height="44" fill="#ffffff" stroke="#000000" stroke-width="0.9"/>
+<text x="185.7" y="232.4" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="11.5" fill="#000000"><tspan x="185.7">Fixed-width tables: 31 car-part tables (4..76 B</tspan><tspan x="185.7" dy="15">rows) + 3 GT Mode event tables (156/96/128 B rows)</tspan></text>
+<rect x="38.7" y="290" width="294" height="44" fill="#ffffff" stroke="#000000" stroke-width="0.9"/>
+<text x="185.7" y="308.4" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="11.5" fill="#000000"><tspan x="185.7">Bytecode filter tables (packed_table_filters[140],</tspan><tspan x="185.7" dy="15">car_settings_row_lookup_map[25])</tspan></text>
+<rect x="52.8" y="366" width="265.7" height="44" fill="#ffffff" stroke="#000000" stroke-width="0.9"/>
+<text x="185.7" y="384.4" text-anchor="middle" font-family='"CMU Serif", "Computer Modern Serif", "Latin Modern Roman", "Linux Libertine G", "Libertinus Serif", "STIX Two Text", "Times New Roman", Times, serif' font-size="11.5" fill="#000000"><tspan x="185.7">448 B RaceCarSpec + 16-point EngineCurve</tspan><tspan x="185.7" dy="15">(built in Scratchpad 0x1F800000 in GTMenu)</tspan></text>
+</svg>
+</div>
+</figure>
+<ul>
+<li><strong>Row stride catalogs (<a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/car/packed_table.c"><code>src/RESIDENT/car/packed_table.c</code></a>):</strong> <code>car_data_table_strides[31]</code> defines the byte width of every car-part table (from 4 B up to 76 B for suspension/tire/aero tables, plus 72 B for the final car master directory entry); <code>gtmenu_event_table_strides[3]</code> defines the three GT Mode event tables (<code>156</code>, <code>96</code>, and <code>128</code> B); combined directory modes (<code>mode1_table_strides[34]</code> and <code>mode3_table_strides[32]</code>) fuse car and event tables for multi-table queries.</li>
+<li><strong>Regional table sets:</strong> <code>packed_table_file_indices</code> carries 7 language rows (<code>[7][5]</code>) under <code>GT2_HAS_LOCALIZED_CAR_TABLES</code> vs 6 rows (<code>[6][5]</code>) on <code>japan/arcade</code>.</li>
+<li><strong>Bytecode copy filters:</strong> <code>packed_table_filters[140]</code>, <code>packed_car_settings_input_ops[53]</code>, <code>packed_car_row_index_ops[28]</code>, and <code>packed_car_settings_override_ops[32]</code> encode compact 32-bit field-copy descriptors that unpack database rows directly into the 132-byte garage <code>settings</code> record and the 448-byte <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/include/car/race_car_data.h#L157"><code>RaceCarSpec</code></a> physics struct without per-field boilerplate.</li>
+</ul>
+<p class="evidence-block"><span class="evidence-label">Sources:</span> <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/memory/hp_init.c"><code>src/RESIDENT/memory/hp_init.c</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/memory/hp_alloc.c"><code>src/RESIDENT/memory/hp_alloc.c</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/memory/hp_free.c"><code>src/RESIDENT/memory/hp_free.c</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/memory/hp_split.c"><code>src/RESIDENT/memory/hp_split.c</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/memory/hp_merge.c"><code>src/RESIDENT/memory/hp_merge.c</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/crt/crt_init.c"><code>src/RESIDENT/crt/crt_init.c</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/crt/crt_vspr.c"><code>src/RESIDENT/crt/crt_vspr.c</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/render/resident_font_and_math.c"><code>src/RESIDENT/render/resident_font_and_math.c</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/render/resident_font_and_math.c#L1871"><code>check_stack_heap_gap()</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/libgcc_division.c"><code>src/RESIDENT/libgcc_division.c</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/rtti_cast.cpp"><code>src/RESIDENT/rtti_cast.cpp</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/car/packed_table.c"><code>src/RESIDENT/car/packed_table.c</code></a>, <a class="src-ref" href="https://github.com/virtualonno/turismo2/blob/master/src/RESIDENT/car/stride_table.c"><code>src/RESIDENT/car/stride_table.c</code></a>.</p>
+</article>
+<footer class="running-foot">
+<a class="foot-prev" href="systems--streaming-and-compression.html">&larr; 5. Streaming, compression, and asynchronous CD I/O</a>
+<a class="foot-center" href="../index.html#contents">Contents</a>
+<a class="foot-next" href="systems--controllers-and-force-feedback.html">7. Controllers, analog calibration, and force feedback &rarr;</a>
+</footer>
+</main>
+</body>
+</html>
